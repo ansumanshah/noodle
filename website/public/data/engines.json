@@ -1,0 +1,3913 @@
+{
+ "date": "2026-11-29",
+ "noodle_commit": "6471823",
+ "passes": 3,
+ "settings": {
+  "cpus": 4,
+  "memory_mib": 2048
+ },
+ "unit_note": "time rows in ms, rate rows in the unit shown; value is the median of the per-pass medians, per_pass lists each pass in run order",
+ "engines": {
+  "colima": {
+   "server_version": "29.5.2",
+   "engine_info": {
+    "ncpu": 4,
+    "mem_gib": 1.91,
+    "server_version": "29.5.2",
+    "kernel": "6.8.0-117-generic",
+    "os": "Ubuntu 24.04.4 LTS",
+    "arch": "aarch64",
+    "storage_driver": "overlayfs"
+   },
+   "p50_median_of_passes": {
+    "correct.exit-code": {
+     "unit": "ms",
+     "value": 171.607,
+     "per_pass": [
+      181.871,
+      159.418,
+      171.607
+     ],
+     "failed_passes": 0
+    },
+    "correct.stdout-stderr": {
+     "unit": "ms",
+     "value": 129.075,
+     "per_pass": [
+      146.352,
+      129.066,
+      129.075
+     ],
+     "failed_passes": 0
+    },
+    "correct.stdin-round-trip": {
+     "unit": "ms",
+     "value": 147.954,
+     "per_pass": [
+      151.484,
+      134.811,
+      147.954
+     ],
+     "failed_passes": 0
+    },
+    "correct.env-workdir": {
+     "unit": "ms",
+     "value": 121.572,
+     "per_pass": [
+      132.287,
+      121.572,
+      119.503
+     ],
+     "failed_passes": 0
+    },
+    "correct.bind-both-ways": {
+     "unit": "ms",
+     "value": 125.436,
+     "per_pass": [
+      114.485,
+      125.436,
+      129.944
+     ],
+     "failed_passes": 0
+    },
+    "correct.volume-persists": {
+     "unit": "ms",
+     "value": 256.691,
+     "per_pass": [
+      256.691,
+      253.987,
+      283.72
+     ],
+     "failed_passes": 0
+    },
+    "correct.published-port": {
+     "unit": "ms",
+     "value": 269.097,
+     "per_pass": [
+      269.097,
+      280.739,
+      256.331
+     ],
+     "failed_passes": 0
+    },
+    "correct.network-dns": {
+     "unit": "ms",
+     "value": 292.832,
+     "per_pass": [
+      270.07,
+      310.129,
+      292.832
+     ],
+     "failed_passes": 0
+    },
+    "correct.network-none": {
+     "unit": "ms",
+     "value": 64.588,
+     "per_pass": [
+      59.579,
+      64.588,
+      71.304
+     ],
+     "failed_passes": 0
+    },
+    "correct.stop-signal": {
+     "unit": "ms",
+     "value": 431.935,
+     "per_pass": [
+      456.689,
+      413.804,
+      431.935
+     ],
+     "failed_passes": 0
+    },
+    "correct.logs-and-cp": {
+     "unit": "ms",
+     "value": 172.927,
+     "per_pass": [
+      173.263,
+      172.927,
+      161.429
+     ],
+     "failed_passes": 0
+    },
+    "correct.build-and-run": {
+     "unit": "ms",
+     "value": 409.029,
+     "per_pass": [
+      587.85,
+      350.383,
+      409.029
+     ],
+     "failed_passes": 0
+    },
+    "cli.run": {
+     "unit": "ms",
+     "value": 122.979,
+     "per_pass": [
+      118.71,
+      129.786,
+      122.979
+     ],
+     "failed_passes": 0
+    },
+    "cli.run.none": {
+     "unit": "ms",
+     "value": 69.708,
+     "per_pass": [
+      62.904,
+      69.708,
+      70.176
+     ],
+     "failed_passes": 0
+    },
+    "cli.exec": {
+     "unit": "ms",
+     "value": 30.441,
+     "per_pass": [
+      28.772,
+      31.294,
+      30.441
+     ],
+     "failed_passes": 0
+    },
+    "cli.stdout": {
+     "unit": "MB/s",
+     "value": 226.951,
+     "per_pass": [
+      234.303,
+      214.754,
+      226.951
+     ],
+     "failed_passes": 0
+    },
+    "cli.stdin": {
+     "unit": "MB/s",
+     "value": 165.45,
+     "per_pass": [
+      165.45,
+      159.469,
+      165.998
+     ],
+     "failed_passes": 0
+    },
+    "cli.build.uncached": {
+     "unit": "ms",
+     "value": 411.72,
+     "per_pass": [
+      376.832,
+      411.72,
+      442.578
+     ],
+     "failed_passes": 0
+    },
+    "cli.build.cached": {
+     "unit": "ms",
+     "value": 139.897,
+     "per_pass": [
+      139.897,
+      139.293,
+      149.396
+     ],
+     "failed_passes": 0
+    },
+    "cli.pull.warm": {
+     "unit": "ms",
+     "value": 3325.945,
+     "per_pass": [
+      3243.444,
+      3490.02,
+      3325.945
+     ],
+     "failed_passes": 0
+    },
+    "cli.pull.cold": {
+     "unit": "ms",
+     "value": 6391.647,
+     "per_pass": [
+      6391.647,
+      6520.037,
+      6063.021
+     ],
+     "failed_passes": 0
+    },
+    "cli.parallel": {
+     "unit": "containers/s",
+     "value": 16.674,
+     "per_pass": [
+      17.706,
+      16.618,
+      16.674
+     ],
+     "failed_passes": 0
+    },
+    "api.lifecycle.none": {
+     "unit": "ms",
+     "value": 56.799,
+     "per_pass": [
+      74.991,
+      54.255,
+      56.799
+     ],
+     "failed_passes": 0
+    },
+    "api.lifecycle.bridge": {
+     "unit": "ms",
+     "value": 116.717,
+     "per_pass": [
+      116.717,
+      112.728,
+      117.442
+     ],
+     "failed_passes": 0
+    },
+    "api.lifecycle.user-network": {
+     "unit": "ms",
+     "value": 114.002,
+     "per_pass": [
+      113.962,
+      114.002,
+      120.257
+     ],
+     "failed_passes": 0
+    },
+    "api.exec": {
+     "unit": "ms",
+     "value": 16.877,
+     "per_pass": [
+      16.877,
+      15.405,
+      17.154
+     ],
+     "failed_passes": 0
+    },
+    "storage.bind.write.fsync": {
+     "unit": "MB/s",
+     "value": 1027.65,
+     "per_pass": [
+      1027.65,
+      1006.556,
+      1092.51
+     ],
+     "failed_passes": 0
+    },
+    "storage.bind.read.cached": {
+     "unit": "MB/s",
+     "value": 3893.255,
+     "per_pass": [
+      3893.255,
+      3551.659,
+      4228.103
+     ],
+     "failed_passes": 0
+    },
+    "storage.bind.read.direct": {
+     "unit": "MB/s",
+     "value": 4267.769,
+     "per_pass": [
+      4397.738,
+      4267.769,
+      3990.771
+     ],
+     "failed_passes": 0
+    },
+    "storage.bind.small.create": {
+     "unit": "ops/s",
+     "value": 5979.948,
+     "per_pass": [
+      6061.292,
+      5979.948,
+      5798.184
+     ],
+     "failed_passes": 0
+    },
+    "storage.bind.small.stat": {
+     "unit": "ops/s",
+     "value": 45750.498,
+     "per_pass": [
+      45750.498,
+      51918.638,
+      40762.097
+     ],
+     "failed_passes": 0
+    },
+    "storage.bind.small.read": {
+     "unit": "ops/s",
+     "value": 10958.133,
+     "per_pass": [
+      10958.133,
+      12259.733,
+      10301.849
+     ],
+     "failed_passes": 0
+    },
+    "storage.bind.small.delete": {
+     "unit": "ops/s",
+     "value": 10700.313,
+     "per_pass": [
+      10700.313,
+      11270.788,
+      10610.432
+     ],
+     "failed_passes": 0
+    },
+    "storage.volume.write.fsync": {
+     "unit": "MB/s",
+     "value": 885.331,
+     "per_pass": [
+      885.331,
+      816.847,
+      985.762
+     ],
+     "failed_passes": 0
+    },
+    "storage.volume.read.cached": {
+     "unit": "MB/s",
+     "value": 26445.53,
+     "per_pass": [
+      16983.589,
+      28566.567,
+      26445.53
+     ],
+     "failed_passes": 0
+    },
+    "storage.volume.read.direct": {
+     "unit": "MB/s",
+     "value": 10695.02,
+     "per_pass": [
+      10695.02,
+      10856.693,
+      8022.815
+     ],
+     "failed_passes": 0
+    },
+    "storage.volume.small.create": {
+     "unit": "ops/s",
+     "value": 95703.62,
+     "per_pass": [
+      102281.495,
+      95703.62,
+      89619.696
+     ],
+     "failed_passes": 0
+    },
+    "storage.volume.small.stat": {
+     "unit": "ops/s",
+     "value": 604131.851,
+     "per_pass": [
+      638537.881,
+      604131.851,
+      527844.928
+     ],
+     "failed_passes": 0
+    },
+    "storage.volume.small.read": {
+     "unit": "ops/s",
+     "value": 185492.904,
+     "per_pass": [
+      185492.904,
+      190267.997,
+      149000.186
+     ],
+     "failed_passes": 0
+    },
+    "storage.volume.small.delete": {
+     "unit": "ops/s",
+     "value": 266668.629,
+     "per_pass": [
+      272790.486,
+      266668.629,
+      248240.472
+     ],
+     "failed_passes": 0
+    },
+    "network.http.new-connections": {
+     "unit": "req/s",
+     "value": 2734.226,
+     "per_pass": [
+      2734.226,
+      2755.423,
+      2206.98
+     ],
+     "failed_passes": 0
+    },
+    "watch.save-to-event.inplace": {
+     "unit": "ms",
+     "value": null,
+     "per_pass": [],
+     "failed_passes": 3
+    },
+    "watch.save-to-event.inplace.named": {
+     "unit": "ms",
+     "value": null,
+     "per_pass": [],
+     "failed_passes": 3
+    },
+    "watch.save-to-event.atomic": {
+     "unit": "ms",
+     "value": null,
+     "per_pass": [],
+     "failed_passes": 3
+    },
+    "watch.save-to-event.atomic.named": {
+     "unit": "ms",
+     "value": null,
+     "per_pass": [],
+     "failed_passes": 3
+    },
+    "watch.atomic-save-visible": {
+     "unit": "ms",
+     "value": 1011.458,
+     "per_pass": [
+      1011.458,
+      1008.622,
+      1019.098
+     ],
+     "failed_passes": 0
+    },
+    "compose.up.3-services": {
+     "unit": "ms",
+     "value": 236.971,
+     "per_pass": [
+      269.794,
+      236.971,
+      226.046
+     ],
+     "failed_passes": 0
+    },
+    "compose.down": {
+     "unit": "ms",
+     "value": 293.666,
+     "per_pass": [
+      324.871,
+      284.463,
+      293.666
+     ],
+     "failed_passes": 0
+    },
+    "devloop.npm-install": {
+     "unit": "ms",
+     "value": 611.248,
+     "per_pass": [
+      618.093,
+      611.248,
+      601.753
+     ],
+     "failed_passes": 0
+    },
+    "devloop.rebuild-one-line": {
+     "unit": "ms",
+     "value": 217.036,
+     "per_pass": [
+      221.723,
+      213.551,
+      217.036
+     ],
+     "failed_passes": 0
+    },
+    "devloop.compose-swap": {
+     "unit": "ms",
+     "value": 504.998,
+     "per_pass": [
+      497.743,
+      504.998,
+      509.899
+     ],
+     "failed_passes": 0
+    },
+    "resources.density": {
+     "unit": "containers/s",
+     "value": 13.972,
+     "per_pass": [
+      13.972,
+      14.382,
+      13.445
+     ],
+     "failed_passes": 0
+    },
+    "resources.idle-wakeups": {
+     "unit": "wakeups/s",
+     "value": 13.908,
+     "per_pass": [
+      13.908,
+      15.415,
+      12.433
+     ],
+     "failed_passes": 0
+    },
+    "resources.idle-cpu": {
+     "unit": "%",
+     "value": 0.4,
+     "per_pass": [
+      0.4,
+      0.4,
+      0.4
+     ],
+     "failed_passes": 0
+    },
+    "network.iperf.single": {
+     "unit": "Gbit/s",
+     "value": 4.238,
+     "per_pass": [
+      4.238,
+      4.274,
+      4.234
+     ],
+     "failed_passes": 0
+    },
+    "network.iperf.parallel": {
+     "unit": "Gbit/s",
+     "value": 4.234,
+     "per_pass": [
+      4.275,
+      4.217,
+      4.234
+     ],
+     "failed_passes": 0
+    },
+    "lifecycle.cold-start": {
+     "unit": "ms",
+     "value": 10805.661,
+     "per_pass": [
+      10805.661,
+      10802.639,
+      10817.188
+     ],
+     "failed_passes": 0
+    },
+    "storage.reclaim": {
+     "unit": "%",
+     "value": 0.0,
+     "per_pass": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "failed_passes": 0
+    },
+    "compat.amd64-uname": {
+     "unit": "ms",
+     "value": 158.995,
+     "per_pass": [
+      155.599,
+      158.995,
+      168.754
+     ],
+     "failed_passes": 0
+    },
+    "compat.amd64-run": {
+     "unit": "ms",
+     "value": 128.355,
+     "per_pass": [
+      131.825,
+      128.327,
+      128.355
+     ],
+     "failed_passes": 0
+    }
+   },
+   "footprint_median": {
+    "vm-up-empty": {
+     "daemon_mb": 158.56,
+     "daemon_processes": 3,
+     "vm_helper_mb": 2062.0,
+     "vm_helpers": 1
+    },
+    "20-containers": {
+     "daemon_mb": 158.56,
+     "daemon_processes": 3,
+     "vm_helper_mb": 2062.0,
+     "vm_helpers": 1
+    },
+    "20-containers-idle-cpu": {
+     "cpu_percent": 1.6
+    },
+    "after-idle-wait": {
+     "daemon_mb": 158.56,
+     "daemon_processes": 3,
+     "vm_helper_mb": 2062.0,
+     "vm_helpers": 1
+    },
+    "after-idle-wait-cpu": {
+     "cpu_percent": 0.0
+    }
+   }
+  },
+  "docker-desktop": {
+   "server_version": "29.9.3",
+   "engine_info": {
+    "ncpu": 4,
+    "mem_gib": 1.92,
+    "server_version": "29.9.3",
+    "kernel": "7.0.14-linuxkit",
+    "os": "Docker Desktop",
+    "arch": "aarch64",
+    "storage_driver": "overlayfs"
+   },
+   "p50_median_of_passes": {
+    "correct.exit-code": {
+     "unit": "ms",
+     "value": 134.407,
+     "per_pass": [
+      125.198,
+      136.401,
+      133.962,
+      134.407,
+      138.825
+     ],
+     "failed_passes": 0
+    },
+    "correct.stdout-stderr": {
+     "unit": "ms",
+     "value": 114.259,
+     "per_pass": [
+      114.44,
+      113.719,
+      118.847,
+      114.259,
+      110.687
+     ],
+     "failed_passes": 0
+    },
+    "correct.stdin-round-trip": {
+     "unit": "ms",
+     "value": 134.175,
+     "per_pass": [
+      124.806,
+      133.976,
+      139.448,
+      134.175,
+      134.367
+     ],
+     "failed_passes": 0
+    },
+    "correct.env-workdir": {
+     "unit": "ms",
+     "value": 120.35,
+     "per_pass": [
+      114.384,
+      125.944,
+      120.653,
+      120.35,
+      116.668
+     ],
+     "failed_passes": 0
+    },
+    "correct.bind-both-ways": {
+     "unit": "ms",
+     "value": 131.655,
+     "per_pass": [
+      124.159,
+      131.655,
+      128.39,
+      132.574,
+      133.561
+     ],
+     "failed_passes": 0
+    },
+    "correct.volume-persists": {
+     "unit": "ms",
+     "value": 250.169,
+     "per_pass": [
+      244.03,
+      250.265,
+      250.169,
+      243.309,
+      254.232
+     ],
+     "failed_passes": 0
+    },
+    "correct.published-port": {
+     "unit": "ms",
+     "value": 282.953,
+     "per_pass": [
+      290.056,
+      286.492,
+      282.953,
+      274.358,
+      281.028
+     ],
+     "failed_passes": 0
+    },
+    "correct.network-dns": {
+     "unit": "ms",
+     "value": 283.068,
+     "per_pass": [
+      265.547,
+      282.479,
+      283.068,
+      292.748,
+      285.564
+     ],
+     "failed_passes": 0
+    },
+    "correct.network-none": {
+     "unit": "ms",
+     "value": 86.552,
+     "per_pass": [
+      84.321,
+      88.782,
+      92.104,
+      82.734
+     ],
+     "failed_passes": 1
+    },
+    "correct.stop-signal": {
+     "unit": "ms",
+     "value": 474.821,
+     "per_pass": [
+      482.706,
+      484.658,
+      451.922,
+      473.055,
+      474.821
+     ],
+     "failed_passes": 0
+    },
+    "correct.logs-and-cp": {
+     "unit": "ms",
+     "value": 170.077,
+     "per_pass": [
+      169.131,
+      170.077,
+      220.156,
+      159.493,
+      195.456
+     ],
+     "failed_passes": 0
+    },
+    "correct.build-and-run": {
+     "unit": "ms",
+     "value": 370.572,
+     "per_pass": [
+      495.478,
+      354.274,
+      370.572,
+      335.512,
+      406.888
+     ],
+     "failed_passes": 0
+    },
+    "cli.run": {
+     "unit": "ms",
+     "value": 124.586,
+     "per_pass": [
+      118.215,
+      122.187,
+      124.586,
+      128.606,
+      127.989
+     ],
+     "failed_passes": 0
+    },
+    "cli.run.none": {
+     "unit": "ms",
+     "value": 88.46,
+     "per_pass": [
+      84.972,
+      88.151,
+      88.46,
+      91.525,
+      92.385
+     ],
+     "failed_passes": 0
+    },
+    "cli.exec": {
+     "unit": "ms",
+     "value": 27.178,
+     "per_pass": [
+      27.86,
+      26.734,
+      27.338,
+      26.627,
+      27.178
+     ],
+     "failed_passes": 0
+    },
+    "cli.stdout": {
+     "unit": "MB/s",
+     "value": 238.603,
+     "per_pass": [
+      244.198,
+      242.997,
+      220.026,
+      238.603,
+      188.545
+     ],
+     "failed_passes": 0
+    },
+    "cli.stdin": {
+     "unit": "MB/s",
+     "value": 181.082,
+     "per_pass": [
+      175.424,
+      187.36,
+      182.329,
+      181.082,
+      170.641
+     ],
+     "failed_passes": 0
+    },
+    "cli.build.uncached": {
+     "unit": "ms",
+     "value": 407.331,
+     "per_pass": [
+      393.698,
+      378.141,
+      415.669,
+      407.331,
+      409.121
+     ],
+     "failed_passes": 0
+    },
+    "cli.build.cached": {
+     "unit": "ms",
+     "value": 133.741,
+     "per_pass": [
+      131.769,
+      129.609,
+      133.741,
+      137.307,
+      140.806
+     ],
+     "failed_passes": 0
+    },
+    "cli.pull.warm": {
+     "unit": "ms",
+     "value": 1778.838,
+     "per_pass": [
+      1778.838,
+      1819.623,
+      1769.196,
+      1739.506,
+      2166.829
+     ],
+     "failed_passes": 0
+    },
+    "cli.pull.cold": {
+     "unit": "ms",
+     "value": 3591.767,
+     "per_pass": [
+      3435.128,
+      3591.767,
+      5831.83,
+      3507.869,
+      6101.543
+     ],
+     "failed_passes": 0
+    },
+    "cli.parallel": {
+     "unit": "containers/s",
+     "value": 18.584,
+     "per_pass": [
+      18.78,
+      18.584,
+      19.407,
+      17.74,
+      17.89
+     ],
+     "failed_passes": 0
+    },
+    "api.lifecycle.none": {
+     "unit": "ms",
+     "value": 61.749,
+     "per_pass": [
+      58.507,
+      59.525,
+      61.913,
+      61.749,
+      63.282
+     ],
+     "failed_passes": 0
+    },
+    "api.lifecycle.bridge": {
+     "unit": "ms",
+     "value": 100.419,
+     "per_pass": [
+      98.189,
+      100.419,
+      101.521,
+      100.383,
+      104.768
+     ],
+     "failed_passes": 0
+    },
+    "api.lifecycle.user-network": {
+     "unit": "ms",
+     "value": 104.772,
+     "per_pass": [
+      100.378,
+      104.772,
+      106.946,
+      104.585,
+      106.462
+     ],
+     "failed_passes": 0
+    },
+    "api.exec": {
+     "unit": "ms",
+     "value": 10.25,
+     "per_pass": [
+      10.25,
+      10.372,
+      10.01,
+      10.175,
+      10.417
+     ],
+     "failed_passes": 0
+    },
+    "storage.bind.write.fsync": {
+     "unit": "MB/s",
+     "value": 1085.544,
+     "per_pass": [
+      1398.042,
+      1085.544,
+      1132.414,
+      931.222,
+      1042.709
+     ],
+     "failed_passes": 0
+    },
+    "storage.bind.read.cached": {
+     "unit": "MB/s",
+     "value": 4639.425,
+     "per_pass": [
+      4639.425,
+      4569.878,
+      4674.582,
+      5010.128,
+      4196.016
+     ],
+     "failed_passes": 0
+    },
+    "storage.bind.read.direct": {
+     "unit": "MB/s",
+     "value": 5867.052,
+     "per_pass": [
+      5773.503,
+      5867.052,
+      5935.165,
+      5925.446,
+      5765.376
+     ],
+     "failed_passes": 0
+    },
+    "storage.bind.small.create": {
+     "unit": "ops/s",
+     "value": 5996.054,
+     "per_pass": [
+      5897.984,
+      6050.64,
+      5996.054,
+      5997.422,
+      5940.334
+     ],
+     "failed_passes": 0
+    },
+    "storage.bind.small.stat": {
+     "unit": "ops/s",
+     "value": 20095.194,
+     "per_pass": [
+      19814.601,
+      20579.685,
+      19970.125,
+      20332.256,
+      20095.194
+     ],
+     "failed_passes": 0
+    },
+    "storage.bind.small.read": {
+     "unit": "ops/s",
+     "value": 17205.993,
+     "per_pass": [
+      16870.687,
+      17659.215,
+      17205.993,
+      17334.202,
+      16830.254
+     ],
+     "failed_passes": 0
+    },
+    "storage.bind.small.delete": {
+     "unit": "ops/s",
+     "value": 12052.457,
+     "per_pass": [
+      11850.607,
+      12514.358,
+      12427.864,
+      11390.046,
+      12052.457
+     ],
+     "failed_passes": 0
+    },
+    "storage.volume.write.fsync": {
+     "unit": "MB/s",
+     "value": 1560.809,
+     "per_pass": [
+      2062.354,
+      1560.809,
+      1616.917,
+      1257.97,
+      1179.044
+     ],
+     "failed_passes": 0
+    },
+    "storage.volume.read.cached": {
+     "unit": "MB/s",
+     "value": 36389.223,
+     "per_pass": [
+      12834.75,
+      37381.813,
+      36832.413,
+      36389.223,
+      12547.036
+     ],
+     "failed_passes": 0
+    },
+    "storage.volume.read.direct": {
+     "unit": "MB/s",
+     "value": 8678.922,
+     "per_pass": [
+      8687.537,
+      8652.887,
+      8974.82,
+      8565.525,
+      8678.922
+     ],
+     "failed_passes": 0
+    },
+    "storage.volume.small.create": {
+     "unit": "ops/s",
+     "value": 102119.838,
+     "per_pass": [
+      104003.528,
+      104613.727,
+      101193.918,
+      102119.838,
+      96762.175
+     ],
+     "failed_passes": 0
+    },
+    "storage.volume.small.stat": {
+     "unit": "ops/s",
+     "value": 656746.122,
+     "per_pass": [
+      656746.122,
+      672389.418,
+      621397.834,
+      658169.003,
+      639430.426
+     ],
+     "failed_passes": 0
+    },
+    "storage.volume.small.read": {
+     "unit": "ops/s",
+     "value": 176062.277,
+     "per_pass": [
+      176062.277,
+      180349.969,
+      174399.847,
+      178396.485,
+      169989.485
+     ],
+     "failed_passes": 0
+    },
+    "storage.volume.small.delete": {
+     "unit": "ops/s",
+     "value": 281013.997,
+     "per_pass": [
+      281013.997,
+      286789.747,
+      279012.018,
+      280359.421,
+      282283.859
+     ],
+     "failed_passes": 0
+    },
+    "network.http.new-connections": {
+     "unit": "req/s",
+     "value": 2273.19,
+     "per_pass": [
+      2329.778,
+      2134.82,
+      2065.198,
+      2291.104,
+      2273.19
+     ],
+     "failed_passes": 0
+    },
+    "watch.save-to-event.inplace": {
+     "unit": "ms",
+     "value": 15.129,
+     "per_pass": [
+      14.614,
+      15.085,
+      15.346,
+      15.226,
+      15.129
+     ],
+     "failed_passes": 0
+    },
+    "watch.save-to-event.inplace.named": {
+     "unit": "ms",
+     "value": 15.129,
+     "per_pass": [
+      14.614,
+      15.085,
+      15.346,
+      15.226,
+      15.129
+     ],
+     "failed_passes": 0
+    },
+    "watch.save-to-event.atomic": {
+     "unit": "ms",
+     "value": 16.217,
+     "per_pass": [
+      16.288,
+      16.253,
+      16.217,
+      15.926,
+      16.01
+     ],
+     "failed_passes": 0
+    },
+    "watch.save-to-event.atomic.named": {
+     "unit": "ms",
+     "value": 16.217,
+     "per_pass": [
+      16.288,
+      16.253,
+      16.217,
+      15.926,
+      16.01
+     ],
+     "failed_passes": 0
+    },
+    "watch.atomic-save-visible": {
+     "unit": "ms",
+     "value": 29.424,
+     "per_pass": [
+      28.843,
+      29.555,
+      29.424,
+      30.23,
+      29.153
+     ],
+     "failed_passes": 0
+    },
+    "resources.density": {
+     "unit": "containers/s",
+     "value": 11.999,
+     "per_pass": [
+      12.263,
+      12.289,
+      11.801,
+      11.581,
+      11.999
+     ],
+     "failed_passes": 0
+    },
+    "compose.up.3-services": {
+     "unit": "ms",
+     "value": 275.866,
+     "per_pass": [
+      275.743,
+      275.989
+     ],
+     "failed_passes": 0
+    },
+    "compose.down": {
+     "unit": "ms",
+     "value": 325.811,
+     "per_pass": [
+      327.509,
+      324.113
+     ],
+     "failed_passes": 0
+    },
+    "devloop.npm-install": {
+     "unit": "ms",
+     "value": 691.636,
+     "per_pass": [
+      694.848,
+      688.424
+     ],
+     "failed_passes": 0
+    },
+    "devloop.rebuild-one-line": {
+     "unit": "ms",
+     "value": 215.859,
+     "per_pass": [
+      216.209,
+      215.509
+     ],
+     "failed_passes": 0
+    },
+    "devloop.compose-swap": {
+     "unit": "ms",
+     "value": 529.651,
+     "per_pass": [
+      526.02,
+      533.282
+     ],
+     "failed_passes": 0
+    },
+    "resources.idle-wakeups": {
+     "unit": "wakeups/s",
+     "value": 14.354,
+     "per_pass": [
+      14.354,
+      11.976,
+      18.856
+     ],
+     "failed_passes": 0
+    },
+    "resources.idle-cpu": {
+     "unit": "%",
+     "value": 0.8,
+     "per_pass": [
+      0.5,
+      0.9,
+      0.8
+     ],
+     "failed_passes": 0
+    },
+    "network.iperf.single": {
+     "unit": "Gbit/s",
+     "value": 2.93,
+     "per_pass": [
+      2.947,
+      2.657,
+      2.93
+     ],
+     "failed_passes": 0
+    },
+    "network.iperf.parallel": {
+     "unit": "Gbit/s",
+     "value": 2.868,
+     "per_pass": [
+      1.854,
+      2.868,
+      3.178
+     ],
+     "failed_passes": 0
+    },
+    "lifecycle.cold-start": {
+     "unit": "ms",
+     "value": 2808.419,
+     "per_pass": [
+      2578.562,
+      3045.067,
+      2808.419
+     ],
+     "failed_passes": 0
+    },
+    "storage.reclaim": {
+     "unit": "%",
+     "value": 100.407,
+     "per_pass": [
+      97.49,
+      100.641,
+      100.407
+     ],
+     "failed_passes": 0
+    },
+    "compat.amd64-uname": {
+     "unit": "ms",
+     "value": 164.119,
+     "per_pass": [
+      164.119,
+      159.728,
+      182.972
+     ],
+     "failed_passes": 0
+    },
+    "compat.amd64-run": {
+     "unit": "ms",
+     "value": 130.934,
+     "per_pass": [
+      131.504,
+      130.934,
+      126.431
+     ],
+     "failed_passes": 0
+    }
+   },
+   "footprint_median": {
+    "vm-up-empty": {
+     "daemon_mb": 266.0,
+     "daemon_processes": 4,
+     "vm_helper_mb": 2094.0,
+     "vm_helpers": 1
+    },
+    "20-containers": {
+     "daemon_mb": 261.0,
+     "daemon_processes": 4,
+     "vm_helper_mb": 2094.0,
+     "vm_helpers": 1
+    },
+    "20-containers-idle-cpu": {
+     "cpu_percent": 1.9
+    },
+    "after-idle-wait": {
+     "daemon_mb": 239.0,
+     "daemon_processes": 4,
+     "vm_helper_mb": 2094.0,
+     "vm_helpers": 1
+    },
+    "after-idle-wait-cpu": {
+     "cpu_percent": 0.5
+    }
+   }
+  },
+  "kiri": {
+   "server_version": "27.5.1",
+   "engine_info": {
+    "ncpu": 4,
+    "mem_gib": 1.94,
+    "server_version": "27.5.1",
+    "kernel": "6.18-kiri",
+    "os": "Kiri",
+    "arch": "aarch64",
+    "storage_driver": "overlayfs"
+   },
+   "p50_median_of_passes": {
+    "correct.exit-code": {
+     "unit": "ms",
+     "value": 16.078,
+     "per_pass": [
+      15.631,
+      19.3,
+      16.078
+     ],
+     "failed_passes": 0
+    },
+    "correct.stdout-stderr": {
+     "unit": "ms",
+     "value": 14.012,
+     "per_pass": [
+      14.012,
+      13.796,
+      34.509
+     ],
+     "failed_passes": 0
+    },
+    "correct.stdin-round-trip": {
+     "unit": "ms",
+     "value": 51.244,
+     "per_pass": [
+      51.244,
+      46.065,
+      82.612
+     ],
+     "failed_passes": 0
+    },
+    "correct.env-workdir": {
+     "unit": "ms",
+     "value": 49.055,
+     "per_pass": [
+      33.86,
+      49.435,
+      49.055
+     ],
+     "failed_passes": 0
+    },
+    "correct.bind-both-ways": {
+     "unit": "ms",
+     "value": 57.106,
+     "per_pass": [
+      56.802,
+      60.836,
+      57.106
+     ],
+     "failed_passes": 0
+    },
+    "correct.volume-persists": {
+     "unit": "ms",
+     "value": 82.834,
+     "per_pass": [
+      74.766,
+      82.834,
+      123.21
+     ],
+     "failed_passes": 0
+    },
+    "correct.published-port": {
+     "unit": "ms",
+     "value": 450.705,
+     "per_pass": [
+      571.506,
+      432.802,
+      450.705
+     ],
+     "failed_passes": 0
+    },
+    "correct.network-dns": {
+     "unit": "ms",
+     "value": 55.134,
+     "per_pass": [
+      59.051,
+      41.381,
+      55.134
+     ],
+     "failed_passes": 0
+    },
+    "correct.network-none": {
+     "unit": "ms",
+     "value": 13.378,
+     "per_pass": [
+      12.756,
+      14.642,
+      13.378
+     ],
+     "failed_passes": 0
+    },
+    "correct.stop-signal": {
+     "unit": "ms",
+     "value": 310.594,
+     "per_pass": [
+      306.343,
+      310.594,
+      356.973
+     ],
+     "failed_passes": 0
+    },
+    "correct.logs-and-cp": {
+     "unit": "ms",
+     "value": 51.004,
+     "per_pass": [
+      49.468,
+      51.004,
+      65.983
+     ],
+     "failed_passes": 0
+    },
+    "correct.build-and-run": {
+     "unit": "ms",
+     "value": null,
+     "per_pass": [],
+     "failed_passes": 3
+    },
+    "cli.run": {
+     "unit": "ms",
+     "value": 50.404,
+     "per_pass": [
+      48.242,
+      52.069,
+      50.404
+     ],
+     "failed_passes": 0
+    },
+    "cli.run.none": {
+     "unit": "ms",
+     "value": 12.959,
+     "per_pass": [
+      13.06,
+      12.959,
+      12.925
+     ],
+     "failed_passes": 0
+    },
+    "cli.exec": {
+     "unit": "ms",
+     "value": 11.521,
+     "per_pass": [
+      11.857,
+      11.521,
+      11.179
+     ],
+     "failed_passes": 0
+    },
+    "cli.stdout": {
+     "unit": "MB/s",
+     "value": 322.192,
+     "per_pass": [
+      331.072,
+      320.302,
+      322.192
+     ],
+     "failed_passes": 0
+    },
+    "cli.stdin": {
+     "unit": "MB/s",
+     "value": 256.097,
+     "per_pass": [
+      268.093,
+      256.097,
+      255.294
+     ],
+     "failed_passes": 0
+    },
+    "cli.build.uncached": {
+     "unit": "ms",
+     "value": 504.453,
+     "per_pass": [
+      515.408,
+      501.933,
+      504.453
+     ],
+     "failed_passes": 0
+    },
+    "cli.build.cached": {
+     "unit": "ms",
+     "value": 440.15,
+     "per_pass": [
+      458.098,
+      439.141,
+      440.15
+     ],
+     "failed_passes": 0
+    },
+    "cli.pull.warm": {
+     "unit": "ms",
+     "value": 374.265,
+     "per_pass": [
+      368.78,
+      374.265,
+      382.961
+     ],
+     "failed_passes": 0
+    },
+    "cli.pull.cold": {
+     "unit": "ms",
+     "value": 2541.028,
+     "per_pass": [
+      2934.809,
+      2485.442,
+      2541.028
+     ],
+     "failed_passes": 0
+    },
+    "cli.parallel": {
+     "unit": "containers/s",
+     "value": 27.175,
+     "per_pass": [
+      29.357,
+      27.175,
+      25.493
+     ],
+     "failed_passes": 0
+    },
+    "api.lifecycle.none": {
+     "unit": "ms",
+     "value": 1.589,
+     "per_pass": [
+      1.78,
+      1.589,
+      1.578
+     ],
+     "failed_passes": 0
+    },
+    "api.lifecycle.bridge": {
+     "unit": "ms",
+     "value": 45.223,
+     "per_pass": [
+      45.223,
+      44.557,
+      45.918
+     ],
+     "failed_passes": 0
+    },
+    "api.lifecycle.user-network": {
+     "unit": "ms",
+     "value": 43.878,
+     "per_pass": [
+      42.854,
+      49.778,
+      43.878
+     ],
+     "failed_passes": 0
+    },
+    "api.exec": {
+     "unit": "ms",
+     "value": 0.462,
+     "per_pass": [
+      0.491,
+      0.402,
+      0.462
+     ],
+     "failed_passes": 0
+    },
+    "storage.bind.write.fsync": {
+     "unit": "MB/s",
+     "value": 1120.447,
+     "per_pass": [
+      1198.833,
+      1054.365,
+      1120.447
+     ],
+     "failed_passes": 0
+    },
+    "storage.bind.read.cached": {
+     "unit": "MB/s",
+     "value": 4512.186,
+     "per_pass": [
+      4512.186,
+      4318.015,
+      4532.036
+     ],
+     "failed_passes": 0
+    },
+    "storage.bind.read.direct": {
+     "unit": "MB/s",
+     "value": 4689.439,
+     "per_pass": [
+      4689.439,
+      4409.422,
+      4796.972
+     ],
+     "failed_passes": 0
+    },
+    "storage.bind.small.create": {
+     "unit": "ops/s",
+     "value": 5396.056,
+     "per_pass": [
+      5396.056,
+      5488.661,
+      5394.73
+     ],
+     "failed_passes": 0
+    },
+    "storage.bind.small.stat": {
+     "unit": "ops/s",
+     "value": 29955.12,
+     "per_pass": [
+      24846.783,
+      47169.403,
+      29955.12
+     ],
+     "failed_passes": 0
+    },
+    "storage.bind.small.read": {
+     "unit": "ops/s",
+     "value": 9518.982,
+     "per_pass": [
+      9411.938,
+      9518.982,
+      10125.032
+     ],
+     "failed_passes": 0
+    },
+    "storage.bind.small.delete": {
+     "unit": "ops/s",
+     "value": 13065.909,
+     "per_pass": [
+      13065.909,
+      11460.492,
+      13719.311
+     ],
+     "failed_passes": 0
+    },
+    "storage.volume.write.fsync": {
+     "unit": "MB/s",
+     "value": 922.348,
+     "per_pass": [
+      922.348,
+      1166.642,
+      868.415
+     ],
+     "failed_passes": 0
+    },
+    "storage.volume.read.cached": {
+     "unit": "MB/s",
+     "value": 10548.415,
+     "per_pass": [
+      34261.471,
+      8308.788,
+      10548.415
+     ],
+     "failed_passes": 0
+    },
+    "storage.volume.read.direct": {
+     "unit": "MB/s",
+     "value": 10081.816,
+     "per_pass": [
+      9524.252,
+      10081.816,
+      10503.351
+     ],
+     "failed_passes": 0
+    },
+    "storage.volume.small.create": {
+     "unit": "ops/s",
+     "value": 162943.633,
+     "per_pass": [
+      170780.828,
+      162943.633,
+      155216.64
+     ],
+     "failed_passes": 0
+    },
+    "storage.volume.small.stat": {
+     "unit": "ops/s",
+     "value": 742546.614,
+     "per_pass": [
+      805877.49,
+      740941.948,
+      742546.614
+     ],
+     "failed_passes": 0
+    },
+    "storage.volume.small.read": {
+     "unit": "ops/s",
+     "value": 220924.902,
+     "per_pass": [
+      224806.67,
+      220924.902,
+      204390.655
+     ],
+     "failed_passes": 0
+    },
+    "storage.volume.small.delete": {
+     "unit": "ops/s",
+     "value": 440815.067,
+     "per_pass": [
+      453658.758,
+      440815.067,
+      424250.138
+     ],
+     "failed_passes": 0
+    },
+    "network.http.new-connections": {
+     "unit": "req/s",
+     "value": 3553.55,
+     "per_pass": [
+      3553.55,
+      3553.168,
+      3559.292
+     ],
+     "failed_passes": 0
+    },
+    "watch.save-to-event.inplace": {
+     "unit": "ms",
+     "value": 13.109,
+     "per_pass": [
+      13.084,
+      13.134
+     ],
+     "failed_passes": 1
+    },
+    "watch.save-to-event.inplace.named": {
+     "unit": "ms",
+     "value": 13.109,
+     "per_pass": [
+      13.084,
+      13.134
+     ],
+     "failed_passes": 1
+    },
+    "watch.save-to-event.atomic": {
+     "unit": "ms",
+     "value": 12.783,
+     "per_pass": [
+      12.783,
+      12.735,
+      12.809
+     ],
+     "failed_passes": 0
+    },
+    "watch.save-to-event.atomic.named": {
+     "unit": "ms",
+     "value": 12.824,
+     "per_pass": [
+      12.824,
+      12.739,
+      12.869
+     ],
+     "failed_passes": 0
+    },
+    "watch.atomic-save-visible": {
+     "unit": "ms",
+     "value": 1006.462,
+     "per_pass": [
+      1004.768,
+      1006.462,
+      1006.866
+     ],
+     "failed_passes": 0
+    },
+    "compose.up.3-services": {
+     "unit": "ms",
+     "value": 56.633,
+     "per_pass": [
+      67.453,
+      56.633,
+      55.668
+     ],
+     "failed_passes": 0
+    },
+    "compose.down": {
+     "unit": "ms",
+     "value": 95.277,
+     "per_pass": [
+      92.193,
+      96.159,
+      95.277
+     ],
+     "failed_passes": 0
+    },
+    "devloop.npm-install": {
+     "unit": "ms",
+     "value": 603.17,
+     "per_pass": [
+      607.682,
+      588.816,
+      603.17
+     ],
+     "failed_passes": 0
+    },
+    "devloop.rebuild-one-line": {
+     "unit": "ms",
+     "value": 506.777,
+     "per_pass": [
+      500.096,
+      506.777,
+      508.677
+     ],
+     "failed_passes": 0
+    },
+    "devloop.compose-swap": {
+     "unit": "ms",
+     "value": 884.493,
+     "per_pass": [
+      882.397,
+      884.493,
+      910.055
+     ],
+     "failed_passes": 0
+    },
+    "resources.density": {
+     "unit": "containers/s",
+     "value": 64.996,
+     "per_pass": [
+      64.996,
+      67.458,
+      64.172
+     ],
+     "failed_passes": 0
+    },
+    "resources.idle-wakeups": {
+     "unit": "wakeups/s",
+     "value": 15.942,
+     "per_pass": [
+      15.942,
+      19.121,
+      0.657
+     ],
+     "failed_passes": 0
+    },
+    "resources.idle-cpu": {
+     "unit": "%",
+     "value": 0.1,
+     "per_pass": [
+      0.1,
+      0.1,
+      0.0
+     ],
+     "failed_passes": 0
+    },
+    "network.iperf.single": {
+     "unit": "Gbit/s",
+     "value": 37.963,
+     "per_pass": [
+      36.94,
+      42.575,
+      37.963
+     ],
+     "failed_passes": 0
+    },
+    "network.iperf.parallel": {
+     "unit": "Gbit/s",
+     "value": 36.653,
+     "per_pass": [
+      36.653,
+      36.407,
+      37.607
+     ],
+     "failed_passes": 0
+    },
+    "lifecycle.cold-start": {
+     "unit": "ms",
+     "value": 614.891,
+     "per_pass": [
+      648.744,
+      614.891,
+      575.084
+     ],
+     "failed_passes": 0
+    },
+    "storage.reclaim": {
+     "unit": "%",
+     "value": 107.489,
+     "per_pass": [
+      141.628,
+      106.47,
+      107.489
+     ],
+     "failed_passes": 0
+    },
+    "compat.amd64-uname": {
+     "unit": "ms",
+     "value": 51.323,
+     "per_pass": [
+      50.418,
+      51.323,
+      52.487
+     ],
+     "failed_passes": 0
+    },
+    "compat.amd64-run": {
+     "unit": "ms",
+     "value": 55.176,
+     "per_pass": [
+      52.148,
+      71.202,
+      55.176
+     ],
+     "failed_passes": 0
+    }
+   },
+   "footprint_median": {
+    "vm-up-empty": {
+     "daemon_mb": 20.69,
+     "daemon_processes": 2,
+     "vm_helper_mb": 1657.0,
+     "vm_helpers": 1
+    },
+    "20-containers": {
+     "daemon_mb": 21.69,
+     "daemon_processes": 2,
+     "vm_helper_mb": 1657.0,
+     "vm_helpers": 1
+    },
+    "20-containers-idle-cpu": {
+     "cpu_percent": 0.5
+    },
+    "after-idle-wait": {
+     "daemon_mb": 20.69,
+     "daemon_processes": 2,
+     "vm_helper_mb": 1007.0,
+     "vm_helpers": 1
+    },
+    "after-idle-wait-cpu": {
+     "cpu_percent": 0.0
+    }
+   }
+  },
+  "noodle": {
+   "server_version": "26.11.8",
+   "engine_info": {
+    "ncpu": 4,
+    "mem_gib": 2.0,
+    "server_version": "26.11.8",
+    "kernel": "linux-guest",
+    "os": "Noodle",
+    "arch": "aarch64",
+    "storage_driver": "overlay2"
+   },
+   "p50_median_of_passes": {
+    "correct.exit-code": {
+     "unit": "ms",
+     "value": 216.55,
+     "per_pass": [
+      16.273,
+      233.389,
+      216.55
+     ],
+     "failed_passes": 0
+    },
+    "correct.stdout-stderr": {
+     "unit": "ms",
+     "value": 15.163,
+     "per_pass": [
+      15.075,
+      16.421,
+      15.163
+     ],
+     "failed_passes": 0
+    },
+    "correct.stdin-round-trip": {
+     "unit": "ms",
+     "value": 55.355,
+     "per_pass": [
+      55.355,
+      59.74,
+      53.912
+     ],
+     "failed_passes": 0
+    },
+    "correct.env-workdir": {
+     "unit": "ms",
+     "value": 15.65,
+     "per_pass": [
+      15.718,
+      15.65,
+      15.405
+     ],
+     "failed_passes": 0
+    },
+    "correct.bind-both-ways": {
+     "unit": "ms",
+     "value": 17.605,
+     "per_pass": [
+      17.605,
+      18.456,
+      17.38
+     ],
+     "failed_passes": 0
+    },
+    "correct.volume-persists": {
+     "unit": "ms",
+     "value": 30.0,
+     "per_pass": [
+      30.0,
+      32.456,
+      29.526
+     ],
+     "failed_passes": 0
+    },
+    "correct.published-port": {
+     "unit": "ms",
+     "value": 102.078,
+     "per_pass": [
+      39.551,
+      103.436,
+      102.078
+     ],
+     "failed_passes": 0
+    },
+    "correct.network-dns": {
+     "unit": "ms",
+     "value": 43.222,
+     "per_pass": [
+      42.104,
+      46.886,
+      43.222
+     ],
+     "failed_passes": 0
+    },
+    "correct.network-none": {
+     "unit": "ms",
+     "value": 15.168,
+     "per_pass": [
+      15.168,
+      16.351,
+      14.655
+     ],
+     "failed_passes": 0
+    },
+    "correct.stop-signal": {
+     "unit": "ms",
+     "value": 311.536,
+     "per_pass": [
+      296.935,
+      316.838,
+      311.536
+     ],
+     "failed_passes": 0
+    },
+    "correct.logs-and-cp": {
+     "unit": "ms",
+     "value": 52.832,
+     "per_pass": [
+      51.165,
+      65.162,
+      52.832
+     ],
+     "failed_passes": 0
+    },
+    "correct.build-and-run": {
+     "unit": "ms",
+     "value": 604.972,
+     "per_pass": [
+      7596.536,
+      604.972,
+      591.136
+     ],
+     "failed_passes": 0
+    },
+    "cli.run": {
+     "unit": "ms",
+     "value": 14.675,
+     "per_pass": [
+      14.675,
+      16.147,
+      13.742
+     ],
+     "failed_passes": 0
+    },
+    "cli.run.none": {
+     "unit": "ms",
+     "value": 13.831,
+     "per_pass": [
+      13.831,
+      16.418,
+      13.437
+     ],
+     "failed_passes": 0
+    },
+    "cli.exec": {
+     "unit": "ms",
+     "value": 12.115,
+     "per_pass": [
+      12.115,
+      14.47,
+      11.338
+     ],
+     "failed_passes": 0
+    },
+    "cli.stdout": {
+     "unit": "MB/s",
+     "value": 165.219,
+     "per_pass": [
+      165.219,
+      158.845,
+      165.484
+     ],
+     "failed_passes": 0
+    },
+    "cli.stdin": {
+     "unit": "MB/s",
+     "value": 227.462,
+     "per_pass": [
+      227.993,
+      196.228,
+      227.462
+     ],
+     "failed_passes": 0
+    },
+    "cli.build.uncached": {
+     "unit": "ms",
+     "value": 201.822,
+     "per_pass": [
+      188.248,
+      201.822,
+      202.461
+     ],
+     "failed_passes": 0
+    },
+    "cli.build.cached": {
+     "unit": "ms",
+     "value": 122.317,
+     "per_pass": [
+      119.274,
+      133.396,
+      122.317
+     ],
+     "failed_passes": 0
+    },
+    "cli.pull.warm": {
+     "unit": "ms",
+     "value": 475.606,
+     "per_pass": [
+      378.8,
+      475.606,
+      530.088
+     ],
+     "failed_passes": 0
+    },
+    "cli.pull.cold": {
+     "unit": "ms",
+     "value": 2350.317,
+     "per_pass": [
+      2346.755,
+      2603.239,
+      2350.317
+     ],
+     "failed_passes": 0
+    },
+    "cli.parallel": {
+     "unit": "containers/s",
+     "value": 152.884,
+     "per_pass": [
+      174.554,
+      152.884,
+      126.421
+     ],
+     "failed_passes": 0
+    },
+    "lifecycle.cold-start": {
+     "unit": "ms",
+     "value": 338.101,
+     "per_pass": [
+      338.101,
+      372.677,
+      337.351
+     ],
+     "failed_passes": 0
+    },
+    "api.lifecycle.none": {
+     "unit": "ms",
+     "value": 1.871,
+     "per_pass": [
+      1.827,
+      2.212,
+      1.871
+     ],
+     "failed_passes": 0
+    },
+    "api.lifecycle.bridge": {
+     "unit": "ms",
+     "value": 2.038,
+     "per_pass": [
+      2.008,
+      2.13,
+      2.038
+     ],
+     "failed_passes": 0
+    },
+    "api.lifecycle.user-network": {
+     "unit": "ms",
+     "value": 2.216,
+     "per_pass": [
+      2.216,
+      3.421,
+      2.13
+     ],
+     "failed_passes": 0
+    },
+    "api.exec": {
+     "unit": "ms",
+     "value": 0.715,
+     "per_pass": [
+      0.509,
+      0.715,
+      1.133
+     ],
+     "failed_passes": 0
+    },
+    "storage.bind.write.fsync": {
+     "unit": "MB/s",
+     "value": 999.658,
+     "per_pass": [
+      691.023,
+      999.658,
+      1113.708
+     ],
+     "failed_passes": 0
+    },
+    "storage.bind.read.cached": {
+     "unit": "MB/s",
+     "value": 7773.889,
+     "per_pass": [
+      7773.889,
+      7405.318,
+      11562.874
+     ],
+     "failed_passes": 0
+    },
+    "storage.bind.read.direct": {
+     "unit": "MB/s",
+     "value": 4517.162,
+     "per_pass": [
+      5144.333,
+      4057.374,
+      4517.162
+     ],
+     "failed_passes": 0
+    },
+    "storage.bind.small.create": {
+     "unit": "ops/s",
+     "value": 4607.388,
+     "per_pass": [
+      4607.388,
+      4398.613,
+      4707.388
+     ],
+     "failed_passes": 0
+    },
+    "storage.bind.small.stat": {
+     "unit": "ops/s",
+     "value": 43922.708,
+     "per_pass": [
+      43922.708,
+      34541.728,
+      46017.793
+     ],
+     "failed_passes": 0
+    },
+    "storage.bind.small.read": {
+     "unit": "ops/s",
+     "value": 9235.206,
+     "per_pass": [
+      9235.206,
+      7834.985,
+      9519.001
+     ],
+     "failed_passes": 0
+    },
+    "storage.bind.small.delete": {
+     "unit": "ops/s",
+     "value": 10284.515,
+     "per_pass": [
+      9471.521,
+      10961.252,
+      10284.515
+     ],
+     "failed_passes": 0
+    },
+    "storage.volume.write.fsync": {
+     "unit": "MB/s",
+     "value": 811.494,
+     "per_pass": [
+      1075.248,
+      477.007,
+      811.494
+     ],
+     "failed_passes": 0
+    },
+    "storage.volume.read.cached": {
+     "unit": "MB/s",
+     "value": 21104.351,
+     "per_pass": [
+      21104.351,
+      20408.082,
+      22229.989
+     ],
+     "failed_passes": 0
+    },
+    "storage.volume.read.direct": {
+     "unit": "MB/s",
+     "value": 688.704,
+     "per_pass": [
+      688.704,
+      935.382,
+      632.595
+     ],
+     "failed_passes": 0
+    },
+    "storage.volume.small.create": {
+     "unit": "ops/s",
+     "value": 56328.085,
+     "per_pass": [
+      56328.085,
+      51695.928,
+      57088.786
+     ],
+     "failed_passes": 0
+    },
+    "storage.volume.small.stat": {
+     "unit": "ops/s",
+     "value": 711532.794,
+     "per_pass": [
+      711532.794,
+      670125.228,
+      728955.953
+     ],
+     "failed_passes": 0
+    },
+    "storage.volume.small.read": {
+     "unit": "ops/s",
+     "value": 233072.612,
+     "per_pass": [
+      233748.627,
+      219299.852,
+      233072.612
+     ],
+     "failed_passes": 0
+    },
+    "storage.volume.small.delete": {
+     "unit": "ops/s",
+     "value": 72896.836,
+     "per_pass": [
+      73012.064,
+      68858.589,
+      72896.836
+     ],
+     "failed_passes": 0
+    },
+    "network.http.new-connections": {
+     "unit": "req/s",
+     "value": 4617.947,
+     "per_pass": [
+      3969.649,
+      4688.21,
+      4617.947
+     ],
+     "failed_passes": 0
+    },
+    "network.iperf.single": {
+     "unit": "Gbit/s",
+     "value": 3.032,
+     "per_pass": [
+      2.259,
+      3.032,
+      3.405
+     ],
+     "failed_passes": 0
+    },
+    "network.iperf.parallel": {
+     "unit": "Gbit/s",
+     "value": 3.483,
+     "per_pass": [
+      3.432,
+      3.483,
+      3.762
+     ],
+     "failed_passes": 0
+    },
+    "watch.suite": {
+     "unit": "ms",
+     "value": null,
+     "per_pass": [],
+     "failed_passes": 1
+    },
+    "compose.up.3-services": {
+     "unit": "ms",
+     "value": 59.395,
+     "per_pass": [
+      59.395,
+      60.313,
+      56.353
+     ],
+     "failed_passes": 0
+    },
+    "compose.down": {
+     "unit": "ms",
+     "value": 72.213,
+     "per_pass": [
+      72.213,
+      68.39,
+      78.987
+     ],
+     "failed_passes": 0
+    },
+    "devloop.npm-install": {
+     "unit": "ms",
+     "value": 671.112,
+     "per_pass": [
+      711.082,
+      665.957,
+      671.112
+     ],
+     "failed_passes": 0
+    },
+    "devloop.rebuild-one-line": {
+     "unit": "ms",
+     "value": 203.161,
+     "per_pass": [
+      203.161,
+      209.193,
+      191.337
+     ],
+     "failed_passes": 0
+    },
+    "devloop.compose-swap": {
+     "unit": "ms",
+     "value": 341.952,
+     "per_pass": [
+      341.952,
+      362.969,
+      319.856
+     ],
+     "failed_passes": 0
+    },
+    "resources.density": {
+     "unit": "containers/s",
+     "value": 69.009,
+     "per_pass": [
+      69.009,
+      65.6,
+      74.1
+     ],
+     "failed_passes": 0
+    },
+    "resources.idle-wakeups": {
+     "unit": "wakeups/s",
+     "value": 0.0,
+     "per_pass": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "failed_passes": 0
+    },
+    "resources.idle-cpu": {
+     "unit": "%",
+     "value": 0.0,
+     "per_pass": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "failed_passes": 0
+    },
+    "resources.wake-run": {
+     "unit": "ms",
+     "value": 260.022,
+     "per_pass": [
+      260.022,
+      260.654,
+      218.268
+     ],
+     "failed_passes": 0
+    },
+    "compat.amd64-uname": {
+     "unit": "ms",
+     "value": 20.968,
+     "per_pass": [
+      34.555,
+      20.968,
+      19.787
+     ],
+     "failed_passes": 0
+    },
+    "compat.amd64-run": {
+     "unit": "ms",
+     "value": 18.375,
+     "per_pass": [
+      22.383,
+      18.375,
+      16.171
+     ],
+     "failed_passes": 0
+    },
+    "watch.save-to-event.inplace": {
+     "unit": "ms",
+     "value": 13.414,
+     "per_pass": [
+      12.041,
+      13.978,
+      13.414
+     ],
+     "failed_passes": 0
+    },
+    "watch.save-to-event.inplace.named": {
+     "unit": "ms",
+     "value": 13.499,
+     "per_pass": [
+      12.045,
+      14.041,
+      13.499
+     ],
+     "failed_passes": 0
+    },
+    "watch.save-to-event.atomic": {
+     "unit": "ms",
+     "value": 13.466,
+     "per_pass": [
+      12.227,
+      13.8,
+      13.466
+     ],
+     "failed_passes": 0
+    },
+    "watch.save-to-event.atomic.named": {
+     "unit": "ms",
+     "value": 132.491,
+     "per_pass": [
+      131.426,
+      132.491,
+      133.296
+     ],
+     "failed_passes": 0
+    },
+    "watch.atomic-save-visible": {
+     "unit": "ms",
+     "value": 134.594,
+     "per_pass": [
+      128.973,
+      134.594,
+      140.575
+     ],
+     "failed_passes": 0
+    },
+    "storage.reclaim": {
+     "unit": "%",
+     "value": 100.494,
+     "per_pass": [
+      132.159,
+      98.802,
+      100.494
+     ],
+     "failed_passes": 0
+    }
+   },
+   "footprint_median": {
+    "vm-up-empty": {
+     "daemon_mb": 66.0,
+     "daemon_processes": 1,
+     "vm_helper_mb": 2070.0,
+     "vm_helpers": 1
+    },
+    "20-containers": {
+     "daemon_mb": 66.0,
+     "daemon_processes": 1,
+     "vm_helper_mb": 2070.0,
+     "vm_helpers": 1
+    },
+    "20-containers-idle-cpu": {
+     "cpu_percent": 1.8
+    },
+    "after-idle-wait": {
+     "daemon_mb": 66.0,
+     "daemon_processes": 1,
+     "vm_helper_mb": 0,
+     "vm_helpers": 0
+    },
+    "after-idle-wait-cpu": {
+     "cpu_percent": 0.0
+    }
+   }
+  },
+  "orbstack": {
+   "server_version": "29.8.2",
+   "engine_info": {
+    "ncpu": 4,
+    "mem_gib": 1.93,
+    "server_version": "29.8.2",
+    "kernel": "7.2.12-orbstack-00394-gbecdd6130068",
+    "os": "OrbStack",
+    "arch": "aarch64",
+    "storage_driver": "overlayfs"
+   },
+   "p50_median_of_passes": {
+    "correct.exit-code": {
+     "unit": "ms",
+     "value": 213.409,
+     "per_pass": [
+      213.409,
+      247.924,
+      195.971
+     ],
+     "failed_passes": 0
+    },
+    "correct.stdout-stderr": {
+     "unit": "ms",
+     "value": 163.61,
+     "per_pass": [
+      163.61,
+      149.152,
+      170.419
+     ],
+     "failed_passes": 0
+    },
+    "correct.stdin-round-trip": {
+     "unit": "ms",
+     "value": 179.985,
+     "per_pass": [
+      179.985,
+      162.728,
+      186.027
+     ],
+     "failed_passes": 0
+    },
+    "correct.env-workdir": {
+     "unit": "ms",
+     "value": 166.034,
+     "per_pass": [
+      166.034,
+      147.889,
+      192.736
+     ],
+     "failed_passes": 0
+    },
+    "correct.bind-both-ways": {
+     "unit": "ms",
+     "value": 163.488,
+     "per_pass": [
+      163.136,
+      163.488,
+      189.265
+     ],
+     "failed_passes": 0
+    },
+    "correct.volume-persists": {
+     "unit": "ms",
+     "value": 307.631,
+     "per_pass": [
+      307.631,
+      302.671,
+      362.343
+     ],
+     "failed_passes": 0
+    },
+    "correct.published-port": {
+     "unit": "ms",
+     "value": 295.259,
+     "per_pass": [
+      305.144,
+      295.259,
+      267.661
+     ],
+     "failed_passes": 0
+    },
+    "correct.network-dns": {
+     "unit": "ms",
+     "value": 380.437,
+     "per_pass": [
+      351.61,
+      380.437,
+      412.042
+     ],
+     "failed_passes": 0
+    },
+    "correct.network-none": {
+     "unit": "ms",
+     "value": 114.942,
+     "per_pass": [
+      114.942,
+      109.772,
+      131.494
+     ],
+     "failed_passes": 0
+    },
+    "correct.stop-signal": {
+     "unit": "ms",
+     "value": 466.332,
+     "per_pass": [
+      466.332,
+      494.344,
+      462.541
+     ],
+     "failed_passes": 0
+    },
+    "correct.logs-and-cp": {
+     "unit": "ms",
+     "value": 206.857,
+     "per_pass": [
+      191.172,
+      206.857,
+      222.956
+     ],
+     "failed_passes": 0
+    },
+    "correct.build-and-run": {
+     "unit": "ms",
+     "value": 794.238,
+     "per_pass": [
+      794.238,
+      856.851,
+      545.009
+     ],
+     "failed_passes": 0
+    },
+    "cli.run": {
+     "unit": "ms",
+     "value": 169.988,
+     "per_pass": [
+      169.988,
+      164.115,
+      175.986
+     ],
+     "failed_passes": 0
+    },
+    "cli.run.none": {
+     "unit": "ms",
+     "value": 118.276,
+     "per_pass": [
+      118.276,
+      111.632,
+      125.659
+     ],
+     "failed_passes": 0
+    },
+    "cli.exec": {
+     "unit": "ms",
+     "value": 23.08,
+     "per_pass": [
+      22.626,
+      23.218,
+      23.08
+     ],
+     "failed_passes": 0
+    },
+    "cli.stdout": {
+     "unit": "MB/s",
+     "value": 277.364,
+     "per_pass": [
+      277.364,
+      276.784,
+      332.214
+     ],
+     "failed_passes": 0
+    },
+    "cli.stdin": {
+     "unit": "MB/s",
+     "value": 264.763,
+     "per_pass": [
+      211.217,
+      270.233,
+      264.763
+     ],
+     "failed_passes": 0
+    },
+    "cli.build.uncached": {
+     "unit": "ms",
+     "value": 697.564,
+     "per_pass": [
+      697.564,
+      611.825,
+      701.9
+     ],
+     "failed_passes": 0
+    },
+    "cli.build.cached": {
+     "unit": "ms",
+     "value": 243.666,
+     "per_pass": [
+      243.666,
+      243.458,
+      246.262
+     ],
+     "failed_passes": 0
+    },
+    "cli.pull.warm": {
+     "unit": "ms",
+     "value": 1837.005,
+     "per_pass": [
+      1837.005,
+      1917.978,
+      1831.847
+     ],
+     "failed_passes": 0
+    },
+    "cli.pull.cold": {
+     "unit": "ms",
+     "value": 3533.092,
+     "per_pass": [
+      3571.185,
+      3533.092,
+      3486.387
+     ],
+     "failed_passes": 0
+    },
+    "cli.parallel": {
+     "unit": "containers/s",
+     "value": 12.122,
+     "per_pass": [
+      12.343,
+      11.567,
+      12.122
+     ],
+     "failed_passes": 0
+    },
+    "api.lifecycle.none": {
+     "unit": "ms",
+     "value": 92.445,
+     "per_pass": [
+      77.853,
+      92.445,
+      100.543
+     ],
+     "failed_passes": 0
+    },
+    "api.lifecycle.bridge": {
+     "unit": "ms",
+     "value": 150.668,
+     "per_pass": [
+      150.668,
+      148.144,
+      153.122
+     ],
+     "failed_passes": 0
+    },
+    "api.lifecycle.user-network": {
+     "unit": "ms",
+     "value": 156.457,
+     "per_pass": [
+      156.457,
+      152.445,
+      158.049
+     ],
+     "failed_passes": 0
+    },
+    "api.exec": {
+     "unit": "ms",
+     "value": 10.958,
+     "per_pass": [
+      10.958,
+      11.571,
+      10.929
+     ],
+     "failed_passes": 0
+    },
+    "storage.bind.write.fsync": {
+     "unit": "MB/s",
+     "value": 2094.104,
+     "per_pass": [
+      2094.104,
+      1538.464,
+      2098.197
+     ],
+     "failed_passes": 0
+    },
+    "storage.bind.read.cached": {
+     "unit": "MB/s",
+     "value": 31879.257,
+     "per_pass": [
+      32152.927,
+      31879.257,
+      31487.928
+     ],
+     "failed_passes": 0
+    },
+    "storage.bind.read.direct": {
+     "unit": "MB/s",
+     "value": 15252.508,
+     "per_pass": [
+      15434.076,
+      15252.508,
+      14926.069
+     ],
+     "failed_passes": 0
+    },
+    "storage.bind.small.create": {
+     "unit": "ops/s",
+     "value": 15508.354,
+     "per_pass": [
+      15452.945,
+      15711.752,
+      15508.354
+     ],
+     "failed_passes": 0
+    },
+    "storage.bind.small.stat": {
+     "unit": "ops/s",
+     "value": 189333.274,
+     "per_pass": [
+      189333.274,
+      189315.954,
+      189459.726
+     ],
+     "failed_passes": 0
+    },
+    "storage.bind.small.read": {
+     "unit": "ops/s",
+     "value": 44636.447,
+     "per_pass": [
+      44636.447,
+      45598.942,
+      43402.919
+     ],
+     "failed_passes": 0
+    },
+    "storage.bind.small.delete": {
+     "unit": "ops/s",
+     "value": 31057.203,
+     "per_pass": [
+      31057.203,
+      31409.822,
+      30771.29
+     ],
+     "failed_passes": 0
+    },
+    "storage.volume.write.fsync": {
+     "unit": "MB/s",
+     "value": 407.1,
+     "per_pass": [
+      692.187,
+      407.1,
+      371.498
+     ],
+     "failed_passes": 0
+    },
+    "storage.volume.read.cached": {
+     "unit": "MB/s",
+     "value": 37166.491,
+     "per_pass": [
+      37240.02,
+      6770.248,
+      37166.491
+     ],
+     "failed_passes": 0
+    },
+    "storage.volume.read.direct": {
+     "unit": "MB/s",
+     "value": 41250.901,
+     "per_pass": [
+      41250.901,
+      23148.2,
+      43300.844
+     ],
+     "failed_passes": 0
+    },
+    "storage.volume.small.create": {
+     "unit": "ops/s",
+     "value": 97427.826,
+     "per_pass": [
+      143413.382,
+      85241.743,
+      97427.826
+     ],
+     "failed_passes": 0
+    },
+    "storage.volume.small.stat": {
+     "unit": "ops/s",
+     "value": 749157.161,
+     "per_pass": [
+      854993.16,
+      544936.855,
+      749157.161
+     ],
+     "failed_passes": 0
+    },
+    "storage.volume.small.read": {
+     "unit": "ops/s",
+     "value": 232078.687,
+     "per_pass": [
+      245585.599,
+      186704.754,
+      232078.687
+     ],
+     "failed_passes": 0
+    },
+    "storage.volume.small.delete": {
+     "unit": "ops/s",
+     "value": 196277.595,
+     "per_pass": [
+      198957.795,
+      179593.134,
+      196277.595
+     ],
+     "failed_passes": 0
+    },
+    "network.http.new-connections": {
+     "unit": "req/s",
+     "value": 4439.146,
+     "per_pass": [
+      4344.395,
+      4657.815,
+      4439.146
+     ],
+     "failed_passes": 0
+    },
+    "watch.save-to-event.inplace": {
+     "unit": "ms",
+     "value": 43.391,
+     "per_pass": [
+      46.834,
+      43.391,
+      43.082
+     ],
+     "failed_passes": 0
+    },
+    "watch.save-to-event.inplace.named": {
+     "unit": "ms",
+     "value": 43.391,
+     "per_pass": [
+      46.834,
+      43.391,
+      43.082
+     ],
+     "failed_passes": 0
+    },
+    "watch.save-to-event.atomic": {
+     "unit": "ms",
+     "value": 42.106,
+     "per_pass": [
+      46.426,
+      41.901,
+      42.106
+     ],
+     "failed_passes": 0
+    },
+    "watch.save-to-event.atomic.named": {
+     "unit": "ms",
+     "value": 42.106,
+     "per_pass": [
+      46.426,
+      41.901,
+      42.106
+     ],
+     "failed_passes": 0
+    },
+    "watch.atomic-save-visible": {
+     "unit": "ms",
+     "value": 24.982,
+     "per_pass": [
+      24.111,
+      25.639,
+      24.982
+     ],
+     "failed_passes": 0
+    },
+    "resources.density": {
+     "unit": "containers/s",
+     "value": 9.446,
+     "per_pass": [
+      9.446,
+      9.954,
+      8.989
+     ],
+     "failed_passes": 0
+    },
+    "resources.wake-run": {
+     "unit": "ms",
+     "value": 301.418,
+     "per_pass": [
+      299.015,
+      340.691,
+      301.418
+     ],
+     "failed_passes": 0
+    },
+    "compose.up.3-services": {
+     "unit": "ms",
+     "value": 291.332,
+     "per_pass": [
+      282.091,
+      300.573
+     ],
+     "failed_passes": 0
+    },
+    "compose.down": {
+     "unit": "ms",
+     "value": 326.107,
+     "per_pass": [
+      321.427,
+      330.787
+     ],
+     "failed_passes": 0
+    },
+    "devloop.npm-install": {
+     "unit": "ms",
+     "value": 356.005,
+     "per_pass": [
+      360.633,
+      351.376
+     ],
+     "failed_passes": 0
+    },
+    "devloop.rebuild-one-line": {
+     "unit": "ms",
+     "value": 368.593,
+     "per_pass": [
+      380.178,
+      357.009
+     ],
+     "failed_passes": 0
+    },
+    "devloop.compose-swap": {
+     "unit": "ms",
+     "value": 658.02,
+     "per_pass": [
+      651.283,
+      664.757
+     ],
+     "failed_passes": 0
+    },
+    "resources.idle-wakeups": {
+     "unit": "wakeups/s",
+     "value": 15.555,
+     "per_pass": [
+      0.284,
+      35.681,
+      15.555
+     ],
+     "failed_passes": 0
+    },
+    "resources.idle-cpu": {
+     "unit": "%",
+     "value": 0.8,
+     "per_pass": [
+      24.6,
+      0.8,
+      0.5
+     ],
+     "failed_passes": 0
+    },
+    "network.iperf.single": {
+     "unit": "Gbit/s",
+     "value": 35.659,
+     "per_pass": [
+      25.256,
+      41.17,
+      35.659
+     ],
+     "failed_passes": 0
+    },
+    "network.iperf.parallel": {
+     "unit": "Gbit/s",
+     "value": 38.154,
+     "per_pass": [
+      40.536,
+      38.154,
+      31.627
+     ],
+     "failed_passes": 0
+    },
+    "lifecycle.cold-start": {
+     "unit": "ms",
+     "value": 2502.566,
+     "per_pass": [
+      2489.704,
+      2502.566,
+      2578.967
+     ],
+     "failed_passes": 0
+    },
+    "storage.reclaim": {
+     "unit": "%",
+     "value": 107.837,
+     "per_pass": [
+      107.837,
+      109.088,
+      107.81
+     ],
+     "failed_passes": 0
+    },
+    "compat.amd64-uname": {
+     "unit": "ms",
+     "value": 193.996,
+     "per_pass": [
+      193.996,
+      157.928,
+      356.138
+     ],
+     "failed_passes": 0
+    },
+    "compat.amd64-run": {
+     "unit": "ms",
+     "value": 142.106,
+     "per_pass": [
+      142.106,
+      143.078,
+      137.795
+     ],
+     "failed_passes": 0
+    }
+   },
+   "footprint_median": {
+    "vm-up-empty": {
+     "daemon_mb": 214.0,
+     "daemon_processes": 2,
+     "vm_helper_mb": 0,
+     "vm_helpers": 0
+    },
+    "20-containers": {
+     "daemon_mb": 243.0,
+     "daemon_processes": 2,
+     "vm_helper_mb": 0,
+     "vm_helpers": 0
+    },
+    "20-containers-idle-cpu": {
+     "cpu_percent": 1.35
+    },
+    "after-idle-wait": {
+     "daemon_mb": 153.0,
+     "daemon_processes": 2,
+     "vm_helper_mb": 0,
+     "vm_helpers": 0
+    },
+    "after-idle-wait-cpu": {
+     "cpu_percent": 0.5
+    }
+   }
+  },
+  "podman": {
+   "server_version": "6.2.1",
+   "engine_info": {
+    "ncpu": 4,
+    "mem_gib": 1.9,
+    "server_version": "6.2.1",
+    "kernel": "7.2.11-300.fc45.aarch64",
+    "os": "fedora",
+    "arch": "arm64",
+    "storage_driver": "overlay"
+   },
+   "p50_median_of_passes": {
+    "correct.exit-code": {
+     "unit": "ms",
+     "value": 242.997,
+     "per_pass": [
+      248.688,
+      238.868,
+      242.997
+     ],
+     "failed_passes": 0
+    },
+    "correct.stdout-stderr": {
+     "unit": "ms",
+     "value": 107.637,
+     "per_pass": [
+      104.603,
+      107.637,
+      109.945
+     ],
+     "failed_passes": 0
+    },
+    "correct.stdin-round-trip": {
+     "unit": "ms",
+     "value": 198.878,
+     "per_pass": [
+      173.632,
+      198.878,
+      211.097
+     ],
+     "failed_passes": 0
+    },
+    "correct.env-workdir": {
+     "unit": "ms",
+     "value": 110.102,
+     "per_pass": [
+      102.123,
+      113.807,
+      110.102
+     ],
+     "failed_passes": 0
+    },
+    "correct.bind-both-ways": {
+     "unit": "ms",
+     "value": 110.057,
+     "per_pass": [
+      122.859,
+      110.057,
+      101.231
+     ],
+     "failed_passes": 0
+    },
+    "correct.volume-persists": {
+     "unit": "ms",
+     "value": 226.134,
+     "per_pass": [
+      226.134,
+      226.973,
+      206.465
+     ],
+     "failed_passes": 0
+    },
+    "correct.published-port": {
+     "unit": "ms",
+     "value": 221.144,
+     "per_pass": [
+      225.037,
+      221.144,
+      217.008
+     ],
+     "failed_passes": 0
+    },
+    "correct.network-dns": {
+     "unit": "ms",
+     "value": null,
+     "per_pass": [],
+     "failed_passes": 3
+    },
+    "correct.network-none": {
+     "unit": "ms",
+     "value": 63.296,
+     "per_pass": [
+      62.792,
+      63.296,
+      72.647
+     ],
+     "failed_passes": 0
+    },
+    "correct.stop-signal": {
+     "unit": "ms",
+     "value": 393.68,
+     "per_pass": [
+      392.295,
+      393.68,
+      416.971
+     ],
+     "failed_passes": 0
+    },
+    "correct.logs-and-cp": {
+     "unit": "ms",
+     "value": 514.487,
+     "per_pass": [
+      225.379,
+      514.487,
+      698.926
+     ],
+     "failed_passes": 0
+    },
+    "correct.build-and-run": {
+     "unit": "ms",
+     "value": null,
+     "per_pass": [],
+     "failed_passes": 3
+    },
+    "cli.run": {
+     "unit": "ms",
+     "value": 85.96,
+     "per_pass": [
+      85.276,
+      85.96,
+      89.94
+     ],
+     "failed_passes": 0
+    },
+    "cli.run.none": {
+     "unit": "ms",
+     "value": 61.193,
+     "per_pass": [
+      61.193,
+      60.992,
+      61.446
+     ],
+     "failed_passes": 0
+    },
+    "cli.exec": {
+     "unit": "ms",
+     "value": 59.877,
+     "per_pass": [
+      59.658,
+      59.877,
+      61.26
+     ],
+     "failed_passes": 0
+    },
+    "cli.stdout": {
+     "unit": "MB/s",
+     "value": 195.983,
+     "per_pass": [
+      199.49,
+      195.983,
+      189.325
+     ],
+     "failed_passes": 0
+    },
+    "cli.stdin": {
+     "unit": "MB/s",
+     "value": 123.671,
+     "per_pass": [
+      123.671,
+      114.949,
+      125.232
+     ],
+     "failed_passes": 0
+    },
+    "cli.build.uncached": {
+     "unit": "ms",
+     "value": 564.889,
+     "per_pass": [
+      564.889,
+      556.888,
+      586.246
+     ],
+     "failed_passes": 0
+    },
+    "cli.build.cached": {
+     "unit": "ms",
+     "value": 486.66,
+     "per_pass": [
+      491.48,
+      476.686,
+      486.66
+     ],
+     "failed_passes": 0
+    },
+    "cli.pull.warm": {
+     "unit": "ms",
+     "value": 2735.463,
+     "per_pass": [
+      2649.871,
+      2760.894,
+      2735.463
+     ],
+     "failed_passes": 0
+    },
+    "cli.pull.cold": {
+     "unit": "ms",
+     "value": 4862.602,
+     "per_pass": [
+      4702.542,
+      5369.301,
+      4862.602
+     ],
+     "failed_passes": 0
+    },
+    "cli.parallel": {
+     "unit": "containers/s",
+     "value": 21.829,
+     "per_pass": [
+      21.829,
+      24.859,
+      21.718
+     ],
+     "failed_passes": 0
+    },
+    "api.lifecycle.none": {
+     "unit": "ms",
+     "value": 38.344,
+     "per_pass": [
+      35.589,
+      38.431,
+      38.344
+     ],
+     "failed_passes": 0
+    },
+    "api.lifecycle.bridge": {
+     "unit": "ms",
+     "value": 60.308,
+     "per_pass": [
+      60.189,
+      60.308,
+      62.738
+     ],
+     "failed_passes": 0
+    },
+    "api.lifecycle.user-network": {
+     "unit": "ms",
+     "value": 85.892,
+     "per_pass": [
+      85.892,
+      84.563,
+      87.296
+     ],
+     "failed_passes": 0
+    },
+    "api.exec": {
+     "unit": "ms",
+     "value": 46.805,
+     "per_pass": [
+      46.805,
+      46.222,
+      48.696
+     ],
+     "failed_passes": 0
+    },
+    "storage.bind.write.fsync": {
+     "unit": "MB/s",
+     "value": 1074.458,
+     "per_pass": [
+      1229.035,
+      1055.163,
+      1074.458
+     ],
+     "failed_passes": 0
+    },
+    "storage.bind.read.cached": {
+     "unit": "MB/s",
+     "value": 3722.364,
+     "per_pass": [
+      4383.618,
+      3722.364,
+      3616.062
+     ],
+     "failed_passes": 0
+    },
+    "storage.bind.read.direct": {
+     "unit": "MB/s",
+     "value": 4124.276,
+     "per_pass": [
+      4124.276,
+      4167.718,
+      4092.202
+     ],
+     "failed_passes": 0
+    },
+    "storage.bind.small.create": {
+     "unit": "ops/s",
+     "value": 5596.497,
+     "per_pass": [
+      5616.094,
+      5376.237,
+      5596.497
+     ],
+     "failed_passes": 0
+    },
+    "storage.bind.small.stat": {
+     "unit": "ops/s",
+     "value": 39224.872,
+     "per_pass": [
+      41205.21,
+      38881.044,
+      39224.872
+     ],
+     "failed_passes": 0
+    },
+    "storage.bind.small.read": {
+     "unit": "ops/s",
+     "value": 7991.146,
+     "per_pass": [
+      7991.146,
+      8216.821,
+      7942.231
+     ],
+     "failed_passes": 0
+    },
+    "storage.bind.small.delete": {
+     "unit": "ops/s",
+     "value": 13621.685,
+     "per_pass": [
+      13621.685,
+      13721.316,
+      13451.961
+     ],
+     "failed_passes": 0
+    },
+    "storage.volume.write.fsync": {
+     "unit": "MB/s",
+     "value": 1801.627,
+     "per_pass": [
+      1985.389,
+      1801.627,
+      1547.976
+     ],
+     "failed_passes": 0
+    },
+    "storage.volume.read.cached": {
+     "unit": "MB/s",
+     "value": 9929.408,
+     "per_pass": [
+      8116.42,
+      9929.408,
+      10053.409
+     ],
+     "failed_passes": 0
+    },
+    "storage.volume.read.direct": {
+     "unit": "MB/s",
+     "value": 9897.736,
+     "per_pass": [
+      9232.628,
+      10084.497,
+      9897.736
+     ],
+     "failed_passes": 0
+    },
+    "storage.volume.small.create": {
+     "unit": "ops/s",
+     "value": 81352.721,
+     "per_pass": [
+      83849.557,
+      81352.721,
+      76218.496
+     ],
+     "failed_passes": 0
+    },
+    "storage.volume.small.stat": {
+     "unit": "ops/s",
+     "value": 553258.243,
+     "per_pass": [
+      511250.162,
+      566400.232,
+      553258.243
+     ],
+     "failed_passes": 0
+    },
+    "storage.volume.small.read": {
+     "unit": "ops/s",
+     "value": 139446.116,
+     "per_pass": [
+      124804.341,
+      139446.116,
+      140831.574
+     ],
+     "failed_passes": 0
+    },
+    "storage.volume.small.delete": {
+     "unit": "ops/s",
+     "value": 178145.845,
+     "per_pass": [
+      172395.888,
+      178145.845,
+      179303.692
+     ],
+     "failed_passes": 0
+    },
+    "network.http.new-connections": {
+     "unit": "req/s",
+     "value": 2162.801,
+     "per_pass": [
+      1974.197,
+      2162.801,
+      2323.936
+     ],
+     "failed_passes": 0
+    },
+    "watch.save-to-event.inplace": {
+     "unit": "ms",
+     "value": null,
+     "per_pass": [],
+     "failed_passes": 3
+    },
+    "watch.save-to-event.inplace.named": {
+     "unit": "ms",
+     "value": null,
+     "per_pass": [],
+     "failed_passes": 3
+    },
+    "watch.save-to-event.atomic": {
+     "unit": "ms",
+     "value": null,
+     "per_pass": [],
+     "failed_passes": 3
+    },
+    "watch.save-to-event.atomic.named": {
+     "unit": "ms",
+     "value": null,
+     "per_pass": [],
+     "failed_passes": 3
+    },
+    "watch.atomic-save-visible": {
+     "unit": "ms",
+     "value": 1035.064,
+     "per_pass": [
+      1023.302,
+      1035.064,
+      1049.0
+     ],
+     "failed_passes": 0
+    },
+    "compose.up.3-services": {
+     "unit": "ms",
+     "value": 173.436,
+     "per_pass": [
+      173.436,
+      169.226,
+      176.27
+     ],
+     "failed_passes": 0
+    },
+    "compose.down": {
+     "unit": "ms",
+     "value": 171.565,
+     "per_pass": [
+      163.974,
+      178.398,
+      171.565
+     ],
+     "failed_passes": 0
+    },
+    "devloop.npm-install": {
+     "unit": "ms",
+     "value": 652.932,
+     "per_pass": [
+      649.376,
+      652.932,
+      676.947
+     ],
+     "failed_passes": 0
+    },
+    "devloop.rebuild-one-line": {
+     "unit": "ms",
+     "value": 535.995,
+     "per_pass": [
+      535.995,
+      526.642,
+      547.016
+     ],
+     "failed_passes": 0
+    },
+    "devloop.compose-swap": {
+     "unit": "ms",
+     "value": 1535.9,
+     "per_pass": [
+      1545.161,
+      1535.9,
+      1509.751
+     ],
+     "failed_passes": 0
+    },
+    "resources.density": {
+     "unit": "containers/s",
+     "value": 18.066,
+     "per_pass": [
+      18.191,
+      18.066,
+      17.869
+     ],
+     "failed_passes": 0
+    },
+    "network.iperf.single": {
+     "unit": "Gbit/s",
+     "value": 1.368,
+     "per_pass": [
+      1.368,
+      1.361,
+      1.623
+     ],
+     "failed_passes": 0
+    },
+    "network.iperf.parallel": {
+     "unit": "Gbit/s",
+     "value": 1.105,
+     "per_pass": [
+      1.069,
+      1.105,
+      1.146
+     ],
+     "failed_passes": 0
+    },
+    "lifecycle.cold-start": {
+     "unit": "ms",
+     "value": 9428.042,
+     "per_pass": [
+      9535.792,
+      9382.224,
+      9428.042
+     ],
+     "failed_passes": 0
+    },
+    "storage.reclaim": {
+     "unit": "%",
+     "value": 0.0,
+     "per_pass": [
+      0.46,
+      0.0,
+      0.0
+     ],
+     "failed_passes": 3
+    },
+    "compat.amd64-uname": {
+     "unit": "ms",
+     "value": 142.528,
+     "per_pass": [
+      142.528,
+      131.057,
+      147.607
+     ],
+     "failed_passes": 0
+    },
+    "compat.amd64-run": {
+     "unit": "ms",
+     "value": 114.999,
+     "per_pass": [
+      114.999,
+      110.705,
+      138.192
+     ],
+     "failed_passes": 0
+    },
+    "resources.idle-wakeups": {
+     "unit": "wakeups/s",
+     "value": 49.946,
+     "per_pass": [
+      27.883,
+      72.01
+     ],
+     "failed_passes": 0
+    },
+    "resources.idle-cpu": {
+     "unit": "%",
+     "value": 4.05,
+     "per_pass": [
+      4.0,
+      4.1
+     ],
+     "failed_passes": 0
+    }
+   },
+   "footprint_median": {
+    "vm-up-empty": {
+     "daemon_mb": 608.34,
+     "daemon_processes": 6,
+     "vm_helper_mb": 2062.0,
+     "vm_helpers": 1
+    },
+    "20-containers": {
+     "daemon_mb": 629.41,
+     "daemon_processes": 6,
+     "vm_helper_mb": 2062.0,
+     "vm_helpers": 1
+    },
+    "20-containers-idle-cpu": {
+     "cpu_percent": 6.15
+    },
+    "after-idle-wait": {
+     "daemon_mb": 612.41,
+     "daemon_processes": 6,
+     "vm_helper_mb": 2062.0,
+     "vm_helpers": 1
+    },
+    "after-idle-wait-cpu": {
+     "cpu_percent": 2.0
+    }
+   }
+  }
+ }
+}
