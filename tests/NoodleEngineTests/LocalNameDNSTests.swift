@@ -47,42 +47,61 @@ import Foundation
     }
 
     @Test func occupiedIPv6CompanionRollsBackIPv4Binding() throws {
-        let occupied = socket(AF_INET6, SOCK_STREAM, 0)
-        try #require(occupied >= 0)
-        defer { Darwin.close(occupied) }
+        // The kernel picks a free IPv6 port; on a busy Mac another process can already hold the same number on IPv4,
+        // which would fail the final bind for a reason unrelated to the rollback. Retry until both are free.
+        var picked: (socket: Int32, port: Int)?
+        for _ in 0..<20 where picked == nil {
+            guard let candidate = Self.listenIPv6OnlyLoopback() else { continue }
+            let probe = Self.bindIPv4Loopback(port: candidate.port)
+            if probe >= 0 { Darwin.close(probe); picked = candidate } else { Darwin.close(candidate.socket) }
+        }
+        let occupied = try #require(picked)
+        defer { Darwin.close(occupied.socket) }
+        do {
+            let unexpected = try NameListener(port: occupied.port, scope: .loopback, label: "app.noodle.tests.occupied-v6") { Darwin.close($0) }
+            unexpected.stop()
+            Issue.record("Listener must fail when its IPv6 companion port is occupied.")
+        } catch { }
+        let rebound = Self.bindIPv4Loopback(port: occupied.port)
+        defer { if rebound >= 0 { Darwin.close(rebound) } }
+        #expect(rebound >= 0)
+    }
+
+    /// An IPv6-only listener on ::1 at a kernel-chosen port, or nil.
+    private static func listenIPv6OnlyLoopback() -> (socket: Int32, port: Int)? {
+        let fd = socket(AF_INET6, SOCK_STREAM, 0)
+        guard fd >= 0 else { return nil }
         var one: Int32 = 1
-        try #require(setsockopt(occupied, IPPROTO_IPV6, IPV6_V6ONLY, &one, socklen_t(MemoryLayout<Int32>.size)) == 0)
         var address = sockaddr_in6()
         address.sin6_len = UInt8(MemoryLayout<sockaddr_in6>.size)
         address.sin6_family = sa_family_t(AF_INET6)
         address.sin6_addr = in6addr_loopback
-        let bound = withUnsafePointer(to: &address) {
-            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(occupied, $0, socklen_t(MemoryLayout<sockaddr_in6>.size)) }
-        }
-        try #require(bound == 0 && listen(occupied, 1) == 0)
         var length = socklen_t(MemoryLayout<sockaddr_in6>.size)
-        let selected = withUnsafeMutablePointer(to: &address) {
-            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { getsockname(occupied, $0, &length) }
+        let ready = setsockopt(fd, IPPROTO_IPV6, IPV6_V6ONLY, &one, socklen_t(MemoryLayout<Int32>.size)) == 0
+            && withUnsafeMutablePointer(to: &address) { pointer in
+                pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                    bind(fd, $0, length) == 0 && listen(fd, 1) == 0 && getsockname(fd, $0, &length) == 0
+                }
+            }
+        guard ready else { Darwin.close(fd); return nil }
+        return (fd, Int(UInt16(bigEndian: address.sin6_port)))
+    }
+
+    /// A socket bound to 127.0.0.1 at `port`, or -1 when the port is taken.
+    private static func bindIPv4Loopback(port: Int) -> Int32 {
+        let fd = socket(AF_INET, SOCK_STREAM, 0)
+        guard fd >= 0 else { return -1 }
+        var address = sockaddr_in()
+        address.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+        address.sin_family = sa_family_t(AF_INET)
+        address.sin_port = UInt16(port).bigEndian
+        address.sin_addr.s_addr = UInt32(0x7f000001).bigEndian
+        let bound = withUnsafePointer(to: &address) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(fd, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) }
         }
-        try #require(selected == 0)
-        let port = Int(UInt16(bigEndian: address.sin6_port))
-        do {
-            let unexpected = try NameListener(port: port, scope: .loopback, label: "app.noodle.tests.occupied-v6") { Darwin.close($0) }
-            unexpected.stop()
-            Issue.record("Listener must fail when its IPv6 companion port is occupied.")
-        } catch { }
-        let ipv4 = socket(AF_INET, SOCK_STREAM, 0)
-        try #require(ipv4 >= 0)
-        defer { Darwin.close(ipv4) }
-        var available = sockaddr_in()
-        available.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
-        available.sin_family = sa_family_t(AF_INET)
-        available.sin_port = UInt16(port).bigEndian
-        available.sin_addr.s_addr = UInt32(0x7f000001).bigEndian
-        let rebound = withUnsafePointer(to: &available) {
-            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(ipv4, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) }
-        }
-        #expect(rebound == 0)
+        if bound == 0 { return fd }
+        Darwin.close(fd)
+        return -1
     }
 
     @Test func onlyCanonicalBrandedRoutesEnterLocalDNS() {
