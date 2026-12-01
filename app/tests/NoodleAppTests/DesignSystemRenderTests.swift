@@ -4,7 +4,7 @@ import Testing
 @testable import NoodleApp
 
 /// The shared controls on one row per product tone, to measure heights from the capture: 32 pt controls, 28 pt chips.
-@MainActor @Suite(.enabled(if: RenderHarness.textRecognitionOn, "text recognition is off"), .serialized) struct DesignSystemRenderTests {
+@MainActor @Suite(.serialized) struct DesignSystemRenderTests {
     private struct Row: View {
         @State private var query = ""
         @State private var filter = ContainerStatusFilter.all
@@ -29,7 +29,7 @@ import Testing
     func controlsShareOneGeometry(name: String, tone: WorkspaceStyle.Tone) async {
         for dark in [false, true] {
             let r = await RenderHarness.render(Row().environment(\.productTone, tone), name: "design-controls-\(name)\(dark ? "-dark" : "")",
-                                               size: CGSize(width: 760, height: 220), dark: dark, recognizeText: false)
+                                               size: CGSize(width: 760, height: 220), dark: dark)
             #expect(r.inkRatio > 0.02)
             Self.expectHeights("\(name) \(dark ? "dark" : "light")", tone: tone)
         }

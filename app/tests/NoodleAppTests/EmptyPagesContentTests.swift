@@ -1,30 +1,21 @@
-import AppKit
 import SwiftUI
 import Testing
 @testable import NoodleApp
 
-/// Every page with nothing in it, rendered in the full window. Runs only when the process starts with
-/// `NOODLE_DEMO=empty`, because the demo environment is a process-wide singleton:
+/// Every page with nothing in it, in the full window. Runs only when the process starts with `NOODLE_DEMO=empty`,
+/// because the machines and Kubernetes demos read that flag process-wide:
 ///
-///     NOODLE_DEMO=empty swift test --filter EmptyPagesRenderTests
-///
-/// PNGs land in `app/.build/render/empty-*.png`.
-@MainActor @Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["NOODLE_DEMO"] == "empty"))
-struct EmptyPagesRenderTests {
-    private let size = CGSize(width: 1080, height: 720)
-
-    private func shot(_ route: Route, platform: MachinePlatform = .linux, dark: Bool = false, shows: [String]) async {
-        let env = RenderHarness.env
-        await env.sync.refreshNow()
-        env.nav.search = ""
+///     NOODLE_DEMO=empty swift test --package-path app --filter EmptyPagesContentTests
+@MainActor @Suite(.enabled(if: ProcessInfo.processInfo.environment["NOODLE_DEMO"] == "empty"))
+struct EmptyPagesContentTests {
+    private func shot(_ route: Route, platform: MachinePlatform = .linux, shows: [String],
+                      sourceLocation: SourceLocation = #_sourceLocation) async {
+        let env = Fixture.env(.empty)
         env.nav.route = route
         env.nav.machinePlatform = platform
-        let name = "empty-\(route.rawValue)" + (platform == .macOS ? "-macos" : "") + (dark ? "-dark" : "")
-        let r = await RenderHarness.render(RootView(env: env), name: name, size: size, dark: dark, settle: .milliseconds(1600))
-        #expect(r.inkRatio > 0.02, "\(name) rendered blank")
-        for needle in shows {
-            #expect(r.contains(needle), "\(name) is missing \"\(needle)\". Saw: \(r.labels.prefix(40))")
-        }
+        await env.sync.refreshNow()
+        let name = "empty-\(route.rawValue)" + (platform == .macOS ? "-macos" : "")
+        ViewText(RootView(env: env), name, sourceLocation: sourceLocation).expect(shows: shows, sourceLocation: sourceLocation)
     }
 
     @Test func overview() async { await shot(.overview, shows: ["Overview"]) }
@@ -39,6 +30,4 @@ struct EmptyPagesRenderTests {
     @Test func chat() async { await shot(.chat, shows: ["Models", "Chat"]) }
     @Test func library() async { await shot(.library, shows: ["Library", "Download"]) }
     @Test func connections() async { await shot(.connections, shows: ["Connections"]) }
-    @Test func containersDark() async { await shot(.containers, dark: true, shows: ["No containers"]) }
-    @Test func imagesDark() async { await shot(.images, dark: true, shows: ["No images"]) }
 }

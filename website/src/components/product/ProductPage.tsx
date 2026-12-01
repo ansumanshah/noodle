@@ -69,7 +69,7 @@ export function ProductPage({ id }: { id: Product['id'] }) {
         {id === 'containers' ? (
           <p className="mt-5 text-center text-sm">
             <Link href="/benchmarks/resources/" className="font-medium text-[var(--accent-ink)] hover:underline">
-              Every number against OrbStack and Kiri, the losses too <span aria-hidden="true">→</span>
+              Every number against five other engines, the losses too <span aria-hidden="true">→</span>
             </Link>
           </p>
         ) : null}

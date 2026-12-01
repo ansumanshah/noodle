@@ -72,12 +72,11 @@ export const pages: Record<Product['id'], ProductPage> = {
     caption: 'A Compose project running, with live logs beside it.',
     alt: 'Noodle Containers: a Compose project with every service running and the API logs open.',
     // One pair per engine, both columns against the same engine, all measured on this M4 Mac. Medians.
-    // Kiri rows from the same-Mac six-engine run; the rest from ten containers running (fresh boots for OrbStack, three passes otherwise).
+    // From ten containers running: fresh boots for OrbStack, three passes otherwise. Same-Mac run against other engines: /docs/benchmarks/.
     stats: [
       {
         value: '22×', label: 'faster container start than OrbStack', source: 'Docker API p50, 2 vCPU / 8 GiB, fresh boots', bar: { us: 5.51, them: 123.83, name: 'OrbStack' },
         alts: [
-          { value: '3.5×', label: 'faster docker run than Kiri', source: 'docker run p50, bridge, same Mac, 4 vCPU / 2 GiB', bar: { us: 14.68, them: 51.75, name: 'Kiri' } },
           { value: '6.3×', label: 'less memory than Docker Desktop', source: 'Ten containers, 2 vCPU / 8 GiB, three passes', bar: { us: 232, them: 1472.7, name: 'Docker Desktop' } },
           { value: '5.3×', label: 'less memory than Podman', source: 'Ten containers, 2 vCPU / 8 GiB, three passes', bar: { us: 232, them: 1223, name: 'Podman' } },
           { value: '5×', label: 'less memory than Colima', source: 'Ten containers, 2 vCPU / 8 GiB, three passes', bar: { us: 232, them: 1167, name: 'Colima' } },
@@ -86,7 +85,6 @@ export const pages: Record<Product['id'], ProductPage> = {
       {
         value: '3.4×', label: 'less CPU than OrbStack', source: 'Ten containers, 2 vCPU / 8 GiB, fresh boots', bar: { us: 0.25, them: 0.85, name: 'OrbStack' },
         alts: [
-          { value: '0', label: 'idle wakeups per second; Kiri makes 15.9', source: 'One idle minute after the bench, same Mac, 4 vCPU / 2 GiB', bar: { us: 0, them: 15.94, name: 'Kiri' } },
           { value: '8.8×', label: 'less CPU than Docker Desktop', source: 'Ten containers, 2 vCPU / 8 GiB, three passes', bar: { us: 0.2, them: 1.75, name: 'Docker Desktop' } },
           { value: '6.8×', label: 'less CPU than Podman', source: 'Ten containers, 2 vCPU / 8 GiB, three passes', bar: { us: 0.2, them: 1.35, name: 'Podman' } },
           { value: '2.8×', label: 'less CPU than Colima', source: 'Ten containers, 2 vCPU / 8 GiB, three passes', bar: { us: 0.2, them: 0.55, name: 'Colima' } },

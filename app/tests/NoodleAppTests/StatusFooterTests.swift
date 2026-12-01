@@ -1,4 +1,5 @@
 import NoodleCore
+import SwiftUI
 import Testing
 @testable import NoodleApp
 
@@ -61,9 +62,30 @@ import Testing
         #expect(FooterState.modelServer(cli: nil) == nil)
     }
 
+    /// One footer in every mode: the same chips whichever mode is showing, never the Docker setup outside Containers.
+    /// Which words survive a narrow window is layout, covered by the footer snapshots.
+    @Test(arguments: [Route.chat, .overview, .runners]) func footerPerMode(_ route: Route) async {
+        let env = await Fixture.loaded()
+        env.nav.route = route
+        ViewText(StatusFooter(env: env), "status-footer-\(route.rawValue)").expect(shows: ["1 job", "212 GB"], hides: ["Set Up Noodle"])
+        env.connection.setupCompleted = false
+        ViewText(StatusFooter(env: env), "status-footer-\(route.rawValue)-setup")
+            .expect(shows: route == .overview ? ["Set Up Noodle"] : [], hides: route == .overview ? [] : ["Set Up Noodle"])
+    }
+
+    @Test func popoverShowsTheChipsRuntimeCard() {
+        let env = Fixture.env()
+        env.connection.phase = .down("Fixture")
+        ViewText(FooterChipPopover(kind: .macVM, env: env) {}, "footer-popover-macos").expect(shows: ["macOS VM", "Open Machines"])
+        ViewText(FooterChipPopover(kind: .machines, env: env) {}, "footer-popover-machines").expect(shows: ["Linux machine"], hides: ["macOS VM"])
+        // Refresh is gone from the cards; ⌘R in the View menu still refreshes.
+        ViewText(FooterChipPopover(kind: .linuxVM, env: env) {}, "footer-popover-linux-vm")
+            .expect(shows: ["Linux VM", "Docker CLI", "Open Overview"], hides: ["Refresh"])
+    }
+
     /// Once the Models store exists its status wins over whatever the CLI last said.
     @Test func modelChipPrefersTheStoreOverTheCLI() throws {
-        let env = RenderHarness.env
+        let env = Fixture.env()
         let store = try #require(ModelsPage.existingStore(demo: true))
         let cli = LocalModelStatus(phase: .ready, model: "from-the-cli")
         let chip = try #require(env.footerState(cliModel: cli).chips.first { $0.kind == .model })

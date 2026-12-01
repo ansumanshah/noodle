@@ -4,8 +4,8 @@ cask "noodle" do
 
   url "https://github.com/ansumanshah/noodle/releases/download/v#{version}/Noodle-#{version}.dmg"
   name "Noodle"
-  desc "Docker-compatible container runtime and local models for macOS"
-  homepage "https://getnoodle.dev"
+  desc "Docker-compatible container runtime and local models"
+  homepage "https://getnoodle.dev/"
 
   auto_updates true
   depends_on arch: :arm64

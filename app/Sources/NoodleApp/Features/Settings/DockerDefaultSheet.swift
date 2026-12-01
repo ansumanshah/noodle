@@ -37,7 +37,6 @@ struct DockerDefaultPlan: Equatable {
 /// One place to point plain `docker` at Noodle after setup, with the option to copy from the engine it leaves.
 struct DockerDefaultSheet: View {
     let env: AppEnvironment
-    var preview: DockerDefaultPlan?
     @Environment(\.dismiss) private var dismiss
     @State private var plan: DockerDefaultPlan?
     @State private var copy = false
@@ -45,6 +44,11 @@ struct DockerDefaultSheet: View {
     @State private var copying = false
     @State private var error: String?
     @State private var task: Task<Void, Never>?
+
+    init(env: AppEnvironment, preview: DockerDefaultPlan? = nil) {
+        self.env = env
+        _plan = State(initialValue: preview)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -73,7 +77,7 @@ struct DockerDefaultSheet: View {
         }
         .padding(Space.xl)
         .frame(width: 500)
-        .task { if plan == nil { plan = preview != nil ? preview : await load() } }
+        .task { if plan == nil { plan = await load() } }
         .onDisappear { task?.cancel() }
         .motion(Motion.snappy, value: working)
         .motion(Motion.snappy, value: plan)

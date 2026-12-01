@@ -23,9 +23,12 @@ try:
     if len(by)!=len(components): raise ValueError('duplicate component ID')
     expected={}
     locks=['Package.resolved'] if engine else ['Package.resolved', 'app/Package.resolved']
+    # Test-only packages of the app's test target (and what they pull in): never linked into or shipped with the app.
+    test_only={'viewinspector'}
     for lock in locks:
         for pin in json.loads(read(lock))['pins']:
             name, version = pin['identity'], pin['state']['version']
+            if lock=='app/Package.resolved' and name in test_only: continue
             if name in expected and expected[name]!=version: raise ValueError('conflicting source pins: '+name)
             expected[name]=version
             if by.get(name,{}).get('source','').removesuffix('.git')!=pin['location'].removesuffix('.git'):

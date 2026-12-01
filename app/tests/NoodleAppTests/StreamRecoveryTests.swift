@@ -69,7 +69,7 @@ private actor RecoveryService: DockerService {
     @Test func hidingAHealthyWindowKeepsTheDaemonConnected() async {
         // DemoFlags caches process arguments. Prepare the shared render fixture
         // before this independent demo environment can read those flags.
-        _ = RenderHarness.env
+        _ = Fixture.home
         let service = RecoveryService()
         let env = AppEnvironment(service: service, demo: true)
         env.sync.setWindowVisible(true)

@@ -4,8 +4,7 @@ import Testing
 @testable import NoodleApp
 
 /// The header never draws under the window buttons or the sidebar, however narrow its column is.
-/// An extension of `PageRenderTests`, so it shares that suite's serialization: both use one demo environment.
-@MainActor extension PageRenderTests {
+extension RenderTests.PageRenderTests {
     /// (column width, sidebar hidden, first x the header may draw at)
     private static let fits: [(width: CGFloat, hidden: Bool, clear: CGFloat)] = [
         (480, true, 88), (680, true, 88), (900, true, 88), (1100, true, 88),
@@ -13,9 +12,7 @@ import Testing
     ]
 
     @Test func headerStaysClearOfTheWindowButtons() async throws {
-        let env = RenderHarness.env
-        let saved = env.nav.route
-        defer { env.nav.route = saved }
+        let env = Fixture.env()
         env.nav.open(.route(.chat))
         let terminal = TerminalWorkspace(socketPath: env.paths.socket.path, docker: TerminalLaunch.docker(paths: env.paths), demo: true)
         for fit in Self.fits {
@@ -23,11 +20,11 @@ import Testing
             let name = "toolbar-\(Int(fit.width))-\(fit.hidden ? "hidden" : "shown")"
             let view = WindowToolbar(env: env, terminal: terminal, sidebarHidden: fit.hidden, pageActions: [], width: fit.width) {}
                 .frame(width: fit.width, height: WindowToolbar.height)
-            let r = await RenderHarness.render(view, name: name, size: size, recognizeText: false)
-            let rep = try #require(NSBitmapImageRep(data: Data(contentsOf: r.png)))
-            let first = try #require(Self.firstInkColumn(rep), "\(name) rendered blank")
+            let r = await RenderHarness.render(view, name: name, size: size)
+            let rep = try #require(NSBitmapImageRep(data: r.pngData))
+            let first = try #require(Self.firstInkColumn(rep), "\(name) rendered blank: \(r.png.path)")
             let x = CGFloat(first) * fit.width / CGFloat(rep.pixelsWide)
-            #expect(x >= fit.clear, "\(name) draws at x=\(x), left of \(fit.clear)")
+            #expect(x >= fit.clear, "\(name) draws at x=\(x), left of \(fit.clear): \(r.png.path)")
         }
     }
 

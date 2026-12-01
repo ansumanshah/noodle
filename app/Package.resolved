@@ -1,5 +1,5 @@
 {
-  "originHash" : "c67db07ecf7f0d8f32ed1c4297ab1d6ae4abbe44d5b21d2bb34f1ae9c88f2e1f",
+  "originHash" : "bf8886b75316b698f3ceb60de4e129dea2a2e536493edddd4e9b7bf5c9fbcba9",
   "pins" : [
     {
       "identity" : "h",
@@ -71,6 +71,15 @@
       "state" : {
         "revision" : "282c3c3a932b55c129628876b70f37d993af1615",
         "version" : "1.99.3"
+      }
+    },
+    {
+      "identity" : "viewinspector",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/nalexn/ViewInspector.git",
+      "state" : {
+        "revision" : "2dacb6e514be19379c605a5a11564d0f3fea89d9",
+        "version" : "0.10.5"
       }
     }
   ],

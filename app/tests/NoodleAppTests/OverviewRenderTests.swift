@@ -3,91 +3,28 @@ import SwiftUI
 import Testing
 @testable import NoodleApp
 
-/// The Overview renders headless with the demo daemon: light, dark, narrow, trouble, empty, and frames of the
-/// attention row. Window renders use the 3:2 aspect of the design references.
-/// An extension of `PageRenderTests`, so it shares that suite's serialization: both use one demo environment.
-@MainActor extension PageRenderTests {
-    private var windowSize: CGSize { CGSize(width: 1080, height: 720) }
+/// The Overview draws with the demo daemon: light, dark, narrow, trouble, empty, and frames of the attention row.
+/// Window renders use the 3:2 aspect of the design references. What it shows is `ShellContentTests`.
+extension RenderTests.PageRenderTests {
+    private func shot(_ view: some View, _ name: String, size: CGSize = CGSize(width: 1080, height: 720), dark: Bool = false) async {
+        let r = await RenderHarness.render(view, name: "overview-" + name, size: size, dark: dark)
+        #expect(r.inkRatio > 0.02, "overview-\(name) rendered blank: \(r.png.path)")
+    }
 
-    private func shot<V: View>(_ view: V, _ name: String, size: CGSize, dark: Bool = false) async -> RenderHarness.Result {
-        let env = RenderHarness.env
+    @Test func overviewDraws() async {
+        let env = await Fixture.loaded()
         env.nav.route = .overview
-        let r = await RenderHarness.render(view, name: "overview-" + name, size: size, dark: dark, settle: .milliseconds(2200))
-        #expect(r.inkRatio > 0.02, "overview-\(name) rendered blank")
-        for word in placeholderWords { #expect(!r.contains(word), "overview shows \"\(word)\"") }
-        return r
-    }
-
-    private func restore() async {
-        let env = RenderHarness.env
-        await env.sync.refreshNow()
-    }
-
-    @Test func windowLight() async {
-        await restore()
-        let r = await shot(RootView(env: RenderHarness.env), "light", size: windowSize)
-        for needle in ["Projects", "Ports", "Memory", "Disk", "Machines", "shop", "open-webui.localhost", "worker exited with code 1", "Clean Up"] {
-            #expect(r.contains(needle), "missing \(needle). Saw: \(r.labels.prefix(40))")
-        }
-    }
-
-    @Test func windowDark() async {
-        await restore()
-        _ = await shot(RootView(env: RenderHarness.env), "dark", size: windowSize, dark: true)
-    }
-
-    @Test func narrow() async {
-        await restore()
-        let r = await shot(OverviewPage(env: RenderHarness.env), "narrow", size: CGSize(width: 420, height: 1100))
-        #expect(r.contains("Projects"))
-        // The page has no hero metrics, engine tile, VM state or CPU count. The window footer is not part of the page.
-        for gone in ["Engine", "Wake", "Docker 27", "CPU", "VM awake"] { #expect(!r.contains(gone), "\(gone) must not appear") }
-    }
-
-    /// Three problems at once: a failed exit, a restart loop and an unhealthy container.
-    @Test func trouble() async {
-        let env = RenderHarness.env
-        await restore()
-        let extra = [
-            ContainerSummary(id: "f1" + String(repeating: "a", count: 62), names: ["/shop-cache-1"], image: "redis:7", state: "restarting",
-                             status: "Restarting (1) 5 seconds ago", created: Int(Date().timeIntervalSince1970) - 600,
-                             labels: ["com.docker.compose.project": "shop", "com.docker.compose.service": "cache"]),
-            ContainerSummary(id: "f2" + String(repeating: "b", count: 62), names: ["/api-gateway"], image: "gateway:1", state: "running",
-                             status: "Up 2 hours (unhealthy)", created: Int(Date().timeIntervalSince1970) - 7000),
-        ]
-        env.containers.apply(env.containers.items + extra)
-        let r = await shot(RootView(env: env), "trouble", size: windowSize)
-        #expect(r.contains("cache keeps restarting") || r.contains("keeps restarting"))
-        #expect(r.contains("unhealthy"))
-        await restore()
-    }
-
-    /// Nothing exists: Projects shows only the command.
-    @Test func empty() async {
-        let env = RenderHarness.env
-        await restore()
+        await shot(RootView(env: env), "light")
+        await shot(RootView(env: env), "dark", dark: true)
+        await shot(OverviewPage(env: env), "narrow", size: CGSize(width: 420, height: 1100))
+        env.containers.actionError = "Port 5432 is already in use"
+        await shot(OverviewPage(env: env), "action-error")
+        env.containers.actionError = nil
+        env.containers.apply(env.containers.items + OverviewFixtures.trouble)
+        await shot(RootView(env: env), "trouble")
         env.containers.apply([])
         env.images.apply([])
-        let r = await shot(OverviewPage(env: env), "empty", size: CGSize(width: 760, height: 480))
-        #expect(r.contains("run -d --name hello -p 8080:80 nginx"))
-        await restore()
-    }
-
-    @Test func containerActionFailureIsVisibleOnOverview() async {
-        let env = RenderHarness.env
-        await restore()
-        env.containers.actionError = "Port 5432 is already in use"
-        defer { env.containers.actionError = nil }
-        let r = await shot(OverviewPage(env: env), "action-error", size: windowSize)
-        #expect(r.contains("Port 5432 is already in use"))
-    }
-
-    @Test func symbolsRender() {
-        let symbols = ["square.grid.2x2", "shippingbox", "square.stack", "square.3.layers.3d", "externaldrive", "network",
-                       "server.rack", "terminal", "text.alignleft", "doc.on.doc", "arrow.up.forward.square", "play.fill", "stop.fill",
-                       "arrow.clockwise", "trash", "exclamationmark.triangle.fill", "checkmark.circle.fill", "xmark.circle.fill"]
-        let missing = symbols.filter { NSImage(systemSymbolName: $0, accessibilityDescription: nil) == nil }
-        #expect(missing.isEmpty, "symbols that do not render: \(missing)")
+        await shot(OverviewPage(env: env), "empty", size: CGSize(width: 760, height: 480))
     }
 
     // MARK: frames
@@ -96,8 +33,7 @@ import Testing
     /// Every frame must be written, and the held frame must differ from both the frame before the row
     /// appeared and the frame after it left, so a page that never changes cannot pass.
     @Test func attentionFrames() async throws {
-        let env = RenderHarness.env
-        await restore()
+        let env = await Fixture.loaded()
         let full = env.containers.items
         let without = full.filter { $0.name != "shop-worker-1" }
         #expect(without.count < full.count, "the demo has no shop-worker-1 to make an attention row appear")
@@ -134,7 +70,6 @@ import Testing
         }
         window.contentView = nil
         window.close()
-        await restore()
         #expect(written.count == 10, "expected 10 frames, wrote \(written.keys.sorted())")
         #expect(written.values.allSatisfy { !$0.isEmpty }, "an empty frame was written")
         #expect(written["hold"] != written["appear-0"], "the attention row never appeared")

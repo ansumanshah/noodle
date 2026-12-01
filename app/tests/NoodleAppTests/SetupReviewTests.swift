@@ -4,7 +4,7 @@ import Testing
 @testable import NoodleApp
 
 @MainActor struct SetupReviewTests {
-    init() { _ = RenderHarness.env }
+    init() { _ = Fixture.home }
 
     @Test func skippedApplyStillBlocksSetupAndUninstallUntilCommandExits() async throws {
         let env = AppEnvironment(service: DemoDocker(mode: .down), demo: true)
