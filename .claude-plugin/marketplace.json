@@ -1,0 +1,12 @@
+{
+  "name": "noodle",
+  "owner": { "name": "Ansuman Shah" },
+  "metadata": { "description": "Skills for Noodle and for Docker builds on any engine." },
+  "plugins": [
+    {
+      "name": "noodle",
+      "source": "./",
+      "description": "Drive Noodle from your coding agent, and optimize any Dockerfile with measured before-and-after numbers."
+    }
+  ]
+}
