@@ -63,7 +63,30 @@ CMD ["python", "-m", "app"]
 
 ## Go
 
-See the example in [checklist.md](checklist.md#5-build-in-one-stage-run-in-another). Add `-trimpath -ldflags='-s -w'`. With `CGO_ENABLED=0`, `distroless/static` or `scratch` works. `scratch` also needs `ca-certificates` copied in if the app makes HTTPS calls.
+```dockerfile
+# syntax=docker/dockerfile:1
+FROM --platform=$BUILDPLATFORM golang:1.25-bookworm AS build
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN --mount=type=cache,target=/go/pkg/mod go mod download
+COPY . .
+ARG TARGETOS TARGETARCH
+RUN --mount=type=cache,target=/go/pkg/mod \
+    --mount=type=cache,target=/root/.cache/go-build \
+    CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
+    go build -trimpath -ldflags='-s -w' -o /out/app ./cmd/app
+
+FROM gcr.io/distroless/static-debian12:nonroot
+COPY --from=build /out/app /app
+ENTRYPOINT ["/app"]
+```
+
+- `go.mod` and `go.sum` come first, so editing a `.go` file reuses the downloaded modules. The build cache mount keeps compiled packages, so only the changed package recompiles. Both mounts matter for the edit rebuild.
+- `--platform=$BUILDPLATFORM` with `GOOS` and `GOARCH` cross-compiles natively, so a multi-arch build doesn't run the compiler under emulation. Drop it for single-platform builds if you like; it costs nothing either way.
+- `-trimpath -ldflags='-s -w'` removes local paths and debug symbols, which shrinks the binary.
+- With `CGO_ENABLED=0`, `distroless/static` or `scratch` works. On `scratch`, also copy `/etc/ssl/certs/ca-certificates.crt` from the build stage if the app makes HTTPS calls, and `/usr/share/zoneinfo` if it loads time zones.
+- With cgo (sqlite, for example), keep `CGO_ENABLED=1` and use `distroless/base-debian12`, built on a Debian 12 Go image so glibc matches.
+- `go mod download` with a private module needs credentials: pass them with `RUN --mount=type=secret,id=netrc,target=/root/.netrc`, never with `ARG`.
 
 ## Rust
 

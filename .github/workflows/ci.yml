@@ -1,4 +1,4 @@
-# CI for the complete open-source tree. Runs on every push and pull request.
+# CI for the open-source tree, except the site (website.yml). Runs on pushes to main and pull requests.
 #
 # Not covered here: the app tests (see the app step) and the VM suites (`just test-vm`, tests/e2e.sh, tests/machines.sh). They boot Linux guests
 # through Virtualization.framework, which hosted macOS runners cannot do (no nested virtualization).
@@ -13,17 +13,20 @@ name: ci
 on:
   push:
     branches: [main]
+    paths-ignore: ['website/**']
   pull_request:
+    paths-ignore: ['website/**']
 
 # A newer push to the same branch or pull request replaces the run in progress.
+# Pushes to main always finish, so main never goes untested.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
 
-# Runners: GitHub's hosted ones by default. Set the repository variable NOODLE_RUNNER to "on" and both jobs
+# Runners: GitHub's hosted ones by default. Set the repository variable NOODLE_RUNNER to "on" and the jobs
 # move to a Mac running Noodle's own runners (noodle runners add <owner>/<repo> --macos). Pull requests from
 # forks always stay on hosted runners, so a stranger's code never runs on that Mac.
 
@@ -106,27 +109,3 @@ jobs:
           bash scripts/gen-notice.sh --check
           just test-release-source
           just test-source-preview
-
-  website:
-    # Noodle's Linux runners are arm64 containers.
-    runs-on: ${{ (vars.NOODLE_RUNNER == 'on' && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)) && fromJSON('["self-hosted","noodle"]') || 'ubuntu-latest' }}
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      # Noodle's Linux jobs run in GitHub's own runner image, which is minimal. Node's arm64 build needs libatomic.
-      - name: Install libatomic for Node
-        if: runner.environment != 'github-hosted'
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends libatomic1
-      - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b # v5.2.7
-        with:
-          install: false
-      # Neither tool is in mise.toml, so each needs a default version before its shim resolves.
-      - name: Install node and bun
-        run: mise use -g node@26.13.0 bun@1.4.4
-      - name: Build website from its lockfile
-        working-directory: website
-        run: |
-          bun install --frozen-lockfile
-          bun run typecheck
-          bun run lint
-          bun run build

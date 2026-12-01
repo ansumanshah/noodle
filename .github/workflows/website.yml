@@ -1,0 +1,42 @@
+# Site checks. Runs only when the site changes, so a site-only pull request skips the hour-long Swift job.
+name: website
+
+on:
+  push:
+    branches: [main]
+    paths: ['website/**', '.github/workflows/website.yml']
+  pull_request:
+    paths: ['website/**', '.github/workflows/website.yml']
+
+concurrency:
+  group: website-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+# Runners: see ci.yml.
+jobs:
+  website:
+    # Noodle's Linux runners are arm64 containers.
+    runs-on: ${{ (vars.NOODLE_RUNNER == 'on' && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)) && fromJSON('["self-hosted","noodle"]') || 'ubuntu-latest' }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Noodle's Linux jobs run in GitHub's own runner image, which is minimal. Node's arm64 build needs libatomic.
+      - name: Install libatomic for Node
+        if: runner.environment != 'github-hosted'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends libatomic1
+      - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b # v5.2.7
+        with:
+          install: false
+      # Neither tool is in mise.toml, so each needs a default version before its shim resolves.
+      - name: Install node and bun
+        run: mise use -g node@26.13.0 bun@1.4.4
+      - name: Build website from its lockfile
+        working-directory: website
+        run: |
+          bun install --frozen-lockfile
+          bun run typecheck
+          bun run lint
+          bun run build
