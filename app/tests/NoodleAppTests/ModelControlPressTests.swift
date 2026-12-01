@@ -6,9 +6,9 @@ import Testing
 @testable import NoodleApp
 
 /// The Cancel response and Try Again controls, driven through the same store calls their buttons make, with the
-/// rendered page checked before and after. SwiftUI builds no accessibility tree for a window that is never shown,
+/// page's view tree checked before and after. SwiftUI builds no accessibility tree for a window that is never shown,
 /// so the native button presses are done live against `--demo-models=streaming` (see models-workspace.md).
-@MainActor @Suite(.enabled(if: RenderHarness.textRecognitionOn, "text recognition is off"), .serialized, .timeLimit(.minutes(1))) struct ModelControlPressTests {
+@MainActor @Suite(.timeLimit(.minutes(1))) struct ModelControlPressTests {
     // MARK: - Cancel response
 
     @Test func cancelResponseStopsAnEndlessStreamKeepsThePartialReplyAndTheNextPromptWorks() async throws {
@@ -23,10 +23,8 @@ import Testing
                                                                         interval: .milliseconds(5)))
         }
         try await waitUntil { store.response.state == .receiving && store.reply.count > 40 }
-        let streaming = await RenderHarness.render(ModelsPage(store: store, inlineHeader: true),
-                                                   name: "models-press-streaming", size: CGSize(width: 780, height: 520))
-        #expect(streaming.contains("Cancel response"))
-        #expect(store.response.state == .receiving, "Still streaming after the render: it does not end on its own.")
+        ViewText(ModelsPage(store: store, inlineHeader: true), "models-press-streaming").expect(shows: ["Cancel response"])
+        #expect(store.response.state == .receiving, "Still streaming: it does not end on its own.")
 
         store.cancelPrompt()   // the Cancel response button's action, and Esc in the composer
         await request.value
@@ -40,9 +38,7 @@ import Testing
         let frozen = store.reply
         try await Task.sleep(for: .milliseconds(60))
         #expect(store.reply == frozen, "Nothing streams after the cancel.")
-        let cancelled = await RenderHarness.render(ModelsPage(store: store, inlineHeader: true),
-                                                   name: "models-press-cancelled", size: CGSize(width: 780, height: 520))
-        #expect(!cancelled.contains("Cancel response"))
+        ViewText(ModelsPage(store: store, inlineHeader: true), "models-press-cancelled").expect(hides: ["Cancel response"])
 
         await store.runPrompt("And a short one?", modelID: "local",
                               operation: ModelsPageStore.demoStream(ModelsPageStore.demoReply, endless: false,
@@ -65,15 +61,7 @@ import Testing
         #expect(problem.title == "Couldn’t start the model")
         #expect(problem.detail == "port 11345 is busy")
         #expect(await runner.serves == 1)
-        // The page refreshes when it appears, and a successful refresh clears the card. Hold that refresh until the
-        // render is done; the render ends the page's task, so the refresh then stops without touching the card.
-        await runner.holdCatalog()
-        let failed = await RenderHarness.render(ModelsPage(store: store, inlineHeader: true),
-                                                name: "models-press-failed", size: CGSize(width: 780, height: 520))
-        await runner.releaseCatalog()
-        try await waitUntil { !store.busy }
-        #expect(failed.contains("start the model"), "The card title, matched past the curly apostrophe OCR may read differently.")
-        #expect(failed.contains("Try Again"))
+        ViewText(ModelsPage(store: store, inlineHeader: true), "models-press-failed").expect(shows: ["Couldn’t start the model", "Try Again"])
         #expect(store.problem == problem)
 
         let retry = try #require(problem.retry)
@@ -83,10 +71,8 @@ import Testing
         #expect(store.problem == nil)
         #expect(store.status.phase == .ready)
         #expect(store.status.model == "local")
-        let cleared = await RenderHarness.render(ModelsPage(store: store, inlineHeader: true),
-                                                 name: "models-press-retried", size: CGSize(width: 780, height: 520))
-        #expect(!cleared.contains("Try Again"), "The card clears once the retry succeeds.")
-        #expect(!cleared.contains("start the model"))
+        // The card clears once the retry succeeds.
+        ViewText(ModelsPage(store: store, inlineHeader: true), "models-press-retried").expect(hides: ["Try Again", "start the model"])
     }
 
 }
@@ -96,18 +82,8 @@ private actor FakeModelCommands {
     private var failuresLeft: Int
     private(set) var serves = 0
     private var running = false
-    private var holding = false
-    private var held: [CheckedContinuation<Void, Never>] = []
 
     init(failingServes: Int) { failuresLeft = failingServes }
-
-    func holdCatalog() { holding = true }
-
-    func releaseCatalog() {
-        holding = false
-        held.forEach { $0.resume() }
-        held = []
-    }
 
     func run(_ arguments: [String]) async -> CLI.Result {
         switch arguments.dropFirst().first {
@@ -120,7 +96,6 @@ private actor FakeModelCommands {
             running = true
             return CLI.Result(code: 0, output: "")
         case "catalog":
-            if holding { await withCheckedContinuation { held.append($0) } }
             let models = [LocalModel(id: "local", name: "Local Test", bytes: 1_000, installed: true, downloadable: false)]
             return CLI.Result(code: 0, output: Self.json(models))
         case "status":

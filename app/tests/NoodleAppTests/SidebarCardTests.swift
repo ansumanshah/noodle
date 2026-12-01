@@ -37,7 +37,7 @@ import Testing
 
     /// What the toolbar Terminal button does: the same `toggle()` call, observed through `isOpen`.
     @Test func terminalToggleOpensAndClosesThePanel() {
-        let env = RenderHarness.env
+        let env = Fixture.env()
         let terminal = TerminalWorkspace(socketPath: env.paths.socket.path, docker: TerminalLaunch.docker(paths: env.paths),
                                          demo: true)
         #expect(!terminal.isOpen)
@@ -49,7 +49,7 @@ import Testing
 
     /// What ⌘R does: reload the workspace. The demo environment ends up loaded.
     @Test func refreshActionReloadsTheWorkspace() async {
-        let env = RenderHarness.env
+        let env = Fixture.env()
         await env.sync.refreshWorkspace()
         #expect(env.containers.loaded)
         #expect(!env.containers.items.isEmpty)

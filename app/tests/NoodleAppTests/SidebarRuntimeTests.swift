@@ -17,19 +17,6 @@ import Testing
         }
     }
 
-    /// Start and Stop moved from the Models toolbar to the sidebar card. The shared control keeps its colours,
-    /// labels and accessibility identifiers wherever it is placed.
-    @Test(.enabled(if: RenderHarness.textRecognitionOn, "text recognition is off")) func modelServerControlShowsStopWhenRunningAndStartWhenNot() async {
-        let running = ModelsPageStore(demo: true, demoState: .running)
-        let stopped = ModelsPageStore(demo: true, demoState: .installed)
-        let on = await RenderHarness.render(ModelServerControl(store: running, selected: running.selectedModel)
-            .padding(12), name: "model-server-control-running", size: CGSize(width: 200, height: 60), compositeAppKitControls: false)
-        let off = await RenderHarness.render(ModelServerControl(store: stopped, selected: stopped.selectedModel)
-            .padding(12), name: "model-server-control-stopped", size: CGSize(width: 200, height: 60), compositeAppKitControls: false)
-        #expect(on.contains("Stop") && !on.contains("Start"))
-        #expect(off.contains("Start") && !off.contains("Stop"))
-    }
-
     @Test func pickerChoiceLivesInTheStoreSoTheCardStartsTheSameModel() {
         let store = ModelsPageStore(demo: true, demoState: .installed)
         #expect(store.selectedModel?.id == store.models.first?.id)
@@ -56,20 +43,17 @@ import Testing
     }
 
     /// The demo sidebar lists chats under the Chat row, and picking one from another Models row opens it in Chat.
-    @Test(.enabled(if: RenderHarness.textRecognitionOn, "text recognition is off")) func demoSidebarListsChatsAndSelectingOneOpensChat() async {
+    @Test func demoSidebarListsChatsAndSelectingOneOpensChat() {
         let store = ModelsPageStore(demo: true, demoState: .running)
         store.chat.beginNewConversation()
         store.chat.appendUser("Plan a trip to Goa", modelID: nil)
         let rows = List { SidebarChats(store: store, tone: WorkspaceStyle.models, selectedID: store.chat.selectedID,
                                        showsAll: .constant(false), open: { _ in }, delete: { _ in }) }
             .listStyle(.sidebar).frame(width: 232)
-        let text = await RenderHarness.render(rows, name: "sidebar-chats", size: CGSize(width: 260, height: 200))
-        #expect(text.contains("Plan a trip"))
+        ViewText(rows, "sidebar-chats").expect(shows: ["Plan a trip"])
 
-        // Synchronous from here, so no other test sees the shared demo store's extra chat or the changed route.
-        let env = RenderHarness.env
-        let route = env.nav.route
-        defer { env.nav.route = route }
+        // Synchronous, so no other test sees the shared demo store's extra chats before they are deleted.
+        let env = Fixture.env()
         let shared = ModelsPage.sharedStore(demo: true)
         shared.chat.beginNewConversation()
         let id = shared.chat.appendUser("Sidebar chat", modelID: nil)

@@ -3,7 +3,7 @@ import NoodleCore
 
 // noodle: Noodle management commands. Foundation + NoodleCore only.
 
-let version = "26.11.9"
+let version = "26.12.1"
 let agentLabel = "dev.getnoodle.noodled"   // keep in sync with the desktop launcher
 let env = ProcessInfo.processInfo.environment
 let home = env["HOME"].flatMap { $0.isEmpty ? nil : $0 } ?? NSHomeDirectory()

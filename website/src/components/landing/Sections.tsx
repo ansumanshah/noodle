@@ -78,7 +78,7 @@ export function ModelsSection() {
 // Containers and VMs
 // Numbers checked against public/data/fresh-boot-resources.json, engines.json, daemon-footprint.json:
 // - "22x": API p50 bridge, Noodle 5.51 ms vs OrbStack 2.2.5 123.83 ms, 2 vCPU / 8 GiB, fresh boots.
-// - "3.5x": docker run p50 bridge, Noodle 14.68 ms vs Kiri 51.75 ms, 4 vCPU / 2 GiB, six-engine run.
+// - "8.5x": docker run p50 bridge, Noodle 14.68 ms vs Docker Desktop 124.08 ms, 4 vCPU / 2 GiB, six-engine run.
 // - "6.5 MB": daemon physical footprint after full benchmark (6.47 to 6.74 MB), VM asleep.
 // - Losses: Kiri is ahead on --network none and exec by 6 to 29 percent; OrbStack on bind-mount reads and small creates.
 // ---------------------------------------------------------------------------------------------
@@ -90,7 +90,7 @@ const containerFacts = [
 
 const containerProof = [
   { value: '22×', label: 'faster container start than OrbStack', note: 'Docker API p50, bridge, 2 vCPU / 8 GiB, fresh VM boots' },
-  { value: '3.5×', label: 'faster docker run than Kiri', note: 'docker run p50, bridge, same Mac, 4 vCPU / 2 GiB' },
+  { value: '8.5×', label: 'faster docker run than Docker Desktop', note: 'docker run p50, bridge, same Mac, 4 vCPU / 2 GiB' },
   { value: '6.5 MB', label: 'daemon memory while idle', note: 'Physical footprint after the full benchmark, VM asleep' },
 ];
 
@@ -141,7 +141,7 @@ export function ContainersSection() {
           ))}
         </dl>
         <p className="text-sm text-muted">
-          Kiri is a few percent faster on runs with no network, and OrbStack on bind-mount file reads.{' '}
+          It is not fastest at everything: runs with no network and reads from mounted folders are a little slower.{' '}
           <Link href="/docs/benchmarks/" className={link}>
             Every number, the losses too, with raw data <span aria-hidden="true">→</span>
           </Link>
@@ -219,7 +219,7 @@ export function RunnersSection() {
 // ---------------------------------------------------------------------------------------------
 const disclosures = [
   {
-    term: 'Known limits in 26.11.9',
+    term: 'Known limits in 26.12.1',
     detail:
       'Apple silicon, macOS 26 or later; only macOS 27 has been run. No outside security review of privileged containers. Bind-mount file reads trail OrbStack. Small GGUF decode trails Ollama.',
   },

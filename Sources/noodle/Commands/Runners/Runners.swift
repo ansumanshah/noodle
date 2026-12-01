@@ -193,7 +193,9 @@ private func runnersInstallAgent(program: String) -> Bool {
     if env["NOODLE_HOME"]?.isEmpty == false { variables["NOODLE_HOME"] = paths.root.path }
     let plist: [String: Any] = [
         "Label": runnersAgentLabel, "ProgramArguments": [program, "runners", "_watch"],
-        "RunAtLoad": true, "KeepAlive": ["SuccessfulExit": false], "ProcessType": "Background",
+        // Standard, not Background: jobs inherit the helper's role, and a Background role runs builds and tests at
+        // priority 4 with throttled disk, so timing tests miss their deadlines. The helper itself only polls.
+        "RunAtLoad": true, "KeepAlive": ["SuccessfulExit": false], "ProcessType": "Standard",
         "AssociatedBundleIdentifiers": ["dev.getnoodle.Noodle"],  // System Settings shows the Noodle name and icon
         "EnvironmentVariables": variables,
         "StandardErrorPath": runnerStore.directory.appendingPathComponent("helper.log").path,

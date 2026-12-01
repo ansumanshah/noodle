@@ -13,8 +13,7 @@ import Testing
 struct WindowSizeRenderTests {
     @Test(arguments: [("default", WorkspaceStyle.defaultWindowSize), ("min", WorkspaceStyle.minWindowSize)])
     func everyPageRenders(label: String, size: CGSize) async {
-        let env = RenderHarness.env
-        await env.sync.refreshNow()
+        let env = await Fixture.loaded()
         // More chats than the sidebar shows, so the Models renders include the nested rows and "Show all".
         let chat = ModelsPage.sharedStore(demo: true).chat
         while chat.conversations.count <= SidebarChats.visibleLimit {
@@ -24,8 +23,7 @@ struct WindowSizeRenderTests {
         for route in Route.allCases {
             env.nav.search = ""
             env.nav.route = route
-            let r = await RenderHarness.render(RootView(env: env), name: "size-\(label)-\(route.rawValue)", size: size,
-                                               settle: .milliseconds(1200))
+            let r = await RenderHarness.render(RootView(env: env), name: "size-\(label)-\(route.rawValue)", size: size)
             #expect(r.inkRatio > 0.02, "\(label) \(route.rawValue) rendered blank")
         }
     }

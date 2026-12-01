@@ -1,11 +1,11 @@
 cask "noodle" do
-  version "26.11.9"
-  sha256 "ad74e31aa26fa34b6c638305be56bff9c338108ca6839a9b581aeea361173da6" # set by update-cask.sh
+  version "26.12.1"
+  sha256 "b6857855b13032344422771aaf68393f6ad402cc07a9a68bfc1b02cb298e5f39" # set by update-cask.sh
 
   url "https://github.com/ansumanshah/noodle/releases/download/v#{version}/Noodle-#{version}.dmg"
   name "Noodle"
-  desc "Docker-compatible container runtime and local models for macOS"
-  homepage "https://getnoodle.dev"
+  desc "Docker-compatible container runtime and local models"
+  homepage "https://getnoodle.dev/"
 
   auto_updates true
   depends_on arch: :arm64

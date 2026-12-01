@@ -18,7 +18,7 @@ brew install --cask ansumanshah/tap/noodle
 
 Homebrew 7 asks you to trust a third-party tap first. If it refuses, run `brew trust ansumanshah/tap` and repeat the install.
 
-Or download `Noodle-26.11.9.dmg` from [GitHub Releases](https://github.com/ansumanshah/noodle/releases), open it and drag Noodle to Applications.
+Or download `Noodle-26.12.1.dmg` from [GitHub Releases](https://github.com/ansumanshah/noodle/releases), open it and drag Noodle to Applications.
 
 ## Quickstart
 
@@ -29,6 +29,16 @@ noodle model run qwen3.5-4b
 ```
 
 `noodle setup` links the `docker` and `kubectl` CLIs (downloading them if missing), adds the `noodle` Docker context and starts the engine. Setup makes Noodle your Docker context when no other engine is running; otherwise run `noodle setup --use` once. `noodle setup --no-use` never switches it, and `noodle setup --tools` prefetches the plugins that otherwise download on first use. The first `noodle model run qwen3.5-4b` downloads Qwen 3.5 4B (3.06 GB, 4-bit MLX) and chats in the terminal.
+
+## Skills for coding agents
+
+Five skills teach Claude Code, Codex and other agents to drive Noodle. One of them, `optimize-dockerfile`, makes any Dockerfile build faster and its image smaller on any engine, with before and after numbers. In Claude Code:
+
+```text
+/plugin install noodle --marketplace ansumanshah/noodle
+```
+
+Other tools: copy the folders in [`.claude-plugin/skills`](.claude-plugin/skills). See [Scripts and AI tools](https://getnoodle.dev/docs/agents/#skills).
 
 ## Why Noodle
 
@@ -90,7 +100,7 @@ An Apple silicon Mac on macOS 26 or later. Intel Macs, Linux and Windows hosts a
 
 ## Status and limits
 
-Noodle is v26.11.9, an early release.
+Noodle is v26.12.1, an early release.
 
 - The device policy of the privileged-container VM has had no independent security review. Do not use it as a sandbox for untrusted code.
 - The last full Docker CLI run on macOS 27.2 had 599 cases: 591 passed, 3 failed and 5 were skipped. The 3 failures have since been fixed and pass when run alone; the full run was not repeated. The skips are opt-in checks (a real public tunnel, Podman import, model downloads). macOS 26, the stated minimum, has not been run yet.

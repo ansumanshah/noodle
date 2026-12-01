@@ -77,6 +77,15 @@ The endpoint is OpenAI-compatible at `http://models.noodle.local/v1`, with a bea
 
 ## Skills
 
-Noodle ships no MCP server. The repository has four skills in [`.claude-plugin/skills`](https://github.com/ansumanshah/noodle/tree/main/.claude-plugin/skills): `noodle` picks the part, and `noodle-containers`, `noodle-models` and `noodle-runners` cover one each. A skill is a plain Markdown file, so any coding tool that reads skills can use them.
+Noodle ships no MCP server. The repository has five skills in [`.claude-plugin/skills`](https://github.com/ansumanshah/noodle/tree/main/.claude-plugin/skills). A skill is a plain Markdown file, so any coding tool that reads skills can use them.
 
-Copy the four folders into the place your tool reads skills from, for example `.claude/skills/` or `.agents/skills/` in your project.
+- `noodle` picks the part, and `noodle-containers`, `noodle-models` and `noodle-runners` cover one each.
+- `optimize-dockerfile` works with any Docker engine, not only Noodle. It measures the image before and after: size, cold build, cached build and the rebuild after a one-line source edit. Then it reworks the Dockerfile for caching, size and a non-root user, and checks the image still runs. On a sample Python app it took the image from 408.6 MB to 55.6 MB, and the rebuild after an edit from 6.0 s to 1.3 s.
+
+In Claude Code, install all five:
+
+```text
+/plugin install noodle --marketplace ansumanshah/noodle
+```
+
+For any other tool, copy the folders into the place it reads skills from, for example `.claude/skills/` or `.agents/skills/` in your project.

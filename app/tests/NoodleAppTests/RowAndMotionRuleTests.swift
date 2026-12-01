@@ -42,22 +42,22 @@ import Testing
     }
 
     /// Start is green, stop is red.
-    @Test(.enabled(if: RenderHarness.textRecognitionOn, "text recognition is off")) func startIsGreenAndStopIsRed() async {
+    @Test func startIsGreenAndStopIsRed() async {
         let running = await RenderHarness.render(RowActionButton(running: true, subject: "x") {}.padding(8), name: "row-action-stop",
                                                  size: CGSize(width: 60, height: 40))
         let stopped = await RenderHarness.render(RowActionButton(running: false, subject: "x") {}.padding(8), name: "row-action-start",
                                                  size: CGSize(width: 60, height: 40))
-        let stop = RenderHarness.tint(running.png)
-        let start = RenderHarness.tint(stopped.png)
+        let stop = RenderHarness.tint(running.image)
+        let start = RenderHarness.tint(stopped.image)
         #expect(stop.red > 20 && stop.green == 0, "stop control is not red: \(stop)")
         #expect(start.green > 20 && start.red == 0, "start control is not green: \(start)")
     }
 
     /// A control looks different under the pointer: the hover fill sits between rest and pressed.
-    @Test(.enabled(if: RenderHarness.textRecognitionOn, "text recognition is off")) func controlSurfaceChangesOnHover() async throws {
+    @Test func controlSurfaceChangesOnHover() async throws {
         func png(_ name: String, hovered: Bool, pressed: Bool = false) async throws -> Data {
             let view = Text("Run").padding(.horizontal, 12).controlSurface(pressed: pressed, hovered: hovered).padding(8)
-            let r = await RenderHarness.render(view, name: name, size: CGSize(width: 80, height: 48), dark: true, recognizeText: false)
+            let r = await RenderHarness.render(view, name: name, size: CGSize(width: 80, height: 48), dark: true)
             return try Data(contentsOf: r.png)
         }
         let rest = try await png("control-rest", hovered: false)

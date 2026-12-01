@@ -2,6 +2,12 @@
 
 All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions are date-based: year, month, then the release number in that month.
 
+## [26.12.1]
+
+### Added
+
+- Site pages for moving from Docker Desktop, OrbStack, Ollama and LM Studio, and for Docker, local models and GitHub Actions runners on a Mac.
+
 ## [26.11.9]
 
 ### Changed

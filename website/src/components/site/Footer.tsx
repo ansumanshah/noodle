@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { Mark } from '@/components/ui/Mark';
+import { comparePages } from '@/lib/compare-pages';
 import { products, siteConfig } from '@/lib/site';
 
 const cols = [
@@ -14,6 +15,7 @@ const cols = [
       { label: 'Security', href: '/docs/security/' },
     ],
   },
+  { title: 'Guides', items: comparePages.map((p) => ({ label: p.eyebrow, href: `/${p.slug}/` })) },
   {
     title: 'Project',
     items: [
@@ -28,7 +30,7 @@ const cols = [
 export function Footer() {
   return (
     <footer className="mt-24 overflow-hidden border-t border-line">
-      <div className="shell grid gap-10 py-12 md:grid-cols-[1.3fr_repeat(3,1fr)]">
+      <div className="shell grid gap-10 py-12 md:grid-cols-[1.3fr_repeat(4,1fr)]">
         <div>
           <Link href="/" className="flex items-center gap-2 font-semibold">
             <Mark size={26} />
