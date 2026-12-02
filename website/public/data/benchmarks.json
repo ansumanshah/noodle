@@ -1,0 +1,183 @@
+{
+ "_comment": "Generated from local matrix summaries. Null means unmeasured or no valid pass. Failed and partial measurements are excluded; idle memory requires a separate 60 s idle test.",
+ "published": false,
+ "updated": "2026-11-29",
+ "machine": "Apple M4, arm64, 16 GiB, 10 cores, macOS 27.2.1",
+ "engines": [
+  {
+   "id": "noodle",
+   "name": "Noodle"
+  },
+  {
+   "id": "kiri",
+   "name": "Kiri"
+  },
+  {
+   "id": "orbstack",
+   "name": "OrbStack"
+  },
+  {
+   "id": "colima",
+   "name": "Colima"
+  },
+  {
+   "id": "rancher-desktop",
+   "name": "Rancher Desktop"
+  },
+  {
+   "id": "docker-desktop",
+   "name": "Docker Desktop"
+  },
+  {
+   "id": "podman",
+   "name": "Podman"
+  }
+ ],
+ "versions": {
+  "noodle": "26.11.8",
+  "kiri": "27.5.1",
+  "orbstack": "29.8.2",
+  "colima": "29.5.2",
+  "rancher-desktop": null,
+  "docker-desktop": "29.9.3",
+  "podman": "6.2.1"
+ },
+ "metrics": [
+  {
+   "id": "npm-install",
+   "group": "Daily work",
+   "label": "Install npm dependencies on a Mac bind mount",
+   "unit": "s",
+   "stat": "median of per-pass medians",
+   "lower_is_better": true,
+   "values": {
+    "noodle": 0.6711116040023626,
+    "kiri": 0.6031703335029306,
+    "orbstack": 0.3560045415015338,
+    "colima": 0.6112476250018517,
+    "rancher-desktop": null,
+    "docker-desktop": 0.6916358959988429,
+    "podman": 0.6529319795008632
+   }
+  },
+  {
+   "id": "edit-rebuild-warm",
+   "group": "Edit loop",
+   "label": "Rebuild after a one-line change, warm cache",
+   "unit": "s",
+   "stat": "median of per-pass medians",
+   "lower_is_better": true,
+   "values": {
+    "noodle": 0.2031609789992217,
+    "kiri": 0.5067774164999719,
+    "orbstack": 0.3685933437500353,
+    "colima": 0.21703635399899213,
+    "rancher-desktop": null,
+    "docker-desktop": 0.21585903100094583,
+    "podman": 0.535995375001221
+   }
+  },
+  {
+   "id": "edit-compose-swap",
+   "group": "Edit loop",
+   "label": "Rebuild and swap the running Compose service",
+   "unit": "s",
+   "stat": "median of per-pass medians",
+   "lower_is_better": true,
+   "values": {
+    "noodle": 0.34195227050804533,
+    "kiri": 0.8844927915015433,
+    "orbstack": 0.6580196560025797,
+    "colima": 0.5049984164979833,
+    "rancher-desktop": null,
+    "docker-desktop": 0.529650896000021,
+    "podman": 1.5359000000025844
+   }
+  },
+  {
+   "id": "edit-bind-mount",
+   "group": "Edit loop",
+   "label": "Save a file on the Mac, read it in the container",
+   "unit": "ms",
+   "stat": "median of per-pass medians",
+   "lower_is_better": true,
+   "values": {
+    "noodle": 134.59406300535193,
+    "kiri": 1006.4622709942341,
+    "orbstack": 24.98172899868223,
+    "colima": 1011.4577710010053,
+    "rancher-desktop": null,
+    "docker-desktop": 29.42439549951814,
+    "podman": 1035.0642084995343
+   }
+  },
+  {
+   "id": "compose-up",
+   "group": "Daily work",
+   "label": "Start three Compose services",
+   "unit": "s",
+   "stat": "median of per-pass medians",
+   "lower_is_better": true,
+   "values": {
+    "noodle": 0.059395084012066945,
+    "kiri": 0.05663287499919534,
+    "orbstack": 0.2913318539976899,
+    "colima": 0.23697062499559252,
+    "rancher-desktop": null,
+    "docker-desktop": 0.27586641650123056,
+    "podman": 0.1734359999973094
+   }
+  },
+  {
+   "id": "cli-run",
+   "group": "Start",
+   "label": "docker run --rm alpine true",
+   "unit": "ms",
+   "stat": "median of per-pass medians",
+   "lower_is_better": true,
+   "values": {
+    "noodle": 14.675124999484979,
+    "kiri": 50.403687499056105,
+    "orbstack": 169.98764600066352,
+    "colima": 122.97885400039377,
+    "rancher-desktop": null,
+    "docker-desktop": 124.58616700314451,
+    "podman": 85.9595209985855
+   }
+  },
+  {
+   "id": "cli-exec",
+   "group": "Start",
+   "label": "docker exec into a running container",
+   "unit": "ms",
+   "stat": "median of per-pass medians",
+   "lower_is_better": true,
+   "values": {
+    "noodle": 12.115354002162348,
+    "kiri": 11.521145497681573,
+    "orbstack": 23.0803755002853,
+    "colima": 30.440729497058783,
+    "rancher-desktop": null,
+    "docker-desktop": 27.1777710004244,
+    "podman": 59.87697900127387
+   }
+  },
+  {
+   "id": "idle-memory",
+   "group": "Memory",
+   "label": "Resident memory with no containers",
+   "unit": "MB",
+   "stat": "footprint of every process the engine owns, 60 s idle",
+   "lower_is_better": true,
+   "values": {
+    "noodle": null,
+    "kiri": null,
+    "orbstack": null,
+    "colima": null,
+    "rancher-desktop": null,
+    "docker-desktop": null,
+    "podman": null
+   }
+  }
+ ]
+}

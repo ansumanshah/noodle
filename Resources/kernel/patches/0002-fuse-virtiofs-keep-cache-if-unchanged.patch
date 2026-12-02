@@ -1,0 +1,80 @@
+fuse: keep the page cache across opens on virtiofs when size and mtime match
+
+Without FOPEN_KEEP_CACHE every open drops the file's cached pages, so each
+read of a bind-mounted file crosses to the Mac again. Virtualization.framework's
+virtiofs server never sets that flag. For virtiofs mounts, open now refreshes
+size and mtime from the server instead and keeps the pages, and every attribute
+refresh drops them when size or mtime changed (NFS close-to-open semantics).
+A Mac edit that keeps both the size and the nanosecond mtime is not seen.
+
+diff -ruN a/fs/fuse/file.c b/fs/fuse/file.c
+--- a/fs/fuse/file.c
++++ b/fs/fuse/file.c
+@@ -242,6 +242,21 @@
+ 	fuse_invalidate_attr_mask(inode, FUSE_STATX_MODSIZE);
+ }
+ 
++/*
++ * Close-to-open caching, as NFS does: refresh size and mtime from the server
++ * and keep the page cache. fuse_change_attributes() drops the pages when
++ * either changed, on this refresh and on every other one.
++ */
++static bool fuse_cache_unchanged(struct inode *inode, struct file *file)
++{
++	if (!get_fuse_conn(inode)->keep_cache_if_unchanged)
++		return false;
++	if (!inode->i_mapping->nrpages)
++		return true;
++	fuse_invalidate_attr_mask(inode, STATX_MTIME | STATX_SIZE);
++	return fuse_update_attributes(inode, file, STATX_MTIME | STATX_SIZE) == 0;
++}
++
+ static int fuse_open(struct inode *inode, struct file *file)
+ {
+ 	struct fuse_mount *fm = get_fuse_mount(inode);
+@@ -288,7 +303,8 @@
+ 	if (!err) {
+ 		if (is_truncate)
+ 			truncate_pagecache(inode, 0);
+-		else if (!(ff->open_flags & FOPEN_KEEP_CACHE))
++		else if (!(ff->open_flags & FOPEN_KEEP_CACHE) &&
++			 !fuse_cache_unchanged(inode, file))
+ 			invalidate_inode_pages2(inode->i_mapping);
+ 	}
+ out_unlock:
+diff -ruN a/fs/fuse/fuse_i.h b/fs/fuse/fuse_i.h
+--- a/fs/fuse/fuse_i.h
++++ b/fs/fuse/fuse_i.h
+@@ -815,6 +815,9 @@
+ 	/* Delete dentries that have gone stale */
+ 	unsigned int delete_stale:1;
+ 
++	/* Keep cached pages across open when size and mtime are unchanged */
++	unsigned int keep_cache_if_unchanged:1;
++
+ 	/** Do not create entry in fusectl fs */
+ 	unsigned int no_control:1;
+ 
+diff -ruN a/fs/fuse/inode.c b/fs/fuse/inode.c
+--- a/fs/fuse/inode.c
++++ b/fs/fuse/inode.c
+@@ -381,7 +381,7 @@
+ 			truncate_pagecache(inode, attr->size);
+ 			if (!fc->explicit_inval_data)
+ 				inval = true;
+-		} else if (fc->auto_inval_data) {
++		} else if (fc->auto_inval_data || fc->keep_cache_if_unchanged) {
+ 			struct timespec64 new_mtime = {
+ 				.tv_sec = attr->mtime,
+ 				.tv_nsec = attr->mtimensec,
+diff -ruN a/fs/fuse/virtio_fs.c b/fs/fuse/virtio_fs.c
+--- a/fs/fuse/virtio_fs.c
++++ b/fs/fuse/virtio_fs.c
+@@ -1698,6 +1698,7 @@
+ 	fuse_conn_init(fc, fm, fsc->user_ns, &virtio_fs_fiq_ops, fs);
+ 	fc->release = fuse_free_conn;
+ 	fc->delete_stale = true;
++	fc->keep_cache_if_unchanged = true;
+ 	fc->auto_submounts = true;
+ 	fc->sync_fs = true;
+ 	fc->use_pages_for_kvec_io = true;

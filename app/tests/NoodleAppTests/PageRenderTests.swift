@@ -1,0 +1,101 @@
+import AppKit
+import SwiftUI
+import Testing
+@testable import NoodleApp
+import NoodleRunners
+
+/// Every suite that draws pixels sits in here, so they run one at a time (renders share the process appearance) and
+/// `swift test --skip RenderTests` (`just test-app-fast`) leaves them all out. PNGs land in `app/.build/render/`.
+@MainActor @Suite(.serialized) struct RenderTests {}
+
+extension RenderTests {
+    /// Every page draws something with the demo daemon: no page renders blank. What it shows is `PageContentTests`.
+    @MainActor @Suite struct PageRenderTests {
+        typealias Page = (name: String, size: CGSize, route: Route?, view: @MainActor @Sendable (AppEnvironment) -> AnyView)
+
+        nonisolated private static let pane = CGSize(width: 400, height: 640)
+        nonisolated private static let settings = CGSize(width: 620, height: 460)
+        nonisolated private static func models(_ state: ModelsPageStore.DemoState, _ tab: Route) -> @MainActor @Sendable (AppEnvironment) -> AnyView {
+            { _ in AnyView(ModelsPage(store: ModelsPageStore(demo: true, demoState: state), section: tab, libraryFilter: .all, inlineHeader: true)) }
+        }
+
+        nonisolated static let pages: [Page] = [
+            ("image-info", pane, .images, { AnyView(PageContentTests.inspector($0, .info)) }),
+            ("image-layers", pane, .images, { AnyView(PageContentTests.inspector($0, .layers)) }),
+            ("image-security", pane, .images, { AnyView(PageContentTests.inspector($0, .security)) }),
+            ("image-pull-panel", pane, .images, { AnyView(ImagePullPanel(env: $0) {}) }),
+            ("settings-docker", CGSize(width: 710, height: 1000), nil, { AnyView(DockerSettings(env: $0)) }),
+            ("settings-import", CGSize(width: 710, height: 480), nil, { AnyView(ImportSettings(env: $0)) }),
+            ("settings-diagnostics", CGSize(width: 710, height: 480), nil, { AnyView(DiagnosticsSettings(env: $0)) }),
+            ("settings-resources", settings, nil, { AnyView(ResourcesSettings(env: $0)) }),
+            ("settings-sharing", settings, nil, { AnyView(SharingSettings(env: $0)) }),
+            ("settings-appearance", settings, nil, { _ in AnyView(AppearanceSettings()) }),
+            ("settings-network", CGSize(width: 620, height: 900), nil, { AnyView(SettingsNetworkSections(env: $0)) }),
+            ("settings-updates", settings, nil, { AnyView(UpdatesSettings(env: $0)) }),
+            ("setup-sheet", CGSize(width: 480, height: 360), nil, { AnyView(SetupSheet(env: $0)) }),
+            ("kubernetes", CGSize(width: 900, height: 900), .kubernetes, { _ in AnyView(KubernetesPage(store: KubernetesStore())) }),
+            ("machines", CGSize(width: 900, height: 560), .machines, { AnyView(MachinesPage(env: $0)) }),
+            ("builds", CGSize(width: 900, height: 560), .builds, { AnyView(BuildsPage(env: $0)) }),
+            ("images", CGSize(width: 900, height: 560), .images, { AnyView(ImagesPage(env: $0)) }),
+            ("volumes", CGSize(width: 900, height: 560), .volumes, { AnyView(VolumesPage(env: $0)) }),
+            ("networks", CGSize(width: 900, height: 560), .networks, { AnyView(NetworksPage(env: $0)) }),
+            ("runners-repos", CGSize(width: 900, height: 560), .runnerRepos, { AnyView(RunnerReposPage(env: $0)) }),
+            ("runners-jobs", CGSize(width: 900, height: 560), .runnerJobs, { AnyView(RunnerJobsPage(env: $0)) }),
+            ("runners-caches", CGSize(width: 900, height: 560), .runnerCaches, { AnyView(RunnerCachesPage(env: $0)) }),
+            ("models-installed", CGSize(width: 920, height: 680), .chat, models(.installed, .chat)),
+            ("models-library", CGSize(width: 920, height: 680), .library, models(.installed, .library)),
+            ("models-connections", CGSize(width: 920, height: 920), .connections, models(.running, .connections)),
+            ("models-create", CGSize(width: 920, height: 680), .create, models(.installed, .create)),
+            ("models-first-run", CGSize(width: 920, height: 680), .chat, models(.firstRun, .chat)),
+            ("terminal", CGSize(width: 900, height: 260), nil, { env in
+                let workspace = TerminalWorkspace(socketPath: env.paths.socket.path, docker: TerminalLaunch.docker(paths: env.paths), demo: true)
+                workspace.open()
+                return AnyView(TerminalPanel(workspace: workspace))
+            }),
+        ]
+
+        @Test(arguments: pages.indices) func pageIsNotBlank(_ index: Int) async {
+            let page = Self.pages[index]
+            let env = await Fixture.loaded()
+            if let route = page.route { env.nav.route = route }
+            let styled = page.view(env).environment(\.productTone, page.route?.tone ?? WorkspaceStyle.runners).buttonStyle(.neutralAction)
+            let compositeAppKit = !page.name.hasPrefix("models-")
+            let r = await RenderHarness.render(styled, name: page.name, size: page.size, compositeAppKitControls: compositeAppKit)
+            #expect(r.inkRatio > 0.02, "\(page.name) rendered blank: \(r.png.path)")
+        }
+
+        /// A search with no match still draws the page (and the selected machine's detail pane).
+        @Test func machinesSearchWithNoMatchesIsNotBlank() async {
+            let env = await Fixture.loaded()
+            env.nav.route = .machines
+            await env.sync.refreshNow()
+            env.nav.search = "zzzz-none"
+            let r = await RenderHarness.render(MachinesPage(env: env), name: "machines-no-match")
+            #expect(r.inkRatio > 0.02, "machines-no-match rendered blank: \(r.png.path)")
+        }
+
+        /// Start is green, stop is red, on real container rows.
+        @Test func containerRowsDrawGreenStartAndRedStop() async {
+            let env = await Fixture.loaded()
+            env.nav.route = .containers
+            env.nav.open(container: env.containers.items.first { $0.name == "shop-api-1" }?.id ?? "")
+            let r = await RenderHarness.render(ContainersPage(env: env).environment(\.productTone, WorkspaceStyle.containers),
+                                               name: "containers-detail", size: CGSize(width: 1200, height: 640))
+            let tint = RenderHarness.tint(r.image)
+            #expect(r.inkRatio > 0.02, "containers-detail rendered blank: \(r.png.path)")
+            #expect(tint.red > 200, "containers-detail: running rows need a red stop control (\(tint.red) red pixels): \(r.png.path)")
+            #expect(tint.green > 200, "containers-detail: stopped rows need a green start control (\(tint.green) green pixels): \(r.png.path)")
+        }
+
+        /// The demo switch is on: it must draw green even though the offscreen window is never key.
+        @Test(arguments: [false, true]) func runnersSwitchStaysGreen(dark: Bool) async {
+            let env = await Fixture.loaded()
+            env.nav.route = .runners
+            let r = await RenderHarness.render(RunnersPage(env: env).environment(\.productTone, WorkspaceStyle.runners),
+                                               name: "runners-overview", dark: dark)
+            #expect(r.inkRatio > 0.02, "runners-overview rendered blank: \(r.png.path)")
+            let green = RenderHarness.tint(r.image).green
+            #expect(green > 400, "runners-overview: the on switch must stay green (\(green) green pixels): \(r.png.path)")
+        }
+    }
+}
