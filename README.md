@@ -51,7 +51,23 @@ Other tools: copy the folders in [`.claude-plugin/skills`](.claude-plugin/skills
 
 Where another engine was faster in the comparison: reads and small-file creates on bind mounts (Apple's virtiofs server costs four host round trips per create), and `docker run --network none` through the CLI at 14 ms. On local models, Qwen3 0.6B decoded about 1.3x slower than the fastest other local runtime we tested on a Mac mini M4, and used more memory. These runs shared the Mac with other apps and background work, so small gaps are noise.
 
-The same-Mac comparison with other engines, with every row and the rule for calling a win, is on the [benchmarks page](https://getnoodle.dev/docs/benchmarks/#engines).
+### Against other engines, on the same Mac
+
+<img alt="Noodle, Docker Desktop, OrbStack and Kiri measured on one Mac mini M4" src="website/public/media/compare.webp">
+
+Every engine ran the same suite through the same `docker` CLI, one at a time, with 4 vCPUs and 2 GiB. Medians:
+
+| | Noodle | Docker Desktop | OrbStack | Kiri |
+|---|---:|---:|---:|---:|
+| `docker run --rm alpine true` | **14.7 ms** | 124.1 ms | 169.5 ms | 51.8 ms |
+| Container start through the Docker API | **2.0 ms** | 100.5 ms | 151.1 ms | 45.2 ms |
+| Containers started per second | **153** | 18.5 | 12.1 | 27.2 |
+| `docker build` without cache | **196 ms** | 404 ms | 679 ms | 509 ms |
+| Wakeups per second while idle | **0** | 14.4 | 15.6 | 15.9 |
+| `docker run --network none` | 14.0 ms | 89.0 ms | 118.2 ms | **13.0 ms** |
+| Cached bind-mount reads | 7.6 GB/s | 4.6 GB/s | **31.9 GB/s** | 4.5 GB/s |
+
+The [benchmarks page](https://getnoodle.dev/docs/benchmarks/#engines) has every row, Colima and Podman, and the rule for calling a win.
 
 ## What's inside
 
