@@ -20,6 +20,7 @@ func launchdLoaded() -> Bool { launchctlAllowed && run("/bin/launchctl", ["print
 func cmdStart() {
     if ping() { out("Already running"); return }
     if FileManager.default.fileExists(atPath: plistURL.path), launchctlAllowed {
+        do { _ = try setupMigrateAgentPriority() } catch { err("warning: cannot update the LaunchAgent: \(error.localizedDescription)") }
         if !launchdLoaded() {
             let r = run("/bin/launchctl", ["bootstrap", "gui/\(uid)", plistURL.path])
             if r.code != 0 && !launchdLoaded() { err("warning: launchctl bootstrap failed: \(r.out)") }

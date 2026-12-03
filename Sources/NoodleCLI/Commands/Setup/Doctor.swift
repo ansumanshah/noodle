@@ -58,6 +58,13 @@ func cmdDoctor(_ args: [String]) {
         }
     }
 
+    if NSDictionary(contentsOf: plistURL)?["ProcessType"] as? String == "Background" {
+        issue("LaunchAgent runs the engine at background priority") {
+            _ = try setupMigrateAgentPriority()
+            say("LaunchAgent updated; run `noodle start` when ready")
+        }
+    }
+
     if let context = setupContext() {
         let endpoint = ((context["Endpoints"] as? [String: Any])?["docker"] as? [String: Any])?["Host"] as? String
         if !setupOwnsContext(context) {

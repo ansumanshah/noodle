@@ -61,6 +61,7 @@ t_setup_basic() {
   foreign=$(d context inspect foreign)
   n setup --no-start >"$case_root/setup.out"
   [ "$(grep -c 'Docker context currently selected' "$case_root/setup.out")" -eq 1 ] || fail 'context line not printed once'
+  [ "$(plutil -extract ProcessType raw "$HOME/Library/LaunchAgents/dev.getnoodle.noodled.plist")" = Standard ] || fail 'agent not at Standard priority'
   ! grep -q '^tools in ' "$case_root/setup.out" || fail 'stray tools line'
   grep -Fq 'docker --context noodle run --rm alpine echo hello' "$case_root/setup.out" || fail 'next step missing'
   grep -Fq 'Docker context stays on foreign. Run noodle setup --use to switch.' "$case_root/setup.out" || fail 'keep line missing'
@@ -216,6 +217,22 @@ PY
   ok 'doctor reports issues and repairs only Noodle-owned artifacts'
 }
 
+t_setup_agent_priority() {
+  new_case priority; copy_app
+  n setup --no-start >/dev/null
+  agent="$HOME/Library/LaunchAgents/dev.getnoodle.noodled.plist"
+  plutil -replace ProcessType -string Background "$agent"
+  printf 'gui/%s/dev.getnoodle.noodled\t%s\n' "$(id -u)" "$case_root/app/Contents/MacOS/noodled" >"$NOODLE_HOME/launchctl.state"
+  n doctor >"$case_root/report" 2>&1 || true
+  grep -Fq 'LaunchAgent runs the engine at background priority' "$case_root/report" || fail 'doctor misses a Background agent'
+  n doctor --fix >"$case_root/fix" 2>&1 || true
+  grep -Fq 'fixed: LaunchAgent runs the engine at background priority' "$case_root/fix" || fail 'doctor --fix did not update the agent'
+  [ "$(plutil -extract ProcessType raw "$agent")" = Standard ] || fail 'agent still Background'
+  [ "$(plutil -extract Label raw "$agent")" = dev.getnoodle.noodled ] || fail 'migration dropped agent keys'
+  [ ! -f "$NOODLE_HOME/launchctl.state" ] || fail 'old agent still loaded after migration'
+  ok 'a Background agent moves to Standard and is unloaded'
+}
+
 t_setup_dead_socket_fixed() {
   new_case dead; copy_app; n setup --no-start >/dev/null
   python3 -c 'import socket,sys;s=socket.socket(socket.AF_UNIX);s.bind(sys.argv[1]);s.close()' "$NOODLE_HOME/run/docker.sock"
@@ -349,6 +366,7 @@ t_setup_path
 t_setup_bash_login_path
 t_setup_delete_data
 t_setup_doctor
+t_setup_agent_priority
 t_setup_dead_socket_fixed
 t_setup_foreign_owned_names
 t_setup_doctor_names_fixes

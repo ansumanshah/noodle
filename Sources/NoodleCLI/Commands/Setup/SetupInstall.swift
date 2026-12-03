@@ -47,7 +47,9 @@ func setupWriteAgent(daemon: String? = nil) throws {
     let daemon = daemon ?? setupDaemonPath()
     var plist: [String: Any] = [
         "Label": agentLabel, "ProgramArguments": [daemon],
-        "RunAtLoad": false, "KeepAlive": false, "ProcessType": "Background",
+        "RunAtLoad": false, "KeepAlive": false,
+        // Background throttled the engine and added about 6 ms to every `docker run` (Background 19.8 ms, Standard 14.1 ms).
+        "ProcessType": "Standard",
         "AssociatedBundleIdentifiers": ["dev.getnoodle.Noodle"],  // System Settings shows the Noodle name and icon, not a bare binary
         "StandardOutPath": paths.root.appendingPathComponent("noodled.log").path,
         "StandardErrorPath": paths.root.appendingPathComponent("noodled.log").path,
@@ -60,6 +62,19 @@ func setupWriteAgent(daemon: String? = nil) throws {
     if !variables.isEmpty { plist["EnvironmentVariables"] = variables }
     try setupFM.createDirectory(at: plistURL.deletingLastPathComponent(), withIntermediateDirectories: true)
     try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0).write(to: plistURL, options: .atomic)
+}
+
+/// Agents from 26.12.1 and earlier run the engine as Background; moves one to Standard. Returns whether it changed.
+func setupMigrateAgentPriority() throws -> Bool {
+    guard let plist = NSMutableDictionary(contentsOf: plistURL), plist["ProcessType"] as? String == "Background" else { return false }
+    plist["ProcessType"] = "Standard"
+    try plist.write(to: plistURL)  // before bootout: a failed write leaves the loaded agent as it was
+    // launchd keeps the copy it loaded, so unload it; bootstrap fails while the old job is still leaving.
+    if launchctlAllowed || env["NOODLE_LAUNCHCTL"] != nil, setupLaunchctl(["print", launchdTarget]).code == 0 {
+        _ = setupLaunchctl(["bootout", launchdTarget])
+        _ = waitFor({ setupLaunchctl(["print", launchdTarget]).code != 0 }, seconds: 5)
+    }
+    return true
 }
 
 func setupRemoveAgent(label: String) throws {
