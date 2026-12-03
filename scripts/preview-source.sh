@@ -36,7 +36,7 @@ agent_paths = ('tools/agent-sandbox/', 'Sources/NoodleAgent/', 'Sources/NoodleCL
 extras = {'Package.swift', 'Package.resolved', 'app/Package.swift', 'app/Package.resolved',
           'LICENSE', 'NOTICE', 'CONTRIBUTING.md', 'SECURITY.md', 'README.zh-CN.md', '.gitleaks.toml', 'justfile', 'engine.just', 'mise.toml',
           'docs/third-party.json', 'docs/notice-extra.txt', 'docs/first-use-downloads.md', 'docs/security.md', 'CHANGELOG.md',
-          'docs/releases/26.11.1.md', 'docs/releases/26.11.2.md', 'docs/releases/26.11.3.md', 'docs/releases/26.11.4.md', 'docs/releases/26.11.5.md', 'docs/releases/26.11.6.md', 'docs/releases/26.11.7.md', 'docs/releases/26.11.8.md', 'docs/releases/26.11.9.md', 'docs/releases/26.12.1.md',
+          'docs/releases/26.11.1.md', 'docs/releases/26.11.2.md', 'docs/releases/26.11.3.md', 'docs/releases/26.11.4.md', 'docs/releases/26.11.5.md', 'docs/releases/26.11.6.md', 'docs/releases/26.11.7.md', 'docs/releases/26.11.8.md', 'docs/releases/26.11.9.md', 'docs/releases/26.12.1.md', 'docs/releases/26.12.2.md',
           'docs/architecture/protocol.md', 'docs/architecture/engine-api.md',
           'docs/architecture/guest-kernel-networking.md', 'docs/architecture/models.md',
           'docs/provenance/tini-LICENSE', 'docs/provenance/mlx-serve-LICENSE', 'docs/provenance/e2fsprogs.md',

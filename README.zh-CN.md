@@ -13,7 +13,7 @@ docker run --rm alpine echo hello
 noodle model run qwen3.5-4b
 ```
 
-支持 Apple Silicon Mac（macOS 26 及以上，Beta 版）。也可以从 [GitHub Releases](https://github.com/ansumanshah/noodle/releases) 下载 `Noodle-26.12.1.dmg`。
+支持 Apple Silicon Mac（macOS 26 及以上，Beta 版）。也可以从 [GitHub Releases](https://github.com/ansumanshah/noodle/releases) 下载 `Noodle-26.12.2.dmg`。
 
 ## 同机性能对比（Mac mini M4）
 
