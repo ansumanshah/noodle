@@ -2,6 +2,16 @@
 
 All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions are date-based: year, month, then the release number in that month.
 
+## [Unreleased]
+
+### Changed
+
+- New app icon: a flat navy tile with the container and noodle centred, matching the padding of the other apps in the family.
+
+### Fixed
+
+- The engine ran at background priority, which added about 6 ms to every `docker run` (19.8 ms against 14.1 ms). New installs run it at standard priority, and `noodle start` or `noodle doctor --fix` moves an existing install over.
+
 ## [26.12.1]
 
 ### Added

@@ -15,8 +15,8 @@ import UniformTypeIdentifiers
 // If a work dir is given, the iconset, master-1024.png, art-full.svg, art-small.svg
 // and art-tiny.svg are kept there too.
 //
-// Subject: a low shipping container with a face (white lid, two pale blue side facets, the same
-// three-tone shading) with one noodle strand rising out of a slot
+// Subject: a low shipping container (white lid, two pale blue side facets, the same
+// three-tone shading as Packet, Tripod and Kite) with one noodle strand rising out of a slot
 // in the lid. The strand is made only of a straight stem and true circular arcs
 // of even weight, leaning right and curling in on itself like a fiddlehead, so it
 // cannot be read as a snake or a letter. Three drawings share the geometry,
@@ -24,7 +24,7 @@ import UniformTypeIdentifiers
 // heavier strand, 64 px) and `tiny` (the small spiral, bolder strand, bigger subject, 32 px and 16 px,
 // and the SVG favicon).
 // Geometry is y-down on a 1024 canvas; the tile is the macOS grid (824 square
-// at 100,100, corner radius 190) with a soft shadow and a gentle top-lit gradient. No text.
+// at 100,100, corner radius 190), a solid navy tile with a soft shadow. No face, sparks or text.
 
 // MARK: - Palette
 
@@ -38,13 +38,13 @@ func css(_ c: RGB) -> String {
     return "#\(h(c.r))\(h(c.g))\(h(c.b))"
 }
 
-let tileColor = hex(0x1AA4EA)          // bright sky blue, the Containers colour; flat fills (marks)
-let tileTop = hex(0x38C4F8)            // the tile is lit from above: lighter at the top
-let tileBottom = hex(0x0B88D8)         // and a deeper blue at the bottom
+let tileColor = hex(0x0B1A28)          // solid navy tile, like the family's solid tiles; flat fills (marks)
+let tileTop = tileColor                // the tile is flat: both gradient stops are the tile colour
+let tileBottom = tileColor
 let white = hex(0xFFFFFF)              // lid and strand highlight
 let tintLight = hex(0xE2F5FD)          // long side facet, strand body
 let tintMid = hex(0xAEE0F7)            // short side facet and corner posts
-let slotColor = hex(0x0B3F66)          // the slot in the lid, and the eyes
+let slotColor = hex(0x0B3F66)          // the slot in the lid
 
 // MARK: - Shapes
 
@@ -141,35 +141,6 @@ func disc(_ c: (Double, Double), _ r: Double, _ col: RGB) -> Shape {
     polygon((0..<24).map { i in let t = Double(i) / 24 * 2 * .pi; return (c.0 + r * cos(t), c.1 + r * sin(t)) }, col)
 }
 
-/// Models: two sparks by the strand's tip.
-func sparks(strandEnd end: (Double, Double)) -> [Shape] {
-    func star(_ c: (Double, Double), _ R: Double) -> Shape {
-        polygon((0..<8).map { i in
-            let t = Double(i) / 8 * 2 * .pi - .pi / 2, r = i % 2 == 0 ? R : R * 0.3
-            return (c.0 + r * cos(t), c.1 + r * sin(t))
-        }, white)
-    }
-    return [star((end.0 + 150, end.1 - 120), 34), star((end.0 + 205, end.1 - 62), 16)]
-}
-
-/// Two tall eyes on the long side, drawn in that face's plane at every size; the glint only where it can be seen.
-func face(_ detail: Detail, x0: Double, top: (Double) -> Double, middle: Double, height H: Double) -> [Shape] {
-    let (erx, ery, gap) = [Detail.full: (10.5, 14.5, 26.0), .small: (14.0, 19.0, 30.0), .tiny: (18.0, 23.0, 36.0)][detail]!
-    func oval(_ a: Double, _ rx: Double, _ ry: Double, _ c: RGB, _ ox: Double = 0, _ oy: Double = 0) -> Shape {
-        let ex = x0 + a + ox, ey = top(x0 + a) + 0.48 * H + oy
-        return polygon((0..<32).map { i in
-            let t = Double(i) / 32 * 2 * .pi
-            return (ex + rx * cos(t), ey + 0.5 * rx * cos(t) + ry * sin(t))
-        }, c)
-    }
-    var shapes: [Shape] = []
-    for a in [middle - gap, middle + gap] {
-        shapes.append(oval(a, erx, ery, slotColor))
-        if detail == .full { shapes.append(oval(a, 3.8, 5, white, -3.4, -6.5)) }
-    }
-    return shapes
-}
-
 func buildDrawing(_ detail: Detail) -> Drawing {
     // Container: iso 2:1, long face on the left. L, S, H = long, short, height.
     let L = 236.0, S = 100.0, H = 120.0
@@ -217,14 +188,12 @@ func buildDrawing(_ detail: Detail) -> Drawing {
         shapes.append(Shape(segs: st.segs, stroke: tintLight, width: w))
         shapes.append(Shape(segs: st.segs, stroke: white, width: w * 0.5))
     }
-    if detail == .full { shapes += sparks(strandEnd: st.end) }
-    shapes += face(detail, x0: x0, top: top, middle: L / 2, height: H)
 
     // Optical centring: bounds of container and strand (with stroke), centred on the tile.
     var xs = [x0, xr], ys = [yF + H]
     for p in st.pts { xs += [p.0 - w / 2, p.0 + w / 2]; ys += [p.1 - w / 2] }
     let bx = (xs.min()! + xs.max()!) / 2, by = (ys.min()! + ys.max()!) / 2
-    let scale = [Detail.full: 1.08, .small: 1.12, .tiny: 1.2][detail]!
+    let scale = [Detail.full: 0.9, .small: 0.94, .tiny: 1.0][detail]!  // glyph about half the tile height, like Packet and Kite
     let dx = 512 - bx, dy = 512 - by
     func tx(_ x: Double) -> Double { 512 + (x + dx - 512) * scale }
     func ty(_ y: Double) -> Double { 512 + (y + dy - 512) * scale }
