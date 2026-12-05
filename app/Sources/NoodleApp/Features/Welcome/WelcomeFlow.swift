@@ -19,7 +19,8 @@ enum WelcomeProduct: String, CaseIterable, Identifiable, Hashable {
     }
 }
 
-enum WelcomeScreen: Int, Equatable { case choose, ready, done }
+/// The model pick opens the welcome; the engine choice and Docker tools come after it.
+enum WelcomeScreen: Int, Equatable { case model, choose, ready, done }
 
 /// A sheet the welcome opens over itself: the existing Docker assistant or the Runners add-repo sheet.
 enum WelcomeSheetKind: String, Identifiable { case setup, addRepo; var id: String { rawValue } }
@@ -45,19 +46,27 @@ enum WelcomeSheetKind: String, Identifiable { case setup, addRepo; var id: Strin
 /// One welcome: pick products, get each ready, then a start point per product. Screens are pure views of this.
 @MainActor @Observable
 final class WelcomeFlow {
-    /// Set once the welcome has been shown, so it never comes back on its own.
+    /// Set once the welcome is finished, so it never comes back on its own. Closed early, it returns next launch.
     static let shownKey = "welcomeShown"
+    /// Offered at most once per launch, so a closed welcome does not reopen when the engine goes down again.
+    static var offeredThisLaunch = false
 
     let source: any WelcomeSource
-    var screen: WelcomeScreen = .choose
-    var chosen: Set<WelcomeProduct> = [.models, .containers]
+    var screen: WelcomeScreen = .model
+    /// The checklist offers Containers and Runners; Models has its own first screen.
+    var chosen: Set<WelcomeProduct> = [.containers]
     var sheet: WelcomeSheetKind?
 
     init(source: any WelcomeSource) { self.source = source }
 
     /// The chosen products in display order; screens 2 and 3 show one column each.
     var products: [WelcomeProduct] { WelcomeProduct.allCases.filter(chosen.contains) }
-    var canContinue: Bool { !chosen.isEmpty }
+    /// The done screen always shows Models first, so its state stays visible.
+    var doneProducts: [WelcomeProduct] { [.models] + products }
+    var canContinue: Bool { screen != .choose || !chosen.isEmpty }
+
+    /// "Not now" on the model screen: no download, straight on to the checklist.
+    func skipModel() { if screen == .model { screen = .choose } }
 
     func toggle(_ product: WelcomeProduct) {
         if chosen.contains(product) { chosen.remove(product) } else { chosen.insert(product) }

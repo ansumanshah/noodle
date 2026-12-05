@@ -1194,13 +1194,7 @@
     "Each one is optional. Nothing changes until you press its button." : {
 
     },
-    "Edit and resend" : {
-
-    },
     "Editing the dropped picture" : {
-
-    },
-    "Editing your message. Sending replaces the replies after it." : {
 
     },
     "Enable" : {
@@ -2438,9 +2432,6 @@
 
     },
     "Running" : {
-
-    },
-    "Running %lld job(s)" : {
 
     },
     "Running containers are stopped first. Their writable layers are removed. Volumes are kept." : {

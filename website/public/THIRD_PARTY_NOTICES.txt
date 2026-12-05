@@ -617,6 +617,11 @@ Licence: MIT
 Source: https://github.com/mrdoob/three.js
 Use: Website hero's live paper scene, loaded on large screens only
 
+website/zod 4.6.7
+Licence: MIT
+Source: https://github.com/colinhacks/zod
+Use: Website blog frontmatter schema, checked at build time
+
 
 Resolved by SwiftPM, not linked on macOS
 

@@ -26,6 +26,8 @@ struct SettingsNetworkSections: View {
 
     private var localNames: some View {
         Section {
+            Text("Local names give each web container an address like my-app.localhost, so you do not need to remember port numbers. This lists them:")
+                .foregroundStyle(.secondary)
             CommandBlock(command: "noodle names")
         } header: {
             Text("Local names")
@@ -75,6 +77,7 @@ struct SettingsNetworkSections: View {
             Toggle("Enable Finder view", isOn: Binding(
                 get: { store.finder.url != nil },
                 set: { enabled in Task { await store.setFinder(enabled: enabled, env: env) } }))
+                .accessibilityLabel("Enable Finder view")
             LabeledContent("Status", value: store.finder.mounted ? "Mounted, read-only" : (store.finder.url == nil ? "Off" : "On, not mounted"))
             if let path = store.finder.mountpoint {
                 Text(path).font(.caption).textSelection(.enabled)
@@ -101,6 +104,7 @@ struct SettingsNetworkSections: View {
                 Text("Custom").tag("custom")
                 Text("Off").tag("off")
             }
+            .accessibilityLabel("Proxy mode")
             if store.proxy.mode == "custom" {
                 SecureField("HTTP proxy URL", text: Binding(
                     get: { store.proxy.url ?? "" },
@@ -111,6 +115,7 @@ struct SettingsNetworkSections: View {
                     set: { store.proxy.exceptions = $0.split(separator: ",").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty } }))
             }
             Toggle("Pass proxy to new containers", isOn: $store.proxy.injectIntoContainers)
+                .accessibilityLabel("Pass proxy to new containers")
                 .disabled(store.proxy.mode == "off")
             HStack {
                 Button("Revert") { store.proxy = store.savedProxy }

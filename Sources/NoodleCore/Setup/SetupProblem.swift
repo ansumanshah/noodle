@@ -46,7 +46,7 @@ public enum SetupProblem: Sendable, Equatable {
         case .unsupportedShell: "Turn off the Terminal step and add the PATH line yourself."
         case .contextConflict: "Rename or remove that context in Docker, then try again."
         case .permission: "Make your home folder writable by you, then try again."
-        case .cliMissing: "Reinstall Noodle from the disk image."
+        case .cliMissing: "Move Noodle into your Applications folder, open it from there, then try again."
         case .timedOut: "Try again. The connection may be slow."
         case .daemonDown: "Start Noodle from its menu, or try again."
         case .pathNotApplied: "Add the PATH line to your shell profile yourself."

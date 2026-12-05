@@ -76,6 +76,7 @@ public final class Router: Sendable {
 
     func serve(_ request: Request, _ writer: ResponseWriter, relayed: Bool = false) async {
         var req = request
+        req.relayed = relayed
         do {
             if relayed, let refusal = Router.relayRefusal(req.segments) { throw refusal }
             try checkVersion(req.apiVersion)

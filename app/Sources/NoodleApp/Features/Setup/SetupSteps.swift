@@ -6,7 +6,7 @@ struct SetupPage: View {
     let flow: SetupFlow
     var body: some View {
         Group {
-            switch flow.current {
+            switch flow.stage == .detect ? SetupStep.tools : flow.current {
             case .tools: SetupToolsPage(flow: flow)
             case .engine: SetupEnginePage(flow: flow)
             case .importItems: SetupImportPage(flow: flow)
@@ -24,9 +24,11 @@ extension SetupFlow {
     /// A title, and a line only where a decision needs one. A failure swaps in its cause and the next action.
     var header: (title: String, detail: String) {
         if stage == .failed, let problem { return (problem.title, problem.advice) }
+        // Looking for tools shows the tools page before the first real step.
+        if stage == .detect { return ("Docker tools", Self.reassurance) }
         switch current {
-        case .tools: return ("Docker tools", Self.reassurance)
-        case .engine: return ("Default engine", toolsSkipped ? Self.reassurance : "Choose what the docker command uses.")
+        case .tools: return ("Docker tools", "Noodle fetches the docker command-line tools and checks them before installing.")
+        case .engine: return ("Default engine", Self.reassurance)
         case .importItems: return ("Bring your Docker data", "Copy from an engine that is already running.")
         case .first: return ("Your first container", "")
         }
@@ -39,7 +41,7 @@ struct SetupToolsPage: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
             SetupPageHeader(title: flow.header.title, detail: flow.header.detail)
-            if flow.stage == .detect || flow.stage == .plan { SetupChangesLine() }
+            if flow.stage == .detect { SetupChangesLine() }
             SetupList {
                 if flow.stage == .detect {
                     ForEach(Array(SetupProbe.tools.enumerated()), id: \.element) { index, name in
@@ -87,19 +89,23 @@ struct SetupEnginePage: View {
         let other = flow.currentEngine
         VStack(alignment: .leading, spacing: 20) {
             SetupPageHeader(title: flow.header.title, detail: flow.header.detail)
-            // With nothing to download, this is the first page, so it carries the line about what setup changes.
-            if flow.toolsSkipped { SetupChangesLine() }
+            // This is the first page, so it carries the line about what setup changes.
+            SetupChangesLine()
             VStack(alignment: .leading, spacing: Space.s) {
                 SetupList {
                     SetupRadioRow(title: other.map { "Keep \($0.displayName) as my default" } ?? "Don’t change my default",
-                                  detail: String(localized: "Use Noodle with "), code: "docker --context noodle", selected: !flow.useDefault) { flow.useDefault = false }
+                                  detail: String(localized: "Your Docker setup stays as it is. Use Noodle with "), code: "docker --context noodle", selected: !flow.useDefault) { flow.useDefault = false }
                     SetupRule()
                     SetupRadioRow(title: String(localized: "Make Noodle my default"), detail: String(localized: "Same as running "), code: "docker context use noodle",
                                   selected: flow.useDefault) { flow.useDefault = true }
                 }
                 if flow.toolsSkipped, let summary = flow.foundSummary { Text(summary).font(.subheadline).foregroundStyle(.secondary) }
             }
-            if flow.detection?.pathNeeded == true { terminal(flow) }
+            // One list for both choices, so the page fits the sheet.
+            SetupList {
+                if flow.detection?.pathNeeded == true { terminal(flow); SetupRule() }
+                network(flow)
+            }
             HStack(spacing: Space.xs) {
                 Text("Prefer the terminal?").font(.subheadline).foregroundStyle(.secondary)
                 SetupCode(text: flow.terminalCommand)
@@ -108,10 +114,22 @@ struct SetupEnginePage: View {
         }
     }
 
+    @ViewBuilder private func network(_ flow: SetupFlow) -> some View {
+        @Bindable var flow = flow
+        HStack(alignment: .top, spacing: Space.m) {
+                Toggle("Let other devices on my network reach published ports", isOn: $flow.lanOn).toggleStyle(.checkbox).labelsHidden()
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Let other devices on my network reach published ports").font(.headline)
+                    Text(flow.lanOn ? "Ports you publish with -p are open to your network." : "Ports you publish with -p stay on this Mac only.")
+                        .font(.callout).foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 0)
+            }.padding(.horizontal, Space.panel).padding(.vertical, Space.m)
+    }
+
     @ViewBuilder private func terminal(_ flow: SetupFlow) -> some View {
         @Bindable var flow = flow
-        SetupList {
-            HStack(alignment: .top, spacing: Space.m) {
+        HStack(alignment: .top, spacing: Space.m) {
                 // The label is hidden because the text beside it says the same; VoiceOver still reads it.
                 if flow.pathSupported {
                     Toggle("Let new Terminal windows find docker", isOn: $flow.pathOn).toggleStyle(.checkbox).labelsHidden()
@@ -124,7 +142,6 @@ struct SetupEnginePage: View {
                 }
                 Spacer(minLength: 0)
             }.padding(.horizontal, Space.panel).padding(.vertical, Space.m)
-        }
     }
 }
 

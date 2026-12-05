@@ -408,6 +408,15 @@ private final class FakePower: PowerAssertions, @unchecked Sendable {
         #expect(args.contains("noodle-runner-cache-o_r:/home/runner/.cache"))
     }
 
+    @Test func macJobsGetAScratchHomeAndNoSystemGitConfig() {
+        let job = URL(fileURLWithPath: "/tmp/runners/work/noodle-macos-ab12")
+        let env = RunnerPin.macJobEnvironment(jobDirectory: job, user: "me", path: "/usr/bin:/bin", tmp: "/tmp/", jit: "j")
+        #expect(env["HOME"] == job.path + "/home")
+        #expect(env["HOME"] != FileManager.default.homeDirectoryForCurrentUser.path)
+        #expect(env["GIT_CONFIG_NOSYSTEM"] == "1")
+        #expect(env["PATH"] == "/usr/bin:/bin" && env["ACTIONS_RUNNER_INPUT_JITCONFIG"] == "j")
+    }
+
     @Test func forbiddenIsARateLimitOnlyWithTheHeaders() async {
         let plain = stubbedAPI { _ in (403, [:], "") }
         await #expect(throws: RunnerAPIError.forbidden) { _ = try await plain.queuedJobs("o/r") }

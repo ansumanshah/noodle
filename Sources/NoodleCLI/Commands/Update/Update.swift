@@ -13,10 +13,19 @@ private func bundleRoot() -> URL {   // Noodle.app when run from Contents/Helper
     URL(fileURLWithPath: selfDirectory()).deletingLastPathComponent().deletingLastPathComponent()
 }
 
+/// Environment overrides of the feed and key exist for tests; release builds ignore them.
+func updateEnvOverride(_ name: String, from environment: [String: String] = env) -> String? {
+    #if DEBUG
+    environment[name]
+    #else
+    nil
+    #endif
+}
+
 private func updateConfig(_ args: [String]) -> UpdateConfig {
     let plist = UpdateConfig.load(infoPlist: (installedUpdateApp() ?? bundleRoot()).appendingPathComponent("Contents/Info.plist"))
-    guard let base = flag("--feed-base", args) ?? env["NOODLE_UPDATE_FEED_BASE"] ?? plist?.feedBase,
-          let key = flag("--public-key", args) ?? env["NOODLE_UPDATE_PUBLIC_KEY"] ?? plist?.publicKey else {
+    guard let base = flag("--feed-base", args) ?? updateEnvOverride("NOODLE_UPDATE_FEED_BASE") ?? plist?.feedBase,
+          let key = flag("--public-key", args) ?? updateEnvOverride("NOODLE_UPDATE_PUBLIC_KEY") ?? plist?.publicKey else {
         die("updates are not configured (no feed base or release key in Info.plist)")
     }
     let build = flag("--current-build", args).flatMap(Int.init) ?? plist?.currentBuild ?? 0

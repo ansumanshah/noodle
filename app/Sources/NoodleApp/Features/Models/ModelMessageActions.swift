@@ -2,13 +2,30 @@ import AppKit
 import Observation
 import SwiftUI
 
-enum ModelMessageAction { case copy, regenerate, edit, delete }
+enum ModelMessageAction {
+    case copy, regenerate, delete
+
+    /// The actions a message offers: Regenerate only on the last assistant message. Edit is gone on purpose.
+    static func available(role: ModelChatMessage.Role, isLast: Bool) -> [ModelMessageAction] {
+        role == .assistant && isLast ? [.copy, .regenerate, .delete] : [.copy, .delete]
+    }
+
+    var title: String {
+        switch self {
+        case .copy: String(localized: "Copy")
+        case .regenerate: String(localized: "Regenerate")
+        case .delete: String(localized: "Delete")
+        }
+    }
+}
 
 @MainActor @Observable
 final class ModelMessageActionsState {
     var visible = false
     var role: ModelChatMessage.Role = .user
     var canRegenerate = false
+    /// Briefly true after Copy, so the icon can confirm it.
+    var copied = false
     @ObservationIgnored var perform: (ModelMessageAction) -> Void = { _ in }
 }
 
@@ -17,13 +34,12 @@ struct ModelMessageActionsBar: View {
     let state: ModelMessageActionsState
 
     var body: some View {
-        HStack(spacing: 2) {
-            button("Copy", "doc.on.doc", .copy)
-            if state.role == .assistant, state.canRegenerate { button("Regenerate", "arrow.clockwise", .regenerate) }
-            if state.role == .user { button("Edit and resend", "pencil", .edit) }
+        HStack(spacing: 0) {
+            button(state.copied ? "Copied" : "Copy", state.copied ? "checkmark" : "square.on.square", .copy)
+            if state.role == .assistant, state.canRegenerate { button("Regenerate", "arrow.trianglehead.clockwise", .regenerate) }
             button("Delete", "trash", .delete)
         }
-        .padding(.horizontal, 4)
+        .padding(.horizontal, 2)
         .opacity(state.visible ? 1 : 0)
         .scaleEffect(state.visible ? 1 : 0.92, anchor: state.role == .user ? .topTrailing : .topLeading)
         .motion(Motion.snappy, value: state.visible)
@@ -32,15 +48,18 @@ struct ModelMessageActionsBar: View {
 
     private func button(_ title: LocalizedStringKey, _ symbol: String, _ action: ModelMessageAction) -> some View {
         Button { state.perform(action) } label: {
-            Image(systemName: symbol).font(.callout).frame(width: 26, height: 24).contentShape(Rectangle())
+            // Small and light, so the row reads as a hint under the text rather than a toolbar.
+            Image(systemName: symbol).font(.caption2.weight(.medium)).imageScale(.small)
+                .contentTransition(.symbolEffect(.replace))
+                .frame(width: 18, height: 18).contentShape(Rectangle())
         }
-        .buttonStyle(.plain).foregroundStyle(.secondary)
+        .buttonStyle(.plain).foregroundStyle(.secondary).hoverFill(radius: Radius.control - 2, outset: 0)
         .help(title).accessibilityLabel(title)
     }
 }
 
 extension ModelsPageStore {
-    /// Edit and resend, and regenerate: drops the message and everything after it, then sends `text` again.
+    /// Regenerate: drops the message and everything after it, then sends `text` again.
     func resend(_ messageID: UUID, text: String) async {
         // Same acceptance rules as `test`, checked first so an early bail-out loses nothing.
         guard !busy, let id = chat.current?.id, demo || status.phase == .ready,

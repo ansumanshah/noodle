@@ -41,6 +41,7 @@ struct ModelSettings: View {
                 Picker("Keep a model loaded for", selection: $keepAlive) {
                     ForEach(ModelKeepAliveSetting.presets, id: \.duration) { Text($0.title).tag($0.duration) }
                 }
+                .accessibilityLabel("Keep a model loaded for")
                 .onChange(of: keepAlive) { _, value in
                     // load() sets the picker too; only a real change is saved.
                     guard value != (ModelKeepAliveSetting.savedText(root: env.paths.root) ?? "5m") else { return }
@@ -55,6 +56,7 @@ struct ModelSettings: View {
             .disabled(env.demo || busy)
             Section {
                 Toggle("Allow other devices to use my models", isOn: $network)
+                    .accessibilityLabel("Allow other devices to use my models")
                     .onChange(of: network) { _, value in
                         guard value != ModelNetworkSetting.enabled(root: env.paths.root) else { return }
                         Task { await run(["model", "network", value ? "on" : "off"], timeout: 240); await loadNetwork() }

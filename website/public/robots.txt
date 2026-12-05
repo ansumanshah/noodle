@@ -1,0 +1,6 @@
+# Noodle welcomes search engines and AI agents. Plain-text docs: /llms.txt and /llms-full.txt
+User-Agent: *
+Content-Signal: search=yes, ai-input=yes, ai-train=yes
+Allow: /
+
+Sitemap: https://getnoodle.dev/sitemap.xml

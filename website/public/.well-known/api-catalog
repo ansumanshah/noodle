@@ -1,0 +1,25 @@
+{
+  "linkset": [
+    {
+      "anchor": "https://getnoodle.dev/docs/models/api/",
+      "service-doc": [
+        { "href": "https://getnoodle.dev/docs/models/api/", "type": "text/html", "title": "Noodle Models: OpenAI and Anthropic compatible endpoint on localhost" },
+        { "href": "https://getnoodle.dev/docs/models/api.md", "type": "text/markdown" }
+      ]
+    },
+    {
+      "anchor": "https://getnoodle.dev/docs/agents/",
+      "service-doc": [
+        { "href": "https://getnoodle.dev/docs/agents/", "type": "text/html", "title": "Drive Noodle from scripts and AI coding tools: CLI, Docker Engine API socket, model endpoint" },
+        { "href": "https://getnoodle.dev/docs/agents.md", "type": "text/markdown" }
+      ]
+    },
+    {
+      "anchor": "https://getnoodle.dev/docs/cli/",
+      "service-doc": [
+        { "href": "https://getnoodle.dev/docs/cli/", "type": "text/html", "title": "noodle CLI reference" },
+        { "href": "https://getnoodle.dev/docs/cli.md", "type": "text/markdown" }
+      ]
+    }
+  ]
+}

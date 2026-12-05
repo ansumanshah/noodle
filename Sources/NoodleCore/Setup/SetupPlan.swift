@@ -95,15 +95,15 @@ public struct SetupPlan: Sendable, Equatable {
     public func size(of name: String) -> Int64? { sizes[name] }
 
     /// The exact arguments for `noodle`, built only from existing flags.
-    public static func flags(download: Bool, addPath: Bool, useDefault: Bool) -> [String] {
-        ["setup"] + (download ? ["--tools"] : []) + (addPath ? ["--path"] : []) + [useDefault ? "--use" : "--no-use"]
+    public static func flags(download: Bool, addPath: Bool, useDefault: Bool, lan: Bool = false) -> [String] {
+        ["setup"] + (download ? ["--tools"] : []) + (addPath ? ["--path"] : []) + [useDefault ? "--use" : "--no-use"] + (lan ? ["--lan"] : [])
     }
 
     // MARK: default engine
 
-    /// On only when no other engine is in use. The reason is one plain line when it stays off.
+    /// Always off: setup never changes the default on its own. The reason is one plain line when another engine is in use.
     public static func defaultEngine(_ engines: [SetupEngine]) -> (on: Bool, reason: String?) {
-        guard let other = engines.first(where: \.inUse) else { return (true, nil) }
+        guard let other = engines.first(where: \.inUse) else { return (false, nil) }
         let name = other.name == "default" ? "Another Docker engine" : other.displayName
         return (false, "\(name) is your current engine. It stays untouched.")
     }

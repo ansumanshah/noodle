@@ -169,7 +169,7 @@ final class SyncController {
     }
 
     private func note(_ e: DockerEvent) {
-        if !env.demo { env.firstStart.observe(e) }
+        if !env.demo { env.starAsk.observe(e) }
         dirty.insert(e.type)
         guard debounce == nil else { return }
         debounce = Task {

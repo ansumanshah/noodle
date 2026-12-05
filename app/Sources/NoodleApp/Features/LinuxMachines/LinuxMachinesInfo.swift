@@ -34,7 +34,11 @@ struct LinuxMachineInfo: Equatable, Sendable {
 
 extension LinuxMachine {
     /// The real command that opens this machine. Noodle machines have no SSH server, so this is the way in.
-    @MainActor var shellCommand: String { shellCommand(root: AppEnvironment.shared.paths.root) }
+    @MainActor var shellCommand: String {
+        // Demo runs on a throwaway home; showing it as NOODLE_HOME would be noise.
+        let env = AppEnvironment.shared
+        return shellCommand(root: env.demo ? NoodlePaths.resolve(environment: [:]).root : env.paths.root)
+    }
 
     func shellCommand(root: URL) -> String {
         let command = "noodle machine shell \(name)"

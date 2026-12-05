@@ -22,12 +22,16 @@ extension NameRouter {
                        hint: "A name points at the router's own port. Point it at the app's port instead.")
             return
         }
+        // A DNS-rebinding page arrives with its own domain in Host; only Noodle's own suffixes are routed.
+        guard Self.servesHost(host) else {
+            await fail(client, 421, "Misdirected Request", html: html, name: "", error: "This address is not served by Noodle.",
+                       hint: "Use a .localhost or .noodle.local name.")
+            return
+        }
         guard let (target, open) = lookup(host) else {
-            let known = names().map { "<li><code>\(Self.escape($0))</code></li>" }.joined()
-            let listing = known.isEmpty ? "<p>Start a container with an HTTP port to register a name.</p>" : "<p>Available addresses:</p><ul>\(known)</ul>"
-            await fail(client, 404, "Not Found", html: html, name: host, error: "No destination for this name.",
+            await fail(client, 404, "Not Found", html: html, name: host, error: "No app named \(host).",
                        hint: "Run `noodle names` to list names, or `noodle names add NAME PORT` for a process on this Mac.",
-                       page: "<h1>Address unavailable</h1><p><code>\(Self.escape(host))</code> has no destination in Noodle's routing table.</p>\(listing)")
+                       page: "<h1>Address unavailable</h1><p>No app named <code>\(Self.escape(host))</code>.</p>")
             return
         }
         let forwarded = Self.markHop(head)
@@ -53,6 +57,11 @@ extension NameRouter {
                       page: String? = nil, retryAfter: Int? = nil) async {
         if html { await reply(client, status, reason, page ?? "<h1>\(Self.escape(error))</h1><p>\(Self.escape(hint))</p>", retryAfter: retryAfter) }
         else { await reply(client, status, reason, Self.jsonBody(error: error, name: name, hint: hint), json: true, retryAfter: retryAfter) }
+    }
+
+    /// Only `*.localhost` and `*.noodle.local` are routed.
+    static func servesHost(_ host: String) -> Bool {
+        [LocalNames.suffix, LocalNames.brandedSuffix].contains { host.hasSuffix("." + $0) }
     }
 
     static let headerTimeout: Duration = .seconds(30)

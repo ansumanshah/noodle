@@ -8,7 +8,7 @@ import NoodleRunners
     @Test func overview() async {
         let env = await Fixture.loaded()
         PageContentTests.page(RunnersPage(env: env), "runners-overview", route: .runners,
-                              shows: ["Running 1 job(s)", "Holding new jobs", "Running now", "acme/web: lint",
+                              shows: ["Running 1 job", "Holding new jobs", "Running now", "acme/web: lint",
                                       "runs-on: [self-hosted, noodle]", "noodle-macos"])
     }
 

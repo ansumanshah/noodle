@@ -3,7 +3,7 @@
 # Runs against a temporary HOME and NOODLE_HOME. No daemon, no VM, no network.
 # Live test (needs a real repo and a GitHub sign-in): noodle runners add <owner/repo> [--macos]; noodle runners start;
 # change runs-on to [self-hosted, noodle] (or [self-hosted, noodle-macos]); run the workflow; noodle runners status; noodle runners stop.
-# Usage: NOODLE_BIN=.build/debug/noodle tests/runners.sh
+# Usage: NOODLE_BIN=$PWD/.build/debug/noodle tests/runners.sh (absolute: the script changes folder)
 set -euo pipefail
 
 noodle=${NOODLE_BIN:?set NOODLE_BIN}
@@ -20,7 +20,7 @@ fail() { echo "FAIL $1" >&2; exit 1; }
 "$noodle" runners list | grep -q "No repos" && ok "empty list" || fail "empty list"
 "$noodle" runners add ../evil 2>/dev/null && fail "bad repo accepted" || ok "bad repo rejected"
 refused=$("$noodle" runners add acme/app 2>&1 || true)
-grep -q "full access to Noodle's Docker engine" <<<"$refused" && ! "$noodle" runners list | grep -q "acme/app" && ok "Linux refused without a private-repo check" || fail "linux refusal: $refused"
+grep -q "run code with Docker inside Noodle's VM" <<<"$refused" && ! "$noodle" runners list | grep -q "acme/app" && ok "Linux refused without a private-repo check" || fail "linux refusal: $refused"
 "$noodle" runners add acme/app --allow-public | grep -q "runs-on: \[self-hosted, noodle\]" && ok "add prints the one line" || fail "add"
 refused=$("$noodle" runners add acme/mac --macos 2>&1 || true)
 grep -q "allow-public" <<<"$refused" && ! "$noodle" runners list | grep -q "acme/mac" && ok "macOS refused without a private-repo check" || fail "macos refusal: $refused"

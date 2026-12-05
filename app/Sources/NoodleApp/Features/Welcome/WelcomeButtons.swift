@@ -6,7 +6,7 @@ struct WelcomeButtons: View {
     let close: () -> Void
 
     var body: some View {
-        let first = flow.screen == .choose
+        let first = flow.screen == .model
         HStack(spacing: Control.gap) {
             Button { flow.back() } label: { Label("Back", systemImage: "chevron.left") }
                 .buttonStyle(.roundIconAction).help("Back")

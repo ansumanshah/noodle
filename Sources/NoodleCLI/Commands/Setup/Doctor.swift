@@ -97,6 +97,12 @@ func cmdDoctor(_ args: [String]) {
               hint: "install it, or remove \"\(helper)\" from credsStore and credHelpers in \(configFile.path)")
     }
 
+    let copies = doctorNoodleCopies(path: env["PATH"] ?? "")
+    if let stale = doctorStaleFirstCopy(copies, running: version) {
+        issue("`noodle` on PATH is \(stale.path) (\(stale.version)), older than Noodle \(stale.newest)",
+              hint: "run `noodle setup --no-use` from the current app, or remove \(stale.path)")
+    }
+
     if doctorDeadSocket() {
         issue("dead Noodle engine socket \(socketPath)") {
             // Recheck immediately before unlinking; a concurrently started daemon wins.
@@ -135,6 +141,29 @@ func doctorMissingCredentialHelpers(config: [String: Any], path: String) -> [Str
     return names.filter { name in
         !name.isEmpty && !folders.contains { FileManager.default.isExecutableFile(atPath: "\($0)/docker-credential-\(name)") }
     }.sorted()
+}
+
+/// Each distinct `noodle` executable on PATH, in PATH order, with the version it reports.
+private func doctorNoodleCopies(path: String) -> [(path: String, version: String)] {
+    var seen = Set<String>()
+    return path.split(separator: ":").compactMap { folder in
+        let file = "\(folder)/noodle"
+        let real = URL(fileURLWithPath: file).resolvingSymlinksInPath().path
+        guard FileManager.default.isExecutableFile(atPath: file), seen.insert(real).inserted else { return nil }
+        let result = runWithTimeout(file, ["version", "--json"], timeout: 5)
+        let object = try? JSONSerialization.jsonObject(with: Data(result.out.utf8)) as? [String: Any]
+        return (file, object?["version"] as? String ?? "unknown")
+    }
+}
+
+/// The copy a plain `noodle` runs, when another copy on PATH or the running CLI is newer.
+func doctorStaleFirstCopy(_ copies: [(path: String, version: String)], running: String)
+    -> (path: String, version: String, newest: String)? {
+    guard let first = copies.first else { return nil }
+    let newer = { (a: String, b: String) in a.compare(b, options: .numeric) == .orderedDescending }
+    let newest = (copies.map(\.version) + [running]).filter { $0 != "unknown" }.max { newer($1, $0) } ?? running
+    // A copy that cannot report a version may be another tool named noodle; leave it alone.
+    return first.version != "unknown" && newer(newest, first.version) ? (first.path, first.version, newest) : nil
 }
 
 private struct DoctorFailure: LocalizedError {

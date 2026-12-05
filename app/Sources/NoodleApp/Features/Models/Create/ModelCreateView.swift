@@ -113,11 +113,15 @@ struct ModelCreateControls: View {
                 Picker("Size", selection: $create.options.size) {
                     ForEach(ModelCreateOptions.sizes, id: \.self) { Text($0.replacingOccurrences(of: "x", with: " × ")).tag($0) }
                 }
+                .accessibilityLabel("Image size")
                 .fixedSize()
             }
             Stepper("Steps \(create.options.steps)", value: $create.options.steps, in: 1...50).fixedSize()
+                .accessibilityLabel("Steps")
+                .accessibilityValue("\(create.options.steps)")
             TextField("Seed", value: $create.options.seed, format: .number.grouping(.never), prompt: Text("Random seed"))
                 .frame(maxWidth: Control.height * 4)
+                .accessibilityLabel("Seed")
         case .speech:
             Picker("Voice", selection: $create.options.voice) {
                 ForEach(ModelCreateOptions.voices, id: \.self) { Text(ModelCreateControls.voiceName($0)).tag($0) }

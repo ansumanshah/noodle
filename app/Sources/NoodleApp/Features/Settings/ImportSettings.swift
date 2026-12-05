@@ -23,6 +23,7 @@ struct ImportSettings: View {
                     Picker("Source engine", selection: $chosenSource) {
                         ForEach(sources) { source in Text(source.displayName).tag(source.name) }
                     }
+                    .accessibilityLabel("Source engine")
                     .disabled(task != nil)
                     if let inventory = source?.inventory {
                         ForEach(SetupImportKind.allCases, id: \.self) { kind in
@@ -33,6 +34,7 @@ struct ImportSettings: View {
                                     set: { if $0 { kinds.insert(kind) } else { kinds.remove(kind) } }
                                 ))
                                 .toggleStyle(.checkbox)
+                                .accessibilityLabel("\(kind.title) (\(count))")
                                 .disabled(task != nil)
                             }
                         }

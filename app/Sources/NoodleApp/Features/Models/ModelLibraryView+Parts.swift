@@ -57,7 +57,7 @@ struct ModelLibraryControls: View {
                         .buttonStyle(.neutralAction).disabled(busy)
                 }
                 Button("Refresh Models", systemImage: "arrow.clockwise", action: refresh)
-                    .labelStyle(.iconOnly).buttonStyle(.iconAction).help("Refresh models and server status").disabled(busy)
+                    .labelStyle(.iconOnly).buttonStyle(.iconAction).help("Refresh models and server status").accessibilityLabel("Refresh models").disabled(busy)
             }
             WrapRow {
                 let counts = self.counts

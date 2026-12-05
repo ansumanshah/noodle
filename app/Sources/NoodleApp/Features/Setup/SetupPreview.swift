@@ -33,7 +33,7 @@ enum SetupPreview {
         flow.detection = SetupDetection(tools: tools(missing: name.hasPrefix("engine") || withEngine ? [] : missing),
                                         engines: withEngine ? [other] : [], shell: "/bin/zsh", pathNeeded: true)
         flow.plan = .make(flow.detection!, sizes: ["docker": 19_641_900])
-        flow.useDefault = !withEngine
+        flow.useDefault = false   // the real flow never preselects "Make Noodle my default"
         flow.terminalPath = backend.terminalPath
         flow.stage = .plan
         switch name {

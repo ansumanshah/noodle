@@ -1,0 +1,67 @@
+---
+title: "Self-hosted GitHub Actions runners on a Mac: what hosted macOS minutes cost"
+description: Hosted macOS runners cost $0.062 a minute on GitHub. The arithmetic for running those jobs on a Mac you own, and the trade-offs that come with it.
+date: 2026-12-04
+---
+
+macOS CI is the expensive kind. GitHub bills its hosted macOS runners per minute, and the rate is more than twelve times its Linux arm64 rate. If your team ships an iOS or Mac app, that line on the bill grows with every pull request.
+
+## The rates
+
+Published pay-as-you-go prices, US dollars per minute, from each provider's own pricing page. Free allowances and volume discounts are left out.
+
+| Runner | Per minute |
+| --- | ---: |
+| GitHub, macOS 3-core or 4-core | $0.062 |
+| Blacksmith, macOS M4 | $0.08 |
+| GitHub, Linux 2-core arm64 | $0.005 |
+| Blacksmith, Ubuntu ARM 2 vCPU | $0.0025 |
+
+## The arithmetic
+
+A base Mac mini lists at $899 on Apple's US store.
+
+| macOS minutes a month | Hosted cost a month at $0.062 | Days to cover a Mac mini |
+| ---: | ---: | ---: |
+| 2,000 | $124 | 218 |
+| 5,000 | $310 | 87 |
+| 10,000 | $620 | 44 |
+| 30,000 | $1,860 | 15 |
+
+Electricity and your time are not in that table. Neither is the Mac you might already have under your desk, which makes the first row free.
+
+## Running jobs on the Mac
+
+Noodle uses GitHub's official runner. It registers a single-use runner for each queued job, runs it, and removes it. Connect a repo and change one line:
+
+```sh
+noodle runners add owner/repo --macos
+```
+
+```yaml
+jobs:
+  build:
+    runs-on: [self-hosted, noodle-macos, xcode-26]
+```
+
+Linux jobs can run on the same Mac in a fresh container per job, with `runs-on: [self-hosted, noodle]`.
+
+What happens around a job:
+
+- A repo's first job starts within about 10 seconds. After a job, one runner waits 5 minutes, so the next push starts in about 3 seconds.
+- macOS jobs get an APFS clone of the runner install as a fresh folder, deleted afterwards.
+- The Mac stays awake while a runner is alive and is allowed to sleep again when the last one ends.
+- With runners off there is no process, no timer and no network traffic.
+
+## What you give up
+
+Self-hosted is not free of trade-offs, and some of them matter:
+
+- **Isolation.** macOS jobs run as your user, without a sandbox. A workflow can read anything you can. Use it for repos you trust.
+- **Public repos.** A fork's pull request could run code on your Mac. Noodle refuses public repos unless you pass `--allow-public`, and GitHub has a setting to require approval for outside contributors.
+- **Concurrency.** One macOS job and two Linux jobs at a time per Mac. Hosted runners scale out.
+- **Availability.** Jobs run while the Mac is awake and Noodle is open. A laptop with the lid closed waits.
+
+For a solo developer or a small team with a trusted private repo, the trade usually pays. For a large open-source project, it usually does not.
+
+The [Runners docs](/docs/runners/) cover labels, the macOS toolchain checks and the security model in full.

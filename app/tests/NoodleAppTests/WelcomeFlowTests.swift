@@ -10,26 +10,35 @@ import Testing
         return (WelcomeFlow(source: source), source)
     }
 
-    @Test func modelsAndContainersStartSelectedAndContinueNeedsOne() {
+    @Test func opensOnTheModelAndNotNowReachesTheChecklist() {
         let (flow, _) = scripted()
-        #expect(flow.chosen == [.models, .containers] && flow.canContinue)
-        flow.toggle(.models); flow.toggle(.containers)
-        #expect(flow.chosen.isEmpty && !flow.canContinue)
+        #expect(flow.screen == .model && flow.canContinue)
+        flow.skipModel()
+        #expect(flow.screen == .choose)
+        flow.back()
+        #expect(flow.screen == .model)
+        flow.next()
+        #expect(flow.screen == .choose)
+    }
+
+    @Test func checklistNeedsOneProductAndBackWalksEveryScreen() {
+        let (flow, _) = scripted()
+        flow.next()
+        #expect(flow.chosen == [.containers] && flow.canContinue)
+        flow.toggle(.containers)
+        #expect(!flow.canContinue)
         flow.next()
         #expect(flow.screen == .choose)
         flow.toggle(.runners)
-        flow.next()
-        #expect(flow.screen == .ready)
-    }
-
-    @Test func laterScreensShowOnlyChosenProductsInOrder() {
-        let (flow, _) = scripted()
-        flow.toggle(.runners); flow.toggle(.containers)
-        #expect(flow.products == [.models, .runners])
+        #expect(flow.products == [.runners] && flow.doneProducts == [.models, .runners])
         flow.next(); flow.next()
-        #expect(flow.screen == .done && flow.products == [.models, .runners])
-        flow.back()
-        #expect(flow.screen == .ready)
+        #expect(flow.screen == .done)
+        flow.next()
+        #expect(flow.screen == .done)
+        for expected in [WelcomeScreen.ready, .choose, .model, .model] {
+            flow.back()
+            #expect(flow.screen == expected)
+        }
     }
 
     @Test func scriptedColumnsFinishOnTheirButton() async throws {
@@ -89,6 +98,8 @@ import Testing
 
     @Test func previewStatesMatchTheirNames() throws {
         #expect(WelcomePreview.flow(named: "nope") == nil)
+        #expect(try #require(WelcomePreview.flow(named: "model")).screen == .model)
+        #expect(try #require(WelcomePreview.flow(named: "choose")).screen == .choose)
         let downloading = try #require(WelcomePreview.flow(named: "ready-downloading"))
         #expect(downloading.screen == .ready && downloading.source.downloading && !downloading.isDone(.models))
         let done = try #require(WelcomePreview.flow(named: "ready-done"))

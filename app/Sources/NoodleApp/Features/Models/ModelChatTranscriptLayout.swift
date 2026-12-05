@@ -7,6 +7,12 @@ import AppKit
 final class ModelChatTextView: NSTextView {
     /// The pointer position in this view, or nil once it leaves.
     var hover: ((NSPoint?) -> Void)?
+    /// The right-click menu for the message under the point, or nil.
+    var contextMenu: ((NSPoint) -> NSMenu?)?
+
+    override func menu(for event: NSEvent) -> NSMenu? {
+        contextMenu?(convert(event.locationInWindow, from: nil)) ?? super.menu(for: event)
+    }
 
     override func updateTrackingAreas() {
         super.updateTrackingAreas()

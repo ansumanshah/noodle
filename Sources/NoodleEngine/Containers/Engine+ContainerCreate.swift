@@ -27,7 +27,8 @@ extension Engine {
         return e
     }
 
-    public func createContainer(name rawName: String?, request: ContainerCreateRequest, platform: String? = nil) async throws -> (id: String, warnings: [String]) {
+    public func createContainer(name rawName: String?, request: ContainerCreateRequest, platform: String? = nil,
+                                relayed: Bool = false) async throws -> (id: String, warnings: [String]) {
         var cfg = request.config
         var hc = request.hostConfig
         guard !cfg.Image.isEmpty else { throw EngineError.badRequest("no image specified") }
@@ -130,7 +131,7 @@ extension Engine {
                                   config: cfg, hostConfig: hc)
         rec.endpoints = endpoints
         rec.primaryNetwork = primary
-        let resolved = try resolveMounts(hc: hc, cfg: cfg, imageVolumes: imageVolumes, workload: Self.usesWorkload(rec))
+        let resolved = try resolveMounts(hc: hc, cfg: cfg, imageVolumes: imageVolumes, workload: Self.usesWorkload(rec), relayed: relayed)
         rec.mounts = resolved.points; rec.guestMounts = resolved.guest
         if Self.usesWorkload(rec) {
             guard image.architecture == "arm64" || image.architecture == "aarch64" else {

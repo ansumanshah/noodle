@@ -206,6 +206,7 @@ final class ModelsPageStore {
     func perform(_ command: Command) async {
         guard !demo, !busy else { return }
         if case .download(let id) = command {
+            if let short = noRoomProblem(for: id) { problem = short; return }
             await runDownload(id, operation: { [self] onProgress in
                 try await download(command, onProgress: onProgress)
             }, reload: { [self] in try await load() })
@@ -272,7 +273,7 @@ final class ModelsPageStore {
         } catch {
             if Task.isCancelled { return }
             if !task.isCancelled {
-                problem = Problem(title: command.failureTitle, detail: error.localizedDescription, retry: command.retry)
+                problem = Problem(title: command.failureTitle, detail: Self.plain(error), retry: command.retry)
             }
         }
         downloadTask = nil
@@ -310,16 +311,6 @@ final class ModelsPageStore {
         }()
         for await progress in events { onProgress(progress) }
         return await result
-    }
-
-    func importWeights(_ url: URL) async {
-        let accessed = url.startAccessingSecurityScopedResource()
-        defer { if accessed { url.stopAccessingSecurityScopedResource() } }
-        let stem = url.deletingPathExtension().lastPathComponent.lowercased()
-        let slug = stem.replacingOccurrences(of: "[^a-z0-9.-]+", with: "-", options: .regularExpression)
-            .trimmingCharacters(in: CharacterSet(charactersIn: ".-"))
-        let id = slug.isEmpty ? "local-model" : String(slug.prefix(63))
-        await perform(.importWeights(url, id: id))
     }
 
     func connectionKey() async -> String? {
@@ -417,6 +408,7 @@ final class ModelsPageStore {
         default: .failed
         }
         chat.appendAssistant(response.text, state: state, conversationID: conversationID)
+        if state == .completed, !demo { NotificationCenter.default.post(name: StarAsk.chatReplied, object: nil) }
         if let failure = response.failure {
             if response.memoryRefusal { memoryRefused = true } else {
                 problem = Problem(title: String(localized: "Couldn’t send message"), detail: failure)

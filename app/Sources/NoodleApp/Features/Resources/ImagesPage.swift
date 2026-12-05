@@ -67,7 +67,7 @@ struct ImagesPage: View {
                         Text("No").foregroundStyle(.secondary)
                     }
                 }.width(64)
-                TableColumn("ID") { i in Text(i.shortID).font(.body.monospaced()).foregroundStyle(.secondary) }.width(110)
+                TableColumn("ID") { i in Text(i.shortID).font(.body.monospaced()).foregroundStyle(.secondary).padding(.trailing, Space.s) }.width(120)
             }
         }
         .resourceRows(selection: $selection, narrow: $narrow, confirm: confirm) { ids in

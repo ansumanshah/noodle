@@ -5,6 +5,8 @@ import SwiftUI
 struct SnippetRow: View {
     let label: String
     let text: String
+    /// What VoiceOver calls the copy button, so two rows do not share a name.
+    let copyName: String
     @State private var copied = false
     var body: some View {
         HStack(spacing: Space.s) {
@@ -18,6 +20,7 @@ struct SnippetRow: View {
                 }
                 .labelStyle(.iconOnly).buttonStyle(.borderless).hoverFill()
                 .contentTransition(.symbolEffect(.replace))
+                .accessibilityLabel(copied ? "Copied" : "Copy \(copyName)")
             }
         }
         .autoReset($copied, to: false)

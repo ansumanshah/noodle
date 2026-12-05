@@ -188,12 +188,12 @@ private func spawn(_ kind: RunnerKind, repo: String, name: String, jit: String) 
         directory = dir
         p.executableURL = dir.appendingPathComponent("run.sh")
         p.currentDirectoryURL = dir
-        // A clean environment: nothing the helper holds reaches the job.
-        p.environment = ["HOME": home, "USER": NSUserName(), "LANG": "en_US.UTF-8", "TMPDIR": NSTemporaryDirectory(),
-                         "PATH": macJobPath,
-                         // GitHub's runner reads the single-use JIT config only from here, so it stays in run.sh's
-                         // environment for the job's lifetime and any process running as this user can read it.
-                         "ACTIONS_RUNNER_INPUT_JITCONFIG": jit]
+        // A clean environment: nothing the helper holds reaches the job, and HOME is a fresh folder, not yours.
+        do { try fm.createDirectory(at: RunnerPin.macJobHome(dir), withIntermediateDirectories: false,
+                                    attributes: [.posixPermissions: 0o700]) }
+        catch { try? fm.removeItem(at: dir); throw error }
+        p.environment = RunnerPin.macJobEnvironment(jobDirectory: dir, user: NSUserName(), path: macJobPath,
+                                                    tmp: NSTemporaryDirectory(), jit: jit)
     }
     do { try p.run() } catch { try? directory.map(fm.removeItem(at:)); throw error }
     if let stdin {

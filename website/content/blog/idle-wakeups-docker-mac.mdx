@@ -1,0 +1,60 @@
+---
+title: "Docker on a Mac with zero idle wakeups: what they are and how to measure them"
+description: An idle container engine can still wake your CPU dozens of times a second. How to measure idle wakeups and memory with top and footprint, and how Noodle gets to zero.
+date: 2026-12-04
+---
+
+Your Mac's CPU spends most of its life asleep in a low-power state. Every time a process sets a timer, polls a socket or checks on a VM, the CPU has to wake up to run it. macOS counts these as idle wakeups. A handful a second is normal for a background app. Dozens a second, all day, is battery you did not spend on anything.
+
+## Measure it
+
+`top` reports idle wakeups per process. Find your engine's processes, then sample them for 10 seconds:
+
+```sh
+pgrep -fl -i docker
+top -l 2 -s 10 -stats pid,cpu,idlew -pid <pid> -pid <pid>
+```
+
+Read the second sample. `IDLEW` is wakeups over the interval, so divide by 10 for a rate. For a system-wide view with more detail, `powermetrics` lists wakeups per task:
+
+```sh
+sudo powermetrics --samplers tasks -i 5000 -n 1
+```
+
+Memory is the other half. `footprint` reports what macOS counts against a process, which is closer to what you lose than the RSS number in Activity Monitor:
+
+```sh
+footprint <pid>
+```
+
+## What I measured
+
+Six engines on one M4 Mac mini, each alone, no containers running, the engine's processes sampled through one `top` run.
+
+| Engine | Idle wakeups a second |
+| --- | ---: |
+| Noodle | 0 |
+| The other five engines | 13.9 to 50.0 |
+
+Each engine's own row is on the [benchmarks page](/docs/benchmarks/).
+
+## How Noodle gets to zero
+
+Three choices, all about not running anything that does not need to run:
+
+- **The VM sleeps.** After an idle period, Noodle shuts the Linux VM down and releases its memory and disk. A VM that is not running cannot wake anything.
+- **The daemon has no timers.** `noodled` waits on its socket. Nothing in it fires on a schedule while it is idle.
+- **No process per container.** Containers live inside the one VM. The Mac sees no extra process for each one.
+
+Asleep, the daemon holds 6.6 to 7.1 MB of physical memory and the VM helper holds nothing. The next `docker run` boots the VM again in about 137 ms, so you do not have to remember to start it.
+
+The waking cost is not hidden either. A `docker run` after an idle minute took 260 ms through the docker CLI, and about 100 ms of that is macOS starting the docker binary itself after sitting idle.
+
+## Try it
+
+```sh
+brew install --cask ansumanshah/tap/noodle
+noodle setup
+```
+
+Then leave it alone for a minute and run the `top` command above against `noodled`.

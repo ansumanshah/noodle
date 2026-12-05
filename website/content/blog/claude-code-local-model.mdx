@@ -1,0 +1,47 @@
+---
+title: Point Claude Code or Codex at a local model on your Mac
+description: Run a coding agent against a model on your own Mac with one settings file. What it takes, which model format to use, and how slow it really is on 16 GB.
+date: 2026-12-04
+---
+
+Claude Code talks to the Anthropic Messages API. Codex talks to the OpenAI API. A local server that speaks both can stand in for either, so the agent runs with no network and no bill. Here is how to set it up with Noodle, and what to expect on an ordinary Mac.
+
+## Set it up
+
+Install Noodle and run a model. Use an MLX model for agents, for a reason covered below.
+
+```sh
+brew install --cask ansumanshah/tap/noodle
+noodle model run qwen3-0.6b-mlx
+```
+
+In the app, open **Models > Connections** and click **Set Up** beside Claude Code or Codex. Noodle writes one file of its own and shows the command to start the agent on the local model:
+
+```sh
+claude --settings ~/.claude/noodle.json
+NOODLE_API_KEY=$(noodle model key) codex --profile noodle
+```
+
+Your own agent settings are not opened or changed. Start the agent without the flag and it behaves as before. **Remove** deletes the file. Load a different model and both files follow it.
+
+Two details worth knowing. The Claude Code file holds the server key and only your user can read it. A shell that already exports `ANTHROPIC_BASE_URL` overrides the file.
+
+## Why MLX
+
+An agent sends 15,000 to 25,000 tokens of instructions before your first word: tool descriptions, rules, the files it has read. That fits in the 32,768-token context Noodle gives MLX models. It does not fit in the 4,096-token context of a GGUF model. Plugins and connectors in your own agent setup add to the prompt and can push it past even the larger limit.
+
+## How slow is it?
+
+Honest numbers from a 16 GB Mac mini M4 running Qwen 3.5 4B: a first reply took about a minute, and a task that read one file took about five. Most of that is the model reading the long instructions before it writes anything.
+
+So this is not a replacement for a hosted model on hard work. It is useful when:
+
+- The code cannot leave the machine.
+- You are on a plane, or on a connection you do not trust.
+- You want to see what the agent does with a small model before you spend tokens on a large one.
+
+A Mac with more memory runs a larger model, and a larger model makes fewer wrong turns.
+
+## Without the app
+
+Any tool that lets you set an OpenAI or Anthropic base URL works the same way. `noodle model endpoint` prints the URL, model ID and key. The [local API docs](/docs/models/api/#claude-code-and-codex) list every endpoint.

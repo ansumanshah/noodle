@@ -13,7 +13,9 @@ final class SetupFlow {
     var detection: SetupDetection?
     var plan: SetupPlan?
     var pathOn = true
-    var useDefault = true
+    var useDefault = false
+    /// "Let other devices on my network reach published ports": off writes publish_address 127.0.0.1 on first setup.
+    var lanOn = false
     var importOn = false
     var importSourceName: String?
     var importKinds = Set(SetupImportKind.allCases)
@@ -78,7 +80,7 @@ final class SetupFlow {
     /// The state of each step mark. A failure marks its own step; done marks all.
     func mark(_ step: SetupStep) -> SetupMark {
         if stage == .done { return .done }
-        if step.rawValue < current.rawValue { return .done }
+        if step.rawValue < current.rawValue || (step == .tools && toolsSkipped && stage != .failed) { return .done }
         if step == current { return stage == .failed ? .failed : .current }
         return .upcoming
     }
@@ -105,7 +107,7 @@ final class SetupFlow {
     }
     /// The `noodle setup` line for the choices made so far, with --tools whenever a download is needed.
     var terminalCommand: String {
-        SetupPlan.terminalCommand(cli: terminalPath, download: false, addPath: pathOn && pathSupported, useDefault: useDefault)
+        SetupPlan.terminalCommand(cli: terminalPath, download: false, addPath: pathOn && pathSupported, useDefault: useDefault, lan: lanOn)
     }
     /// Set when a new Terminal still won't find docker, with the line that fixes it.
     var pathReminder: String? {
@@ -142,15 +144,20 @@ final class SetupFlow {
         terminalPath = backend.terminalPath
         // An unnecessary step is skipped without asking.
         toolsSkipped = found.missing.isEmpty
-        stage = toolsSkipped ? .engine : .plan
+        stage = .engine
     }
 
+    /// The engine choice comes first. Docker is fetched next when it is missing, then import, then apply.
+    func continueFromEngine() {
+        if downloadsNow { stage = .plan } else { continueAfterTools() }
+    }
     func continueFromTools() {
-        guard downloadsNow else { stage = .engine; return }
+        guard downloadsNow else { return continueAfterTools() }
         stage = .download
         launch { await self.download() }
     }
-    func continueFromEngine() { if importEngine != nil { stage = .importChoice } else { startInstall() } }
+    /// Tools are in place: import is next when another engine has items, else the choices are applied.
+    private func continueAfterTools() { if importEngine != nil { stage = .importChoice } else { startInstall() } }
     func continueFromImport() {
         guard !importOn || !importFlags.isEmpty else { return }
         startInstall()

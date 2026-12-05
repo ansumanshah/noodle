@@ -46,15 +46,15 @@ final class ScriptedWelcomeSource: WelcomeSource {
 /// Named states for `--demo-welcome-state=<name>` and the PNG renders.
 @MainActor
 enum WelcomePreview {
-    nonisolated static let names = ["choose", "ready", "ready-downloading", "ready-done", "done"]
+    nonisolated static let names = ["model", "choose", "ready", "ready-downloading", "ready-done", "done"]
 
     static func flow(named name: String) -> WelcomeFlow? {
         guard names.contains(name) else { return nil }
         let source = ScriptedWelcomeSource()
         let flow = WelcomeFlow(source: source)
-        guard name != "choose" else { return flow }
-        flow.chosen = Set(WelcomeProduct.allCases)
-        flow.screen = name == "done" ? .done : .ready
+        guard name != "model" else { return flow }
+        flow.chosen = [.containers, .runners]
+        flow.screen = name == "choose" ? .choose : name == "done" ? .done : .ready
         switch name {
         case "ready-downloading":
             source.progress = .init(phase: .downloading, receivedBytes: 1_377_000_000, totalBytes: ScriptedWelcomeSource.model.bytes)

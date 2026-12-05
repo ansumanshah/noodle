@@ -88,13 +88,13 @@ func cmdRunners(_ args: [String]) {
 }
 
 /// On a public repo a pull request from a fork can start a job. A macOS job runs as you on this Mac; a Linux job
-/// gets Noodle's Docker engine, so it can reach every container and volume.
+/// gets Docker inside Noodle's VM (every container and volume in it), the folders you shared with Noodle and its repo's caches.
 private func refusePublic(_ repo: String, macos: Bool, token: String?) {
     let api = GitHubRunnersAPI { token }
     let isPrivate = try? blocking { try await api.isPrivate(repo) }
     guard isPrivate != true else { return }
     let risk = macos ? "run code on this Mac as you, outside any sandbox"
-        : "run code with full access to Noodle's Docker engine, including every container and volume"
+        : "run code with Docker inside Noodle's VM: every container and volume there, the folders you shared with Noodle, and this repo's caches"
     die("""
         \(repo) is \(isPrivate == nil ? "not confirmed private (sign in so Noodle can check)" : "a public repo"). \
         A pull request from a fork can \(risk). Pass --allow-public only if you accept that.

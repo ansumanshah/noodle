@@ -15,8 +15,8 @@ import UniformTypeIdentifiers
 // If a work dir is given, the iconset, master-1024.png, art-full.svg, art-small.svg
 // and art-tiny.svg are kept there too.
 //
-// Subject: a low shipping container (white lid, two pale blue side facets, the same
-// three-tone shading as Packet, Tripod and Kite) with one noodle strand rising out of a slot
+// Subject: a low shipping container (ink lid and side facets in three dark grays, the same
+// three-tone shading as Packet, Tripod and Kite) with one golden noodle strand rising out of a slot
 // in the lid. The strand is made only of a straight stem and true circular arcs
 // of even weight, leaning right and curling in on itself like a fiddlehead, so it
 // cannot be read as a snake or a letter. Three drawings share the geometry,
@@ -24,7 +24,7 @@ import UniformTypeIdentifiers
 // heavier strand, 64 px) and `tiny` (the small spiral, bolder strand, bigger subject, 32 px and 16 px,
 // and the SVG favicon).
 // Geometry is y-down on a 1024 canvas; the tile is the macOS grid (824 square
-// at 100,100, corner radius 190), a solid navy tile with a soft shadow. No face, sparks or text.
+// at 100,100, corner radius 190), a soft gray, top-lit tile with a soft shadow. No face, sparks or text.
 
 // MARK: - Palette
 
@@ -38,13 +38,17 @@ func css(_ c: RGB) -> String {
     return "#\(h(c.r))\(h(c.g))\(h(c.b))"
 }
 
-let tileColor = hex(0x0B1A28)          // solid navy tile, like the family's solid tiles; flat fills (marks)
-let tileTop = tileColor                // the tile is flat: both gradient stops are the tile colour
-let tileBottom = tileColor
-let white = hex(0xFFFFFF)              // lid and strand highlight
-let tintLight = hex(0xE2F5FD)          // long side facet, strand body
-let tintMid = hex(0xAEE0F7)            // short side facet and corner posts
-let slotColor = hex(0x0B3F66)          // the slot in the lid
+let tileColor = hex(0xF4F4F6)          // soft gray tile; flat fills use its top colour
+let tileTop = tileColor                // top-lit: near white at the top
+let tileBottom = hex(0xE4E5E8)         // light gray at the bottom, so the amber noodle stands out
+let lid = hex(0x3A3C42)                // lid, the lightest face
+let tintLight = hex(0x26272C)          // long side facet
+let tintMid = hex(0x16171A)            // short side facet and corner posts
+let slotColor = hex(0x0B0B0D)          // the slot in the lid, and the strand inside it
+let noodle = hex(0xE39A12)             // strand body
+let noodleHighlight = hex(0xFFC94A)    // strand highlight
+let ink = hex(0x16151C)                // one-colour mark and banner text, on the white field
+let white = hex(0xFFFFFF)
 
 // MARK: - Shapes
 
@@ -155,7 +159,7 @@ func buildDrawing(_ detail: Detail) -> Drawing {
     // Side facets tuck 2 units under the lid and under each other so no hairline seams show.
     shapes.append(polygon([(lf.0, lf.1 - 2), (fr.0, fr.1 - 2), (xf, yF + H), (x0, lf.1 + H)], tintLight))
     shapes.append(polygon([(fr.0 - 2, fr.1 - 2), (rt.0, rt.1 - 2), (xr, rt.1 + H), (xf - 2, yF + H)], tintMid))
-    shapes.append(polygon([lf, fr, rt, bk], white))
+    shapes.append(polygon([lf, fr, rt, bk], lid))
     // Corner posts keep it a shipping container while the middle stays clear for the face.
     for (a, b) in [(x0, x0 + 15), (xf - 15, xf)] {
         shapes.append(polygon([(a, top(a)), (b, top(b)), (b, top(b) + H), (a, top(a) + H)], tintMid))
@@ -180,13 +184,13 @@ func buildDrawing(_ detail: Detail) -> Drawing {
         : [(0, 30), (250, 34), (104, 168), (62, 176)]
     let st = strandPath(x: sx, y: sy, parts: parts)
     // The strand drops into the slot: the piece below the rim sits in shadow and ends on the slot's front edge.
-    shapes.append(Shape(segs: [.move(sx, sy + ry * 0.92), .line(sx, sy)], stroke: tintMid, width: w, tip: false))
+    shapes.append(Shape(segs: [.move(sx, sy + ry * 0.92), .line(sx, sy)], stroke: slotColor, width: w, tip: false))
     if detail == .tiny {
-        shapes.append(Shape(segs: st.segs, stroke: white, width: w))
+        shapes.append(Shape(segs: st.segs, stroke: noodle, width: w))
     } else {
-        // A round strand: a pale body with a white highlight down its middle.
-        shapes.append(Shape(segs: st.segs, stroke: tintLight, width: w))
-        shapes.append(Shape(segs: st.segs, stroke: white, width: w * 0.5))
+        // A round strand: a golden body with a paler highlight down its middle.
+        shapes.append(Shape(segs: st.segs, stroke: noodle, width: w))
+        shapes.append(Shape(segs: st.segs, stroke: noodleHighlight, width: w * 0.5))
     }
 
     // Optical centring: bounds of container and strand (with stroke), centred on the tile.
@@ -365,7 +369,7 @@ func renderTile(size: Int, style: TileStyle) -> CGImage {
 /// One-colour mark: the strand rising from a lid line, as in the menu bar glyph. Box in 1024-grid units.
 let markBox = CGRect(x: 330, y: 250, width: 400, height: 420)
 func drawMark(_ ctx: CGContext, colour: RGB) {
-    let strand = buildDrawing(.full).shapes.first { $0.stroke != nil }!
+    let strand = buildDrawing(.full).shapes.first { $0.stroke != nil && $0.tip }!  // the strand, not the stub inside the slot
     guard case .move(let sx, let sy) = strand.segs[0] else { return }
     ctx.setStrokeColor(cg(colour))
     ctx.setLineWidth(62)
@@ -389,7 +393,7 @@ func renderMark(size: Int, colour: RGB) -> CGImage {
     return ctx.makeImage()!
 }
 
-/// Plum field, white mark and the word Noodle, centred. Sized for profile banners and repo previews.
+/// White field, ink mark and the word Noodle, centred. Sized for profile banners and repo previews.
 func renderBanner(width: Int, height: Int) -> CGImage {
     let ctx = canvas(width, height)
     ctx.addRect(CGRect(x: 0, y: 0, width: width, height: height))
@@ -399,7 +403,7 @@ func renderBanner(width: Int, height: Int) -> CGImage {
     let font = CTFontCreateCopyWithSymbolicTraits(CTFontCreateUIFontForLanguage(.system, h * 0.26, nil)!, h * 0.26, nil, .traitBold, .traitBold)!
     let text = NSAttributedString(string: "Noodle", attributes: [
         NSAttributedString.Key(kCTFontAttributeName as String): font,
-        NSAttributedString.Key(kCTForegroundColorAttributeName as String): cg(white),
+        NSAttributedString.Key(kCTForegroundColorAttributeName as String): cg(ink),
     ])
     let line = CTLineCreateWithAttributedString(text)
     let textW = CTLineGetTypographicBounds(line, nil, nil, nil)
@@ -408,7 +412,7 @@ func renderBanner(width: Int, height: Int) -> CGImage {
     ctx.translateBy(x: x0, y: (h - markH) / 2)
     ctx.scaleBy(x: s, y: s)
     ctx.translateBy(x: -markBox.minX, y: -markBox.minY)
-    drawMark(ctx, colour: white)
+    drawMark(ctx, colour: ink)
     ctx.restoreGState()
     ctx.textMatrix = CGAffineTransform(scaleX: 1, y: -1)  // undo the y-down flip for glyphs
     ctx.textPosition = CGPoint(x: x0 + markW + gap, y: h / 2 + CTFontGetCapHeight(font) / 2)
@@ -442,7 +446,7 @@ func writeBrandKit(root: URL) throws {
     try artSVG(.full, canvas: false, square: true).write(to: file("tile/noodle-square.svg"), atomically: true, encoding: .utf8)
     // One-colour mark on transparent.
     let glyph = try String(contentsOf: root.appendingPathComponent("app/Resources/Assets.xcassets/MenuBarIcon.imageset/MenuBarIcon.svg"), encoding: .utf8)
-    for (name, colour) in [("plum", tileColor), ("black", hex(0x16151C)), ("white", white)] {
+    for (name, colour) in [("plum", ink), ("black", ink), ("white", white)] {
         for s in [1024, 512, 256, 64] { try writePNG(renderMark(size: s, colour: colour), to: file("mark/noodle-mark-\(name)-\(s).png")) }
         try glyph.replacingOccurrences(of: "#000", with: css(colour)).replacingOccurrences(of: " width=\"18\" height=\"19\"", with: "")
             .write(to: file("mark/noodle-mark-\(name).svg"), atomically: true, encoding: .utf8)

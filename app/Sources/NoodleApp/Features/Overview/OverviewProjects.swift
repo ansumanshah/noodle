@@ -71,15 +71,16 @@ private struct OverviewProjectRow: View {
 
     var body: some View {
         let name = group.project ?? ""
+        let title = AIAppsStore.title(forProject: group.project)
         let running = group.containers.filter { $0.state == "running" }.count
         let active = group.runningCount > 0
         let busy = group.containers.contains { env.containers.pending[$0.id] != nil }
         let summary = "\(running) of \(group.containers.count) running" + (failed.isEmpty ? "" : ", \(failed.count) failed")
-        OverviewRow(accessibilityLabel: name, value: summary + ". " + members, action: open) {
+        OverviewRow(accessibilityLabel: title, value: summary + ". " + members, action: open) {
             HStack(alignment: .top, spacing: 12) {
                 OverviewDot(color: failed.isEmpty ? (running > 0 ? Status.running : .gray) : Status.error).padding(.top, Space.xs)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(name).font(.headline).lineLimit(1)
+                    Text(title).font(.headline).lineLimit(1)
                     ProjectCount(running: running, total: group.containers.count, members: members)
                     ForEach(failed) { c in
                         HStack(spacing: 8) {

@@ -22,7 +22,8 @@ extension Handlers {
             if let modelConnection, body.hostConfig.DeviceRequests?.contains(where: { $0.Driver == DeviceRequest.modelsDriver }) == true {
                 body.config.Env = try await modelConnection().containerEnvironment(adding: body.config.Env ?? [])
             }
-            let r = try await engine.createContainer(name: req.string("name"), request: body, platform: req.string("platform"))
+            let r = try await engine.createContainer(name: req.string("name"), request: body, platform: req.string("platform"),
+                                                     relayed: req.relayed)
             try await w.json(Out(Id: r.id, Warnings: r.warnings), status: .created)
         }
         t.post("containers/prune") { req, w in try await w.json(await engine.pruneContainers(filters: Self.filters(req))) }

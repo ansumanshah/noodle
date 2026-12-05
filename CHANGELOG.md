@@ -2,6 +2,26 @@
 
 All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions are date-based: year, month, then the release number in that month.
 
+## [26.12.3]
+
+### Changed
+
+- First run starts with a model picked for your Mac, then offers Containers and Runners.
+- Docker setup leaves your default engine alone unless you choose otherwise, and asks which engine before it downloads the Docker tools.
+- On new installs, ports published with `-p` listen on this Mac only. Turn on "Let other devices on my network reach published ports" in setup, or run `noodle setup --lan`, to open them to your network. Existing installs keep their current behaviour.
+- New app icon: an amber noodle on a soft gray tile.
+- Kubernetes shared folders start off for new clusters too. Turn them on with `noodle kubernetes shared-folders on`.
+- Chat message actions (Copy, Regenerate, Delete) are also in a right-click menu and as VoiceOver actions.
+
+### Fixed
+
+- Containers that reach Docker through the socket inside the VM, such as CI jobs, can bind only folders you shared with Noodle, and can't mount runner caches or the SSH agent.
+- macOS runner jobs get a fresh home folder, so they no longer see your git, SSH or GitHub settings.
+- Local names answer only `.localhost` and `.noodle.local` hosts, and the not-found page no longer lists every name.
+- First run asks you to move Noodle out of the disk image, checks free disk space before a model download, and explains network and disk errors plainly.
+- `noodle doctor` flags an older `noodle` earlier on your PATH.
+- VoiceOver names for unlabeled controls in Settings, chat and Create; the Kubernetes pods table and setup pages fit their space.
+
 ## [26.12.2]
 
 ### Changed

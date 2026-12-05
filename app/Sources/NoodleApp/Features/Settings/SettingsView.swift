@@ -123,13 +123,14 @@ struct AppearanceSettings: View {
                         Text(theme.title).tag(theme.rawValue)
                     }
                 }
+                .accessibilityLabel("Theme")
                 CommandBlock(command: "docker --context noodle ps")
             }
             Section {
                 LabeledContent("Font size") {
-                    HStack { Slider(value: $size, in: 10...18, step: 1).frame(width: 180); Text("\(Int(size)) pt").monospacedDigit().frame(width: 44, alignment: .trailing) }
+                    HStack { Slider(value: $size, in: 10...18, step: 1).frame(width: 180).accessibilityLabel("Font size").accessibilityValue("\(Int(size)) points"); Text("\(Int(size)) pt").monospacedDigit().frame(width: 44, alignment: .trailing) }
                 }
-                Toggle("Show timestamps", isOn: $times)
+                Toggle("Show timestamps", isOn: $times).accessibilityLabel("Show timestamps")
             } header: { Text("Container logs") }
             QuickAskSection()
         }

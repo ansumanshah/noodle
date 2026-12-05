@@ -58,6 +58,7 @@ struct ModelWorkspaceHeader: View {
             Button("Refresh Models", systemImage: "arrow.clockwise") { Task { await store.refresh() } }
                 .labelStyle(.iconOnly).buttonStyle(.iconAction)
                 .help("Refresh models and server status")
+                .accessibilityLabel("Refresh models")
                 .disabled(store.busy)
         }
         .fixedSize()
@@ -124,6 +125,7 @@ struct ModelChatToolbarControls: View {
                 .labelStyle(.iconOnly).buttonStyle(.iconAction)
                 .disabled(store.busy)
                 .help("Start a new conversation")
+                .accessibilityLabel("New chat")
                 .accessibilityIdentifier("models-new-chat")
         }
         .fixedSize()

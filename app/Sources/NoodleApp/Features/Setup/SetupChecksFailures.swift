@@ -33,7 +33,7 @@ extension SetupChecks {
         backend.installResult = CLI.Result(code: 0, output: "Setup complete.")
         flow.retry()
         try await settle(flow)
-        try expect(flow.stage == .engine, "Try Again must finish the download once the cause is gone, got \(flow.stage)")
+        try expect(flow.stage == .done, "Try Again must finish the download once the cause is gone, got \(flow.stage)")
         let (disk, _) = self.flow { $0.installResult = CLI.Result(code: 1, output: "noodle: cannot install docker: No space left on device") }
         await disk.detectAll(); await disk.download()
         try expect(disk.problem == .diskFull, "Full disk must map to diskFull")
@@ -57,7 +57,7 @@ extension SetupChecks {
         try expect(flow.problem == .declined && flow.stage == .failed && flow.current == .tools, "Refusing the download must say what to do")
         flow.retry()
         try await settle(flow)
-        try expect(flow.stage == .plan && backend.calls.filter { $0 == "detect" }.count == 2, "Try Again after a refusal must look again")
+        try expect(flow.stage == .engine && backend.calls.filter { $0 == "detect" }.count == 2, "Try Again after a refusal must look again")
     }
 
     static func unsupportedShell() async throws {
@@ -71,11 +71,11 @@ extension SetupChecks {
     static func stepMarks() async throws {
         let (flow, _) = flow { found($0); $0.detection.engines = [SetupPreview.other] }
         await flow.detectAll()
-        try expect(flow.steps.map(\.title) == ["Docker Tools", "Default Engine", "Import", "First Container"], "Four steps with an engine to import from")
+        try expect(flow.steps.map(\.title) == ["Default Engine", "Docker Tools", "Import", "First Container"], "Four steps with an engine to import from")
         try expect(flow.toolsSkipped && flow.stage == .engine, "Tools already found: the tools step is skipped without asking")
         try expect(flow.mark(.tools) == .done && flow.mark(.engine) == .current && flow.mark(.first) == .upcoming, "Engine page lights Default Engine")
         try expect(flow.header.detail == SetupFlow.reassurance && flow.foundSummary == "Found docker, compose and buildx", "Skipped tools: reassurance and one found line")
-        flow.continueFromTools(); flow.continueFromEngine()
+        flow.continueFromEngine()
         try expect(flow.mark(.tools) == .done && flow.mark(.engine) == .done && flow.mark(.importItems) == .current, "Import page lights Import")
         await flow.install()
         try expect(flow.steps.allSatisfy { flow.mark($0) == .done }, "Done marks every step")

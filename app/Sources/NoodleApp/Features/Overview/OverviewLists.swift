@@ -59,8 +59,11 @@ private struct OverviewPortRow: View {
         OverviewRow(accessibilityLabel: entry.kind == .web ? "Open \(entry.address)" : "Copy \(entry.address)",
                     value: entry.owner, action: primary) {
             HStack(spacing: 8) {
-                Text(verbatim: entry.address).font(.body.monospaced()).lineLimit(1).fixedSize(horizontal: true, vertical: false)
-                Text(entry.owner).font(.callout).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                // The name takes the free width; when both do not fit on one line, the name drops under the address.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 8) { address; owner }
+                    VStack(alignment: .leading, spacing: 0) { address; owner }
+                }
                 Spacer(minLength: 0)
                 Image(systemName: copied ? "checkmark.circle.fill" : (entry.kind == .web ? "arrow.up.forward.square" : "doc.on.doc"))
                     .symbolRenderingMode(.monochrome).imageScale(.medium).foregroundStyle(.secondary)
@@ -74,6 +77,13 @@ private struct OverviewPortRow: View {
         .help(entry.kind == .web ? "Open in browser" : "Copy address")
         .motion(Motion.snappy, value: copied)
         .autoReset($copied, to: false)
+    }
+
+    private var address: some View {
+        Text(verbatim: entry.address).font(.body.monospaced()).lineLimit(1).truncationMode(.middle)
+    }
+    private var owner: some View {
+        Text(entry.owner).font(.callout).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
     }
 
     private func primary() { entry.kind == .web ? open() : duplicate() }

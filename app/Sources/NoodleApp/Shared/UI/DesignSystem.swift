@@ -41,6 +41,8 @@ enum Control {
     static let ring: CGFloat = 1.5
     /// The on/off switch, the size of a regular macOS switch.
     static let switchSize = CGSize(width: 38, height: 22)
+    /// A floating notice card, such as the star ask.
+    static let noticeWidth: CGFloat = 340
 }
 
 /// Icon tiles and status dots, so the same glyph is the same size on every page.

@@ -219,7 +219,7 @@ export function RunnersSection() {
 // ---------------------------------------------------------------------------------------------
 const disclosures = [
   {
-    term: 'Known limits in 26.12.2',
+    term: 'Known limits in 26.12.3',
     detail:
       'Apple silicon, macOS 26 or later; only macOS 27 has been run. No outside security review of privileged containers. Bind-mount file reads trail OrbStack. Small GGUF decode trails Ollama.',
   },

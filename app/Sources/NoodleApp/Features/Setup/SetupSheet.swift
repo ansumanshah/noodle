@@ -53,7 +53,8 @@ struct SetupSheetContent: View {
             Rectangle().fill(Color(nsColor: .separatorColor)).frame(width: Control.hairline)
             VStack(spacing: 0) {
                 ZStack(alignment: .topLeading) {
-                    SetupPage(flow: flow)
+                    // Scrolls only when the page is taller than the sheet (large text sizes).
+                    ScrollView(.vertical) { SetupPage(flow: flow) }.scrollBounceBehavior(.basedOnSize)
                         .id(flow.current)
                         // The page's container moves first, then its content settles in.
                         .transition(.asymmetric(insertion: .slide(from: .trailing).animation(reduceMotion ? Motion.reduced : Motion.standard.delay(0.06)), removal: .opacity))

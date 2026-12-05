@@ -45,6 +45,8 @@ func setupDaemonPath() -> String {
 
 func setupWriteAgent(daemon: String? = nil) throws {
     let daemon = daemon ?? setupDaemonPath()
+    // An agent pointing into a disk image or a translocated copy stops working once that path goes away.
+    if InstallLocation.isTemporary(daemon) { throw CLIError("Noodle is running from a temporary location. \(InstallLocation.advice)") }
     var plist: [String: Any] = [
         "Label": agentLabel, "ProgramArguments": [daemon],
         "RunAtLoad": false, "KeepAlive": false,
@@ -178,15 +180,20 @@ private func setupWantsNoodleContext() -> Bool {
 }
 
 func setupInstall(_ args: [String]) {
-    let allowed: Set<String> = ["--use", "--no-use", "--tools", "--path", "--no-start"]
+    let allowed: Set<String> = ["--use", "--no-use", "--tools", "--path", "--no-start", "--lan"]
     guard args.allSatisfy(allowed.contains), !(args.contains("--use") && args.contains("--no-use")) else {
-        die("usage: noodle setup [--use|--no-use] [--tools] [--path] [--no-start]", code: 2)
+        die("usage: noodle setup [--use|--no-use] [--tools] [--path] [--no-start] [--lan]", code: 2)
     }
     // A person at a terminal gets aligned rows; anything reading the output gets the plain lines.
     let finish = isatty(STDOUT_FILENO) != 0 && !jsonRequested ? SetupStyle.begin(home: home) : {}
     defer { finish() }
+    // Only the first setup on this Mac picks a published-port address; a receipt means it already ran.
+    let firstRun = !setupFM.fileExists(atPath: setupReceiptURL.path)
     do {
         try paths.ensureDirectories()
+        if firstRun, try SetupPlan.applyPublishAddress(lan: args.contains("--lan"), settingsFile: paths.settingsFile) {
+            note("Published ports listen on this Mac only. Run setup with --lan, or edit publish_address in settings, to change that.")
+        }
         try setupRemoveAgent(label: setupLegacyLabel)
         try setupWriteAgent()
         if !setupFM.isExecutableFile(atPath: setupDaemonPath()) {

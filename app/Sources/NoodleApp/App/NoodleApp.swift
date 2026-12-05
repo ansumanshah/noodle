@@ -86,7 +86,7 @@ enum Relaunch {
             // Test runs stay behind whatever the user is doing.
             if ProcessInfo.processInfo.environment["NOODLE_NO_ACTIVATE"] == nil { NSApp.activate() }
             else { BackgroundMainWindow.presentIfRequested() }
-            if !AppEnvironment.shared.demo { Updater.shared.launch() }
+            if !AppEnvironment.shared.demo { Updater.shared.launch(); warnIfTemporaryLocation() }
         }
         // Debug aid for memory measurement: NOODLE_DEBUG_CLOSE_AFTER=<seconds> closes the main window.
         if let after = ProcessInfo.processInfo.environment["NOODLE_DEBUG_CLOSE_AFTER"].flatMap(Double.init) {

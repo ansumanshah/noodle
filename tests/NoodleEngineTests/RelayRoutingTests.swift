@@ -20,6 +20,7 @@ import Testing
                                     upgradeRequested: nil)
         var table = RouteTable()
         table.get("_ping") { _, w in try await w.text("OK") }
+        table.get("whoami") { req, w in try await w.text("", status: req.relayed ? .accepted : .ok) }
         table.post("noodle/kubernetes/shared-folders") { _, w in try await w.text("changed") }
         table.get("noodle/model-runner/connection") { _, w in try await w.text("secret") }
         await Router(table: table).serve(request, writer, relayed: relayed)
@@ -46,6 +47,9 @@ import Testing
         // The Mac's own socket keeps every route.
         #expect(try await status(.POST, "/noodle/kubernetes/shared-folders", relayed: false) == 200)
         #expect(try await status(.GET, "/_ping", relayed: false) == 200)
+        // Handlers see which socket a request came from, so container create can hold relayed binds to approved folders.
+        #expect(try await status(.GET, "/whoami", relayed: true) == 202)
+        #expect(try await status(.GET, "/whoami", relayed: false) == 200)
         // Docker serves HEAD for every GET route (`HEAD /_ping` is how clients probe the daemon).
         #expect(try await status(.HEAD, "/_ping", relayed: false) == 200)
     }

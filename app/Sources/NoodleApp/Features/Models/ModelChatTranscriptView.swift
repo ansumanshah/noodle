@@ -81,17 +81,56 @@ final class ModelChatScrollView: NSScrollView {
         actionsView.isHidden = true
         transcript.addSubview(actionsView)
         (transcript as? ModelChatTextView)?.hover = { [weak self] point in self?.hover(at: point) }
+        (transcript as? ModelChatTextView)?.contextMenu = { [weak self] point in self?.menu(at: point) }
+    }
+
+    private func messageIndex(at point: NSPoint, in manager: NSLayoutManager, container: NSTextContainer) -> Int? {
+        guard (transcript.textStorage?.length ?? 0) > 0 else { return nil }
+        let local = NSPoint(x: point.x - transcript.textContainerOrigin.x, y: point.y - transcript.textContainerOrigin.y)
+        let index = manager.characterIndex(for: local, in: container, fractionOfDistanceBetweenInsertionPoints: nil)
+        return messageRanges.firstIndex(where: { NSLocationInRange(index, $0) }).flatMap { messages.indices.contains($0) ? $0 : nil }
+    }
+
+    private func menu(at point: NSPoint) -> NSMenu? {
+        guard !receiving, let container = transcript.textContainer, let manager = transcript.layoutManager,
+              let index = messageIndex(at: point, in: manager, container: container) else { return nil }
+        let message = messages[index]
+        let menu = NSMenu()
+        for action in ModelMessageAction.available(role: message.role, isLast: index == messages.count - 1) {
+            let item = NSMenuItem(title: action.title, action: #selector(runMenuAction(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = MenuChoice(action: action, message: message)
+            menu.addItem(item)
+        }
+        return menu
+    }
+
+    private final class MenuChoice: NSObject {
+        let action: ModelMessageAction, message: ModelChatMessage
+        init(action: ModelMessageAction, message: ModelChatMessage) { self.action = action; self.message = message }
+    }
+
+    @objc private func runMenuAction(_ item: NSMenuItem) {
+        guard let choice = item.representedObject as? MenuChoice else { return }
+        run(choice.action, on: choice.message)
+    }
+
+    /// VoiceOver reaches the same actions on the latest message, since messages are not separate elements.
+    private func updateAccessibilityActions() {
+        guard !receiving, let last = messages.last else { transcript.setAccessibilityCustomActions([]); return }
+        let name = last.role == .user ? String(localized: "message") : String(localized: "reply")
+        transcript.setAccessibilityCustomActions(
+            ModelMessageAction.available(role: last.role, isLast: true).map { action in
+                NSAccessibilityCustomAction(name: "\(action.title) \(name)") { [weak self] in
+                    self?.run(action, on: last); return true
+                }
+            })
     }
 
     private func hover(at point: NSPoint?) {
         var id: UUID?
-        if let point, !receiving, let container = transcript.textContainer, let manager = transcript.layoutManager,
-           (transcript.textStorage?.length ?? 0) > 0 {
-            let local = NSPoint(x: point.x - transcript.textContainerOrigin.x, y: point.y - transcript.textContainerOrigin.y)
-            let index = manager.characterIndex(for: local, in: container, fractionOfDistanceBetweenInsertionPoints: nil)
-            if let position = messageRanges.firstIndex(where: { NSLocationInRange(index, $0) }), messages.indices.contains(position) {
-                id = messages[position].id
-            }
+        if let point, !receiving, let container = transcript.textContainer, let manager = transcript.layoutManager {
+            id = messageIndex(at: point, in: manager, container: container).map { messages[$0].id }
         }
         guard id != hoveredID else { return }
         hoveredID = id
@@ -114,16 +153,22 @@ final class ModelChatScrollView: NSScrollView {
         let origin = transcript.textContainerOrigin
         let left = origin.x, right = origin.x + container.containerSize.width - ModelsChrome.bubblePaddingH
         actionsView.frame = NSRect(x: message.role == .user ? right - size.width : left,
-                                   y: origin.y + rect.maxY - size.height - 4, width: size.width, height: size.height)
+                                   y: origin.y + rect.maxY - size.height - 2, width: size.width, height: size.height)
         actionsView.isHidden = false
         actions.visible = true
     }
 
     private func perform(_ action: ModelMessageAction) {
         guard let message = messages.first(where: { $0.id == hoveredID }) else { return }
+        run(action, on: message)
+    }
+
+    private func run(_ action: ModelMessageAction, on message: ModelChatMessage) {
         if action == .copy {
             NSPasteboard.general.clearContents()
             NSPasteboard.general.setString(message.content, forType: .string)
+            actions.copied = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in self?.actions.copied = false }
         } else {
             actions.visible = false
             hoveredID = nil
@@ -222,6 +267,7 @@ final class ModelChatScrollView: NSScrollView {
             }
         }
         updateActions()
+        updateAccessibilityActions()
         position(at: follows ? NSPoint(x: 0, y: transcript.frame.height - contentView.bounds.height) : origin)
     }
 
@@ -243,8 +289,9 @@ final class ModelChatScrollView: NSScrollView {
     /// Ends a turn and leaves air before the next one; the empty line is sized, not a stack of newlines.
     private var turnBreak: NSAttributedString {
         let gap = NSMutableParagraphStyle()
-        gap.minimumLineHeight = 22
-        gap.maximumLineHeight = 22
+        // Tall enough for the hover icons (18 pt) under a user bubble (10 pt padding) without touching it.
+        gap.minimumLineHeight = 32
+        gap.maximumLineHeight = 32
         return NSAttributedString(string: "\n\n", attributes: [.font: NSFont.systemFont(ofSize: 11), .paragraphStyle: gap])
     }
 

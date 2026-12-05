@@ -25,7 +25,7 @@ for name in ['docs/' + n + '.md' for n in ('backlog', 'ideas', 'test-gaps', 'rel
     assert not (tree / name).exists(), 'exported private file: ' + name
 assert not (tree / '.claude').exists() and not (tree / '.agents').exists()
 # Internal docs stay private: only licence texts, notice inputs, release notes, security and architecture ship.
-public_docs = {'third-party.json', 'notice-extra.txt', 'first-use-downloads.md', 'security.md', 'releases/26.11.1.md', 'releases/26.11.2.md', 'releases/26.11.3.md', 'releases/26.11.4.md', 'releases/26.11.5.md', 'releases/26.11.6.md', 'releases/26.11.7.md', 'releases/26.11.8.md', 'releases/26.11.9.md', 'releases/26.12.1.md', 'releases/26.12.2.md',
+public_docs = {'third-party.json', 'notice-extra.txt', 'first-use-downloads.md', 'security.md', 'releases/26.11.1.md', 'releases/26.11.2.md', 'releases/26.11.3.md', 'releases/26.11.4.md', 'releases/26.11.5.md', 'releases/26.11.6.md', 'releases/26.11.7.md', 'releases/26.11.8.md', 'releases/26.11.9.md', 'releases/26.12.1.md', 'releases/26.12.2.md', 'releases/26.12.3.md',
                'architecture/protocol.md', 'architecture/engine-api.md',
                'architecture/guest-kernel-networking.md', 'architecture/models.md',
                'provenance/tini-LICENSE', 'provenance/mlx-serve-LICENSE', 'provenance/e2fsprogs.md',

@@ -1,0 +1,58 @@
+---
+title: Why bind mounts are slow on macOS, and what to do about it
+description: What virtiofs does between your Mac folder and a Linux container, why small files cost the most, and the one change that makes node_modules fast again.
+date: 2026-12-04
+---
+
+A bind mount puts a folder from your Mac inside a container. On Linux that is free: the container and the host share one kernel. On a Mac the container lives in a Linux VM, so every file operation on a bind mount has to cross from the VM to macOS and back.
+
+## What virtiofs does
+
+Apple's Virtualization framework ships a virtiofs server. The Linux guest mounts the Mac folder through it, and each open, stat, read, write and close becomes a request the Mac answers. Large reads are cheap per byte because one request moves a lot of data. Small files are expensive, because each one pays several round trips for a few bytes.
+
+In Noodle, creating one 4 KiB file costs four host round trips. A project with a few thousand small files pays that a few thousand times.
+
+## The numbers, including where Noodle loses
+
+Same M4 Mac mini, each engine at 4 vCPUs and 2048 MiB, p50 of three passes. Bigger is better.
+
+| Bind mount | OrbStack | Noodle |
+| --- | ---: | ---: |
+| Cached reads | 31,879 MB/s | 7,646 MB/s |
+| Direct reads | 15,149 MB/s | 4,265 MB/s |
+| Small file creates | 15,508 /s | 4,553 /s |
+| Small file stats | 189,333 /s | 41,927 /s |
+
+OrbStack is between 2.3× and 4.3× faster on every bind-mount row. If your dev loop lives inside a bind mount, that matters, and you should measure both. Every row is on the [benchmarks page](/docs/benchmarks/).
+
+## Keep hot folders off the bind mount
+
+Most of the small-file traffic in a project is not your source code. It is `node_modules`, `.venv`, `target`, build caches. Those do not need to be on the Mac at all. Put them in a named volume, which lives on the VM's own disk:
+
+```yaml
+services:
+  web:
+    build: .
+    volumes:
+      - .:/app
+      - node_modules:/app/node_modules
+
+volumes:
+  node_modules:
+```
+
+Your source stays shared, so edits on the Mac show up in the container. The dependency folder stays inside Linux. On Noodle, small-file reads on a volume ran at 226,157 a second against 9,212 on a bind mount, about 25× faster.
+
+## File watchers
+
+Hot reload depends on the container seeing a save on the Mac. Noodle forwards file events into the guest: an in-place save reached the container's watcher in about 13 ms. Editors that save atomically, by writing a new file and renaming it over the old one, took about 133 ms in my runs, which is still slower than I want.
+
+## Try it
+
+```sh
+brew install --cask ansumanshah/tap/noodle
+noodle setup
+docker compose up
+```
+
+The [containers docs](/docs/containers/) cover shared folders and volumes in more detail.

@@ -10,7 +10,6 @@ struct ModelPromptPanel: View {
     var selectModel: (String) -> Void = { _ in }
     @State private var prompt = ""
     /// The user message being edited. Sending replaces it and drops everything after it.
-    @State private var editingID: UUID?
     @State private var images: [ModelDraftImage] = []
     @State private var video: ModelDraftVideo?
     @State private var audio: ModelDraftAudio?
@@ -57,7 +56,7 @@ struct ModelPromptPanel: View {
             composer
         }
         // New Chat lives in the window toolbar, so the draft resets when the conversation changes.
-        .onChange(of: store.chat.current?.id) { prompt = ""; editingID = nil; images = []; video = nil; audio = nil }
+        .onChange(of: store.chat.current?.id) { prompt = ""; images = []; video = nil; audio = nil }
         .sheet(isPresented: Bindable(store).showsAssistants) { ModelAssistantsSheet(store: store) }
         .motion(Motion.standard, value: isEmpty)
         .motion(Motion.standard, value: store.memoryRefused)
@@ -76,9 +75,6 @@ struct ModelPromptPanel: View {
         let messages = store.chat.current?.messages ?? []
         switch action {
         case .delete: store.deleteMessage(message.id)
-        case .edit:
-            prompt = message.content
-            editingID = message.id
         case .regenerate:
             guard let index = messages.firstIndex(where: { $0.id == message.id }),
                   let user = messages[..<index].last(where: { $0.role == .user }) else { return }
@@ -94,15 +90,6 @@ struct ModelPromptPanel: View {
                     .font(.caption).foregroundStyle(Status.warning)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityLabel("Conversation history: \(issue)")
-            }
-            if editingID != nil {
-                HStack {
-                    Label("Editing your message. Sending replaces the replies after it.", systemImage: "pencil")
-                    Spacer()
-                    Button("Cancel") { editingID = nil; prompt = "" }.buttonStyle(.borderless).hoverFill()
-                }
-                .font(.caption).foregroundStyle(.secondary).padding(.horizontal, Space.xs)
-                .transition(.slide(from: .bottom))
             }
             ModelChatGenerationStatus(store: store)
             if store.status.phase != .ready, store.models.contains(where: \.installed) {
@@ -120,7 +107,6 @@ struct ModelPromptPanel: View {
                                 video: $video, audio: $audio, canAttachVideo: store.acceptsVideo,
                                 canAttachAudio: store.canAttachAudio, audioUnavailableReason: store.audioUnavailableReason)
         }
-        .motion(Motion.snappy, value: editingID)
         .task(id: "\(store.status.model ?? "")-\(store.status.phase == .ready)") { await store.refreshImageSupport() }
         .task {
             // `--demo-attach-image=<file>` puts one image in the composer for headless captures.
@@ -153,11 +139,6 @@ struct ModelPromptPanel: View {
         images = []
         video = nil
         audio = nil
-        if let id = editingID {
-            editingID = nil
-            Task { await store.resend(id, text: submitted) }
-        } else {
-            Task { await store.test(submitted, attachments: attached) }
-        }
+        Task { await store.test(submitted, attachments: attached) }
     }
 }

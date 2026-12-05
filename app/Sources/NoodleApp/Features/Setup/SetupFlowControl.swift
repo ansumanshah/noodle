@@ -5,8 +5,7 @@ import NoodleCore
 extension SetupFlow {
     func goBack() {
         switch stage {
-        case .engine where !toolsSkipped: stage = .plan
-        case .importChoice: stage = .engine
+        case .plan, .importChoice: stage = .engine
         default: break
         }
     }

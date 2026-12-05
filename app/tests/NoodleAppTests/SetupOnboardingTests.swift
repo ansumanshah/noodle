@@ -17,10 +17,9 @@ import Testing
         await flow.install()
         #expect(flow.stage == .done && flow.composeCheck == .available)
         #expect(backend.calls.suffix(3) == ["pull", "run", "compose"])
-        #expect(flow.composeCommand == "docker compose up")
-        flow.useDefault = false
         #expect(flow.composeCommand == "docker --context noodle compose up")
         flow.useDefault = true
+        #expect(flow.composeCommand == "docker compose up")
         flow.detection?.dockerOverride = "DOCKER_HOST"
         #expect(flow.composeCommand == "docker --context noodle compose up")
     }

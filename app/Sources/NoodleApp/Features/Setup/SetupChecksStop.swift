@@ -29,7 +29,7 @@ extension SetupChecks {
     static func cancelDownload() async throws {
         let (flow, backend) = flow { $0.hold = ["download"] }
         await flow.detectAll()
-        flow.continueFromTools()
+        flow.continueFromEngine(); flow.continueFromTools()
         try await until("download running") { backend.calls.last == "install" }
         try expect(flow.stage == .download && flow.cancellable, "A running download must be stoppable")
         flow.stopWork()
@@ -46,12 +46,12 @@ extension SetupChecks {
         backend.hold = []
         flow.retry()
         try await settle(flow)
-        try expect(flow.stage == .engine, "Try Again after stopping must finish the download, got \(flow.stage)")
+        try expect(flow.stage == .done, "Try Again after stopping must finish the download and set up, got \(flow.stage)")
     }
 
     static func cancelImport() async throws {
         let (flow, backend) = withEngine { $0.hold = ["import"] }
-        await flow.detectAll(); flow.continueFromTools(); flow.continueFromEngine()
+        await flow.detectAll(); flow.continueFromEngine()
         flow.importOn = true
         flow.continueFromImport()
         try await until("import running") { backend.calls.last == "import:desktop-linux" }
@@ -73,7 +73,7 @@ extension SetupChecks {
 
     static func cancelPull() async throws {
         let (flow, backend) = flow { found($0); $0.hold = ["pull"] }
-        await flow.detectAll(); flow.continueFromTools(); flow.continueFromEngine()
+        await flow.detectAll(); flow.continueFromEngine()
         try await until("pull running") { flow.pulling }
         try expect(flow.cancellable, "The pull must be stoppable")
         flow.stopWork()
@@ -109,7 +109,7 @@ extension SetupChecks {
     /// DOCKER_CONTEXT or DOCKER_HOST beat the saved default, so the command names the context.
     static func overrideWins() async throws {
         let (flow, _) = flow { found($0); $0.detection.dockerOverride = "DOCKER_CONTEXT" }
-        await flow.detectAll(); await flow.install()
+        await flow.detectAll(); flow.useDefault = true; await flow.install()
         try expect(flow.useDefault && flow.firstCommand == "docker --context noodle run --rm alpine echo \"Hello from Noodle\"",
                    "An override must put --context noodle in the command: \(flow.firstCommand)")
         try expect(flow.overrideNote == "DOCKER_CONTEXT is set, so plain docker still uses that engine. Unset it to use Noodle by default.",
@@ -124,12 +124,14 @@ extension SetupChecks {
         let cli = "~/.local/bin/noodle"
         let (missing, _) = flow()
         await missing.detectAll()
-        try expect(missing.terminalCommand == "\(cli) setup --path --use", "Plain setup fetches Docker automatically: \(missing.terminalCommand)")
+        try expect(missing.terminalCommand == "\(cli) setup --path --no-use", "Plain setup fetches Docker automatically: \(missing.terminalCommand)")
         missing.pathOn = false; missing.useDefault = false
         try expect(missing.terminalCommand == "\(cli) setup --no-use", "Choices must show: \(missing.terminalCommand)")
+        missing.lanOn = true
+        try expect(missing.terminalCommand == "\(cli) setup --no-use --lan", "The network choice must show: \(missing.terminalCommand)")
         let (have, _) = flow { found($0) }
         await have.detectAll()
-        try expect(have.terminalCommand == "\(cli) setup --path --use", "Nothing to download means no --tools: \(have.terminalCommand)")
+        try expect(have.terminalCommand == "\(cli) setup --path --no-use", "Nothing to download means no --tools: \(have.terminalCommand)")
         try expect(SetupChangesLine.summary.split(separator: " ").count < 12 && !SetupChangesLine.details.joined().contains("—"),
                    "The first page says what changes in under 12 words")
     }

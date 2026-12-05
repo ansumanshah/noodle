@@ -18,6 +18,8 @@ public struct Request: Sendable {
     public var params: [String: String] = [:]
     public var apiVersion: String
     public let body: ByteInbox
+    /// Arrived over the guest relay socket: a container reaching Docker through the socket inside the VM.
+    public var relayed = false
 
     public func string(_ k: String) -> String? { query[k]?.last }
     public func all(_ k: String) -> [String] { query[k] ?? [] }
@@ -93,5 +95,5 @@ enum URLParts {
 enum APIInfo {
     static let apiVersion = "1.51"
     static let minAPIVersion = "1.24"
-    static let serverVersion = "26.12.2"
+    static let serverVersion = "26.12.3"
 }

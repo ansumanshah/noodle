@@ -20,6 +20,7 @@ const cols = [
     title: 'Project',
     items: [
       { label: 'Benchmarks', href: '/benchmarks/resources/' },
+      { label: 'Blog', href: '/blog/' },
       { label: 'Releases', href: '/releases/' },
       { label: 'RSS', href: '/releases.xml' },
       { label: 'Licences and kernel source', href: '/licenses/' },

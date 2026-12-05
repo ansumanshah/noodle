@@ -1,0 +1,74 @@
+---
+title: Run a local LLM on your Mac with an OpenAI compatible API
+description: Download a model, chat with it, and call it from curl or the OpenAI SDK on localhost. Five commands on an Apple silicon Mac, offline after the download.
+date: 2026-12-04
+---
+
+You want a model on your own Mac that your scripts can call like the OpenAI API: same request shape, same SDK, a different base URL. Here is the shortest path I know, with Noodle on an Apple silicon Mac running macOS 26.
+
+## 1. Install
+
+```sh
+brew install --cask ansumanshah/tap/noodle
+```
+
+The container engine can stay off. Models run on their own.
+
+## 2. Run a model
+
+```sh
+noodle model run qwen3.5-4b
+```
+
+The first run downloads the model (3.06 GB) and the engine that runs it, checks both against SHA-256 hashes, and opens a chat in the terminal. Type `/exit` to leave. Short on disk? `qwen3-0.6b-mlx` is 0.35 GB.
+
+## 3. Serve it
+
+```sh
+noodle model serve qwen3.5-4b
+noodle model endpoint
+```
+
+`endpoint` prints three things: a base URL, the model ID and an API key. The URL is `http://models.noodle.local/v1` when local names work, or `http://127.0.0.1:11345/v1` when they do not. The key is created on first use and stays until you rotate it.
+
+## 4. Call it
+
+With curl:
+
+```sh
+curl http://models.noodle.local/v1/chat/completions \
+  -H "Authorization: Bearer <key>" \
+  -H "Content-Type: application/json" \
+  -d '{"model":"<id>","messages":[{"role":"user","content":"Hello"}]}'
+```
+
+With the OpenAI Python SDK, change two arguments and nothing else:
+
+```python
+from openai import OpenAI
+
+client = OpenAI(base_url="http://models.noodle.local/v1", api_key="<key>")
+reply = client.chat.completions.create(
+    model="<id>",
+    messages=[{"role": "user", "content": "Explain a 502 from nginx in two lines."}],
+)
+print(reply.choices[0].message.content)
+```
+
+Streaming works with `stream=True`. The same URL also answers the OpenAI Responses API and Anthropic's Messages API, so the Anthropic SDK works too. Embeddings, speech to text and text to speech sit under the same base URL and key.
+
+## 5. Turn Wi-Fi off
+
+After the download nothing leaves the Mac. Prompts and replies stay on this machine, which is the point when the text is a contract, customer data or code you have not shipped.
+
+## How fast is it?
+
+On an M4 Mac mini with 16 GB, Qwen3 0.6B as a Q4_K_M GGUF gave its first words on a prompt of about 830 tokens in 312 ms and then wrote 128.9 tokens a second. A 4B model is slower and smarter. Pick the smallest one that answers your question well.
+
+A model unloads after it sits idle, so the memory comes back. You choose 30 seconds, 5 minutes or 1 hour.
+
+## Where to go next
+
+- The [Models quickstart](/docs/models/quickstart/) has the same steps with the app.
+- The [local API reference](/docs/models/api/) lists every endpoint.
+- Want a coding agent on it? See [Claude Code on a local model](/blog/claude-code-local-model/).

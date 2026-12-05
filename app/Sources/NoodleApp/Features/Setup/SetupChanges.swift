@@ -12,6 +12,7 @@ struct SetupChangesLine: View {
         "The noodle command in ~/.local/bin, and a docker link there if none exists.",
         "Compose and Buildx links in ~/.docker/cli-plugins when they are missing.",
         "A PATH line in your shell profile, only if you allow it.",
+        "A setting that keeps published ports on this Mac, unless you let your network reach them.",
         "The Docker CLI is downloaded when missing. Compose and Buildx download on first use.",
         "noodle uninstall removes setup files. Downloaded tools and container data stay.",
         "noodle tools remove deletes the downloaded tools.",

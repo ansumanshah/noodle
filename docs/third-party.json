@@ -965,6 +965,15 @@
       "ships": "website"
     },
     {
+      "id": "website/zod",
+      "version": "4.6.7",
+      "license": "MIT",
+      "source": "https://github.com/colinhacks/zod",
+      "use": "Website blog frontmatter schema, checked at build time",
+      "licenseVerification": "Read from the installed package metadata matching website/bun.lock on 2026-12-04.",
+      "ships": "website"
+    },
+    {
       "id": "flux2-klein-4b",
       "version": "7ee1b3aa8178a1240050490072196a57da2bf2a9",
       "license": "Apache-2.0",

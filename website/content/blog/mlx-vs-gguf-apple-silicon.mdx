@@ -1,0 +1,50 @@
+---
+title: "MLX vs GGUF on Apple silicon: which format to pick"
+description: Two ways to run a local model on a Mac. What each format is, what I measured with both on an M4 Mac mini, and a short rule for choosing.
+date: 2026-12-04
+---
+
+Search for a model on Hugging Face and you will often find two kinds of download next to each other: an MLX folder and a GGUF file. Both run on an Apple silicon Mac. They are not the same thing.
+
+## What they are
+
+**GGUF** is the file format of llama.cpp. One file holds the weights, the tokenizer and the metadata. It runs almost everywhere: Mac, Windows, Linux, CPU or GPU. Most model publishers ship a GGUF, often in a dozen quantizations.
+
+**MLX** is Apple's machine learning framework, written for the unified memory of Apple silicon. An MLX model is a folder of safetensors weights with a config. It runs only on Apple silicon, and the community converts popular models to it, usually in 4-bit and 8-bit.
+
+Noodle runs both through one runtime, mlx-serve, so the choice is about the model, not the tool.
+
+## What I measured
+
+One M4 Mac mini with 16 GB, Qwen3 0.6B in both formats, 30 requests per prompt class after five warm-ups. Read this with a caveat: MLX 4-bit and GGUF Q4_K_M are different weights, so this is each format on its own terms, not a like-for-like pair. The MLX row comes from one round.
+
+| Measure | MLX 4-bit | GGUF Q4_K_M |
+| --- | ---: | ---: |
+| Decode, short prompt | 180.1 tokens/s | 152.1 tokens/s |
+| First words, long prompt | 395.2 ms | 340.6 ms |
+
+MLX wrote faster once it got going. GGUF started its first words sooner on a long prompt. Memory is harder to compare, because each format sized its context differently in that round. Raw numbers are in the [benchmarks](/docs/benchmarks/).
+
+## Context length is the bigger difference
+
+In Noodle, GGUF models run with a 4,096-token context. MLX models get up to 32,768. For a chat that is a detail. For a coding agent that sends 15,000 to 25,000 tokens of instructions before your first word, it decides whether the request fits at all.
+
+## A short rule
+
+- **Running an agent, or pasting long documents?** MLX.
+- **The model you want only ships as GGUF?** GGUF. It is the wider catalog.
+- **Need a specific quantization, like Q5 or Q6?** GGUF has more choices.
+- **Both exist?** Try MLX first, keep GGUF if it answers better.
+
+Pull either kind straight from Hugging Face:
+
+```sh
+noodle model pull hf.co/<org>/<repo>
+```
+
+Or start with the small MLX model in the catalog:
+
+```sh
+brew install --cask ansumanshah/tap/noodle
+noodle model run qwen3-0.6b-mlx
+```

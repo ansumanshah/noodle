@@ -14,14 +14,15 @@ private func sharedFoldersRequest(_ enable: Bool?, restart: Bool = false) -> Sha
     } catch { die(error, prefix: "cannot read or change the Kubernetes shared folders setting: ") }
 }
 
-/// First `start` decides: on for a new cluster (one line says so), off for a cluster that already exists.
+/// First `start` decides: off for every cluster until the user turns it on (one line says so).
+/// New clusters start with shared folders off.
+let k8sSharedFoldersDefault = false
+
 func k8sSharedFoldersEnabled(clusterExists: Bool) -> Bool {
     if let on = sharedFoldersRequest(nil).Enabled { return on }
-    let on = !clusterExists
-    _ = sharedFoldersRequest(on)
-    note(on ? "Kubernetes can use your shared folders (noodle share list) through hostPath at the same path. Turn it off with: noodle kubernetes shared-folders off"
-           : "Kubernetes does not use your shared folders for this existing cluster. Turn it on with: noodle kubernetes shared-folders on")
-    return on
+    _ = sharedFoldersRequest(k8sSharedFoldersDefault)
+    note("Kubernetes does not use your shared folders. Turn it on with: noodle kubernetes shared-folders on")
+    return k8sSharedFoldersDefault
 }
 
 func k8sSharedFolders(enabled: Bool) -> [String] {

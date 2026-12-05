@@ -53,6 +53,7 @@ struct ModelChatSettingsButton: View {
         Button("Chat settings", systemImage: "slider.horizontal.3") { shown.toggle() }
             .labelStyle(.iconOnly).buttonStyle(.iconAction)
             .help("Settings for this chat")
+            .accessibilityLabel("Settings for this chat")
             .popover(isPresented: $shown, arrowEdge: .bottom) { ModelChatSettingsView(store: store) }
     }
 }

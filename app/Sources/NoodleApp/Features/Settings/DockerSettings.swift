@@ -21,6 +21,7 @@ struct DockerSettings: View {
                 Picker("Context", selection: $chosenContext) {
                     ForEach(contexts, id: \.self) { Text($0).tag($0) }
                 }
+                .accessibilityLabel("Docker context")
                 Button("Switch Context") { Task { await switchContext() } }
                     .disabled(busy || tool == nil || context == chosenContext)
             } header: {
@@ -36,6 +37,7 @@ struct DockerSettings: View {
                         if !builders.contains(chosenBuilder) { Text("Choose a builder").tag("") }
                         ForEach(builders, id: \.self) { Text($0).tag($0) }
                     }
+                    .accessibilityLabel("Buildx builder")
                     Button("Use Builder") { Task { await switchBuilder() } }
                         .disabled(busy || chosenBuilder.isEmpty || chosenBuilder == builder)
                 }

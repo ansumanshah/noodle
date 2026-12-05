@@ -30,6 +30,7 @@ struct SharingSettings: View {
             Section {
                 Toggle("Let Kubernetes use your shared folders", isOn: Binding(
                     get: { kubernetesFolders }, set: { confirmKubernetes = $0 })).disabled(env.demo)
+                    .accessibilityLabel("Let Kubernetes use your shared folders")
             } footer: {
                 Text("Pods and privileged containers can read and write the approved folders above through hostPath at the same path. Changing this restarts the VM that runs them.")
             }

@@ -55,7 +55,7 @@ struct RunnersPage: View {
                 .font(.title).foregroundStyle(on ? Status.running : Color.secondary)
                 .contentTransition(.symbolEffect(.replace)).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Text(!on ? "Runners are off" : state.running.isEmpty ? "Waiting for jobs" : "Running \(state.running.count) job(s)")
+                Text(!on ? "Runners are off" : state.running.isEmpty ? "Waiting for jobs" : "Running \(Fmt.count(state.running.count, "job"))")
                     .font(.headline)
                 Group {
                     if let message = state.message { Text(message).foregroundStyle(Status.warning) }
@@ -98,9 +98,9 @@ struct RunnersPage: View {
         VStack(alignment: .leading, spacing: Space.s) {
             Text("In your workflow").font(.headline)
             VStack(spacing: Space.m) {
-                SnippetRow(label: String(localized: "Linux jobs"), text: "runs-on: [self-hosted, noodle]")
+                SnippetRow(label: String(localized: "Linux jobs"), text: "runs-on: [self-hosted, noodle]", copyName: "Linux runs-on")
                 if list.items.contains(where: \.macos) {
-                    SnippetRow(label: String(localized: "macOS jobs"), text: "runs-on: [self-hosted, noodle-macos]")
+                    SnippetRow(label: String(localized: "macOS jobs"), text: "runs-on: [self-hosted, noodle-macos]", copyName: "macOS runs-on")
                 }
             }
             .cardSurface(tinted: false)

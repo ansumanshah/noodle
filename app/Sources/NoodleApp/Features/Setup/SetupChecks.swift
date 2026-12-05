@@ -85,17 +85,18 @@ enum SetupChecks {
     private static func happyPath() async throws {
         let (flow, backend) = flow()
         await flow.detectAll()
-        try expect(flow.stage == .plan && flow.plan?.missing.count == 3, "Plan must list all three missing tools")
+        try expect(flow.stage == .engine && flow.plan?.missing.count == 3, "The engine choice comes first and the plan lists all three missing tools")
         try expect(flow.plan?.size(of: "docker") == 27_000_000, "Show the Docker CLI download size")
-        try expect(flow.useDefault && flow.pathOn && flow.downloadsNow, "Defaults: Noodle default, Terminal step on, download needed")
-        await flow.download()
-        try expect(flow.stage == .engine && flow.detection?.dockerMissing == false, "A finished download must land on the engine page")
-        // Downloading only downloads. The agent, context, links and PATH wait for the apply step.
-        try expect(backend.installArgs == ["tools", "install", "--no-link", "docker"],
-                   "The download step must not configure anything: \(backend.installArgs)")
+        try expect(!flow.useDefault && flow.pathOn && flow.downloadsNow, "Defaults: keep my default, Terminal step on, download needed")
         flow.continueFromEngine()
+        try expect(flow.stage == .plan, "Docker missing: the tools page follows the engine page")
+        flow.continueFromTools()
+        try await until("download started") { backend.calls.contains("install") }
         try await settle(flow)
-        try expect(backend.installArgs == ["setup", "--path", "--use"], "Apply flags wrong: \(backend.installArgs)")
+        // Downloading only downloads. The agent, context, links and PATH wait for the apply step.
+        try expect(backend.allInstallArgs.first == ["tools", "install", "--no-link", "docker"],
+                   "The download step must not configure anything: \(backend.allInstallArgs)")
+        try expect(backend.installArgs == ["setup", "--path", "--no-use"], "Apply flags wrong: \(backend.installArgs)")
         try expect(flow.stage == .done && flow.milliseconds == 412 && flow.transcript == SetupFlow.greeting, "Must end at done with time and output: \(flow.stage) \(String(describing: flow.milliseconds)) \(flow.transcript) \(String(describing: flow.problem))")
         try expect(backend.calls == ["detect", "sizes", "install", "detect", "install", "start", "pull", "run", "compose"], "Order: \(backend.calls)")
         try expect(flow.firstCommand == "docker run --rm alpine echo \"Hello from Noodle\"", "Wrong command: \(flow.firstCommand)")
@@ -107,8 +108,7 @@ enum SetupChecks {
         try expect(!flow.useDefault && flow.defaultReason == "Docker Desktop is your current engine. It stays untouched.",
                    "Default engine must be off with a reason when another engine is in use")
         try expect(flow.currentEngine?.displayName == "Docker Desktop", "The current engine must be named")
-        flow.continueFromTools()
-        try expect(flow.stage == .engine, "Nothing to download means straight to the engine page")
+        try expect(flow.stage == .engine, "The engine page comes first")
         flow.continueFromEngine()
         try expect(flow.stage == .importChoice, "A running engine with items must lead to the import page")
         flow.importOn = false
@@ -120,7 +120,7 @@ enum SetupChecks {
 
     private static func importChoice() async throws {
         let (flow, backend) = flow { found($0); $0.detection.engines = [SetupPreview.other] }
-        await flow.detectAll(); flow.continueFromTools(); flow.continueFromEngine()
+        await flow.detectAll(); flow.continueFromEngine()
         try expect(!flow.importOn, "Import must stay off until it is chosen")
         flow.importOn = true
         flow.continueFromImport()
@@ -155,7 +155,7 @@ enum SetupChecks {
         try expect(!quiet.calls.contains { $0.hasPrefix("import:") }, "Skip must not import")
         let stopped = SetupEngine(name: "colima", socket: "/s", reachable: false, inUse: false, inventory: ImportInventory(images: 4))
         let (idle, none) = self.flow { found($0); $0.detection.engines = [stopped] }
-        await idle.detectAll(); idle.continueFromTools(); idle.continueFromEngine()
+        await idle.detectAll(); idle.continueFromEngine()
         try await settle(idle)
         try expect(idle.stage == .done && idle.steps.count == 3 && !none.calls.contains { $0.hasPrefix("import:") },
                    "An engine that is not running must not be offered or started")

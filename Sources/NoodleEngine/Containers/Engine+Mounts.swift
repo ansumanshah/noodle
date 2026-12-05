@@ -31,6 +31,25 @@ extension Engine {
         if let refusal = check.workloadBindRefusal(path) { throw EngineError.invalid(refusal) }
     }
 
+    /// Runner cache volumes are named `noodle-runner-cache-<owner>_<repo>` (RunnerCache.prefix in NoodleRunners).
+    static let runnerCachePrefix = "noodle-runner-cache-"
+
+    /// A container talking to Docker through the relayed socket (a CI job, a devcontainer) reaches the Mac only through
+    /// folders the user approved, never another runner's cache and never the Mac's SSH agent.
+    // shortcut: the relay carries no caller identity, so every runner cache is refused there, own repo included; the
+    // runner launcher mounts a job's own cache over the user's socket. Upgrade when the relay tags its container.
+    func relayRefusal(_ m: GuestMount) -> String? {
+        switch m.kind {
+        case "bind" where !VMSettings.load(paths: paths).approvesPath(m.source):
+            return "\(m.source) is not a shared folder: containers that reach Docker through the socket inside the VM can only bind folders approved with noodle share add"
+        case "volume" where m.source.hasPrefix(Self.runnerCachePrefix):
+            return "volume \(m.source) is a GitHub runner cache: containers that reach Docker through the socket inside the VM cannot mount runner caches"
+        case "agent":
+            return "the Mac's SSH agent is not available to containers that reach Docker through the socket inside the VM"
+        default: return nil
+        }
+    }
+
     func validateBindSource(_ path: String) throws {
         guard try sharedHostPath(path) == path, let attributes = try? FileManager.default.attributesOfItem(atPath: path),
               let type = attributes[.type] as? FileAttributeType else {
@@ -45,13 +64,17 @@ extension Engine {
         }
     }
 
-    func resolveMounts(hc: HostConfig, cfg: ContainerConfig, imageVolumes: [String], workload: Bool = false) throws -> (points: [MountPoint], guest: [GuestMount]) {
+    func resolveMounts(hc: HostConfig, cfg: ContainerConfig, imageVolumes: [String], workload: Bool = false, relayed: Bool = false) throws -> (points: [MountPoint], guest: [GuestMount]) {
         var points: [MountPoint] = []
         var guestMounts: [GuestMount] = []
         func covered(_ target: String) -> Bool { points.contains { $0.Destination == target } }
 
+        func refuseRelayed(_ m: GuestMount) throws {
+            if relayed, let refusal = relayRefusal(m) { throw EngineError.invalid(refusal) }
+        }
         func addBind(_ src: String, _ dst: String, ro: Bool, create: Bool) throws {
             if src == SSHAgent.hostSource {
+                try refuseRelayed(GuestMount(kind: "agent", source: src, target: dst))
                 var m = MountPoint(); m.Type = "bind"; m.Source = src; m.Destination = dst; m.RW = !ro; m.Mode = ro ? "ro" : ""; m.Propagation = "rprivate"
                 points.append(m)
                 guestMounts.append(GuestMount(kind: "agent", source: src, target: dst, readOnly: ro))
@@ -66,6 +89,7 @@ extension Engine {
             let path = try sharedHostPath(src)
             // refuse before creating anything on the Mac
             if workload { try validateWorkloadBind(path) }
+            try refuseRelayed(GuestMount(kind: "bind", source: path, target: dst))
             if !FileManager.default.fileExists(atPath: path) {
                 if create { try FileManager.default.createDirectory(atPath: path, withIntermediateDirectories: true) }
                 else { throw EngineError.invalid("invalid mount config for type \"bind\": bind source path does not exist: \(src)") }
@@ -76,6 +100,7 @@ extension Engine {
             guestMounts.append(GuestMount(kind: "bind", source: path, target: dst, readOnly: ro))
         }
         func addVolume(_ name: String, _ dst: String, ro: Bool, anonymous: Bool = false, noCopy: Bool = false) throws {
+            try refuseRelayed(GuestMount(kind: "volume", source: name, target: dst))
             try checkVolumeAvailable(name)
             if volumes[name] == nil {
                 try Self.validateVolumeName(name)
@@ -102,6 +127,7 @@ extension Engine {
             let src = try resolveContainerID(parts[0])
             let ro = parts.count == 2 && parts[1] == "ro"
             for (m, g) in zip(containers[src]!.mounts, containers[src]!.guestMounts) where !covered(m.Destination) {
+                try refuseRelayed(g)
                 var mm = m; if ro { mm.RW = false; mm.Mode = "ro" }
                 points.append(mm)
                 var gg = g; if ro { gg.readOnly = true }

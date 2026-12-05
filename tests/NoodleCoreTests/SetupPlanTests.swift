@@ -28,12 +28,33 @@ import Testing
     @Test func flagsUseOnlyExistingOnes() {
         #expect(SetupPlan.flags(download: true, addPath: true, useDefault: true) == ["setup", "--tools", "--path", "--use"])
         #expect(SetupPlan.flags(download: false, addPath: false, useDefault: false) == ["setup", "--no-use"])
+        #expect(SetupPlan.flags(download: false, addPath: false, useDefault: false, lan: true) == ["setup", "--no-use", "--lan"])
+    }
+
+    @Test func setupWritesLoopbackUnlessTheNetworkIsAllowed() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("publish-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let file = dir.appendingPathComponent("vm.json")
+        #expect(try SetupPlan.applyPublishAddress(lan: true, settingsFile: file) == false)
+        #expect(!FileManager.default.fileExists(atPath: file.path))
+        #expect(try SetupPlan.applyPublishAddress(lan: false, settingsFile: file))
+        let object = try JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any]
+        #expect(object?["publish_address"] as? String == "127.0.0.1")
+        // Other keys and an existing choice stay as they were.
+        try Data(#"{"cpus": 6, "publish_address": "0.0.0.0"}"#.utf8).write(to: file)
+        #expect(try SetupPlan.applyPublishAddress(lan: false, settingsFile: file) == false)
+        try Data(#"{"cpus": 6}"#.utf8).write(to: file)
+        #expect(try SetupPlan.applyPublishAddress(lan: false, settingsFile: file))
+        let kept = try JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any]
+        #expect(kept?["cpus"] as? Int == 6 && kept?["publish_address"] as? String == "127.0.0.1")
+        // The setting applies only when -p names no address; a missing key keeps every interface.
+        #expect(VMSettings.defaults().publishIP("") == "" && VMSettings.defaults().publishIP("10.0.0.1") == "10.0.0.1")
     }
 
     @Test func defaultEngineRule() {
-        #expect(SetupPlan.defaultEngine([]).on)
+        #expect(!SetupPlan.defaultEngine([]).on)
         let idle = SetupEngine(name: "orbstack", socket: "/s", reachable: false, inUse: false)
-        #expect(SetupPlan.defaultEngine([idle]).on)
+        #expect(!SetupPlan.defaultEngine([idle]).on)
         let busy = SetupEngine(name: "desktop-linux", socket: "/s", reachable: true, inUse: true)
         let off = SetupPlan.defaultEngine([idle, busy])
         #expect(!off.on)

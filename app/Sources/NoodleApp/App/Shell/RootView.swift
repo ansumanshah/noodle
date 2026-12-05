@@ -70,14 +70,17 @@ struct RootView: View {
                     .padding(.top, WindowToolbar.height)
             }
         }
-        .overlay(alignment: .bottomTrailing) {
-            if let name = env.firstStart.containerName {
-                FirstStartCard(name: name, repository: FirstStartNotice.repository, dismiss: env.firstStart.dismiss)
-                    .padding(.trailing, Space.panel).padding(.bottom, Control.chipHeight + Space.panel)
+        // Models keeps it at the top: the chat composer, where the ask follows a reply, fills the bottom.
+        .overlay(alignment: nav.route.isModels ? .topTrailing : .bottomTrailing) {
+            if env.starAsk.isShowing {
+                StarAskCard(ask: env.starAsk)
+                    .padding(.trailing, Space.panel)
+                    .padding(nav.route.isModels ? .top : .bottom,
+                             nav.route.isModels ? WindowToolbar.height + Space.s : Control.chipHeight + Space.panel)
                     .transition(.opacity)
             }
         }
-        .motion(Motion.snappy, value: env.firstStart.containerName)
+        .motion(Motion.snappy, value: env.starAsk.isShowing)
         // Sidebar, toolbar and terminal sit outside DetailRouter, so the mode tone is set here too.
         .environment(\.productTone, nav.route.tone)
         .tint(WorkspaceStyle.accent)
@@ -95,15 +98,16 @@ struct RootView: View {
             if loaded, let id = env.demoSelect, let c = env.containers.items.first(where: { $0.name == id || $0.id == id }) { env.nav.open(container: c.id) }
         }
         .onChange(of: nav.route) { _, _ in nav.search = "" }
+        .onReceive(NotificationCenter.default.publisher(for: StarAsk.chatReplied)) { _ in env.starAsk.show() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             Task { await env.sync.refreshDockerTarget() }
         }
         .onChange(of: env.connection.phase) { _, phase in
             // First launch: the welcome, once, in place of the Docker assistant. It covers Models too, so any page qualifies.
-            if case .down = phase, !env.containers.loaded, !nav.showsMacMachine, !nav.showSetup, !nav.showUninstall,
+            if case .down = phase, !WelcomeFlow.offeredThisLaunch, !env.containers.loaded, !nav.showsMacMachine, !nav.showSetup, !nav.showUninstall,
                WelcomeFlow.shouldShow(scripted: env.demo || WelcomeSheet.scripted, needsSetup: env.connection.needsSetup,
                                       canChangeInstallation: nav.canChangeInstallation) {
-                UserDefaults.standard.set(true, forKey: WelcomeFlow.shownKey)
+                WelcomeFlow.offeredThisLaunch = true
                 nav.showWelcome = true
             }
         }

@@ -28,15 +28,15 @@ struct SetupButtons: View {
 
     private var left: Item {
         switch flow.stage {
-        case .detect, .plan: Item(title: String(localized: "Not Now")) { flow.stopWork(); close(false) }
+        case .detect: Item(title: String(localized: "Not Now")) { flow.stopWork(); close(false) }
         // Download, import and the pull stop cleanly and say what remains. Applying the choices is never cut short.
         case .download, .importing: Item(title: String(localized: "Cancel"), disabled: flow.stopping) { flow.stopWork() }
         case .container where flow.cancellable: Item(title: String(localized: "Cancel"), disabled: flow.stopping) { flow.stopWork() }
         case .install, .container: Item(title: String(localized: "Skip for Now")) { flow.abandon(); close(false) }
         case .failed where flow.failedFrom == .importing: Item(title: String(localized: "Skip for Now")) { flow.skipImport() }
         case .failed: Item(title: String(localized: "Skip for Now")) { close(false) }
-        case .engine where flow.toolsSkipped: Item(title: String(localized: "Not Now")) { close(false) }
-        case .engine, .importChoice: Item(title: String(localized: "Go Back")) { flow.goBack() }
+        case .engine: Item(title: String(localized: "Not Now")) { close(false) }
+        case .plan, .importChoice: Item(title: String(localized: "Go Back")) { flow.goBack() }
         case .done: Item(title: String(localized: "Done")) { close(true) }
         }
     }

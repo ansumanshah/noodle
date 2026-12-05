@@ -2,7 +2,7 @@ import NoodleCore
 import SwiftUI
 import NoodleModels
 
-/// Screen 2: one column per chosen product, each with one optional button.
+/// Screen 3: one column per chosen product, each with one optional button.
 struct WelcomeReadyCard: View {
     let flow: WelcomeFlow
 
@@ -10,7 +10,7 @@ struct WelcomeReadyCard: View {
         VStack(spacing: Space.m) {
             WelcomeColumns(products: flow.products) { product in
                 switch product {
-                case .models: WelcomeModelColumn(flow: flow)
+                case .models: EmptyView()
                 case .containers:
                     WelcomeColumn(product: product, title: String(localized: "Docker tools"),
                                   status: flow.isDone(product) ? String(localized: "Set up") : String(localized: "Not set up")) {
@@ -40,6 +40,23 @@ struct WelcomeReadyCard: View {
         } else {
             Button(button) { flow.act(product) }.buttonStyle(.neutralAction)
                 .transition(.opacity)
+        }
+    }
+}
+
+/// Screen 1: the starter model for this Mac, why it was picked, and a way to skip.
+struct WelcomeModelCard: View {
+    let flow: WelcomeFlow
+
+    var body: some View {
+        VStack(spacing: Space.m) {
+            WelcomeColumns(products: [.models]) { _ in WelcomeModelColumn(flow: flow) }
+            if flow.source.starter != nil {
+                Text("Picked because it fits the memory in this Mac.").font(.subheadline).foregroundStyle(.secondary)
+            }
+            if !flow.source.modelReady {
+                Button("Not now") { flow.skipModel() }.buttonStyle(.neutralAction)
+            }
         }
     }
 }

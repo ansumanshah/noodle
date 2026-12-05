@@ -124,13 +124,13 @@ extension SetupPlan {
     // MARK: terminal command
 
     /// The `noodle setup` line that makes the same choices as the assistant, with the flags that work on this Mac.
-    public static func terminalCommand(cli: String, download: Bool, addPath: Bool, useDefault: Bool) -> String {
+    public static func terminalCommand(cli: String, download: Bool, addPath: Bool, useDefault: Bool, lan: Bool = false) -> String {
         func quote(_ text: String) -> String {
             if text.allSatisfy({ $0.isLetter || $0.isNumber || "/._-".contains($0) }) { return text }
             return "'" + text.replacingOccurrences(of: "'", with: "'\\''") + "'"
         }
         let executable = cli.hasPrefix("~/") ? "~/" + quote(String(cli.dropFirst(2))) : quote(cli)
-        return ([executable] + flags(download: download, addPath: addPath, useDefault: useDefault)).joined(separator: " ")
+        return ([executable] + flags(download: download, addPath: addPath, useDefault: useDefault, lan: lan)).joined(separator: " ")
     }
 }
 

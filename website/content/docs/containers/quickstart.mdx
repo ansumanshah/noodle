@@ -16,7 +16,7 @@ noodle start
 
 ## 2\. Run a container
 
-Setup makes Noodle your Docker context when no other engine is running. If another engine is already the default, run `noodle setup --use` once; after that, plain `docker` reaches Noodle. For a single command, `docker --context noodle …` also works.
+Open a new Terminal window first, so it picks up the PATH setup added. Setup makes Noodle your Docker context when no other engine is running. If another engine is already the default, run `noodle setup --use` once; after that, plain `docker` reaches Noodle. For a single command, `docker --context noodle …` also works.
 
 ```sh
 docker run --rm alpine echo hello

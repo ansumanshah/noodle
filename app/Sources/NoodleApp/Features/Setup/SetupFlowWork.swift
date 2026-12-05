@@ -9,7 +9,7 @@ extension SetupFlow {
     /// after the person has seen what changes. Every file is verified before any is installed, so a stop leaves nothing behind.
     func download() async {
         guard let plan else { return begin() }
-        guard detection?.dockerMissing == true else { stage = .engine; return }
+        guard detection?.dockerMissing == true else { return await afterDownload() }
         toolsSkipped = false
         stage = .download; problem = nil; progress = nil; downloads = [:]; status = "Downloading…"
         let poller = Task { [weak self] in
@@ -28,7 +28,12 @@ extension SetupFlow {
         self.plan = .make(after, sizes: plan.sizes)
         if after.dockerMissing { return fail(.dockerMissing, from: .download) }
         downloads = [:]
-        stage = .engine
+        await afterDownload()
+    }
+
+    /// Runs inside the download task, so it must not relaunch it: go to import, or apply in place.
+    private func afterDownload() async {
+        if importEngine != nil { stage = .importChoice } else { await install() }
     }
 
     private func pollDownloads() {
@@ -50,7 +55,7 @@ extension SetupFlow {
         defer { applyStartedAt = nil }
         let addPath = pathOn && pathSupported
         applyingChoices = true
-        let result = await backend.install(SetupPlan.flags(download: false, addPath: addPath, useDefault: useDefault))
+        let result = await backend.install(SetupPlan.flags(download: false, addPath: addPath, useDefault: useDefault, lan: lanOn))
         applyingChoices = false
         guard !abandoned, !Task.isCancelled else { return }
         status = "Starting Noodle…"

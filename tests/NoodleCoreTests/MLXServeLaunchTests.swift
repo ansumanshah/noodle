@@ -33,6 +33,16 @@ import Testing
         #expect(!list.contains(key))
     }
 
+    // mlx-serve answers CORS with `*`; only the strict key keeps a web page from reading loopback.
+    @Test func strictKeyIsAlwaysPassedWhateverTheOptions() {
+        for host in ["127.0.0.1", "192.168.64.1"] {
+            for idle in [nil, 300] as [UInt32?] {
+                let list = arguments(host: host, idle: idle)
+                #expect(list.contains("--api-key-strict") && value(after: "--api-key-env", in: list) == MLXServeLaunch.keyVariable)
+            }
+        }
+    }
+
     @Test func servesTheModelDirectoryWithAutoSettings() {
         let list = arguments()
         #expect(list.first == "/runtime/mlx-serve")

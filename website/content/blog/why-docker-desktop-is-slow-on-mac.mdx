@@ -1,0 +1,78 @@
+---
+title: Why Docker Desktop feels slow on a Mac, and where the time goes
+description: Every container on a Mac runs inside a Linux VM. I timed docker run, cold start, memory and idle wakeups on one M4 Mac mini to see which parts cost the most.
+date: 2026-12-04
+---
+
+A Mac cannot run Linux containers on its own kernel. Every Docker engine on macOS starts a Linux virtual machine and runs your containers inside it. The VM is the same idea everywhere. What differs is how much work sits between your `docker` command and that VM, and what the engine keeps doing when you are not typing.
+
+I measured that on one Apple M4 Mac mini with 16 GB of memory. Every engine got 4 vCPUs and 2048 MiB, ran alone, and used the same docker CLI. Each figure is a p50 over 30 runs after five warm-ups, three passes per engine.
+
+## A container start is mostly overhead
+
+`docker run --rm alpine true` starts a container that does nothing and exits. Whatever it costs is pure engine overhead.
+
+| Measure | Docker Desktop | Noodle |
+| --- | ---: | ---: |
+| `docker run`, bridge network | 124.08 ms | 14.68 ms |
+| Same lifecycle through the Docker API | 100.48 ms | 2.04 ms |
+| Containers started per second, in parallel | 18.54 | 152.88 |
+
+The API row leaves out the docker CLI's own start, so it shows the engine alone. On Noodle about 12 ms of the 14.7 ms is the CLI binary starting up. The container itself takes 2 ms.
+
+Why care about 100 ms? Test suites and Compose projects start containers by the dozen. A hundred starts is ten seconds on one engine and under two on the other.
+
+## Starting from nothing
+
+The first command after a reboot pays for booting the VM.
+
+| Measure | Docker Desktop | Noodle |
+| --- | ---: | ---: |
+| Engine cold start to first Docker reply | 2808 ms | 338 ms |
+
+Noodle boots a custom Linux 6.18 kernel with a small init written in Zig as PID 1. There is not much to start.
+
+## Memory while nothing happens
+
+Ten idle Alpine containers, host memory counted with macOS `footprint` across the engine's processes and its VM helper. Median of three passes, 2 vCPUs and 8 GiB configured.
+
+| Measure | Docker Desktop | Noodle |
+| --- | ---: | ---: |
+| Physical memory, ten idle containers | 1,472.7 MB | 232.0 MB |
+| Host CPU, ten idle containers | 1.75% | 0.20% |
+
+## The part you feel on battery
+
+An idle wakeup is the CPU leaving a low-power state because a process asked it to. With no containers running, Docker Desktop's processes woke the CPU 14.35 times a second. Noodle's woke it zero times, because its VM goes to sleep and the daemon has no timers. The [idle wakeups post](/blog/idle-wakeups-docker-mac/) shows how to measure this yourself.
+
+Asleep, Noodle's daemon holds 6.6 to 7.1 MB. The next `docker run` wakes the VM in about 137 ms.
+
+## File sharing is not the whole story
+
+Bind mounts get the blame for a slow Mac setup, and sometimes they deserve it. They are also the one area where Noodle does not lead: it uses Apple's virtiofs server, and on direct reads from a bind mount Docker Desktop measured 5,877 MB/s against Noodle's 4,265. The [bind mounts post](/blog/bind-mounts-slow-on-mac/) covers what to do about it.
+
+## Check your own Mac
+
+Three commands give you the same numbers for whatever engine you run now:
+
+```sh
+# warm start: run it a few times, read the last ones
+time docker run --rm alpine true
+
+# memory of a process, by PID
+footprint <pid>
+
+# CPU and idle wakeups, sampled over 10 seconds
+top -l 2 -s 10 -stats pid,cpu,idlew -pid <pid>
+```
+
+All six engines I measured, with every row and the rows Noodle loses, are on the [benchmarks page](/docs/benchmarks/). To try Noodle next to Docker Desktop without giving anything up:
+
+```sh
+brew install --cask ansumanshah/tap/noodle
+noodle setup --no-use
+noodle import desktop-linux --images
+docker context use noodle
+```
+
+`docker context use desktop-linux` takes you back.

@@ -74,7 +74,7 @@ let commandGroups: [CLIGroup] = [
 
 // swiftlint:disable line_length
 let commandList: [CLICommand] = [
-    c("setup", nil, "install clients and the Docker context", "", ["--use", "--no-use", "--tools", "--path", "--no-start"]),
+    c("setup", nil, "install clients and the Docker context", "", ["--use", "--no-use", "--tools", "--path", "--no-start", "--lan"]),
     c("doctor", nil, "report or repair stale installation items", "", ["--fix", "--json"], json: true),
     c("tools", "install", "download the pinned tools", "[name...]", ["--no-link"]),
     c("tools", "status", "show which tools are present", "", ["--json"], json: true),

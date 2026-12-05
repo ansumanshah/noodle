@@ -384,8 +384,10 @@ Y
 }
 t_k8s_hostpath_approved_folder() {
   k8s_prepare
-  eq "$(nk shared-folders)" on
-  has "$(cat "$K8S_STATE/start.out")" "Kubernetes can use your shared folders"
+  # New clusters start with shared folders off; this case turns them on.
+  eq "$(nk shared-folders)" off
+  has "$(cat "$K8S_STATE/start.out")" "Kubernetes does not use your shared folders"
+  nk shared-folders on >/dev/null
   local b; b=$(mkbind); echo from-the-mac >"$b/hello"; echo "$b" >"$K8S_STATE/approved"
   HOME=$K8S_HOME "$K8S_NOODLE" share add "$b" >/dev/null
   b=$(HOME=$K8S_HOME "$K8S_NOODLE" share list | grep -F "$(basename "$b")")

@@ -9,13 +9,19 @@ struct KubernetesPorts: View {
                 .font(.callout.monospaced()).textSelection(.enabled)
             Text("LoadBalancer and NodePort services are forwarded to this Mac on these ports\(snapshot.running ? ":" : " when the cluster runs:")")
                 .font(.callout).foregroundStyle(.secondary)
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 110), alignment: .leading)], alignment: .leading, spacing: 8) {
-                ForEach(snapshot.ports, id: \.self) { port in
-                    Text(verbatim: String(port)).font(.callout.monospaced()).textSelection(.enabled)
-                }
+            if snapshot.ports.isEmpty {
+                Text("No service ports forwarded.").foregroundStyle(.secondary)
+            } else {
+                Text(verbatim: Self.summary(snapshot.ports)).font(.callout.monospaced()).textSelection(.enabled)
             }
-            if snapshot.ports.isEmpty { Text("No service ports forwarded.").foregroundStyle(.secondary) }
         }
+    }
+
+    /// The first few ports, then how many more: "3000, 3001, 4000 and 18 more".
+    static func summary(_ ports: [Int], shown: Int = 4) -> String {
+        let head = ports.prefix(shown).map(String.init).joined(separator: ", ")
+        let rest = ports.count - shown
+        return rest > 0 ? head + String(localized: " and \(rest) more") : head
     }
 }
 
@@ -38,11 +44,12 @@ struct KubernetesPods: View {
                 Text(running ? "No pods in this cluster." : "Start Kubernetes to see pods.").foregroundStyle(.secondary)
             } else {
                 Table(pods, selection: $selection) {
-                    TableColumn("Name", value: \.name)
-                    TableColumn("Namespace", value: \.namespace)
-                    TableColumn("Status", value: \.phase)
-                    TableColumn("Ready", value: \.ready)
-                    TableColumn("Restarts") { pod in Text("\(pod.restarts)") }
+                    // Name takes whatever the fixed columns leave, so every column fits the card.
+                    TableColumn("Name", value: \.name).width(min: 160)
+                    TableColumn("Namespace", value: \.namespace).width(120)
+                    TableColumn("Status", value: \.phase).width(80)
+                    TableColumn("Ready", value: \.ready).width(50)
+                    TableColumn("Restarts") { pod in Text("\(pod.restarts)") }.width(64)
                 }
                 .standardRows()
                 .frame(minHeight: 180, idealHeight: min(420, CGFloat(pods.count) * RowSize.height + 35))

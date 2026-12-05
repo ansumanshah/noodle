@@ -11,7 +11,7 @@ final class AppEnvironment {
     let service: any DockerService
     let demo: Bool
     let connection = ConnectionModel()
-    let firstStart: FirstStartNotice
+    let starAsk: StarAsk
     let containers: ContainersModel
     let images: ResourceModel<ImageSummary>
     let volumes: ResourceModel<VolumeSummary>
@@ -62,10 +62,10 @@ final class AppEnvironment {
     init(service: any DockerService, demo: Bool) {
         self.service = service
         self.demo = demo
-        let notice = FirstStartNotice()
-        firstStart = notice
-        containers = ContainersModel(service: service) { name in
-            if !demo { notice.show(name) }
+        let ask = StarAsk()
+        starAsk = ask
+        containers = ContainersModel(service: service) { _ in
+            if !demo { ask.show() }
         }
         images = ResourceModel(fetch: { try await service.images() }, delete: { try await service.removeImage($0) })
         volumes = ResourceModel(fetch: { try await service.volumes() }, delete: { try await service.removeVolume($0) })

@@ -83,6 +83,8 @@ struct MenuBarContent: View {
             Button("Start Noodle Containers") { Task { await env.startDaemon() } }.disabled(c.transition != nil || !env.nav.canChangeInstallation)
         }
         Divider()
+        Button("Star Noodle on GitHub") { StarAsk.openRepository() }.disabled(StarAsk.repository == nil)
+        Divider()
         Button("Settings…") { NSApp.activate(); openSettings() }.keyboardShortcut(",")
         Button("Quit Noodle") { NSApp.terminate(nil) }.keyboardShortcut("q").disabled(env.nav.installationBusy)
     }
@@ -149,6 +151,9 @@ struct NoodleCommands: Commands {
             }
             Divider()
             Button("Refresh") { Task { await env.sync.refreshWorkspace() } }.keyboardShortcut("r")
+        }
+        CommandGroup(after: .help) {
+            Button("Star Noodle on GitHub") { StarAsk.openRepository() }.disabled(StarAsk.repository == nil)
         }
         CommandMenu("Container") {
             let ids = Array(env.nav.selectedContainers)

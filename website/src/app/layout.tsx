@@ -54,6 +54,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           Skip to content
         </a>
         {children}
+        {/* Cloudflare Web Analytics: no cookies, no personal data. Host allowed in the CSP (_headers, postbuild.mjs). */}
+        <script
+          defer
+          src="https://static.cloudflareinsights.com/beacon.min.js"
+          data-cf-beacon='{"token": "8a18872882744db59620f8cefc3b0135"}'
+        />
       </body>
     </html>
   );
