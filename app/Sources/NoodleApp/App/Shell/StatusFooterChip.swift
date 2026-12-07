@@ -18,7 +18,7 @@ struct FooterChipButton<Popover: View>: View {
                         .padding(.horizontal, Space.xxs)
                         .background(Capsule().fill(chip.kind.tone.soft))
                 }
-                if showsText, let text = chip.text { Text(verbatim: text).foregroundStyle(.secondary) }
+                if showsText, let text = chip.words { Text(verbatim: text).foregroundStyle(.secondary) }
             }
             .font(.caption)
             .lineLimit(1)
@@ -51,6 +51,18 @@ struct FooterChipButton<Popover: View>: View {
                         .background(Circle().fill(WorkspaceStyle.sidebar))
                         .offset(x: Space.xxs / 2, y: Space.xxs / 2)
                 }
+        }
+    }
+}
+
+extension FooterChip {
+    /// The words beside the icon. The top bar carries no status, so the model and containers say theirs here.
+    var words: String? {
+        let state = (state.split(separator: ",").first.map(String.init) ?? state).lowercased()
+        switch kind {
+        case .model: return [text, state].compactMap { $0 }.joined(separator: " ")
+        case .linuxVM: return String(localized: "Containers") + " " + state
+        default: return text
         }
     }
 }

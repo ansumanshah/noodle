@@ -1,0 +1,29 @@
+import Foundation
+
+/// Decides whether to unload an idle mlx-serve model before the Mac starts swapping. Pure: the caller passes the
+/// pressure level, swap and an in-flight probe, so tests need no real pressure or clock.
+public enum ModelMemoryGuard {
+    public static let swapGrowthLimit: UInt64 = 512 << 20
+    public static let message = "Unloaded to free memory; it reloads on the next message"
+
+    /// Unpinned: when swap grew over 512 MB since the last load, or pressure is critical. Pinned: only at critical.
+    /// Warning pressure alone is common on 16 GB and would unload after every reply, so it does not count.
+    /// `busy` is only asked once the memory test passes, and it must answer true when the runtime cannot say.
+    public static func shouldUnload(level: Int32, swapUsed: UInt64, baselineSwap: UInt64, pinned: Bool,
+                                    busy: () -> Bool) -> Bool {
+        let critical = level >= ModelMemoryWatchdog.critical
+        let swapping = !pinned && swapUsed > baselineSwap &+ swapGrowthLimit
+        return (critical || swapping) && !busy()
+    }
+
+    /// Whether a `/metrics.json` body shows no running or waiting request. Anything unreadable counts as busy.
+    public static func isIdle(metrics: Data) -> Bool {
+        struct Metrics: Decodable {
+            struct Gauges: Decodable { let requests_running: Double?, requests_waiting: Double? }
+            let gauges: Gauges
+        }
+        guard let gauges = (try? JSONDecoder().decode(Metrics.self, from: metrics))?.gauges,
+              let running = gauges.requests_running, let waiting = gauges.requests_waiting else { return false }
+        return running == 0 && waiting == 0
+    }
+}

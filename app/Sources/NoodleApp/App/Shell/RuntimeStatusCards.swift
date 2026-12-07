@@ -57,7 +57,7 @@ struct ModelServerStatusCard: View {
         let status = store.status
         let busy = store.activity == .command(.stop) || status.phase == .starting
         let running = status.phase == .ready
-        let model = status.model.flatMap { id in store.models.first { $0.id == id }?.name ?? id }
+        let model = status.model.flatMap { id in store.models.first { $0.id == id }?.name ?? LocalModel.displayName(forID: id) }
         RuntimeCard(title: String(localized: "Model server"), status: status.label(busy: busy), running: running) {
             RuntimeCardRow("Model", model ?? store.selectedModel?.name ?? "None")
             if let restarts = status.restarts, restarts > 0 {
@@ -78,6 +78,7 @@ extension LocalModelStatus {
     func label(busy: Bool) -> String {
         if phase == .ready { return String(localized: "Ready") }
         if busy { return String(localized: "Starting…") }
+        if let lastCrash, ModelMemoryWatchdog.isStopMessage(lastCrash) { return lastCrash.split(separator: "\n").first.map(String.init) ?? lastCrash }
         return lastCrash == nil ? String(localized: "Stopped") : String(localized: "Stopped after a problem")
     }
 }

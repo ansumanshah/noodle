@@ -28,6 +28,7 @@ extension Engine {
         networks = Dictionary(st.networks.map { ($0.id, $0) }, uniquingKeysWith: { _, latest in latest })
         volumes = Dictionary(st.volumes.map { ($0.name, $0) }, uniquingKeysWith: { _, latest in latest })
         pendingRemovals = st.pending ?? PendingRemovals()
+        imageLastUsed = st.imageLastUsed ?? [:]
     }
 
     func scheduleSave() {
@@ -61,6 +62,7 @@ extension Engine {
         st.networks = Array(networks.values)
         st.volumes = Array(volumes.values)
         st.pending = pendingRemovals
+        st.imageLastUsed = imageLastUsed
         try ImageDurability.write(JSONEncoder.engine.encode(st), to: paths.stateFile)
     }
 }

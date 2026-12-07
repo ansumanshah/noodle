@@ -12,7 +12,7 @@ export function Command({ command, className = '' }: { command: string; classNam
           <Fragment key={i}><span className="whitespace-nowrap">{word}</span>{' '}</Fragment>
         ))}
       </code>
-      <CopyButton text={command} />
+      <CopyButton text={command} event={command.startsWith('brew install') ? { event: 'download', asset: 'brew' } : undefined} />
     </div>
   );
 }

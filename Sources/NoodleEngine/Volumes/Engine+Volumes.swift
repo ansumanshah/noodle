@@ -78,6 +78,7 @@ extension Engine {
             var online: [GuestRuntime] = []
             for rt in targets where await rt.vm.isRunning { online.append(rt) }
             for rt in online { try await rt.guest.call(GuestOp.volumeRemove, ["name": .string(name)], boot: false) }
+            scheduleTrim()
             let pending = pendingRemovals
             volumes[name] = nil
             for rt in targets {

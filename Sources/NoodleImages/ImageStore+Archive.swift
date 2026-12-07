@@ -66,7 +66,7 @@ extension ImageStore {
             let cfg = item.config
             let id = try blobs.put(item.configData)
             var img = images[id] ?? LocalImage(
-                id: id, manifestDigest: nil, repoTags: [], repoDigests: [], config: cfg, layers: item.layers,
+                id: id, manifestDigest: nil, repoTags: [], repoDigests: [], config: cfg, layers: fillingUnpacked(item.layers),
                 created: ISO8601.parse(cfg.created) ?? Date(), os: cfg.os ?? "linux", architecture: cfg.architecture ?? "arm64",
                 variant: cfg.variant, parent: "", comment: "")
             for t in buildTags ?? item.repoTags {

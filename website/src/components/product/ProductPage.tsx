@@ -5,6 +5,7 @@ import { GithubButton } from '@/components/landing/Hero';
 import { Screenshot } from '@/components/landing/Media';
 import { ProductIcon } from '@/components/landing/ProductIcon';
 import { DownloadButton } from '@/components/site/DownloadButton';
+import { Faq } from '@/components/site/Faq';
 import { Command } from '@/components/ui/Command';
 import { Stats } from '@/components/product/Stats';
 import { RunnersCost } from '@/components/product/RunnersCost';
@@ -75,20 +76,7 @@ export function ProductPage({ id }: { id: Product['id'] }) {
         ) : null}
       </section>
 
-      <section aria-labelledby="faq-title" className="shell mt-20 max-w-3xl md:mt-28">
-        <h2 id="faq-title" className="display text-[clamp(1.8rem,4vw,2.6rem)]">Questions</h2>
-        <div className="mt-6 divide-y divide-[var(--line)] border-y border-line">
-          {c.faq.map((f) => (
-            <details key={f.q} className="faq group py-4">
-              <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-medium">
-                {f.q}
-                <span aria-hidden="true" className="faq-plus text-xl text-faint">+</span>
-              </summary>
-              <p className="faq-body mt-2 text-muted">{f.a}</p>
-            </details>
-          ))}
-        </div>
-      </section>
+      <Faq items={c.faq} className="mt-20 md:mt-28" />
 
       <section className="shell mt-20 mb-4 text-center md:mt-28">
         <Reveal className="panel-tint rounded-card px-6 py-14 md:py-20">

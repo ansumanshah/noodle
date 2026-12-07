@@ -53,6 +53,18 @@ The model endpoint listens on this Mac only. `noodle model network on`, or the N
 
 New data disks are journaled ext4, formatted by upstream `mke2fs` 1.47.4. Noodle refuses an older disk without a journal and leaves it unchanged. After a hard kill of the daemon during a busy write, a synced canary on a named volume survived and the next container ran. We have not tested a power cut. Writes a program had not synced can be lost.
 
+<span id="site-counts"></span>
+
+## What the site counts
+
+The website counts two actions, so we know which models and downloads matter. It sets no cookies, stores no IP address and no ID, and loads no script beyond Cloudflare's cookie-free page analytics.
+
+- Copying a `noodle model pull` command on the model fit page records the model id, the chip and the memory size picked on that page.
+- Clicking the Mac download, or copying the `brew install` line, records which of the two it was.
+- Each record also carries the visitor's country, taken from the request and kept as a two-letter code.
+
+The Noodle app, CLI and daemon send nothing to the site.
+
 <span id="untested"></span>
 
 ## Not tested yet

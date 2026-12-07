@@ -8,7 +8,7 @@ description: "Find Noodle commands for setup, diagnostics, Docker commands, logs
 {/* cli-commands:start */}
 | Command | What it does |
 | --- | --- |
-| `noodle setup [--use] [--no-use] [--tools] [--path] [--no-start]` | install clients and the Docker context |
+| `noodle setup [--use] [--no-use] [--tools] [--path] [--no-start] [--lan]` | install clients and the Docker context |
 | `noodle doctor [--fix] [--json]` | report or repair stale installation items (`--json`) |
 | `noodle tools install [name...] [--no-link]` | download the pinned tools |
 | `noodle tools status [--json]` | show which tools are present (`--json`) |
@@ -39,13 +39,19 @@ description: "Find Noodle commands for setup, diagnostics, Docker commands, logs
 | `noodle model run <id> [prompt] [--keep-alive DURATION]` | chat with a model; reads the prompt from stdin when none is given |
 | `noodle model serve <id> [--port PORT] [--workloads IPV4] [--keep-alive DURATION]` | serve a model over HTTP |
 | `noodle memory reclaim [--idle] [--json]` | unload an idle model and sleep the idle VM (`--json`) |
+| `noodle disk autoprune [DAYS\|off]` | remove images no container has used for DAYS days; `off` stops it, no argument shows the setting |
+| `noodle disk reclaim [--json]` | shrink the Linux disk file after images, containers or volumes were removed (`--json`) |
 | `noodle model stop` | stop the running model |
 | `noodle model status [--json]` | running model and URL (`--json`) |
 | `noodle model endpoint [--json]` | base URL and API key (`--json`) |
 | `noodle model rm <id>` | delete a model |
 | `noodle model logs` | model runtime logs |
 | `noodle model location [folder] [--reset]` | show or move the models folder |
+| `noodle model pin <id>` | keep a model loaded; idle unload skips it |
+| `noodle model unpin <id>` | let a model idle-unload again |
 | `noodle model keep-alive [duration] [--reset]` | show or set the idle unload time |
+| `noodle model profile add <name> --model <id> \| list \| rm <name> [--temperature N] [--top-p N] [--top-k N] [--min-p N] [--thinking on\|off] [--system TEXT] [--json]` | named sampling, thinking and system-prompt setups for a model |
+| `noodle model parallel [1-16] [--reset]` | show or set how many requests a model serves at once |
 | `noodle model key [--rotate]` | print the API key |
 | `noodle model network [on\|off\|--json]` | show or set LAN access (`--json`) |
 | `noodle names list [--json]` | names the engine serves (same as `noodle names`) (`--json`) |
@@ -58,6 +64,9 @@ description: "Find Noodle commands for setup, diagnostics, Docker commands, logs
 | `noodle share list` | approved folders |
 | `noodle share add <absolute-folder>` | approve a folder |
 | `noodle share remove <absolute-folder> [--restart]` | revoke a folder |
+| `noodle mcp` | serve MCP over stdio (started by the agent) |
+| `noodle mcp install --client claude-code\|codex\|cursor [--remove]` | add Noodle to an agent's MCP servers |
+| `noodle mcp folders list\|add\|rm <absolute-folder>` | folders agents may read |
 | `noodle runners add [owner/repo] [--macos] [--allow-public]` | add a repository |
 | `noodle runners remove <owner/repo>` | remove a repository |
 | `noodle runners list [--json]` | repositories and state (`--json`) |
@@ -128,6 +137,7 @@ description: "Find Noodle commands for setup, diagnostics, Docker commands, logs
 - **proxy**: reads or changes the registry proxy and the optional environment for new containers.
 - **import**: copies from a Docker context, a Unix socket or a running `podman` machine. Stop volume writers before copying.
 - **share**: manages approved absolute folders for file binds. `remove --restart` ends access for the privileged VM and the Kubernetes node now, instead of at their next restart.
+- **mcp**: see [Use Noodle from your agent](/docs/models/mcp/).
 - **machine**: see [Machines and raw VMs](/docs/containers/machines/).
 - **pod**: add members with `docker run`, see [noodle pod](/docs/containers/#pod).
 - **runners**: see [Runners](/docs/runners/). `doctor` checks that this Mac is ready, see [Check this Mac](/docs/runners/doctor/). `clean` frees disk tier by tier and never asks; it exits 1 if a deletion failed.

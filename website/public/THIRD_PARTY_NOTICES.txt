@@ -448,7 +448,7 @@ Licence: Apache-2.0
 Source: https://github.com/docker/model-runner
 Use: On-demand upstream Docker Model Runner CLI plugin
 
-mlx-serve/llama.cpp 26.11.4
+mlx-serve/llama.cpp 26.12.2
 Licence: MIT
 Source: https://github.com/ggml-org/llama.cpp
 Use: Embedded GGUF engine in the unmodified mlx-serve release
@@ -488,15 +488,20 @@ Licence: Apache-2.0
 Source: https://github.com/kubernetes/kubernetes
 Use: Kubernetes CLI, installed by setup when none is on PATH
 
-mlx-serve 26.11.4
+mlx-serve 26.12.2
 Licence: MIT
 Source: https://github.com/ddalcu/mlx-serve
 Use: On-demand macOS MLX model runtime; the upstream release binary, downloaded on first use and run unmodified
 
-mlx-serve/apache-2.0-notice 26.11.4
+mlx-serve/apache-2.0-notice 26.12.2
 Licence: Apache-2.0
-Source: https://github.com/ddalcu/mlx-serve/blob/v26.11.4/NOTICE
+Source: https://github.com/ddalcu/mlx-serve/blob/v26.12.2/NOTICE
 Use: Apache-2.0 Metal kernels and jinja.cpp inside the mlx-serve release; its LICENSE, LICENSE-APACHE-2.0 and NOTICE stay beside the installed binary
+
+llama.cpp b13007
+Licence: MIT
+Source: https://github.com/ggml-org/llama.cpp
+Use: llama-server for the few GGUF models mlx-serve cannot run; the upstream release binary, downloaded on first use and run unmodified
 
 qwen3-0.6b-mlx 73e3e38d981303bc594367cd910ea6eb48349da8
 Licence: Apache-2.0
@@ -511,6 +516,21 @@ Use: On-demand 4-bit MLX catalog model
 qwen3.5-4b 32f3e8ecf65426fc3306969496342d504bfa13f3
 Licence: Apache-2.0
 Source: https://huggingface.co/mlx-community/Qwen3.5-4B-MLX-4bit
+Use: On-demand 4-bit MLX catalog model
+
+gemma4-e4b 475b9088d29754a3379866cf5aeb6b41acd313c2
+Licence: Apache-2.0
+Source: https://huggingface.co/mlx-community/gemma-4-e4b-it-4bit
+Use: On-demand 4-bit MLX catalog model, the default on 16 GB Macs
+
+gemma4-12b 73bcf09092aa277861d5a191b989b666f7f32e8f
+Licence: Apache-2.0
+Source: https://huggingface.co/mlx-community/gemma-4-12B-it-4bit
+Use: On-demand 4-bit MLX catalog model
+
+gemma4-26b-a4b 0d77464eeb233a2da68ebf9d7dc4edaac7db956d
+Licence: Apache-2.0
+Source: https://huggingface.co/mlx-community/gemma-4-26b-a4b-it-4bit
 Use: On-demand 4-bit MLX catalog model
 
 qwen3-embedding-0.6b 6c3ae70858513f1a78e9cdca3cae330d9075cd2a
@@ -537,6 +557,16 @@ bonsai2-27b 24b5937a4a104a44f790b6ccbd0c79b6fabd4299
 Licence: Apache-2.0
 Source: https://huggingface.co/prism-ml/Ternary-Bonsai-2-27B-mlx-2bit
 Use: On-demand chat model with image input, the largest that loads on a 16 GB Mac
+
+qwen4-35b-a3b-iq1s 85a51187d937d87d799be9a10fa30732ee31432c
+Licence: Apache-2.0
+Source: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+Use: On-demand chat model on llama.cpp: 1-bit from 16 GB, 2-bit from 24 GB, 4-bit from 48 GB
+
+hf.co/unsloth/Inkling-2-Mini-GGUF:UD-IQ2_XXS 8078d149286eec7193795413b9e0643da6d11fa1
+Licence: Apache-2.0
+Source: https://huggingface.co/unsloth/Inkling-2-Mini-GGUF
+Use: On-demand chat model through llama.cpp, the Inkling 2 Mini that fits 16 GB
 
 inkling2-mini-2.5bit d4a4f3f555fdf6f06102de1865d07e8ac5effe6d
 Licence: Apache-2.0

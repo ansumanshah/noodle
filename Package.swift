@@ -33,7 +33,7 @@ let package = Package(
         .executableTarget(name: "NoodleCLI", dependencies: ["NoodleCore", "NoodleModels", "NoodleRunners"]),
         // One process per running Linux machine. Not linked into noodled.
         .executableTarget(name: "NoodleMachine"),
-        .testTarget(name: "NoodleCoreTests", dependencies: ["NoodleCore", "NoodleModels", "NoodleRunners"], path: "tests/NoodleCoreTests"),
+        .testTarget(name: "NoodleCoreTests", dependencies: ["NoodleCore", "NoodleModels", "NoodleRunners"], path: "tests/NoodleCoreTests", exclude: ["Fixtures"]),
         .testTarget(name: "NoodleEngineTests", dependencies: ["NoodleCore", "NoodleModels", "NoodleRunners", "NoodleImages", "NoodleVM", "NoodleEngine", "NoodleAPI", "NoodleCLI"], path: "tests/NoodleEngineTests"),
     ]
 )

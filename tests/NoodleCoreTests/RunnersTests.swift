@@ -458,3 +458,23 @@ private final class FakePower: PowerAssertions, @unchecked Sendable {
         #expect(try await poll() == 1)  // still queued and uncovered on two polls in a row: a real shortfall
     }
 }
+
+@Suite struct RunnerCachePathTests {
+    @Test func cachePathBindsTheRepoFolderAndWaitsWhileItIsMissing() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("runner-cache-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = RunnerStore(paths: NoodlePaths(root: root))
+        #expect(store.cacheRoot() == nil)
+        let caches = root.appendingPathComponent("caches").path
+        try store.setCacheRoot(caches)
+        #expect(store.cacheRoot() == caches)
+        let args = RunnerPin.dockerArguments(name: "noodle-linux-ab12", repo: "o/r", cacheRoot: store.cacheRoot())
+        #expect(args.contains("type=bind,src=\(caches)/o_r,dst=/home/runner/.cache") && !args.joined().contains("noodle-runner-cache-"))
+        // The folder is not there yet (an unmounted drive): jobs wait, they never create it.
+        #expect(RunnerCache.missingRoot(caches)?.contains("Linux jobs wait") == true)
+        try FileManager.default.createDirectory(atPath: caches, withIntermediateDirectories: true)
+        #expect(RunnerCache.missingRoot(caches) == nil && RunnerCache.missingRoot(nil) == nil)
+        try store.setCacheRoot(nil)
+        #expect(store.cacheRoot() == nil)
+    }
+}

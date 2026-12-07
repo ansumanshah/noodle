@@ -1,19 +1,26 @@
 'use client';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Mark } from '@/components/ui/Mark';
 import { ThemeToggle } from '@/components/site/ThemeToggle';
 import { SearchLabel, searchButtonClass } from '@/components/site/search-button';
 import { siteConfig } from '@/lib/site';
 
 const links = [
-  { label: 'Docs', href: '/docs/' },
   { label: 'Models', href: '/models/' },
+  { label: 'Fit check', href: '/models/fit/' },
+  { label: 'Blog', href: '/blog/' },
+  { label: 'Docs', href: '/docs/' },
+];
+const devLinks = [
   { label: 'Containers', href: '/containers/' },
   { label: 'Runners', href: '/runners/' },
   { label: 'Benchmarks', href: '/benchmarks/resources/' },
 ];
+const allHrefs = [...links, ...devLinks].map((l) => l.href);
+// The section a link owns: its first path segment, or the whole path for nested pages like /models/fit/.
+const section = (href: string) => (href === '/models/fit/' ? href : href.split('/').slice(0, 2).join('/') + '/');
 
 // The search provider, dialog and index load the first time search opens.
 const SearchHost = lazy(() => import('@/components/search-host'));
@@ -53,29 +60,47 @@ function StandaloneSearch() {
 export function Header({ searchSlot }: { searchSlot?: ReactNode }) {
   const path = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
-  const active = (href: string) => path.startsWith(href.split('/').slice(0, 2).join('/') + '/');
+  const [devOpen, setDevOpen] = useState(false);
+  const devMenu = useRef<HTMLDivElement>(null);
+  // The longest matching section wins, so /models/fit/ marks Fit check and not Models.
+  const current = allHrefs.filter((h) => path.startsWith(section(h))).sort((a, b) => section(b).length - section(a).length)[0];
+  const active = (href: string) => href === current;
+  const devActive = devLinks.some((l) => active(l.href));
 
   useEffect(() => {
     setMenuOpen(false);
+    setDevOpen(false);
   }, [path]);
 
   useEffect(() => {
-    if (!menuOpen) return;
+    if (!menuOpen && !devOpen) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setMenuOpen(false);
+      if (e.key === 'Escape') {
+        // The menu unmounts, so hand focus back to its button instead of losing it.
+        if (devMenu.current?.contains(document.activeElement)) devMenu.current.querySelector('button')?.focus();
+        setMenuOpen(false);
+        setDevOpen(false);
+      }
+    };
+    const onPointer = (e: PointerEvent) => {
+      if (!devMenu.current?.contains(e.target as Node)) setDevOpen(false);
     };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [menuOpen]);
+    document.addEventListener('pointerdown', onPointer);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      document.removeEventListener('pointerdown', onPointer);
+    };
+  }, [menuOpen, devOpen]);
 
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-paper/85 backdrop-blur-md">
       <div className="shell flex h-14 items-center gap-5">
         <Link href="/" className="flex items-center gap-2 font-semibold tracking-tight">
-          <Mark size={26} />
+          <Mark size={32} />
           {siteConfig.name}
         </Link>
-        <nav aria-label="Main" className="hidden gap-5 text-sm text-muted md:flex">
+        <nav aria-label="Main" className="hidden items-center gap-5 text-sm text-muted md:flex">
           {links.map((l) => {
             const isCurrent = active(l.href);
             return (
@@ -89,6 +114,38 @@ export function Header({ searchSlot }: { searchSlot?: ReactNode }) {
               </Link>
             );
           })}
+          <div
+            ref={devMenu}
+            className="relative"
+            onBlur={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget)) setDevOpen(false);
+            }}
+          >
+            <button
+              type="button"
+              aria-expanded={devOpen}
+              aria-controls="dev-menu"
+              onClick={() => setDevOpen((o) => !o)}
+              className={devActive || devOpen ? 'font-medium text-ink' : 'hover:text-ink'}
+            >
+              Developers
+            </button>
+            {devOpen ? (
+              <ul id="dev-menu" className="hero-swap-in absolute top-full left-1/2 mt-3 grid w-44 -translate-x-1/2 gap-0.5 rounded-panel border border-line bg-raised p-1.5 shadow-[var(--shadow)]">
+                {devLinks.map((l) => (
+                  <li key={l.href}>
+                    <Link
+                      href={l.href}
+                      aria-current={active(l.href) ? 'page' : undefined}
+                      className={`block rounded-control px-3 py-2 ${active(l.href) ? 'bg-surface font-medium text-ink' : 'text-muted hover:bg-surface hover:text-ink'}`}
+                    >
+                      {l.label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
         </nav>
         <div className="ml-auto flex items-center gap-2">
           {searchSlot ?? <StandaloneSearch />}
@@ -132,11 +189,23 @@ export function Header({ searchSlot }: { searchSlot?: ReactNode }) {
               {l.label}
             </Link>
           ))}
+          <p className="eyebrow mt-2 px-2">Developers</p>
+          {devLinks.map((l) => (
+            <Link
+              key={l.href}
+              href={l.href}
+              onClick={() => setMenuOpen(false)}
+              aria-current={active(l.href) ? 'page' : undefined}
+              className={`rounded-control px-2 py-2 ${active(l.href) ? 'bg-surface font-medium text-ink' : 'text-muted hover:text-ink'}`}
+            >
+              {l.label}
+            </Link>
+          ))}
           <Link
             href="/releases/"
             onClick={() => setMenuOpen(false)}
-            aria-current={active('/releases/') ? 'page' : undefined}
-            className={`rounded-control px-2 py-2 ${active('/releases/') ? 'bg-surface font-medium text-ink' : 'text-muted hover:text-ink'}`}
+            aria-current={path.startsWith('/releases/') ? 'page' : undefined}
+            className={`rounded-control px-2 py-2 ${path.startsWith('/releases/') ? 'bg-surface font-medium text-ink' : 'text-muted hover:text-ink'}`}
           >
             Releases
           </Link>

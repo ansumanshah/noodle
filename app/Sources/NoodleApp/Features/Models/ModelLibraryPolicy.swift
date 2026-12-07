@@ -16,10 +16,11 @@ enum ModelLibraryPolicy {
     static let recommendedModelID = "qwen3.5-2b"
 
     /// Measured winners as (minimum GiB, catalog id), largest tier first.
-    /// Measured on an M4 with 16 GB: Qwen 3.5 4B passed 12/12 helper checks with a 3.9 GB peak and no memory refusals; 2B passed 11/12;
-    /// 9B, Gemma 4 E4B and Nemotron 3.5 Bolt E4B peaked over the 6 GB limit. 4B decodes about 2.4x slower than 2B.
+    /// Measured on an M4 with 16 GB: Gemma 4 E4B and Qwen 3.5 4B both passed 12/12 helper checks with no memory refusals.
+    /// Gemma 4 E4B is the pick because it understands images and matches what other Mac apps default to; it decodes at about
+    /// 34 tok/s and peaked at 6.3 GB. Qwen 3.5 4B stays the lighter choice (3.9 GB peak, 35 tok/s). 2B passed 11/12.
     /// shortcut: only a 16 GB Mac was benched, so 24 GB and up reuse the 16 GB pick; add rows after benching them.
-    static let measuredWinners: [(minGiB: UInt64, id: String)] = [(16, "qwen3.5-4b")]
+    static let measuredWinners: [(minGiB: UInt64, id: String)] = [(16, "gemma4-e4b")]
 
     static func preferredModelID(totalMemory: UInt64) -> String {
         measuredWinners.first { totalMemory >= $0.minGiB << 30 }?.id ?? recommendedModelID
@@ -29,7 +30,7 @@ enum ModelLibraryPolicy {
     /// never reads "too big": it is there, so the worst honest label is tight.
     static func fit(_ model: LocalModel, totalMemory: UInt64 = ProcessInfo.processInfo.physicalMemory) -> ModelMemoryFit? {
         guard model.bytes > 0 else { return nil }
-        let fit = ModelMemoryFit(modelBytes: model.bytes, totalMemory: totalMemory)
+        let fit = ModelMemoryFit(modelBytes: model.residentBytes ?? model.bytes, totalMemory: totalMemory)
         return model.installed && fit == .tooBig ? .tight : fit
     }
 

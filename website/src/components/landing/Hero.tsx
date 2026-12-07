@@ -1,6 +1,4 @@
 import Link from 'next/link';
-import { AgentSetupButton } from '@/components/site/AgentSetupButton';
-import { Command } from '@/components/ui/Command';
 import { DownloadButton } from '@/components/site/DownloadButton';
 import { Reveal } from '@/components/ui/Reveal';
 import { shot } from '@/lib/media';
@@ -9,8 +7,7 @@ import { product, siteConfig } from '@/lib/site';
 import { HeroCopy } from './HeroCopy';
 import { HeroScreens, type HeroScreen } from './HeroScreens';
 import { PaperHero } from './PaperHero';
-import { BrandIcon } from '@/components/ui/BrandIcon';
-import { siAnthropic, siDocker, siGithubactions, siKubernetes, type SimpleIcon } from 'simple-icons';
+import { SecondaryLinks } from './Sections';
 
 export function GithubButton() {
   return (
@@ -24,32 +21,6 @@ export function GithubButton() {
       </svg>
       View on GitHub
     </a>
-  );
-}
-
-// Tools Noodle speaks to, as one-colour marks: a compatibility list, not customers or endorsements.
-// OpenAI's mark is not in Simple Icons (removed at the owner's request), so that entry is text only.
-const worksWith: { label: string; icon?: SimpleIcon }[] = [
-  { label: 'Docker', icon: siDocker },
-  { label: 'Kubernetes', icon: siKubernetes },
-  { label: 'GitHub Actions', icon: siGithubactions },
-  { label: 'Anthropic API', icon: siAnthropic },
-  { label: 'OpenAI API' },
-];
-
-function WorksWith() {
-  return (
-    <div className="shell -mt-6 pb-10 md:-mt-10">
-      <ul className="flex flex-wrap items-center justify-center gap-x-6 gap-y-3 md:justify-start" aria-label="Works with">
-        <li className="eyebrow mr-1">Works with</li>
-        {worksWith.map((w) => (
-          <li key={w.label} className="inline-flex items-center gap-2 text-sm font-medium text-muted">
-            {w.icon ? <BrandIcon icon={w.icon} size={20} /> : null}
-            {w.label}
-          </li>
-        ))}
-      </ul>
-    </div>
   );
 }
 
@@ -74,20 +45,14 @@ export function Hero() {
               </Link>
             </p>
             <HeroCopy />
-            <div className="mt-6 flex flex-wrap items-center justify-center gap-3 md:justify-start">
+            <div className="mt-7 flex flex-col items-center gap-2 md:items-start">
               <DownloadButton />
-              <GithubButton />
-            </div>
-            <Command command="brew install --cask ansumanshah/tap/noodle" className="mx-auto mt-4 w-full max-w-[27rem] md:mx-0" />
-            <div className="mt-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs text-muted md:justify-start">
-              <span>Apple silicon · macOS 26 or later</span>
-              <span aria-hidden="true" className="text-faint max-sm:hidden">/</span>
-              <AgentSetupButton compact />
+              <p className="text-xs text-muted">Apple silicon · macOS 26 · Free and open source</p>
+              <SecondaryLinks className="mt-1 justify-center md:justify-start" />
             </div>
           </div>
         </section>
       </div>
-      <WorksWith />
       <section className="shell pt-6 pb-8 text-center" aria-label="Noodle screens">
         <Reveal delay={0.04} className="mx-auto max-w-[1040px]">
           <HeroScreens screens={screens} />

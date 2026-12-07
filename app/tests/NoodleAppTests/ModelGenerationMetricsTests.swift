@@ -18,6 +18,33 @@ import NoodleModels
         #expect(metrics.tokensPerSecond == 3.5)
     }
 
+    @Test func statsLineShowsModelSpeedContextAndCache() {
+        let done = ModelGenerationMetrics(timeToFirstToken: 0.5, elapsed: 4.5, outputTokens: 200, cachedTokens: 3000, promptTokens: 3100)
+        // 3000 cached tokens at the rate of the 100 read in 0.5 s: 15 s saved.
+        #expect(done.secondsSavedByCache == 15)
+        #expect(done.statsLine(model: "Qwen", streaming: false, contextLimit: 32_000)
+                == "Qwen · last reply 44 tok/s · 3.3k of 32k · read from cache, saved 15.0 s")
+        let live = ModelGenerationMetrics(timeToFirstToken: 1, elapsed: 3, streamedChunks: 80)
+        #expect(live.liveTokensPerSecond == 40)
+        #expect(live.statsLine(model: nil, streaming: true, contextLimit: nil) == "40 tok/s")
+        #expect(ModelGenerationMetrics.contextText(used: 850, limit: nil) == "850 tokens")
+        #expect(ModelGenerationMetrics.contextText(used: 12_400, limit: 131_072) == "12k of 131k")
+    }
+
+    @Test func cacheSavingIgnoresTinyUncachedTailsAndUsesThisRoundsPrefill() {
+        // One fresh token after 30 s says nothing about the prefill rate.
+        #expect(ModelGenerationMetrics(timeToFirstToken: 30, elapsed: 31, cachedTokens: 5000, promptTokens: 5001).secondsSavedByCache == nil)
+        // Time to first word counts earlier rounds; the saving uses this round's own prefill.
+        let later = ModelGenerationMetrics(timeToFirstToken: 40, elapsed: 45, cachedTokens: 3000, promptTokens: 3100, prefillSeconds: 0.5)
+        #expect(later.secondsSavedByCache == 15)
+    }
+
+    @Test func llamaServerTimingsReportCachedTokens() throws {
+        var decoder = ModelPromptDecoder()
+        for byte in "data: {\"choices\":[],\"timings\":{\"cache_n\":512},\"usage\":{\"prompt_tokens\":600}}\n\ndata: [DONE]\n\n".utf8 { _ = try decoder.consume(byte) }
+        #expect(decoder.cachedTokens == 512 && decoder.promptTokens == 600)
+    }
+
     @Test func lengthFinishReasonIsDetectable() throws {
         var decoder = ModelPromptDecoder()
         for byte in "data: {\"choices\":[{\"delta\":{\"content\":\"cut\"},\"finish_reason\":\"length\"}]}\n\ndata: [DONE]\n\n".utf8 {

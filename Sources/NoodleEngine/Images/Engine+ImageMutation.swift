@@ -22,9 +22,35 @@ extension Engine {
         } catch { throw mapImageError(error, name) }
     }
 
+    func endImageRemoval() {
+        imageRemovals -= 1
+        guard imageRemovals == 0 else { return }
+        let waiters = imageRemovalWaiters
+        imageRemovalWaiters = [:]
+        for w in waiters.values { w.resume() }
+    }
+
+    /// Parks until no image removal is in flight (no polling; the actor stays free meanwhile). False after
+    /// `imageRemovalWaitLimit` with a removal still running.
+    func waitForImageRemovals() async -> Bool {
+        guard imageRemovals > 0 else { return true }
+        let id = nextRemovalWaiter; nextRemovalWaiter += 1
+        let limit = imageRemovalWaitLimit
+        await withCheckedContinuation { (c: CheckedContinuation<Void, Never>) in
+            imageRemovalWaiters[id] = c
+            Task { [weak self] in
+                try? await Task.sleep(for: limit)
+                await self?.expireRemovalWaiter(id)
+            }
+        }
+        return imageRemovals == 0
+    }
+
+    private func expireRemovalWaiter(_ id: UInt64) { imageRemovalWaiters.removeValue(forKey: id)?.resume() }
+
     public func removeImage(_ name: String, force: Bool = false) async throws -> [ImageDeleteItem] {
         imageRemovals += 1
-        defer { imageRemovals -= 1 }
+        defer { endImageRemoval() }
         let before = Set(await imageStore.all().flatMap { $0.layers.map(\.digest) })
         let used = Set(containers.values.map(\.imageID))   // after the last await before the store call
         let removals: [ImageRemoval]
@@ -47,6 +73,7 @@ extension Engine {
         let after = Set(await imageStore.all().flatMap { $0.layers.map(\.digest) })
         let gone = Array(before.subtracting(after))
         guard !gone.isEmpty else { return }
+        scheduleTrim()
         for rt in cleanupRuntimes() {
             rt.layers.subtract(gone)
             if await rt.vm.isRunning { _ = try? await rt.guest.call(GuestOp.layerRemove, ["digests": .strings(gone)], boot: false) }
@@ -54,13 +81,40 @@ extension Engine {
         }
     }
 
-    public func pruneImages(filters: Filters = Filters()) async throws -> ImagePruneResponse {
+    /// Images the daily check may remove, and the stamps to keep. An image with a container, or one seen for the first
+    /// time, is stamped `now`; any other is stale once its stamp is `days` old. Stamps of images that are gone drop out.
+    nonisolated static func staleImages(ids: [String], stamps: [String: Date], inUse: Set<String>, now: Date, days: Int)
+        -> (stale: Set<String>, stamps: [String: Date]) {
+        var kept: [String: Date] = [:], stale = Set<String>()
+        for id in ids {
+            guard !inUse.contains(id), let stamp = stamps[id] else { kept[id] = now; continue }
+            kept[id] = stamp
+            if now.timeIntervalSince(stamp) >= Double(days) * 86400 { stale.insert(id) }
+        }
+        return (stale, kept)
+    }
+
+    /// At most once a day, remove images unused for `image_prune_days` (ADR 0027). Called from the quiet-window
+    /// reclaim, so it needs no timer and the disk trim that follows returns the space.
+    func pruneUnusedImagesIfDue(now: Date = Date()) async {
+        if let last = lastImagePruneCheck, now.timeIntervalSince(last) < 86400 { return }
+        lastImagePruneCheck = now
+        guard let days = VMSettings.load(paths: paths).imagePruneDays, days > 0 else { return }
+        let ids = await imageStore.all().map(\.id)
+        let plan = Self.staleImages(ids: ids, stamps: imageLastUsed, inUse: Set(containers.values.map(\.imageID)), now: now, days: days)
+        imageLastUsed = plan.stamps
+        scheduleSave()
+        guard !plan.stale.isEmpty, let r = try? await pruneImages(only: plan.stale) else { return }
+        log.notice("removed \(r.ImagesDeleted.count) image entries unused for \(days) days, \(r.SpaceReclaimed >> 20) MiB")
+    }
+
+    public func pruneImages(filters: Filters = Filters(), only: Set<String>? = nil) async throws -> ImagePruneResponse {
         imageRemovals += 1
-        defer { imageRemovals -= 1 }
+        defer { endImageRemoval() }
         let before = Set(await imageStore.all().flatMap { $0.layers.map(\.digest) })
         let used = Set(containers.values.map(\.imageID))   // after the last await before the store call
-        let dangling = filters.bool("dangling") ?? true
-        let r = try await imageStore.prune(danglingOnly: dangling, inUse: used)
+        let dangling = only == nil && filters.bool("dangling") ?? true
+        let r = try await imageStore.prune(danglingOnly: dangling, inUse: used, only: only)
         await dropOrphanLayers(before: before)
         var out = ImagePruneResponse()
         for u in r.untagged { var d = ImageDeleteItem(); d.Untagged = u; out.ImagesDeleted.append(d) }

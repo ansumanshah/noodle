@@ -27,6 +27,6 @@ let package = Package(
             .product(name: "NoodleModels", package: "Noodle"),
             .product(name: "NoodleRunners", package: "Noodle"),
             .product(name: "ViewInspector", package: "ViewInspector"),
-        ], path: "tests/NoodleAppTests"),
+        ], path: "tests/NoodleAppTests", exclude: ["Fixtures"]),
     ]
 )

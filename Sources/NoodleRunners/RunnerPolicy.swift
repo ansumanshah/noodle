@@ -50,8 +50,11 @@ public struct RunnerCacheReport: Codable, Equatable, Sendable {
     /// The downloaded macOS runner.
     public var installBytes: Int64
     public var logsBytes: Int64
-    public init(engine: Bool, volumes: [Volume], installBytes: Int64, logsBytes: Int64) {
-        self.engine = engine; self.volumes = volumes; self.installBytes = installBytes; self.logsBytes = logsBytes
+    /// The Mac folder that holds the per-repo caches (`noodle runners cache path`); nil keeps them in Noodle's disk.
+    /// Its folders are listed in `volumes` with the folder path as `volume`.
+    public var path: String?
+    public init(engine: Bool, volumes: [Volume], installBytes: Int64, logsBytes: Int64, path: String? = nil) {
+        self.engine = engine; self.volumes = volumes; self.installBytes = installBytes; self.logsBytes = logsBytes; self.path = path
     }
 }
 
@@ -66,6 +69,15 @@ public enum RunnerCache {
         var rest = name.dropFirst(prefix.count)
         rest.replaceSubrange(cut...cut, with: "/")
         return RunnerStore.validRepo(String(rest)) ? String(rest) : nil
+    }
+
+    /// Nil when Linux jobs may start, else why they wait: the cache folder is gone, most likely because its drive is
+    /// not mounted. Jobs never recreate it, so they cannot fill an empty mount point such as `/Volumes/<drive>`.
+    public static func missingRoot(_ root: String?) -> String? {
+        var isDirectory: ObjCBool = false
+        guard let root, !(FileManager.default.fileExists(atPath: root, isDirectory: &isDirectory) && isDirectory.boolValue) else { return nil }
+        return "The runner cache folder \(root) is missing, so Linux jobs wait. Connect its drive, "
+            + "or run `noodle runners cache path --reset` to keep caches inside Noodle again."
     }
 
     /// Nil when the repo's cache may be removed, else why not: a live job of that repo is using it.

@@ -10,6 +10,8 @@ struct ModelAudioClip: Sendable, Equatable {
     var wav: Data
     /// Source file name, used in the "Transcribed from" note.
     var name: String = "audio"
+    /// Set when the clip was already transcribed (a retry), so it is not transcribed again.
+    var transcript: String?
     var duration: Double { ModelChatMedia.wavDuration(wav) }
 }
 

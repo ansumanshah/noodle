@@ -6,7 +6,7 @@ import NoodleRunners
 // The CLI starts a detached helper that polls GitHub only while it is on. noodled has no part in this.
 
 let runnerStore = RunnerStore(paths: paths)
-let runnersUsage = "usage: noodle runners add [owner/repo] [--macos] [--allow-public] | remove <owner/repo> | list [--json] | pause <owner/repo> | resume <owner/repo> | cache [--json] | cache clear <owner/repo> | clean [--dry-run] [--older-than DAYS] [--json] | repos [--json] | check <owner/repo> [--json] | doctor [--json] | toolchains [--json] | start | stop | status [--json]"
+let runnersUsage = "usage: noodle runners add [owner/repo] [--macos] [--allow-public] | remove <owner/repo> | list [--json] | pause <owner/repo> | resume <owner/repo> | cache [--json] | cache clear <owner/repo> | cache path [<folder> | --reset] | clean [--dry-run] [--older-than DAYS] [--json] | repos [--json] | check <owner/repo> [--json] | doctor [--json] | toolchains [--json] | start | stop | status [--json]"
 
 /// No arguments, or only `--json`; anything else is a usage error.
 private func onlyJSONFlag(_ rest: [String]) -> Bool {
@@ -57,6 +57,8 @@ func cmdRunners(_ args: [String]) {
         if rest.first == "clear" {
             guard rest.count == 2, RunnerStore.validRepo(rest[1]) else { die(runnersUsage, code: 2) }
             runnersCacheClear(rest[1])
+        } else if rest.first == "path" {
+            runnersCachePath(Array(rest.dropFirst()))
         } else {
             runnersCache(json: onlyJSONFlag(rest))
         }

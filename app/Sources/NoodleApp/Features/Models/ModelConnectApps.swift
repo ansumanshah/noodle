@@ -66,14 +66,14 @@ struct ModelConnectApps: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Use with a coding app").font(.headline)
+            Text("Use Noodle from other apps").font(.headline)
             ForEach(ModelAgentSetup.allCases) { agent in agentRow(agent) }
-            Text("Set Up writes one file that Noodle owns. Your own settings for the agent are not changed, and Remove deletes the file.")
+            Text("Set Up writes a file that Noodle owns. Claude Code and Codex keep your own settings untouched; Continue’s config.yaml is backed up first, and Undo puts it back. Inside containers, use host.docker.internal instead of 127.0.0.1.")
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             Divider()
             HStack(spacing: Space.s) {
-                // Claude Code and Codex are set up above; these two take their settings by hand.
-                ForEach([ModelConnectApp.cursor, .continueDev]) { app in
+                // The others are set up above; Cursor takes its settings by hand.
+                ForEach([ModelConnectApp.cursor]) { app in
                     Button(copied == app ? String(localized: "Copied") : app.rawValue, systemImage: copied == app ? "checkmark" : "doc.on.doc") {
                         Task {
                             guard let key = await store.connectionKey() else { return }
@@ -113,13 +113,18 @@ struct ModelConnectApps: View {
         HStack(spacing: Space.s) {
             Text(agent.rawValue).font(.callout.weight(.medium)).frame(width: 96, alignment: .leading)
             if installed.contains(agent) {
-                InlineCommand(command: agent.command(file: file)).frame(maxWidth: .infinity, alignment: .leading)
-                Button("Copy", systemImage: "doc.on.doc") { copyToPasteboard(agent.command(file: file)) }
-                    .buttonStyle(.neutralAction).accessibilityLabel("Copy the command that starts \(agent.rawValue) on Noodle")
-                Button("Remove") {
+                if agent == .continueDev {
+                    Label("Connected", systemImage: "checkmark.circle.fill").font(.caption.weight(.medium)).foregroundStyle(Status.running)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                } else {
+                    InlineCommand(command: agent.command(file: file)).frame(maxWidth: .infinity, alignment: .leading)
+                    Button("Copy", systemImage: "doc.on.doc") { copyToPasteboard(agent.command(file: file)) }
+                        .buttonStyle(.neutralAction).accessibilityLabel("Copy the command that starts \(agent.rawValue) on Noodle")
+                }
+                Button("Undo") {
                     do { try agent.remove(); installed.remove(agent) } catch { problem = error.localizedDescription }
                 }
-                .buttonStyle(.neutralAction).accessibilityLabel("Remove the \(agent.rawValue) setup")
+                .buttonStyle(.neutralAction).accessibilityLabel("Undo the \(agent.rawValue) setup")
             } else {
                 Text(ModelAgentSetup.shellPath(file)).font(.caption.monospaced()).foregroundStyle(.secondary)
                     .lineLimit(1).truncationMode(.middle).frame(maxWidth: .infinity, alignment: .leading)

@@ -2,17 +2,30 @@ import NoodleCore
 import SwiftUI
 import NoodleModels
 
-/// The empty conversation: a greeting over the composer, centred as one group.
+/// The one next step in an empty chat. It changes with state and disappears once the model runs.
+enum ModelChatStep {
+    case download(LocalModel)
+    case downloading(LocalModel, LocalModelPullProgress?, cancelling: Bool)
+    case start(LocalModel)
+    case starting(LocalModel)
+
+    var key: String {
+        switch self {
+        case .download: "download"
+        case .downloading: "downloading"
+        case .start: "start"
+        case .starting: "starting"
+        }
+    }
+}
+
+/// The empty conversation: a greeting and at most one next-step card, centred as one group.
 struct ModelChatWelcomeView: View {
     let ready: Bool
-    let selectedModel: LocalModel?
+    let step: ModelChatStep?
     let openLibrary: () -> Void
-    /// Set only on first run, when no model is installed yet.
-    var recommended: LocalModel?
-    /// True when at least one model is on this Mac; decides which single instruction the greeting gives.
-    var hasInstalled = true
-    var downloading = false
-    var download: () -> Void = {}
+    var act: () -> Void = {}
+    var cancel: () -> Void = {}
 
     var body: some View {
         VStack(spacing: Space.s) {
@@ -21,16 +34,16 @@ struct ModelChatWelcomeView: View {
                 .tracking(-0.4)
                 .multilineTextAlignment(.center)
                 .contentTransition(.opacity)
-            Text(ready ? "Send a message to your local model."
-                 : hasInstalled ? "Start a model with the Start button, then say hello."
-                 : "Download a model to start chatting.")
-                .font(.callout).foregroundStyle(.secondary)
-                .multilineTextAlignment(.center).frame(maxWidth: 400)
-            if !ready, let recommended {
-                ModelRecommendedCard(model: recommended, downloading: downloading, download: download)
-                    .padding(.top, Space.m)
+            if ready {
+                Text("Send a message to your local model.")
+                    .font(.callout).foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center).frame(maxWidth: 400)
             }
-            if !ready {
+            if let step {
+                ModelChatStepCard(step: step, act: act, cancel: cancel)
+                    .padding(.top, Space.m)
+                    .transition(.opacity)
+            } else if !ready {
                 Button(action: openLibrary) { Label("Browse Library", systemImage: "square.stack.3d.up.fill") }
                     .buttonStyle(.neutralAction)
                     .padding(.top, Space.m)
@@ -40,45 +53,69 @@ struct ModelChatWelcomeView: View {
         .padding(.bottom, Space.page)
         .frame(maxWidth: .infinity)
         .motion(Motion.standard, value: ready)
+        .motion(Motion.standard, value: step?.key)
     }
 }
 
-/// First run: one model chosen for this Mac, one button.
-private struct ModelRecommendedCard: View {
-    let model: LocalModel
-    let downloading: Bool
-    let download: () -> Void
+private struct ModelChatStepCard: View {
+    let step: ModelChatStep
+    let act: () -> Void
+    let cancel: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.s) {
-            HStack(spacing: Space.m) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(model.name).font(.headline)
-                    detail.font(.caption).foregroundStyle(.secondary)
+            switch step {
+            case .download(let model):
+                row(model, detail: detail(model)) { button("Download", "arrow.down") }
+                if model.backend == .mlx {
+                    Text("The first start sets things up. Allow a few GB of free disk space.")
+                        .font(.caption).foregroundStyle(.secondary)
                 }
-                Spacer(minLength: Space.m)
-                Button(action: download) {
-                    if downloading {
-                        HStack(spacing: 6) { ProgressView().controlSize(.mini); Text("Downloading…") }
-                    } else {
-                        Label("Download", systemImage: "arrow.down")
-                    }
+            case .start(let model):
+                row(model, detail: Text("Ready to chat once it starts.")) { button("Start", "play.fill") }
+            case .starting(let model):
+                row(model, detail: Text("Starting…")) { ProgressView().controlSize(.small) }
+            case .downloading(let model, let progress, let cancelling):
+                let fraction = progress.flatMap(ModelLibraryPolicy.transferFraction)
+                let percent = fraction.map { " · " + $0.formatted(.percent.precision(.fractionLength(0))) } ?? ""
+                row(model, title: "Downloading \(model.name)\(percent)", detail: Text(ModelLibraryPolicy.size(model.bytes))) {
+                    Button(cancelling ? "Cancelling…" : "Cancel", action: cancel)
+                        .buttonStyle(.neutralAction).disabled(cancelling)
                 }
-                .buttonStyle(.primaryAction)
-                .disabled(downloading)
-            }
-            if model.backend == .mlx {
-                Text("The first start sets things up. Allow a few GB of free disk space.")
-                    .font(.caption).foregroundStyle(.secondary)
+                if let fraction {
+                    ModelProgressBar(fraction: fraction)
+                        .accessibilityLabel("Model download")
+                        .accessibilityValue(fraction.formatted(.percent.precision(.fractionLength(0))))
+                } else {
+                    ProgressView().progressViewStyle(.linear)
+                }
             }
         }
         .cardSurface(tinted: false)
         .frame(maxWidth: 420)
         .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("models-recommended")
+        .accessibilityIdentifier("models-next-step")
     }
 
-    private var detail: Text {
+    private func button(_ title: LocalizedStringKey, _ symbol: String) -> some View {
+        Button(action: act) { Label(title, systemImage: symbol) }
+            .buttonStyle(.primaryAction)
+            .keyboardShortcut(.defaultAction)
+    }
+
+    private func row<Trailing: View>(_ model: LocalModel, title: String? = nil, detail: Text,
+                                     @ViewBuilder trailing: () -> Trailing) -> some View {
+        HStack(spacing: Space.m) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title ?? model.name).font(.headline)
+                detail.font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer(minLength: Space.m)
+            trailing()
+        }
+    }
+
+    private func detail(_ model: LocalModel) -> Text {
         let size = Text(ModelLibraryPolicy.size(model.bytes))
         guard let fit = ModelLibraryPolicy.fit(model) else { return size }
         return size + Text(" · ") + Text(fit.label)
@@ -97,7 +134,8 @@ struct ModelChatGenerationStatus: View {
                         ProgressView().controlSize(.mini).accessibilityHidden(true)
                         Text(store.response.state == .cancelling ? "Cancelling response…"
                              : store.response.state == .receiving ? "Responding…"
-                             : store.waitingForMemory ? "Waiting for memory…" : "Waiting for the model…")
+                             : store.waitingForMemory ? "Waiting for memory…"
+                             : store.tools.pendingApproval != nil ? "Waiting for your OK…" : "Waiting for the model…")
                     }
                 } else if store.response.state == .cancelled {
                     Label("Response cancelled", systemImage: "stop.circle")

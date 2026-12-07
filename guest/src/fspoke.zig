@@ -15,6 +15,10 @@ const RESOLVE_BENEATH = 0x08;
 const AT_STATX_FORCE_SYNC = 0x2000;
 const STATX_TYPE = 0x1;
 const STATX_MODE = 0x2;
+const STATX_UID = 0x8;
+const STATX_GID = 0x10;
+const AT_STATX_DONT_SYNC = 0x4000;
+const RESOLVE_CACHED = 0x20;
 
 /// Share key first ("k<24 hex><r|w>"), then optional components. No empty, "." or ".." components, no NUL.
 pub fn validRel(rel: []const u8) bool {
@@ -34,9 +38,26 @@ pub const Result = enum { poked, missing, stale };
 /// would see ENOENT. The caller drops the unused dentries so the next lookup asks the Mac.
 pub fn poke(host_dir: isize, rel: []const u8) Result {
     if (!validRel(rel)) return .missing;
-    const fd = sys.openat2(host_dir, util.zf("{s}", .{rel}).ptr, sys.O.PATH | sys.O.NOFOLLOW, 0, RESOLVE_BENEATH | RESOLVE_NO_SYMLINKS | sys.RESOLVE_NO_MAGICLINKS);
+    // virtiofs shows a node as owned by whoever last asked the Mac about it and checks access against that, so a
+    // root lookup or getattr here made a non-root container's own folder look root-owned and its next create failed
+    // with EACCES. So: walk from the guest's cache only (a path a container just made is there), and fall back to a
+    // real walk as the share folder's owner for a path the Mac made. Then act as the target's owner.
+    const at = RESOLVE_BENEATH | RESOLVE_NO_SYMLINKS | sys.RESOLVE_NO_MAGICLINKS;
+    defer {
+        _ = sys.setfsuid(0);
+        _ = sys.setfsgid(0);
+    }
+    const key = rel[0..mount_path.key_len];
+    var fd = sys.openat2(host_dir, util.zf("{s}", .{rel}).ptr, sys.O.PATH | sys.O.NOFOLLOW, 0, at | RESOLVE_CACHED);
+    if (fd == -sys.E.AGAIN) {
+        const kfd = sys.openat2(host_dir, util.zf("{s}", .{key}).ptr, sys.O.PATH | sys.O.NOFOLLOW, 0, at | RESOLVE_CACHED);
+        actAs(key, if (kfd >= 0) cachedOwner(kfd) else null);
+        if (kfd >= 0) sys.close(kfd);
+        fd = sys.openat2(host_dir, util.zf("{s}", .{rel}).ptr, sys.O.PATH | sys.O.NOFOLLOW, 0, at);
+    }
     if (fd < 0) return .missing;
     defer sys.close(fd);
+    actAs(key, cachedOwner(fd));
     var stx: std.os.linux.Statx = undefined;
     var rc = sys.sc(.statx, @bitCast(fd), @intFromPtr(""), sys.AT_EMPTY_PATH | AT_STATX_FORCE_SYNC, STATX_MODE | STATX_TYPE, @intFromPtr(&stx), 0);
     if (rc == -sys.E.NOENT or rc == -116) return .stale; // 116 = ESTALE
@@ -47,12 +68,52 @@ pub fn poke(host_dir: isize, rel: []const u8) Result {
     if (stx.mode & sys.S.IFMT == sys.S.IFREG) {
         const probe = sys.openat2(host_dir, util.zf("{s}", .{rel}).ptr, sys.O.RDONLY | sys.O.NOFOLLOW | sys.O.NONBLOCK, 0, RESOLVE_BENEATH | RESOLVE_NO_SYMLINKS | sys.RESOLVE_NO_MAGICLINKS);
         if (probe == -sys.E.NOENT or probe == -116) return .stale;
-        sys.close(probe);
+        if (probe >= 0) sys.close(probe);
     }
+    if (sys.chmodFd(fd, stx.mode & 0o7777) >= 0) return .poked;
+    // Not this owner's file after all (a remembered owner, or another user's): as root, accepting the flip.
+    _ = sys.setfsuid(0);
+    _ = sys.setfsgid(0);
     if (sys.chmodFd(fd, stx.mode & 0o7777) >= 0) return .poked;
     // The root of a share refuses every attribute change (chmod, chown, utimens: EPERM), so a watcher on the
     // top folder of a bind mount only hears about files that still exist, not about deletions directly inside it.
     return .missing;
+}
+
+const Owner = struct { uid: u32, gid: u32 };
+const Remembered = struct { key: [mount_path.key_len]u8 = undefined, owner: ?Owner = null };
+/// The last non-root owner seen per share (pokeAll runs on one thread, so no lock): the cached owner reads root after any root request, and acting as root
+/// again would keep the folder root-owned for the container.
+var remembered: [32]Remembered = @splat(.{});
+var next_slot: usize = 0;
+
+/// The owner the guest kernel holds for `fd`, read without asking the Mac.
+fn cachedOwner(fd: isize) ?Owner {
+    var stx: std.os.linux.Statx = undefined;
+    if (sys.sc(.statx, @bitCast(fd), @intFromPtr(""), sys.AT_EMPTY_PATH | AT_STATX_DONT_SYNC, STATX_UID | STATX_GID, @intFromPtr(&stx), 0) != 0) return null;
+    return .{ .uid = stx.uid, .gid = stx.gid };
+}
+
+/// Switches this thread's filesystem ids to `seen` when it is not root, else to the share's last non-root owner.
+fn actAs(key: []const u8, seen: ?Owner) void {
+    var slot: ?*Remembered = null;
+    for (&remembered) |*r| if (r.owner != null and std.mem.eql(u8, &r.key, key)) {
+        slot = r;
+        break;
+    };
+    var owner = seen;
+    if (owner != null and owner.?.uid != 0) {
+        if (slot == null) {
+            slot = &remembered[next_slot];
+            next_slot = (next_slot + 1) % remembered.len;
+            @memcpy(&slot.?.key, key);
+        }
+        slot.?.owner = owner;
+    } else if (slot) |r| owner = r.owner;
+    const o = owner orelse return;
+    _ = sys.setfsuid(0); // back to root first: only root may switch to another id
+    _ = sys.setfsgid(o.gid);
+    _ = sys.setfsuid(o.uid);
 }
 
 var last_drop_ns: u64 = 0;

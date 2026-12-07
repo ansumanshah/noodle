@@ -20,7 +20,10 @@ struct ModelLibraryRow: View {
     let busy: Bool
     let selected: Bool
     let compact: Bool
-    var fit: ModelMemoryFit?
+    var fit: ModelFit?
+    /// Set for a model that does not fit this Mac, shown where the fit is.
+    var fitReason: String?
+    var remove: () -> Void = {}
     let select: () -> Void
     let perform: (ModelsPageStore.Command) -> Void
     @State private var hovering = false
@@ -48,13 +51,23 @@ struct ModelLibraryRow: View {
         }
     }
 
-    /// "Ready to download · Runs well": the fit part alone takes the warning tint.
+    /// "Ready to download · Big model · 1-bit · slower"; compact rows fold size, memory and speed in.
     private var statusLine: Text {
-        var line = Text((compact ? "\(subtitle) · \(ModelLibraryPolicy.size(model.bytes))" : subtitle) + (kindLabel.map { " · " + $0 } ?? ""))
-        if let fit {
-            line = line + Text(" · ") + Text(fit.label).foregroundStyle(fit == .tight ? Status.warning : .secondary)
+        var parts = [subtitle]
+        if compact {
+            parts.append(ModelLibraryPolicy.size(model.bytes))
+            if let fit { parts.append("needs \(ModelLibraryPolicy.memory(fit))") }
+            if let words = fit?.wordsPerSecond { parts.append("~\(words) words/s") }
         }
-        return line
+        if let kindLabel { parts.append(kindLabel) }
+        if let note = ModelLibraryPolicy.notes[model.id] { parts.append(note) }
+        if let fitReason { parts.append(fitReason) }
+        return Text(parts.joined(separator: " · "))
+    }
+
+    private func metric(_ text: String) -> some View {
+        Text(text).font(.callout.monospacedDigit()).foregroundStyle(.secondary).lineLimit(1)
+            .frame(width: ModelLibraryColumns.size + Space.m, alignment: .trailing)
     }
 
     var body: some View {
@@ -68,18 +81,19 @@ struct ModelLibraryRow: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     if !compact {
-                        Text(ModelLibraryPolicy.size(model.bytes)).font(.callout.monospacedDigit())
-                            .foregroundStyle(.secondary).frame(width: ModelLibraryColumns.size, alignment: .trailing)
+                        metric(ModelLibraryPolicy.size(model.bytes))
+                        metric(fit.map { "needs " + ModelLibraryPolicy.memory($0) } ?? "")
+                        metric(fit?.wordsPerSecond.map { "~\($0) words/s" } ?? "")
                     }
                 }
                 .padding(.vertical, Space.m).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("\(model.name), \(state.rawValue), \(ModelLibraryPolicy.size(model.bytes))")
+            .accessibilityLabel(([model.name, state.rawValue, ModelLibraryPolicy.size(model.bytes)] + (fit.map { ["needs " + ModelLibraryPolicy.memory($0)] + ($0.wordsPerSecond.map { ["about \($0) words per second"] } ?? []) } ?? [])).joined(separator: ", "))
             .accessibilityAddTraits(selected ? .isSelected : [])
             .help("Show details for \(model.name)")
-            ModelLibraryRowAction(model: model, state: state, status: status, busy: busy, perform: perform)
-                .frame(width: ModelLibraryColumns.status(compact: compact), alignment: .trailing)
+            ModelLibraryRowAction(model: model, state: state, status: status, busy: busy, perform: perform, remove: remove)
+                .frame(width: ModelLibraryColumns.status(compact: compact) + Control.height + Control.gap, alignment: .trailing)
         }
         .padding(.horizontal, Space.panel)
         .rowHover(hovering, selected: selected)
@@ -93,10 +107,16 @@ private struct ModelLibraryRowAction: View {
     let status: LocalModelStatus
     let busy: Bool
     let perform: (ModelsPageStore.Command) -> Void
+    let remove: () -> Void
 
     // Start, Stop and Download fill the status column, so every row's button has one width and edge.
     var body: some View {
-        VStack(alignment: .trailing, spacing: 0) {
+        HStack(spacing: Control.gap) {
+            if model.installed, state == .installed {
+                Button("Delete", systemImage: "trash", action: remove).labelStyle(.iconOnly).buttonStyle(.iconAction)
+                    .disabled(busy).help("Remove the Noodle copy of \(model.name)")
+                    .accessibilityLabel("Delete \(model.name)")
+            }
             switch state {
             case .running:
                 Button("Stop", systemImage: "stop.fill") { perform(.stop) }
@@ -127,6 +147,7 @@ struct ModelLibrarySelection: View {
     let importModel: () -> Void
     let chat: () -> Void
     @State private var moreOptions = false
+    @State private var pinned: Bool?
 
     private var inUse: Bool { status.model == model.id && status.phase != .stopped }
 
@@ -162,6 +183,18 @@ struct ModelLibrarySelection: View {
                         .buttonStyle(.neutralAction).disabled(busy)
                 }
             }
+            }
+            if model.installed {
+                Toggle("Keep loaded", isOn: Binding(
+                    get: { pinned ?? ModelPinSetting.isPinned(model.id, root: NoodlePaths.resolve().root) },
+                    set: { value in
+                        pinned = value
+                        Task { _ = await CLI.run(["model", value ? "pin" : "unpin", model.id], timeout: 60) }
+                    }))
+                    .help("A pinned model is never unloaded for being idle. Noodle unloads it only when memory is critical.")
+            }
+            if inUse, let note = status.memoryNote {
+                Text(note).font(.callout).foregroundStyle(.secondary)
             }
             // A plain toggle, not a disclosure arrow: engine detail stays out of the way until asked for.
             Button(moreOptions ? "Hide options" : "More options") { moreOptions.toggle() }

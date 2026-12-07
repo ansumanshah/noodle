@@ -1,3 +1,4 @@
+import { plainFaq, type FaqItem } from './faq';
 import type { Product } from './site';
 
 // Copy and numbers for the three product pages and the hero. Every stat names its source;
@@ -31,7 +32,7 @@ export interface ProductPage {
   best: string;
   bestText: string;
   cases: UseCase[];
-  faq: { q: string; a: string }[];
+  faq: FaqItem[];
 }
 
 export const pages: Record<Product['id'], ProductPage> = {
@@ -58,7 +59,7 @@ export const pages: Record<Product['id'], ProductPage> = {
       { title: 'Share on your local network', text: 'Off by default. Devices on your network need your API key.', code: 'noodle model network on' },
     ],
     faq: [
-      { q: 'Does it need the internet?', a: 'Only to download a model. After that, chats run with Wi-Fi off.' },
+      ...plainFaq,
       { q: 'How do my own apps use it?', a: 'noodle model endpoint prints a URL, a model ID and a key. Any OpenAI or Anthropic client works.' },
       { q: 'Can other devices use my models?', a: 'Only if you turn it on. Every request needs your key, and the connection is plain HTTP, so use a network you trust.' },
     ],

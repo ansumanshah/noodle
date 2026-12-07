@@ -1,3 +1,5 @@
+import NoodleCore
+import NoodleModels
 import SwiftUI
 
 /// Chat header: who answers (assistant menu) and the per-chat Advanced settings.
@@ -24,6 +26,24 @@ struct ModelAssistantMenu: View {
                     }
                 } label: {
                     if assistant.id == current.id { Label(assistant.name, systemImage: "checkmark") } else { Text(assistant.name) }
+                }
+            }
+            let profiles = ModelProfiles.load(root: NoodlePaths.resolve().root)
+            if !profiles.isEmpty {
+                Divider()
+                ForEach(profiles, id: \.name) { profile in
+                    Button {
+                        var settings = store.chat.current?.settings ?? .init()
+                        settings.profile = settings.profile == profile.name ? nil : profile.name
+                        store.chat.configure(assistantID: store.chat.current?.assistantID, settings: settings)
+                        if settings.profile != nil, store.models.first(where: { $0.id == profile.model })?.installed == true {
+                            selectModel(profile.model)
+                        }
+                    } label: {
+                        if store.chat.current?.settings?.profile == profile.name {
+                            Label(profile.name, systemImage: "checkmark")
+                        } else { Text(profile.name) }
+                    }
                 }
             }
             Divider()
@@ -74,6 +94,9 @@ struct ModelChatSettingsView: View {
             Toggle("Think before answering", isOn: Binding(get: { settings.thinking ?? false },
                                                            set: { value in set { $0.thinking = value ? true : nil } }))
                 .help("Slower, and can help with harder questions")
+            Toggle("Let the model use tools", isOn: Binding(get: { settings.usesTools },
+                                                            set: { value in set { $0.tools = value ? nil : false } }))
+                .help("Read web pages and the folders you add. Writing a file always asks first")
             DisclosureGroup("Advanced", isExpanded: $advanced) {
                 VStack(alignment: .leading, spacing: Space.s) {
                     HStack {

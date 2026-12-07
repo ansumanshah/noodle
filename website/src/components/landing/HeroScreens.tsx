@@ -21,13 +21,13 @@ interface HeroScreensProps {
 }
 
 const TAB_SUBTITLES: Record<Product['id'], string> = {
-  models: 'Gemma 4 & MLX on your chip',
+  models: 'Private AI on your Mac',
   containers: 'docker run in 14.7 ms',
   runners: 'Your Mac runs CI jobs',
 };
 
 const PHASE_LABELS: Record<Product['id'], [string, string, string]> = {
-  models: ['Library · Picking Gemma 4 E2B', 'Chat · Asking Gemma 4', 'Streaming reply · 0 bytes sent'],
+  models: ['Library · Picking Gemma 4 E2B', 'Chat · Asking about a lease PDF', 'Streaming reply · 0 bytes sent'],
   containers: ['Terminal · docker run in 14.7 ms', 'Noodle · Live Compose stack', 'Idle · VM asleep, 7 MB'],
   runners: ['Workflow · One-line switch', 'Running · Ephemeral arm64 container', 'Done · Container removed'],
 };
@@ -78,7 +78,7 @@ function TrafficLights() {
 
 function ModelsStage({ phase, onAdvance }: { phase: 0 | 1 | 2; onAdvance: () => void }) {
   const showChat = phase >= 1;
-  const replyFull = 'Copy package.json first, run npm ci, then COPY . so code edits hit the layer cache.';
+  const replyFull = '12 months at $2,150 a month, deposit of one month. You need 60 days of notice to leave, and pets need written approval.';
   const cursorPos = phase === 0 ? { x: 945, y: 232, tip: 'Click Start' } : phase === 1 ? { x: 890, y: 585, tip: 'Send locally' } : { x: 920, y: 615, tip: undefined };
 
   return (
@@ -170,7 +170,11 @@ function ModelsStage({ phase, onAdvance }: { phase: 0 | 1 | 2; onAdvance: () => 
                 <div className="space-y-4">
                   <div className="flex justify-end">
                     <div className="max-w-[520px] rounded-2xl bg-[#2a2f3d] px-4 py-3 text-[14px] text-white">
-                      Why is this Dockerfile rebuilding npm install on every edit?
+                      <span className="mb-2 flex w-fit items-center gap-2 rounded-lg bg-white/8 px-2.5 py-1.5 text-[12px] text-white/75">
+                        <span className="rounded bg-[#f85149] px-1 text-[10px] font-bold text-white">PDF</span>
+                        lease-2027.pdf · 14 pages
+                      </span>
+                      Summarise this lease. What do I pay, and how do I get out of it?
                     </div>
                   </div>
                   <div className="max-w-[600px] space-y-2">

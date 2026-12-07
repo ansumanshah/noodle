@@ -7,7 +7,7 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 build=$1 out=$2
 list=$(mktemp) sources=$(mktemp)
 trap 'rm -f "$list" "$sources"' EXIT
-find "$build" -path '*/Release/*' -path '*NoodleApp*.build*' -name '*.swiftconstvalues' > "$list"
+find -H "$build" -path '*/Release/*' -path '*NoodleApp*.build*' -name '*.swiftconstvalues' > "$list"
 [[ -s $list ]] || { echo "extract-appintents: no .swiftconstvalues under $build" >&2; exit 1; }
 find "$root/app/Sources/NoodleApp" -name '*.swift' > "$sources"
 mkdir -p "$out"

@@ -9,15 +9,27 @@ struct ModelChatTranscriptView: NSViewRepresentable {
     let liveText: String
     let fallbackText: String
     let receiving: Bool
+    var tools = ModelToolState()
     var onAction: (ModelMessageAction, ModelChatMessage) -> Void = { _, _ in }
+    var onTool: (ModelToolAction, ModelToolCall) -> Void = { _, _ in }
 
     func makeNSView(context: Context) -> ModelChatScrollView { ModelChatScrollView() }
 
     func updateNSView(_ view: ModelChatScrollView, context: Context) {
         view.onAction = onAction
+        view.onTool = onTool
         view.apply(conversationID: conversationID, messages: messages, liveText: liveText,
-                   fallbackText: fallbackText, receiving: receiving)
+                   fallbackText: fallbackText, receiving: receiving, tools: tools)
     }
+}
+
+enum ModelToolAction { case toggle, undo }
+
+/// What the transcript needs to draw tool cards: the reply in progress, which cards are open, which writes can be undone.
+struct ModelToolState: Equatable {
+    var live: [ModelToolCall] = []
+    var expanded: Set<String> = []
+    var undoable: Set<String> = []
 }
 
 @MainActor
@@ -50,6 +62,16 @@ final class ModelChatScrollView: NSScrollView {
     private var builtForWidth: CGFloat = 0
     private var messages: [ModelChatMessage] = []
     var onAction: (ModelMessageAction, ModelChatMessage) -> Void = { _, _ in }
+    var onTool: (ModelToolAction, ModelToolCall) -> Void = { _, _ in }
+    private var tools = ModelToolState()
+    private var savedTools: [[ModelToolCall]] = []
+    private let spinner: NSProgressIndicator = {
+        let spinner = NSProgressIndicator()
+        spinner.style = .spinning
+        spinner.controlSize = .small
+        spinner.isDisplayedWhenStopped = false
+        return spinner
+    }()
     /// Each message's character range, including the gap after it, so the pointer in the gap keeps its toolbar.
     private var messageRanges: [NSRange] = []
     private var hoveredID: UUID?
@@ -82,6 +104,8 @@ final class ModelChatScrollView: NSScrollView {
         transcript.addSubview(actionsView)
         (transcript as? ModelChatTextView)?.hover = { [weak self] point in self?.hover(at: point) }
         (transcript as? ModelChatTextView)?.contextMenu = { [weak self] point in self?.menu(at: point) }
+        (transcript as? ModelChatTextView)?.click = { [weak self] point in self?.clickTool(at: point) ?? false }
+        transcript.addSubview(spinner)
     }
 
     private func messageIndex(at point: NSPoint, in manager: NSLayoutManager, container: NSTextContainer) -> Int? {
@@ -117,14 +141,22 @@ final class ModelChatScrollView: NSScrollView {
 
     /// VoiceOver reaches the same actions on the latest message, since messages are not separate elements.
     private func updateAccessibilityActions() {
-        guard !receiving, let last = messages.last else { transcript.setAccessibilityCustomActions([]); return }
+        let toolActions = allTools.suffix(10).flatMap { call in
+            [NSAccessibilityCustomAction(name: String(localized: "Details: \(call.summary)")) { [weak self] in
+                self?.runTool("toggle:\(call.id)") ?? false
+            }] + (tools.undoable.contains(call.id) && call.state == .done ? [
+                NSAccessibilityCustomAction(name: String(localized: "Undo: \(call.summary)")) { [weak self] in
+                    self?.runTool("undo:\(call.id)") ?? false
+                }] : [])
+        }
+        guard !receiving, let last = messages.last else { transcript.setAccessibilityCustomActions(toolActions); return }
         let name = last.role == .user ? String(localized: "message") : String(localized: "reply")
         transcript.setAccessibilityCustomActions(
             ModelMessageAction.available(role: last.role, isLast: true).map { action in
                 NSAccessibilityCustomAction(name: "\(action.title) \(name)") { [weak self] in
                     self?.run(action, on: last); return true
                 }
-            })
+            } + toolActions)
     }
 
     private func hover(at point: NSPoint?) {
@@ -182,11 +214,12 @@ final class ModelChatScrollView: NSScrollView {
     override func setFrameSize(_ newSize: NSSize) { super.setFrameSize(newSize); sizeDocument() }
 
     func apply(conversationID: UUID?, messages: [ModelChatMessage], liveText: String,
-               fallbackText: String, receiving: Bool) {
+               fallbackText: String, receiving: Bool, tools: ModelToolState = .init()) {
         let changedConversation = initialized && self.conversationID != conversationID
         let ids = messages.map(\.id)
         let contents = messages.map(\.content)
-        let historyChanged = messageIDs != ids || messageContents != contents
+        let saved = messages.map { $0.tools ?? [] }
+        let historyChanged = messageIDs != ids || messageContents != contents || savedTools != saved || self.tools != tools
         let width = containerWidth
         let changed = !initialized || changedConversation || historyChanged || self.liveText != liveText
             || self.fallbackText != fallbackText || self.receiving != receiving || abs(builtForWidth - width) > 0.5
@@ -218,10 +251,13 @@ final class ModelChatScrollView: NSScrollView {
                 }
                 if message.role == .user {
                     if let status { document.append(heading(status, trailing: true)) }
-                    if let strip = attachmentStrip(message.attachments ?? []) { document.append(strip) }
+                    if let strip = attachmentStrip(message.attachments ?? [], documents: message.documents ?? []) { document.append(strip) }
                     document.append(userBubble(message.content, width: width))
                 } else {
                     document.append(heading("Noodle", status: status))
+                    if let calls = message.tools {
+                        document.append(ModelToolCardText.cards(calls, expanded: tools.expanded, undoable: tools.undoable))
+                    }
                     if let cached = cachedMessages[message.id], cached.content == message.content {
                         document.append(cached.rendered)
                     } else {
@@ -235,6 +271,7 @@ final class ModelChatScrollView: NSScrollView {
             messageRanges = ranges
             if receiving {
                 document.append(heading("Noodle"))
+                document.append(ModelToolCardText.cards(tools.live, expanded: tools.expanded, undoable: tools.undoable))
                 document.append(NSAttributedString(string: liveText, attributes: bodyAttributes))
             } else if messages.isEmpty, !fallbackText.isEmpty {
                 document.append(heading("Noodle"))
@@ -247,6 +284,8 @@ final class ModelChatScrollView: NSScrollView {
         self.conversationID = conversationID
         self.messageIDs = ids
         self.messageContents = contents
+        self.savedTools = saved
+        self.tools = tools
         self.liveText = liveText
         let live = liveText as NSString
         liveLength = live.length; liveTail = live.substring(from: max(0, live.length - 32))
@@ -268,6 +307,7 @@ final class ModelChatScrollView: NSScrollView {
         }
         updateActions()
         updateAccessibilityActions()
+        placeSpinner()
         position(at: follows ? NSPoint(x: 0, y: transcript.frame.height - contentView.bounds.height) : origin)
     }
 
@@ -311,10 +351,21 @@ final class ModelChatScrollView: NSScrollView {
     }
 
     /// Thumbnails of a user message's images, right-aligned above its bubble. The home is the app's own.
-    private func attachmentStrip(_ names: [String]) -> NSAttributedString? {
+    private func attachmentStrip(_ names: [String], documents: [ModelChatDocument] = []) -> NSAttributedString? {
         let home = NoodlePaths.resolve().root
         let thumbnailHeight: CGFloat = 96
         let strip = NSMutableAttributedString()
+        for document in documents {
+            let renderer = ImageRenderer(content: ModelDocumentChip(document: document))
+            renderer.scale = NSScreen.main?.backingScaleFactor ?? 2
+            guard let image = renderer.nsImage else { continue }
+            let attachment = NSTextAttachment()
+            attachment.image = image
+            attachment.bounds = CGRect(origin: .zero, size: image.size)
+            image.accessibilityDescription = String(localized: "Attached document \(document.name), \(document.detail)")
+            strip.append(NSAttributedString(attachment: attachment))
+            strip.append(NSAttributedString(string: " "))
+        }
         for (index, name) in names.enumerated() {
             guard let data = ModelChatAttachments.load(name, home: home), let (image, label) = Self.preview(name, data, index: index, count: names.count),
                   image.size.height > 0 else { continue }
@@ -380,7 +431,7 @@ final class ModelChatScrollView: NSScrollView {
     private func rebuildForWidth() {
         guard initialized, abs(builtForWidth - containerWidth) > 0.5 else { return }
         apply(conversationID: conversationID, messages: messages, liveText: liveText,
-              fallbackText: fallbackText, receiving: receiving)
+              fallbackText: fallbackText, receiving: receiving, tools: tools)
         // Bubbles are drawn by the view from glyph bounds. A partial redraw after a width change left the old
         // bubble edge behind for a frame while a reply streamed, so repaint the whole transcript.
         transcript.needsDisplay = true
@@ -413,5 +464,49 @@ final class ModelChatScrollView: NSScrollView {
         let maximum = max(0, transcript.frame.height - contentView.bounds.height)
         contentView.scroll(to: NSPoint(x: 0, y: min(maximum, max(0, point.y))))
         reflectScrolledClipView(contentView)
+    }
+}
+
+// MARK: - Tool cards
+
+extension ModelChatScrollView {
+    private var allTools: [ModelToolCall] { messages.flatMap { $0.tools ?? [] } + tools.live }
+
+    /// Opens or closes the card under the point, or undoes its write.
+    private func clickTool(at point: NSPoint) -> Bool {
+        guard let manager = transcript.layoutManager, let container = transcript.textContainer,
+              let storage = transcript.textStorage, storage.length > 0 else { return false }
+        let local = NSPoint(x: point.x - transcript.textContainerOrigin.x, y: point.y - transcript.textContainerOrigin.y)
+        let glyph = manager.glyphIndex(for: local, in: container)
+        guard manager.boundingRect(forGlyphRange: NSRange(location: glyph, length: 1), in: container).contains(local) else { return false }
+        let index = manager.characterIndexForGlyph(at: glyph)
+        guard index < storage.length, let value = storage.attribute(.modelToolAction, at: index, effectiveRange: nil) as? String else { return false }
+        return runTool(value)
+    }
+
+    @discardableResult
+    private func runTool(_ value: String) -> Bool {
+        let parts = value.split(separator: ":", maxSplits: 1).map(String.init)
+        guard parts.count == 2, let call = allTools.first(where: { $0.id == parts[1] }) else { return false }
+        onTool(parts[0] == "undo" ? .undo : .toggle, call)
+        return true
+    }
+
+    /// The spinner sits on the running card's icon; Reduce Motion keeps it still.
+    private func placeSpinner() {
+        guard let storage = transcript.textStorage, let manager = transcript.layoutManager, let container = transcript.textContainer else { return }
+        var found: NSRange?
+        storage.enumerateAttribute(.modelToolRunning, in: NSRange(location: 0, length: storage.length)) { value, range, stop in
+            if value != nil { found = range; stop.pointee = true }
+        }
+        guard let found else { spinner.stopAnimation(nil); spinner.isHidden = true; return }
+        let glyphs = manager.glyphRange(forCharacterRange: found, actualCharacterRange: nil)
+        let rect = manager.boundingRect(forGlyphRange: glyphs, in: container)
+        let origin = transcript.textContainerOrigin
+        spinner.frame = NSRect(x: origin.x + rect.minX - 1, y: origin.y + rect.midY - 8, width: 16, height: 16)
+        spinner.isHidden = false
+        if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion { spinner.stopAnimation(nil); spinner.isDisplayedWhenStopped = true } else {
+            spinner.startAnimation(nil)
+        }
     }
 }

@@ -24,6 +24,7 @@ struct NoodleApp: App {
         } label: {
             MenuBarLabel(env: env)
         }
+        .menuBarExtraStyle(.window)
 
         Settings { SettingsView(env: env) }.windowResizability(.contentMinSize)
     }
@@ -33,7 +34,7 @@ struct MenuBarOnlyApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     private let env = AppEnvironment.shared
     var body: some Scene {
-        MenuBarExtra { MenuBarContent(env: env) } label: { MenuBarLabel(env: env) }
+        MenuBarExtra { MenuBarContent(env: env) } label: { MenuBarLabel(env: env) }.menuBarExtraStyle(.window)
         Settings { SettingsView(env: env) }.windowResizability(.contentMinSize)
     }
 }

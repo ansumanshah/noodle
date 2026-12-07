@@ -21,6 +21,38 @@ t_info_arm64_linux() {
   nonempty "$(d info -f '{{.NCPU}}')" ncpu
   nonempty "$(d info -f '{{.MemTotal}}')" memtotal
 }
+t_disk_reclaim_returns_space() {
+  [ "$EXTERNAL" != 1 ] || return 0
+  local with after
+  d run --name e2e-trim "$IMG" sh -c 'dd if=/dev/urandom of=/fill bs=1M count=200 2>/dev/null; sync'
+  sync; with=$(stat -f %b "$NOODLE_HOME/data.img")
+  d rm e2e-trim >/dev/null
+  curl -sf --max-time 120 --unix-socket "$SOCK" -X POST http://localhost/noodle/disk/reclaim >/dev/null
+  after=$(stat -f %b "$NOODLE_HOME/data.img")
+  # 512-byte blocks: at least 150 of the 200 MiB must be back on the Mac.
+  [ $((with - after)) -ge 307200 ] || { echo "data.img: $with blocks with the file, $after after the reclaim"; return 1; }
+}
+t_disk_shrinks_after_container_rm() {
+  [ "$EXTERNAL" != 1 ] || return 0
+  local with after
+  d run --name e2e-trim2 "$IMG" sh -c 'dd if=/dev/urandom of=/fill bs=1M count=200 2>/dev/null; sync'
+  sync; with=$(stat -f %b "$NOODLE_HOME/data.img")
+  d rm e2e-trim2 >/dev/null
+  sleep 4 # no command: the engine trims 2 s after the last removal
+  after=$(stat -f %b "$NOODLE_HOME/data.img")
+  [ $((with - after)) -ge 307200 ] || { echo "data.img: $with blocks with the file, $after 4 s after docker rm"; return 1; }
+}
+# The path `noodle runners cache clear` and `noodle runners clean` take: a plain `docker volume rm`.
+t_disk_shrinks_after_volume_rm() {
+  [ "$EXTERNAL" != 1 ] || return 0
+  local with after
+  d run --rm -v e2e-trimvol:/v "$IMG" sh -c 'dd if=/dev/urandom of=/v/fill bs=1M count=200 2>/dev/null; sync'
+  sync; with=$(stat -f %b "$NOODLE_HOME/data.img")
+  d volume rm e2e-trimvol >/dev/null
+  sleep 4
+  after=$(stat -f %b "$NOODLE_HOME/data.img")
+  [ $((with - after)) -ge 307200 ] || { echo "data.img: $with blocks with the volume, $after 4 s after docker volume rm"; return 1; }
+}
 t_system_df() {
   sleeper e2e-df
   local out; out=$(d system df --format '{{.Type}} {{.TotalCount}} {{.Active}}')

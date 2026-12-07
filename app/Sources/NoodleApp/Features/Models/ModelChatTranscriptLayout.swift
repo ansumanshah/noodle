@@ -9,6 +9,13 @@ final class ModelChatTextView: NSTextView {
     var hover: ((NSPoint?) -> Void)?
     /// The right-click menu for the message under the point, or nil.
     var contextMenu: ((NSPoint) -> NSMenu?)?
+    /// A click at the point; true when it was handled (a tool card), so selection does not start.
+    var click: ((NSPoint) -> Bool)?
+
+    override func mouseDown(with event: NSEvent) {
+        if click?(convert(event.locationInWindow, from: nil)) == true { return }
+        super.mouseDown(with: event)
+    }
 
     override func menu(for event: NSEvent) -> NSMenu? {
         contextMenu?(convert(event.locationInWindow, from: nil)) ?? super.menu(for: event)

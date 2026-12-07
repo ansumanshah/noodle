@@ -1,0 +1,256 @@
+import Foundation
+import Testing
+@testable import NoodleCore
+@testable import NoodleModels
+
+@Suite struct LlamaServerTests {
+    private let root = FileManager.default.temporaryDirectory.appendingPathComponent("llama-server-tests-\(UUID().uuidString)", isDirectory: true)
+
+    init() throws { try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true) }
+
+    /// A GGUF v3 header: a uint32 first, then `general.architecture`, as writers order them.
+    private func gguf(_ architecture: String, name: String = "model.gguf") throws -> URL {
+        var data = Data("GGUF".utf8)
+        func append<T: FixedWidthInteger>(_ value: T) { withUnsafeBytes(of: value.littleEndian) { data.append(contentsOf: $0) } }
+        func string(_ text: String) { append(UInt64(text.utf8.count)); data.append(contentsOf: text.utf8) }
+        append(UInt32(3)); append(UInt64(0)); append(UInt64(2))
+        string("general.quantization_version"); append(UInt32(4)); append(UInt32(2))
+        string("general.architecture"); append(UInt32(8)); string(architecture)
+        let url = root.appendingPathComponent(name)
+        try data.write(to: url)
+        return url
+    }
+
+    @Test func routesOnlyArchitecturesMLXServeCannotRun() throws {
+        #expect(LlamaServer.architecture(ofGGUF: try gguf("qwen4exp")) == "qwen4exp")
+        #expect(LlamaServer.handles(try gguf("qwen4exp")))
+        #expect(LlamaServer.handles(try gguf("inkling2_loop", name: "inkling.gguf")))
+        #expect(!LlamaServer.handles(try gguf("gemma4", name: "gemma.gguf")))
+        #expect(!LlamaServer.handles(try gguf("qwen4exp", name: "model.mlx")))
+        let junk = root.appendingPathComponent("junk.gguf")
+        try Data("not a gguf".utf8).write(to: junk)
+        #expect(!LlamaServer.handles(junk))
+        #expect(!LlamaServer.handles(root.appendingPathComponent("missing.gguf")))
+    }
+
+    @Test func expertLayersOnTheCPUFollowInstalledMemory() {
+        #expect(LlamaServer.cpuMoELayers(physicalMemory: 8 << 30) == nil)
+        #expect(LlamaServer.cpuMoELayers(physicalMemory: (16 << 30) - 1) == nil)
+        #expect(LlamaServer.cpuMoELayers(physicalMemory: 16 << 30) == 99)
+        #expect(LlamaServer.cpuMoELayers(physicalMemory: 24 << 30) == 4)
+        #expect(LlamaServer.cpuMoELayers(physicalMemory: 64 << 30) == 4)
+    }
+
+    @Test func expertsMoveToTheGPUOnlyWhenTheWholeModelFitsNow() {
+        let gib: UInt64 = 1 << 30
+        func layers(_ physical: UInt64, available: UInt64, pressure: Int32 = 1, model: UInt64) -> Int? {
+            LlamaServer.cpuMoELayers(physicalMemory: physical, availableMemory: available, pressure: pressure, modelBytes: model)
+        }
+        let inkling: UInt64 = 8_486_237_632, qwen4: UInt64 = 21_272_334_624
+        #expect(layers(16 * gib, available: inkling + 3 * gib, model: inkling) == 0)
+        #expect(layers(16 * gib, available: inkling + 3 * gib - 1, model: inkling) == 99)
+        #expect(layers(16 * gib, available: 16 * gib, pressure: 2, model: inkling) == 99)
+        #expect(layers(16 * gib, available: 14 * gib, model: qwen4) == 99)
+        #expect(layers(64 * gib, available: 40 * gib, model: qwen4) == 0)
+        #expect(layers(64 * gib, available: 20 * gib, model: qwen4) == 4)
+        #expect(layers(8 * gib, available: 8 * gib, model: 1) == nil)
+        #expect(layers(16 * gib, available: 16 * gib, model: 0) == 99)
+        #expect(layers(16 * gib, available: 16 * gib, model: 11 * gib) == 99)
+    }
+
+    @Test func splitModelsCountEveryShard() throws {
+        for (name, bytes) in [("q-00001-of-00002.gguf", 3), ("q-00002-of-00002.gguf", 5), ("other-00001-of-00002.gguf", 7), ("q-extra-00002-of-00002.gguf", 13), ("q-00002-of-00009.gguf", 17), ("single.gguf", 11)] {
+            try Data(count: bytes).write(to: root.appendingPathComponent(name))
+        }
+        #expect(LlamaServer.gpuBytes(ofGGUF: root.appendingPathComponent("q-00001-of-00002.gguf")) == 8)
+        #expect(LlamaServer.gpuBytes(ofGGUF: root.appendingPathComponent("single.gguf")) == 11)
+        #expect(LlamaServer.gpuBytes(ofGGUF: root.appendingPathComponent("missing.gguf")) == 0)
+        let link = root.appendingPathComponent("link.gguf")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: root.appendingPathComponent("single.gguf"))
+        #expect(LlamaServer.gpuBytes(ofGGUF: link) == 11)
+    }
+
+    /// A split shard as unsloth writes the n-gram table: scalar `split.*` keys, then only the given tensors.
+    private func shard(_ name: String, tensors: [String], declared: Int? = nil, cut: Int = 0) throws {
+        var data = Data("GGUF".utf8)
+        func append<T: FixedWidthInteger>(_ value: T) { withUnsafeBytes(of: value.littleEndian) { data.append(contentsOf: $0) } }
+        func string(_ text: String) { append(UInt64(text.utf8.count)); data.append(contentsOf: text.utf8) }
+        append(UInt32(3)); append(UInt64(declared ?? tensors.count)); append(UInt64(1))
+        string("split.no"); append(UInt32(2)); append(UInt16(1))
+        for tensor in tensors { string(tensor); append(UInt32(2)); append(UInt64(8)); append(UInt64(4)); append(UInt32(0)); append(UInt64(0)) }
+        if cut == 0 { data.append(Data(count: 1000)) }
+        try data.dropLast(cut).write(to: root.appendingPathComponent(name))
+    }
+
+    @Test func aMalformedOrOversizedShardCountsAsGPU() throws {
+        for (name, declared, cut) in [("a", 5000, 0), ("b", 1, 10), ("c", 1, 1)] {
+            try Data(count: 300).write(to: root.appendingPathComponent("\(name)-00001-of-00002.gguf"))
+            try shard("\(name)-00002-of-00002.gguf", tensors: ["per_layer_token_embd.weight"], declared: declared, cut: cut)
+            #expect(LlamaServer.gpuBytes(ofGGUF: root.appendingPathComponent("\(name)-00001-of-00002.gguf")) > 300)
+        }
+    }
+
+    @Test func theOnDiskTableShardIsNotCountedForTheGPU() throws {
+        try Data(count: 300).write(to: root.appendingPathComponent("t-00001-of-00002.gguf"))
+        try shard("t-00002-of-00002.gguf", tensors: ["per_layer_token_embd.weight"])
+        #expect(LlamaServer.gpuBytes(ofGGUF: root.appendingPathComponent("t-00001-of-00002.gguf")) == 300)
+        try Data(count: 300).write(to: root.appendingPathComponent("m-00001-of-00002.gguf"))
+        try shard("m-00002-of-00002.gguf", tensors: ["per_layer_token_embd.weight", "blk.0.ffn_up_exps.weight"])
+        #expect(LlamaServer.gpuBytes(ofGGUF: root.appendingPathComponent("m-00001-of-00002.gguf")) > 300)
+    }
+
+    @Test func argvIsTheMeasuredSixteenGigabyteSet() throws {
+        let key = URL(fileURLWithPath: "/models/key")
+        let args = LlamaServer.arguments(executable: "/rt/llama-server", model: URL(fileURLWithPath: "/w/a-00001-of-00002.gguf"),
+                                         alias: "unsloth/Qwen4-35B-A3B-GGUF:UD-IQ1_S", host: "127.0.0.1", port: 11434,
+                                         keyFile: key, cpuMoELayers: try #require(LlamaServer.cpuMoELayers(physicalMemory: 16 << 30)))
+        #expect(args == ["/rt/llama-server", "-m", "/w/a-00001-of-00002.gguf", "--alias", "unsloth/Qwen4-35B-A3B-GGUF:UD-IQ1_S",
+                         "--host", "127.0.0.1", "--port", "11434", "--api-key-file", "/models/key",
+                         "-c", "8192", "-ngl", "999", "-fa", "on", "--jinja", "-ot", "per_layer_token_embd=CPU",
+                         "--load-mode", "mmap", "--cache-type-k", "q8_0", "--cache-type-v", "q8_0", "--cache-ram", "1024", "--n-cpu-moe", "99"])
+        // Never the settings that swapped at 16 GB, and the key never in argv.
+        #expect(!args.contains("--spec-type") && !args.contains("--api-key"))
+        let network = LlamaServer.arguments(executable: "x", model: key, alias: "a", host: "127.0.0.1", port: 1,
+                                            keyFile: key, cpuMoELayers: 4, network: true)
+        #expect(network[network.firstIndex(of: "--host")! + 1] == "0.0.0.0")
+        #expect(network.last == "4")
+    }
+
+    @Test func contextGrowsWithMemorySoCodingAgentsFit() {
+        #expect(LlamaServer.contextTokens(physicalMemory: 16 << 30, architecture: "qwen4exp") == 32768)
+        #expect(LlamaServer.contextTokens(physicalMemory: 16 << 30) == 8192)
+        #expect(LlamaServer.contextTokens(physicalMemory: 24 << 30, architecture: "qwen4exp") == 32768)
+        #expect(LlamaServer.contextTokens(physicalMemory: 48 << 30, architecture: "qwen4exp") == 131_072)
+        // Architectures with a cache in every layer stay at 32K.
+        #expect(LlamaServer.contextTokens(physicalMemory: 128 << 30, architecture: "inkling2_loop") == 32768)
+        let args = LlamaServer.arguments(executable: "x", model: URL(fileURLWithPath: "/m.gguf"), alias: "a", host: "127.0.0.1", port: 1,
+                                         keyFile: URL(fileURLWithPath: "/k"), cpuMoELayers: 0, physicalMemory: 64 << 30,
+                                         architecture: "qwen4exp")
+        #expect(args[args.firstIndex(of: "-c")! + 1] == "131072")
+        #expect(args[args.firstIndex(of: "--top-k")! + 1] == "20" && args[args.firstIndex(of: "--temp")! + 1] == "1.0")
+        #expect(LlamaServer.sampling(architecture: "inkling2_loop").isEmpty)
+    }
+
+    @Test func multiTokenPredictionOnlyFromTwentyFourGigabytes() throws {
+        func args(_ memory: UInt64) throws -> [String] {
+            LlamaServer.arguments(executable: "x", model: URL(fileURLWithPath: "/m.gguf"), alias: "a", host: "127.0.0.1", port: 1,
+                                  keyFile: URL(fileURLWithPath: "/k"), cpuMoELayers: try #require(LlamaServer.cpuMoELayers(physicalMemory: memory)),
+                                  multiTokenPrediction: LlamaServer.multiTokenPrediction(physicalMemory: memory))
+        }
+        #expect(!(try args(16 << 30)).contains("--spec-type"))
+        #expect(!(try args((24 << 30) - 1)).contains("--spec-type"))
+        for memory: UInt64 in [24 << 30, 64 << 30] {
+            let tier = try args(memory)
+            #expect(tier[try #require(tier.firstIndex(of: "--spec-type")) + 1] == "draft-mtp")
+        }
+    }
+
+    @Test func keepAliveBecomesTheIdleSleep() throws {
+        func args(_ keepAlive: String) throws -> [String] {
+            LlamaServer.arguments(executable: "x", model: URL(fileURLWithPath: "/m.gguf"), alias: "a", host: "127.0.0.1", port: 1,
+                                  keyFile: URL(fileURLWithPath: "/k"), cpuMoELayers: 10,
+                                  idleSeconds: try LocalModelKeepAlive(keepAlive).idleEvictSeconds())
+        }
+        let five = try args("5m")
+        #expect(five[try #require(five.firstIndex(of: "--sleep-idle-seconds")) + 1] == "300")
+        let zero = try args("0")
+        #expect(zero[try #require(zero.firstIndex(of: "--sleep-idle-seconds")) + 1] == "1")
+        #expect(!(try args("-1")).contains("--sleep-idle-seconds"))
+    }
+
+    @Test func pinIsTheOfficialRelease() {
+        let pin = LlamaServer.pin
+        #expect(pin.url == "https://github.com/ggml-org/llama.cpp/releases/download/b13007/llama-b13007-bin-macos-arm64.tar.gz")
+        #expect(pin.size == 17_078_784)
+        #expect(pin.sha256 == "sha256:0b1f700ab0f40d4f147078c601a772503c4b70c02e93bff38b697917c6bbb60d")
+        #expect(Digest.isValid(pin.sha256))
+        #expect(pin.folder != MLXServeRuntime.pin.folder)
+    }
+
+    @Test func installVerifiesThePinAndKeepsMLXServe() throws {
+        let files = FileManager.default
+        let models = root.appendingPathComponent("models", isDirectory: true)
+        let top = root.appendingPathComponent("tree/llama-b1", isDirectory: true)
+        try files.createDirectory(at: top, withIntermediateDirectories: true)
+        try Data("dylib".utf8).write(to: top.appendingPathComponent("libllama.dylib"))
+        let exe = top.appendingPathComponent("llama-server")
+        try Data("#!/bin/sh\nexit 0\n".utf8).write(to: exe)
+        try files.setAttributes([.posixPermissions: 0o755], ofItemAtPath: exe.path)
+        let archive = root.appendingPathComponent("llama.tar.gz")
+        let tar = Process()
+        tar.executableURL = URL(fileURLWithPath: "/usr/bin/tar")
+        tar.arguments = ["-czf", archive.path, "-C", top.deletingLastPathComponent().path, "."]
+        try tar.run()
+        tar.waitUntilExit()
+        let mlx = models.appendingPathComponent("mlx-serve/26.11.4", isDirectory: true)
+        try files.createDirectory(at: mlx, withIntermediateDirectories: true)
+        let size = (try files.attributesOfItem(atPath: archive.path)[.size] as? NSNumber)?.uint64Value ?? 0
+        let real = LlamaServer.pin
+        func pin(size: UInt64, sha256: String) -> MLXServeRuntime.Pin {
+            .init(version: "b1", url: real.url, size: size, sha256: sha256, folder: real.folder,
+                  executable: real.executable, library: real.library, label: real.label)
+        }
+        let good = pin(size: size, sha256: try Digest.sha256(file: archive))
+        #expect(throws: MLXServeError.self) {
+            try MLXServeRuntime.install(archive: archive, into: models, pin: pin(size: size, sha256: "sha256:" + String(repeating: "0", count: 64)))
+        }
+        #expect(throws: MLXServeError.self) { try MLXServeRuntime.install(archive: archive, into: models, pin: pin(size: size + 1, sha256: good.sha256)) }
+        #expect(MLXServeRuntime.executable(in: models, pin: good) == nil)
+        let binary = try MLXServeRuntime.install(archive: archive, into: models, pin: good)
+        #expect(binary.path == models.appendingPathComponent("llama-server/b1/llama-server").path)
+        #expect(MLXServeRuntime.executable(in: models, pin: good) == binary)
+        #expect(files.fileExists(atPath: mlx.path))
+        try? files.removeItem(at: root)
+    }
+}
+
+@Suite struct ModelMemoryWatchdogTests {
+    private let start = Date(timeIntervalSince1970: 1_000)
+    private let gib: UInt64 = 1 << 30
+
+    @Test func criticalForFourSecondsStops() {
+        var dog = ModelMemoryWatchdog(startSwap: 0)
+        func stops(_ level: Int32, _ swap: UInt64, _ now: Date) -> Bool { dog.shouldStop(level: level, swapUsed: swap, now: now) }
+        #expect(!stops(4, 0, start))
+        #expect(!stops(4, 0, start + 3.9))
+        #expect(stops(4, 0, start + 4))
+    }
+
+    @Test func aBreakInCriticalRestartsTheCount() {
+        var dog = ModelMemoryWatchdog(startSwap: 0)
+        func stops(_ level: Int32, _ swap: UInt64, _ now: Date) -> Bool { dog.shouldStop(level: level, swapUsed: swap, now: now) }
+        _ = stops(4, 0, start)
+        #expect(!stops(1, 0, start + 2))
+        #expect(!stops(4, 0, start + 3))
+        #expect(!stops(4, 0, start + 6))
+        #expect(stops(4, 0, start + 7))
+    }
+
+    @Test func warningStopsOnlyWithSwapGrowthOverOneGigabyte() {
+        var dog = ModelMemoryWatchdog(startSwap: 3 * gib)
+        func stops(_ level: Int32, _ swap: UInt64, _ now: Date) -> Bool { dog.shouldStop(level: level, swapUsed: swap, now: now) }
+        #expect(!stops(2, 4 * gib, start))
+        #expect(stops(2, 4 * gib + 1, start))
+        #expect(!stops(1, 9 * gib, start))
+        #expect(!stops(2, 1 * gib, start))
+    }
+
+    @Test func availableMemoryIsWithinInstalledMemory() {
+        let available = ModelMemoryWatchdog.availableMemory()
+        #expect(available <= ProcessInfo.processInfo.physicalMemory)
+    }
+
+    @Test func watchesOnlyWhileTheModelMayBeLoaded() {
+        #expect(ModelMemoryWatchdog.mayBeLoaded(lastActivity: start, idleSeconds: nil, now: start + 86_400))
+        #expect(ModelMemoryWatchdog.mayBeLoaded(lastActivity: nil, idleSeconds: 300, now: start))
+        #expect(ModelMemoryWatchdog.mayBeLoaded(lastActivity: start, idleSeconds: 300, now: start + 302))
+        #expect(!ModelMemoryWatchdog.mayBeLoaded(lastActivity: start, idleSeconds: 300, now: start + 303))
+    }
+
+    @Test func messageIsPlainAndRecognised() {
+        let message = ModelMemoryWatchdog.message(model: "Qwen 4 35B · 1-bit")
+        #expect(message == "Stopped Qwen 4 35B · 1-bit to keep your Mac responsive: memory ran out")
+        #expect(ModelMemoryWatchdog.isStopMessage(message + "\nlog tail"))
+        #expect(!ModelMemoryWatchdog.isStopMessage("the model runtime exited (signal 9) before it answered"))
+    }
+}

@@ -151,12 +151,32 @@ override is passed. Resident memory and model admission use runtime defaults;
 Noodle does not pass `--os-reserve-gib`. The runtime holds its power assertion while loading or
 generating, so an idle process does not prevent Mac sleep.
 
+A GGUF whose `general.architecture` mlx-serve cannot run (`qwen4exp`, `inkling2_loop`) starts on
+pinned upstream llama.cpp instead ([ADR 0025](../decisions/0025-llama-cpp-second-engine.md)):
+one `llama-server` per model, the key from `--api-key-file`, readiness from `/health`,
+and no rescan, load or unload calls. Only one engine runs at a time. While either
+engine runs, its supervisor polls `kern.memorystatus_vm_pressure_level` once a second
+and stops the server after 4 s critical, or at warning with over 1 GB of swap growth.
+On 16 GB every expert layer stays on the CPU (`--n-cpu-moe 99`); experts move to the GPU only
+when the model's GPU part (every shard but the on-disk n-gram table) plus 3 GiB fits in memory
+available at launch and under two thirds of RAM.
+
 Before preloading, Noodle refreshes the discovery links and calls
 `POST /v1/models/rescan`, then `POST /v1/load-model` with `default: true`.
 A failed preload preserves the previous session selection and key.
 Pulls and imports also attempt a rescan when the process is already running.
 An unavailable server does not undo an installed download; the next serve
 refreshes discovery again.
+
+## Parallel requests
+
+`noodle model parallel [1-16 | --reset]` (Settings > Models > Memory, "Requests at once")
+saves `models/parallel.json`. Unset leaves each engine's own default: llama.cpp 4 slots
+(they share one KV pool, so extra slots cost compute buffers, not KV) and mlx-serve 1.
+A value is passed as `-np N` (llama-server) or `--max-concurrent N` (mlx-serve). It is a
+launch argument, so it applies the next time a model server starts. It affects llama-server
+(with `--kv-unified`, which an explicit `-np` would otherwise turn off, cutting each slot to n_ctx/N)
+and MLX models; GGUF models served inside mlx-serve are not affected.
 
 ## Idle eviction and stop
 
@@ -180,6 +200,36 @@ seconds; zero means one idle second; a negative duration omits the eviction
 flag. The runtime tracks active requests and unloads unused models. Its server,
 model listing, URL and key remain available, and the next request reloads the
 model. The policy applies to the shared process rather than one format.
+
+### Pin and memory guard
+
+`noodle model pin <id>` / `unpin <id>` store the id in `<root>/models/pinned.json`
+(`ModelPinSetting`); the app's model card has a "Keep loaded" toggle. A pinned
+model launches without an idle-eviction flag, and pinning a running model
+restarts the server to apply it. `noodle model status` prints `Pinned`.
+
+A pin changes the idle-eviction launch argument, so it applies the next time the
+server starts (no restart is forced), and on mlx-serve it covers every model in
+that server because the runtime has one idle policy per process.
+
+`ModelMemoryGuard` runs in the runner's memory thread, which samples once a
+second only while a model may be loaded; after an idle unload or a guard unload
+it waits on the log file with no wakeups. For mlx-serve only, it unloads the
+model through `/v1/unload-model` when swap grew over 512 MB since the last load,
+or pressure is critical; a pinned model only at critical. Warning pressure alone
+does not count: it is common on 16 GB and would unload after every reply. The
+guard first asks `GET /metrics.json` (Noodle starts mlx-serve with `--metrics`)
+and unloads only when `requests_running` and `requests_waiting` are both 0; an
+unreachable or unreadable answer counts as busy, and a failed unload falls
+through to the watchdog. After an unload it waits one second so the server's own
+log line is not mistaken for a request. Status says "Unloaded to free memory; it
+reloads on the next message" until the next request. llama-server logs nothing
+while generating and has no in-place unload, so it is not guarded: its own
+`--sleep-idle-seconds` frees the model when idle, and the watchdog still stops a
+busy server that stays critical for 4 s or grows swap over 1 GB. Pressure, swap
+and the in-flight answer are inputs to a pure function, so the unit tests need
+no real pressure. Not done: a shared budget with the VM (`--max-resident-mem`),
+tracked in the backlog.
 
 `noodle model stop` unloads the selected model through `/v1/unload-model`. If
 other models remain loaded, the process and key stay live and status selects a
@@ -354,11 +404,11 @@ available according to the selected upstream server's API.
 
 ## Upstream files
 
-- mlx-serve `26.11.4` is MIT licensed, with Apache-2.0 Metal kernels and jinja.cpp
+- mlx-serve `26.12.2` is MIT licensed, with Apache-2.0 Metal kernels and jinja.cpp
   inside; its `LICENSE-APACHE-2.0` and `NOTICE` ship in the archive. The pin (URL,
-  98,362,127 bytes, SHA-256 `2079e864…1e0832`) is in `Sources/NoodleModels/MLXServeRuntime.swift`.
+  99,060,437 bytes, SHA-256 `1a512669…c01689`) is in `Sources/NoodleModels/MLXServeRuntime.swift`.
   Inkling 2 Mini (`inkling2_loop`) needs this release or later.
-  [Release](https://github.com/ddalcu/mlx-serve/releases/tag/v26.11.4)
+  [Release](https://github.com/ddalcu/mlx-serve/releases/tag/v26.12.2)
 - The MLX entry is `mlx-community/Qwen3-0.6B-4bit`, revision
   `73e3e38d981303bc594367cd910ea6eb48349da8`, licensed Apache-2.0.
   [Pinned model](https://huggingface.co/mlx-community/Qwen3-0.6B-4bit/tree/73e3e38d981303bc594367cd910ea6eb48349da8)
@@ -397,6 +447,8 @@ only the repository-built static client; its disposable key travels through stdi
 Run it with `just test-models-mlx-workloads`.
 It downloads the pinned model and runtime on first use, then removes its own VM/home.
 This does not replace a Compose or k3s pod acceptance test for MLX.
+
+Pin 26.12.2 verification (archive 99,060,437 bytes, SHA-256 `1a51266901f533323d1167437d9bbc1c26b1b83beb55b8c3347eee6b11c01689`, matching `MLXServeRuntime.pin`; GGUF check used a Qwen 3 0.6B Q4_K_M file): `MLXServeRealBinaryTests` passed. Every flag in `MLXServeLaunch` is still accepted by `--help`. The `model-workloads` e2e file did not run to completion: the host model port 11345 was held by another Noodle home's model server, so the new runner exited before it answered. Rerun it with that port free. The release adds `--mlx-gguf` (experimental: serve supported GGUF files on MLX, used for Qwen4 GGUFs); Noodle does not pass it.
 
 Pin 26.11.4 verification (archive 98,362,127 bytes, SHA-256 `2079e8649b4a25aed267bf43117ef23b026c833453f0cdd0eff2d328aa1e0832`, matching `MLXServeRuntime.pin`; GGUF check used a Qwen 3 0.6B Q4_K_M file): `MLXServeRealBinaryTests` passed and the `model-workloads` e2e file passed. `bonsai2-27b` on a 16 GB M4: refused by the memory check with normal apps open (needs about 10.0 GB free, 7.2 GB available); with the check skipped it answered at 17.5 tokens per second, footprint 8.3 GB, peak 9.5 GB, and the Mac swapped 4.6 GB. The Inkling packs were not loaded: on a 16 GB M4 the 2.5-bit Inkling 2 Mini pack was refused before load (needs about 12.4 GB free, 6.3 GB available).
 

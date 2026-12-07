@@ -3,20 +3,19 @@ import Foundation
 import NoodleCore
 import NoodleModels
 
-/// First-use download and launch of the one engine for GGUF and MLX models.
+/// First-use download and launch of the engine for GGUF and MLX models, and of llama.cpp for the few it cannot run.
 enum ModelMLXRuntime {
-    static func executable(store: ModelStore) throws -> URL {
-        let pin = MLXServeRuntime.pin
-        if let binary = MLXServeRuntime.executable(in: store.directory) {
-            MLXServeRuntime.removeSuperseded(in: store.directory)
+    static func executable(store: ModelStore, pin: MLXServeRuntime.Pin = MLXServeRuntime.pin) throws -> URL {
+        if let binary = MLXServeRuntime.executable(in: store.directory, pin: pin) {
+            MLXServeRuntime.removeSuperseded(in: store.directory, keeping: pin)
             return binary
         }
         do {
             return try store.stage { staging in
-                let archive = staging.appendingPathComponent("mlx-serve.tar.gz")
-                err("Downloading MLX support (\(pin.size) bytes)")
+                let archive = staging.appendingPathComponent(pin.folder + ".tar.gz")
+                err("Downloading \(pin.label) (\(pin.size) bytes)")
                 try store.download(pin.url, to: archive, sha256: pin.sha256, totalBytes: pin.size)
-                return try MLXServeRuntime.install(archive: archive, into: store.directory)
+                return try MLXServeRuntime.install(archive: archive, into: store.directory, pin: pin)
             }
         } catch {
             throw MLXServeRuntime.downloadFailure(pin, error.localizedDescription)
@@ -37,13 +36,36 @@ enum ModelMLXRuntime {
         }
     }
 
+    static func llamaArguments(_ session: ModelRunner.Session, store: ModelStore) throws -> [String] {
+        let memory = ProcessInfo.processInfo.physicalMemory
+        let model = try store.path(for: session.model)
+        guard let layers = LlamaServer.cpuMoELayers(physicalMemory: memory, availableMemory: ModelMemoryWatchdog.availableMemory(),
+                                                    pressure: ModelMemoryWatchdog.pressureLevel(),
+                                                    modelBytes: LlamaServer.gpuBytes(ofGGUF: model)) else {
+            throw CLIError(LlamaServer.tooLittleMemory)
+        }
+        return LlamaServer.arguments(executable: session.executable, model: model,
+                                     alias: MLXServeLaunch.modelID(session.model), host: session.host, port: session.port,
+                                     keyFile: ModelAPIKey.keyFile(in: store.directory), cpuMoELayers: layers,
+                                     idleSeconds: try ModelPinSetting.idleEvictSeconds(
+                                        session.keepAlive ?? .default,
+                                        pinned: ModelPinSetting.isPinned(session.model, root: store.directory.deletingLastPathComponent())),
+                                     multiTokenPrediction: LlamaServer.multiTokenPrediction(physicalMemory: memory),
+                                     network: ModelNetworkSetting.enabled(root: store.directory.deletingLastPathComponent()),
+                                     physicalMemory: memory, architecture: LlamaServer.architecture(ofGGUF: model),
+                                     parallel: ModelParallelSetting.saved(root: store.directory.deletingLastPathComponent()))
+    }
+
     static func arguments(executable: String, host: String, port: Int,
-                          keepAlive: LocalModelKeepAlive, backend: LocalModelBackend, store: ModelStore) throws -> [String] {
+                          keepAlive: LocalModelKeepAlive, backend: LocalModelBackend, store: ModelStore,
+                          pinned: Bool = false) throws -> [String] {
         try prepareModels(store: store)
         return MLXServeLaunch.arguments(executable: executable, modelDirectories: MLXServeLaunch.modelDirectories(in: store.directory),
-                                        host: host, port: port, idleEvictSeconds: try keepAlive.idleEvictSeconds(),
+                                        host: host, port: port, idleEvictSeconds: try ModelPinSetting.idleEvictSeconds(keepAlive, pinned: pinned),
                                         physicalMemory: ProcessInfo.processInfo.physicalMemory,
-                                        network: ModelNetworkSetting.enabled(root: store.directory.deletingLastPathComponent()), backend: backend)
+                                        network: ModelNetworkSetting.enabled(root: store.directory.deletingLastPathComponent()), backend: backend,
+                                        freeDiskBytes: MLXServeLaunch.freeDiskBytes(at: MLXServeLaunch.cacheDirectory(in: store.directory)),
+                                        parallel: ModelParallelSetting.saved(root: store.directory.deletingLastPathComponent()))
     }
 
     /// Call right before exec, after anything in this process has read the real HOME.

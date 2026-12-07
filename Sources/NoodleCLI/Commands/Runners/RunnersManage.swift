@@ -41,14 +41,23 @@ func runnersSetEnabled(_ repo: String, _ enabled: Bool) {
     out(enabled ? "Resumed \(stored)" : "Paused \(stored). A job already running finishes.")
 }
 
-/// Removes a repo's cache volume through the docker CLI. Nil on success, else the error text.
+/// Removes a repo's cache: its folder under `noodle runners cache path`, and its volume through the docker CLI.
+/// Nil on success, else the error text.
 func runnersRemoveCache(_ repo: String) -> String? {
+    if let root = runnerStore.cacheRoot() {
+        let folder = RunnerPin.cacheFolder(repo: repo, root: root)
+        if FileManager.default.fileExists(atPath: folder) {
+            do { try FileManager.default.removeItem(atPath: folder) } catch { return error.localizedDescription }
+        }
+    }
     guard let docker = which("docker") else { return "docker CLI not found" }
     let errors = Pipe()
     let r = runWithTimeout(docker, ["volume", "rm", RunnerCache.volume(repo: repo)], environment: engineDockerEnvironment, timeout: 20,
                    errorOutput: errors.fileHandleForWriting)
     try? errors.fileHandleForWriting.close()
     let text = String(decoding: errors.fileHandleForReading.availableData, as: UTF8.self)
+    // With a cache folder the repo may never have had a volume.
+    if runnerStore.cacheRoot() != nil, text.contains("no such volume") { return nil }
     return r.code == 0 ? nil : text.trimmingCharacters(in: .whitespacesAndNewlines)
 }
 
@@ -73,10 +82,42 @@ func runnerCacheVolumes() -> [(name: String, repo: String?, bytes: Int64?)]? {
 
 private func cacheReport() -> RunnerCacheReport {
     let found = ping() ? runnerCacheVolumes() : nil
-    let volumes = (found ?? []).map { RunnerCacheReport.Volume(repo: $0.repo, volume: $0.name, bytes: $0.bytes) }
+    var volumes = (found ?? []).map { RunnerCacheReport.Volume(repo: $0.repo, volume: $0.name, bytes: $0.bytes) }
+    let root = runnerStore.cacheRoot()
+    if let root {
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: root)) ?? []
+        for name in names.sorted() where !name.hasPrefix(".") {
+            let folder = root + "/" + name
+            volumes.append(.init(repo: RunnerCache.repo(fromVolume: RunnerCache.prefix + name), volume: folder,
+                                 bytes: RunnerStore.diskBytes(URL(fileURLWithPath: folder))))
+        }
+    }
     return RunnerCacheReport(engine: found != nil, volumes: volumes,
                              installBytes: runnerStore.installDirectories.reduce(0) { $0 + RunnerStore.diskBytes($1) },
-                             logsBytes: RunnerStore.diskBytes(runnerStore.logDirectory))
+                             logsBytes: RunnerStore.diskBytes(runnerStore.logDirectory), path: root)
+}
+
+/// `noodle runners cache path [<folder> | --reset]`: where Linux jobs keep their per-repo caches.
+func runnersCachePath(_ args: [String]) {
+    switch args {
+    case []:
+        out(runnerStore.cacheRoot() ?? "Inside Noodle's disk (the default)")
+    case ["--reset"]:
+        do { try runnerStore.setCacheRoot(nil) } catch { die("cannot save: " + error.localizedDescription) }
+        out("Runner caches stay inside Noodle's disk again. Folders already in the old location were left there.")
+    case let one where one.count == 1 && !one[0].hasPrefix("-"):
+        let path: String
+        do { path = try VMSettings.canonicalDirectory(one[0]) } catch { die("choose an existing absolute folder: \(one[0])", code: 2) }
+        // A drive's top folder stays behind empty when it unmounts, so caches would land on the boot disk.
+        if (try? URL(fileURLWithPath: path).resourceValues(forKeys: [.isVolumeKey]))?.isVolume == true {
+            die("choose a folder inside \(path), not the top of the drive", code: 2)
+        }
+        do { try runnerStore.setCacheRoot(path) } catch { die("cannot save: " + error.localizedDescription) }
+        out("Linux jobs keep their caches in \(path), one folder per repo. While it is missing (its drive not mounted) Linux jobs wait.")
+        out("Caches already inside Noodle's disk stay there; clear one with `noodle runners cache clear <owner/repo>`.")
+    default:
+        die(runnersUsage, code: 2)
+    }
 }
 
 func runnersCache(json: Bool) {
@@ -87,6 +128,9 @@ func runnersCache(json: Bool) {
         return
     }
     func size(_ b: Int64?) -> String { b.map(RunnerStore.sizeText) ?? "unknown" }
+    if let path = report.path {
+        out("Location  \(path)" + (RunnerCache.missingRoot(path) != nil ? "  (missing: is its drive connected?)" : ""))
+    }
     if !report.engine { out("The Noodle engine is not running, so cache volumes are not listed. Run `noodle start`.") }
     else if report.volumes.isEmpty { out("No cache volumes yet.") }
     for v in report.volumes { out("\(v.repo ?? v.volume)  \(size(v.bytes))  \(v.volume)") }

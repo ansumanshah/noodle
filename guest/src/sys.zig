@@ -338,6 +338,7 @@ pub fn ioctl(fd: isize, req: usize, arg: usize) isize {
     return sc(.ioctl, u(fd), req, arg, 0, 0, 0);
 }
 pub const TIOCSWINSZ = 0x5414;
+pub const FITRIM = 0xC0185879; // _IOWR('X', 121, struct fstrim_range)
 pub const TIOCSCTTY = 0x540E;
 pub const TIOCGPTN = 0x80045430;
 pub const TIOCSPTLCK = 0x40045431;
@@ -647,6 +648,13 @@ pub fn setuid(id: u32) isize {
 }
 pub fn setgid(id: u32) isize {
     return sc(.setgid, id, 0, 0, 0, 0, 0);
+}
+/// Per thread; returns the previous id. Used to act on a virtiofs file as its owner.
+pub fn setfsuid(id: u32) isize {
+    return sc(.setfsuid, id, 0, 0, 0, 0, 0);
+}
+pub fn setfsgid(id: u32) isize {
+    return sc(.setfsgid, id, 0, 0, 0, 0, 0);
 }
 pub fn setgroups(g: []const u32) isize {
     return sc(.setgroups, g.len, p(g.ptr), 0, 0, 0, 0);

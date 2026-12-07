@@ -712,3 +712,11 @@ body {
 /* Tab strips scroll by touch or arrow keys; a bar under three tabs is noise. */
 .tab-strip { scrollbar-width: none; }
 .tab-strip::-webkit-scrollbar { display: none; }
+
+/* Product shots are the window alone on transparency; the page gives it the window shadow. */
+.shot-float {
+  filter: drop-shadow(0 18px 28px rgb(40 28 16 / 0.28));
+}
+.dark .shot-float {
+  filter: drop-shadow(0 18px 28px rgb(0 0 0 / 0.6));
+}

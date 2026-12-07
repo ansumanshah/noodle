@@ -13,7 +13,7 @@ docker run --rm alpine echo hello
 noodle model run qwen3.5-4b
 ```
 
-Apple silicon, macOS 26 or later (beta). Or download `Noodle-26.12.3.dmg` from [GitHub Releases](https://github.com/ansumanshah/noodle/releases). Homebrew 7 asks you to trust a third-party tap first (`brew trust ansumanshah/tap`).
+Apple silicon, macOS 26 or later (beta). Or download `Noodle-26.12.4.dmg` from [GitHub Releases](https://github.com/ansumanshah/noodle/releases). Homebrew 7 asks you to trust a third-party tap first (`brew trust ansumanshah/tap`).
 
 ## Against other engines, on the same Mac
 
@@ -69,7 +69,7 @@ Noodle needs no root and edits no system files (no `/etc/resolver`, no `/etc/hos
 - **LaunchAgent `~/Library/LaunchAgents/dev.getnoodle.noodled.plist`**: written by `noodle setup`, `RunAtLoad` is off.
 - **Docker context `noodle`**: selected by `noodle setup` only when no other engine is running (`--use` forces the switch, `--no-use` never does).
 - **Home links**: `~/.local/bin/noodle`, a `docker` link if none exists, Compose and Buildx links in `~/.docker/cli-plugins`, and a PATH block only with `noodle setup --path`.
-- **Downloads**: fetched on first use into `~/.noodle/tools`, verified against pinned SHA-256 hashes.
+- **Downloads**: fetched on first use into `~/.noodle/tools`, verified against pinned SHA-256 hashes. To prefetch them, for example before going offline, run `noodle setup --tools`.
 - **Keychain**: untouched unless you run `noodle names trust` (`noodle names untrust` removes it).
 
 | Command | Removes | Stays |
@@ -80,7 +80,7 @@ Noodle needs no root and edits no system files (no `/etc/resolver`, no `/etc/hos
 
 </details>
 
-## Status and limits (v26.12.3 beta)
+## Status and limits (v26.12.4 beta)
 
 - Verified on a Mac mini M4 running macOS 27.2 against 599 Docker CLI end-to-end cases. macOS 26 (the stated minimum) has not been tested yet.
 - The privileged-container VM device policy has had no independent security review. Do not use Noodle as a sandbox for untrusted code.

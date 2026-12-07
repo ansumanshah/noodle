@@ -1,13 +1,17 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import { track } from '@/lib/track';
+import type { TrackEvent } from '@/lib/track-schema';
 
 interface CopyButtonProps {
   text: string;
   label?: string;
   className?: string;
+  /** Counted once the copy succeeds. */
+  event?: TrackEvent;
 }
 
-export function CopyButton({ text, label = 'Copy command', className = '' }: CopyButtonProps) {
+export function CopyButton({ text, label = 'Copy command', className = '', event }: CopyButtonProps) {
   const [done, setDone] = useState(false);
   const timer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(timer.current), []);
@@ -16,6 +20,7 @@ export function CopyButton({ text, label = 'Copy command', className = '' }: Cop
     try {
       await navigator.clipboard.writeText(text);
       setDone(true);
+      if (event) track(event);
       window.clearTimeout(timer.current);
       timer.current = window.setTimeout(() => setDone(false), 1600);
     } catch (e: unknown) {

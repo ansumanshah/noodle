@@ -12,22 +12,25 @@ extension ModelStore {
 
     func huggingFaceReceipt(at bundle: URL, for reference: LocalModelHuggingFace.Reference? = nil) throws -> LocalModelHuggingFace.Receipt {
         let receiptFile = bundle.appendingPathComponent("receipt.json")
-        let target = bundle.appendingPathComponent("model.gguf")
         let directoryInfo = try bundle.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
         let receiptInfo = try receiptFile.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey])
-        let targetInfo = try target.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey])
         guard directoryInfo.isDirectory == true, directoryInfo.isSymbolicLink != true,
               receiptInfo.isRegularFile == true, receiptInfo.isSymbolicLink != true,
-              let receiptSize = receiptInfo.fileSize, (1...16_384).contains(receiptSize),
-              targetInfo.isRegularFile == true, targetInfo.isSymbolicLink != true else {
+              let receiptSize = receiptInfo.fileSize, (1...65_536).contains(receiptSize) else {
             throw CLIError("invalid Hugging Face model installation")
         }
         let receipt = try JSONDecoder().decode(LocalModelHuggingFace.Receipt.self, from: Data(contentsOf: receiptFile))
         let storedReference = try LocalModelHuggingFace.Reference(receipt.logicalID)
         guard bundle.lastPathComponent == storedReference.storageKey,
-              reference == nil || reference == storedReference,
-              let size = targetInfo.fileSize, size >= 0, UInt64(size) == receipt.bytes else {
+              reference == nil || reference == storedReference else {
             throw CLIError("Hugging Face weights and receipt do not match; remove this installation before pulling again")
+        }
+        for (name, file) in zip(receipt.storedNames, receipt.files) {
+            let info = try bundle.appendingPathComponent(name).resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey])
+            guard info.isRegularFile == true, info.isSymbolicLink != true else { throw CLIError("invalid Hugging Face model installation") }
+            guard let size = info.fileSize, size >= 0, UInt64(size) == file.bytes else {
+                throw CLIError("Hugging Face weights and receipt do not match; remove this installation before pulling again")
+            }
         }
         return receipt
     }
@@ -37,8 +40,10 @@ extension ModelStore {
             includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey])) ?? []
         return bundles.compactMap { bundle in
             guard let receipt = try? huggingFaceReceipt(at: bundle) else { return nil }
-            return LocalModel(id: receipt.logicalID, name: receipt.logicalID, bytes: receipt.bytes,
-                              installed: true, downloadable: true)
+            let pin = ModelCatalog.entries[receipt.logicalID]
+            let name = pin?.name ?? LocalModel.displayName(forID: receipt.logicalID)
+            return LocalModel(id: receipt.logicalID, name: name, bytes: receipt.totalBytes,
+                              installed: true, downloadable: true, residentBytes: pin?.residentBytes)
         }
     }
 
@@ -48,15 +53,42 @@ extension ModelStore {
         // Re-pulls verify the installed immutable receipt, without following a moving Hub branch.
         if FileManager.default.fileExists(atPath: target.deletingLastPathComponent().path) {
             let receipt = try huggingFaceReceipt(at: target.deletingLastPathComponent(), for: reference)
-            report?(.init(phase: .verifying, receivedBytes: receipt.bytes, totalBytes: receipt.bytes))
-            guard try Digest.sha256(file: target) == receipt.sha256 else {
-                throw CLIError("installed Hugging Face weights differ from their receipt. Remove \(reference.id) before pulling again.")
+            report?(.init(phase: .verifying, receivedBytes: receipt.totalBytes, totalBytes: receipt.totalBytes))
+            for (name, file) in zip(receipt.storedNames, receipt.files) {
+                let stored = target.deletingLastPathComponent().appendingPathComponent(name)
+                guard try Digest.sha256(file: stored) == file.sha256 else {
+                    throw CLIError("installed Hugging Face weights differ from their receipt. Remove \(reference.id) before pulling again.")
+                }
+                try checkGGUF(stored)
             }
-            try checkGGUF(target)
-            report?(.init(phase: .installed, receivedBytes: receipt.bytes, totalBytes: receipt.bytes))
+            report?(.init(phase: .installed, receivedBytes: receipt.totalBytes, totalBytes: receipt.totalBytes))
             return
         }
 
+        let receipt = try ModelCatalog.huggingFaceReceipt(reference.id) ?? resolveHuggingFace(reference)
+        let total = receipt.totalBytes
+        err("Downloading \(reference.id) · \(receipt.filename) (\(total) bytes\(receipt.shards.map { ", \($0.count) shards" } ?? ""))")
+        try stage { staging in
+            var done: UInt64 = 0
+            for (name, file) in zip(receipt.storedNames, receipt.files) {
+                let downloaded = staging.appendingPathComponent(name)
+                let offset = done
+                try download(receipt.downloadURL(file.filename).absoluteString, to: downloaded, sha256: file.sha256,
+                             totalBytes: file.bytes, report: report.map { report in
+                    { @Sendable p in report(.init(phase: p.phase, receivedBytes: offset + p.receivedBytes, totalBytes: total)) }
+                })
+                let size = try downloaded.resourceValues(forKeys: [.fileSizeKey]).fileSize
+                guard size.map({ $0 >= 0 && UInt64($0) == file.bytes }) == true else {
+                    throw CLIError("download size differs from Hugging Face metadata")
+                }
+                done += file.bytes
+            }
+            try install(staging.appendingPathComponent(receipt.storedNames[0]), at: target, receipt: receipt)
+        }
+        report?(.init(phase: .installed, receivedBytes: total, totalBytes: total))
+    }
+
+    private func resolveHuggingFace(_ reference: LocalModelHuggingFace.Reference) throws -> LocalModelHuggingFace.Receipt {
         let result = try withHuggingFaceAuth(for: reference.metadataURL.absoluteString) { auth in
             run("/usr/bin/curl", auth + [
                 "--disable", "--fail", "--silent", "--show-error", "--location",
@@ -67,18 +99,6 @@ extension ModelStore {
         guard result.code == 0 else {
             throw CLIError("could not fetch Hugging Face model metadata. \(result.out)")
         }
-        let receipt = try LocalModelHuggingFace.resolve(Data(result.out.utf8), for: reference)
-        err("Downloading \(reference.id) · \(receipt.filename) (\(receipt.bytes) bytes)")
-        try stage { staging in
-            let downloaded = staging.appendingPathComponent("model.gguf")
-            try download(receipt.downloadURL().absoluteString, to: downloaded, sha256: receipt.sha256,
-                         totalBytes: receipt.bytes, report: report)
-            let size = try downloaded.resourceValues(forKeys: [.fileSizeKey]).fileSize
-            guard size.map({ $0 >= 0 && UInt64($0) == receipt.bytes }) == true else {
-                throw CLIError("download size differs from Hugging Face metadata")
-            }
-            try install(downloaded, at: target, receipt: receipt)
-        }
-        report?(.init(phase: .installed, receivedBytes: receipt.bytes, totalBytes: receipt.bytes))
+        return try LocalModelHuggingFace.resolve(Data(result.out.utf8), for: reference)
     }
 }

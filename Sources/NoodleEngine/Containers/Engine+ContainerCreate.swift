@@ -40,9 +40,13 @@ extension Engine {
             }), let parsed = Platform.parse(platform) else { throw EngineError.badRequest("invalid platform: \(platform)") }
             requestedPlatform = parsed
         } else { requestedPlatform = nil }
-        let image: LocalImage
-        do { image = try await imageStore.resolve(cfg.Image) } catch { throw mapImageError(error, cfg.Image) }
-        guard imageRemovals == 0 else { throw EngineError.conflict("an image is being removed; try again once it finishes") }
+        var image: LocalImage
+        // Resolve after any removal finished (a removed image is a 404); re-check since one may start while resolving.
+        repeat {
+            guard await waitForImageRemovals() else { throw EngineError.conflict("an image is being removed; try again once it finishes") }
+            do { image = try await imageStore.resolve(cfg.Image) } catch { throw mapImageError(error, cfg.Image) }
+        } while imageRemovals > 0
+        imageLastUsed[image.id] = Date()
         if let requestedPlatform {
             let actual = Platform.parse("\(image.os)/\(image.architecture)" + (image.variant.map { "/" + $0 } ?? ""))
             guard let actual, actual.os == requestedPlatform.os, actual.architecture == requestedPlatform.architecture,

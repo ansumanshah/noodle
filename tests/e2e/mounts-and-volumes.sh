@@ -422,6 +422,15 @@ t_volume_new_copies_whole_tree_with_ownership_and_modes() {
 # Host-side non-blocking exclusive flock on a file: exit 0 when taken, 1 when another holder has it. macOS has no flock(1).
 host_flock_try() { perl -MFcntl=:flock -e 'open(my $f, "<", $ARGV[0]) or exit 2; exit(flock($f, LOCK_EX|LOCK_NB) ? 0 : 1)' "$1"; }
 
+# A non-root user (GitHub's runner is uid 1001) creating many files in a folder it made inside a bind. The Mac reports
+# each new file, the agent pokes it for inotify, and a poke done as root made the folder look root-owned: 1-2% EACCES.
+t_mount_bind_non_root_creates_many_files_without_eacces() {
+  local b out; b=$(mkbind)
+  out=$(d run --rm --user 1001 -v "$b:/m" "$IMG" sh -c 'mkdir /m/d; f=0; i=1; while [ $i -le 1000 ]; do echo x > /m/d/f$i 2>/dev/null || f=$((f + 1)); i=$((i + 1)); done; echo $f')
+  eq "$out" 0
+  eq "$(ls "$b/d" | wc -l | tr -d ' ')" 1000
+}
+
 t_mount_bind_append_from_several_containers_loses_nothing() {
   local b w pids=() rc=0; b=$(mkbind); : >"$b/log"
   # every container reaches the file through the same guest inode, so O_APPEND must serialise them

@@ -25,6 +25,9 @@ public struct VMSettings: Codable, Sendable, Equatable {
     /// Mac address for a published port that names none (`-p 8080:80`, `-P`). nil keeps Docker's default, every
     /// interface. `"publish_address": "127.0.0.1"` keeps such ports off the network; `-p 0.0.0.0:8080:80` still opens one.
     public var publishAddress: String?
+    /// `"image_prune_days": 7` removes images no container has used for that many days (ADR 0027). nil or 0: off.
+    /// Read at each daily check, so a change needs no restart.
+    public var imagePruneDays: Int?
 
     enum CodingKeys: String, CodingKey {
         case cpus
@@ -35,6 +38,7 @@ public struct VMSettings: Codable, Sendable, Equatable {
         case hostLoopback = "host_loopback"
         case workloadSharedFolders = "kubernetes_shared_folders"
         case publishAddress = "publish_address"
+        case imagePruneDays = "image_prune_days"
     }
 
     public static func defaults() -> VMSettings {
@@ -66,6 +70,7 @@ public struct VMSettings: Codable, Sendable, Equatable {
         hostLoopback = try c.decodeIfPresent(Bool.self, forKey: .hostLoopback) ?? true
         workloadSharedFolders = try c.decodeIfPresent(Bool.self, forKey: .workloadSharedFolders)
         publishAddress = try c.decodeIfPresent(String.self, forKey: .publishAddress)
+        imagePruneDays = try c.decodeIfPresent(Int.self, forKey: .imagePruneDays)
         // A typo must not fall back to every interface: the file is refused and noodled does not start.
         if let publishAddress {
             var parsed = in6_addr()
@@ -158,7 +163,16 @@ public struct VMSettings: Codable, Sendable, Equatable {
         s.hostLoopback = disk.hostLoopback
         s.workloadSharedFolders = disk.workloadSharedFolders
         s.publishAddress = disk.publishAddress
+        s.imagePruneDays = disk.imagePruneDays
         return s
+    }
+
+    /// Sets `image_prune_days` (nil or 0: off) and leaves every other setting as the file has it. Refuses a file that does not decode.
+    public static func setImagePruneDays(_ days: Int?, paths: NoodlePaths) throws {
+        try validateFile(paths: paths)
+        var s = load(paths: paths, environment: [:])
+        s.imagePruneDays = days.flatMap { $0 > 0 ? $0 : nil }
+        try s.save(paths: paths)
     }
 
     public func save(paths: NoodlePaths) throws {

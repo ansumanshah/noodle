@@ -12,6 +12,10 @@ struct ModelPromptEditor: NSViewRepresentable {
     let onCancel: () -> Void
     var onImages: (([Data]) -> Void)?
     var onMedia: (([URL]) -> Void)?
+    var onDocuments: (([URL]) -> Void)?
+    var onWebPages: (([URL]) -> Void)?
+    /// While a message is being edited, Escape is allowed to cancel the edit.
+    var cancelsEdit = false
     /// Attachments make an empty message sendable.
     var hasAttachments = false
 
@@ -59,6 +63,8 @@ struct ModelPromptEditor: NSViewRepresentable {
         tv.onLayout = { [weak coordinator] in coordinator?.recomputeHeight() }
         tv.onImages = onImages
         tv.onMedia = onMedia
+        tv.onDocuments = onDocuments
+        tv.onWebPages = onWebPages
         scroll.documentView = tv
         coordinator.textView = tv
         coordinator.recomputeHeight()
@@ -84,6 +90,8 @@ struct ModelPromptEditor: NSViewRepresentable {
             }
             tv.onImages = parent.onImages
             tv.onMedia = parent.onMedia
+            tv.onDocuments = parent.onDocuments
+            tv.onWebPages = parent.onWebPages
             if tv.isEditable != parent.state.isEditable { tv.isEditable = parent.state.isEditable }
             recomputeHeight()
         }
@@ -125,7 +133,7 @@ struct ModelPromptEditor: NSViewRepresentable {
         }
 
         func handleCancel() -> Bool {
-            guard let tv = textView, !tv.hasMarkedText(), parent.state.canStop else { return false }
+            guard let tv = textView, !tv.hasMarkedText(), (parent.state.canStop || parent.cancelsEdit) else { return false }
             parent.onCancel()
             return true
         }

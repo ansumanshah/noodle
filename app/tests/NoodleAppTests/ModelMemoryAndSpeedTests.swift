@@ -105,9 +105,9 @@ import NoodleModels
         #expect(ModelGenerationMetrics(elapsed: 1).speedLine == nil)
     }
 
-    @Test func preferredModelIsQwen4BFrom16GB() {
+    @Test func preferredModelIsGemmaE4BFrom16GB() {
         #expect(ModelLibraryPolicy.preferredModelID(totalMemory: 8 << 30) == "qwen3.5-2b")
-        for gib: UInt64 in [16, 32] { #expect(ModelLibraryPolicy.preferredModelID(totalMemory: gib << 30) == "qwen3.5-4b") }
+        for gib: UInt64 in [16, 32] { #expect(ModelLibraryPolicy.preferredModelID(totalMemory: gib << 30) == "gemma4-e4b") }
     }
 
     @Test func recommendsThePinnedModelElseSmallestThatFits() {

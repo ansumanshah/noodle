@@ -1,5 +1,6 @@
 // Portions Copyright (c) 2026 David Dalcu. MIT License; see NOTICE.
 import AppKit
+import NoodleModels
 
 enum ModelComposerKey {
     enum ReturnAction: Equatable { case send, newline, ignore, confirmMarkedText }
@@ -40,10 +41,17 @@ final class ModelComposerTextView: NSTextView {
     var onImages: (([Data]) -> Void)?
     /// Set only while video or audio files can be attached; the composer filters by kind.
     var onMedia: (([URL]) -> Void)?
+    /// PDF, text and code files; any text model can read them, so this is always set.
+    var onDocuments: (([URL]) -> Void)?
+    /// A pasted or dropped http(s) link becomes an attached page.
+    var onWebPages: (([URL]) -> Void)?
 
     override func paste(_ sender: Any?) {
         let media = onMedia == nil ? [] : ModelChatMedia.mediaFiles(in: .general)
         if !media.isEmpty { return onMedia?(media) ?? () }
+        let documents = ModelDocumentText.files(in: .general)
+        if !documents.isEmpty, let onDocuments { return onDocuments(documents) }
+        if let page = ModelWebPage.link(in: .general), let onWebPages { return onWebPages([page]) }
         let images = onImages == nil ? [] : ModelChatAttachments.images(in: .general)
         if images.isEmpty { super.paste(sender) } else { onImages?(images) }
     }
@@ -51,6 +59,8 @@ final class ModelComposerTextView: NSTextView {
     private func acceptsDrop(_ sender: any NSDraggingInfo) -> Bool {
         (onImages != nil && ModelChatAttachments.hasImages(sender.draggingPasteboard))
             || (onMedia != nil && !ModelChatMedia.mediaFiles(in: sender.draggingPasteboard).isEmpty)
+            || (onDocuments != nil && !ModelDocumentText.files(in: sender.draggingPasteboard).isEmpty)
+            || (onWebPages != nil && ModelWebPage.link(in: sender.draggingPasteboard) != nil)
     }
 
     override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation {
@@ -64,7 +74,8 @@ final class ModelComposerTextView: NSTextView {
     override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {
         guard acceptsDrop(sender) else { return super.performDragOperation(sender) }
         let media = onMedia == nil ? [] : ModelChatMedia.mediaFiles(in: sender.draggingPasteboard)
-        if !media.isEmpty { onMedia?(media) } else { onImages?(ModelChatAttachments.images(in: sender.draggingPasteboard)) }
+        let documents = ModelDocumentText.files(in: sender.draggingPasteboard)
+        if media.isEmpty, documents.isEmpty, let page = ModelWebPage.link(in: sender.draggingPasteboard) { onWebPages?([page]) } else if !media.isEmpty { onMedia?(media) } else if !documents.isEmpty { onDocuments?(documents) } else { onImages?(ModelChatAttachments.images(in: sender.draggingPasteboard)) }
         return true
     }
 

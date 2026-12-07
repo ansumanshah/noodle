@@ -16,7 +16,20 @@ enum ModelCatalog {
         var kind: LocalModelKind = .chat
         /// SPDX identifier of the weights' license, for third-party notices.
         var license: String = ""
+        /// Installed memory below which the catalog does not offer the model.
+        var minimumMemory: UInt64 = 0
+        /// What the loaded model keeps resident when less than the download (a table that stays on disk).
+        var residentBytes: UInt64? = nil
         var bytes: UInt64 { files.reduce(0) { $0 + $1.bytes } }
+    }
+
+    /// A pinned Hugging Face entry pulls at its catalog revision, never the moving Hub branch.
+    static func huggingFaceReceipt(_ id: String) throws -> LocalModelHuggingFace.Receipt? {
+        guard id.hasPrefix("hf.co/"), let pin = entries[id], let first = pin.files.first,
+              let revision = pin.baseURL.split(separator: "/").last else { return nil }
+        let shards = pin.files.map { LocalModelHuggingFace.Shard(filename: $0.name, sha256: $0.sha256, bytes: $0.bytes) }
+        return try LocalModelHuggingFace.Receipt(logicalID: id, revision: String(revision), filename: first.name,
+                                                 sha256: first.sha256, bytes: first.bytes, shards: shards.count > 1 ? shards : nil)
     }
 
     static let qwenRevision = "73e3e38d981303bc594367cd910ea6eb48349da8"
@@ -65,6 +78,45 @@ enum ModelCatalog {
                 File(name: "tokenizer.json", bytes: 19989343, sha256: "sha256:87a7830d63fcf43bf241c3c5242e96e62dd3fdc29224ca26fed8ea333db72de4"),
                 File(name: "video_preprocessor_config.json", bytes: 385, sha256: "sha256:7768af27c1fafa9cc9011c1dc20067e03f8915e03b63504550e11d5066986d13"),
                 File(name: "vocab.json", bytes: 6722759, sha256: "sha256:ce99b4cb2983d118806ce0a8b777a35b093e2000a503ebde25853284c9dfa003"),
+            ], license: "Apache-2.0"),
+        "gemma4-e4b": Entry(name: "Gemma 4 E4B · 4-bit", backend: .mlx,
+            baseURL: "https://huggingface.co/mlx-community/gemma-4-e4b-it-4bit/resolve/475b9088d29754a3379866cf5aeb6b41acd313c2/",
+            files: [
+                File(name: "chat_template.jinja", bytes: 17336, sha256: "sha256:2f1b4d75d067bae3fe44e676721c7f077d243bc007156cb9c2f8b5836613d082"),
+                File(name: "config.json", bytes: 6628, sha256: "sha256:780ccb3a514a5f1ced161d383f948fc22eca9b84b752ca19494f625bd9bad7a6"),
+                File(name: "generation_config.json", bytes: 208, sha256: "sha256:d4226bbe3117d2d253ba4609720ba82c6c4ce4627a9a6ae05387c78983ac03de"),
+                File(name: "model.safetensors", bytes: 5146800534, sha256: "sha256:932b8271fc3fe65adcc78b96c10c6268bbfb13e8f67d1358727c0d6ee97e1eff"),
+                File(name: "model.safetensors.index.json", bytes: 240961, sha256: "sha256:f8accac59ee7efe87e0c298c854610b262c3cadd477407503147c71209ff0093"),
+                File(name: "processor_config.json", bytes: 1316, sha256: "sha256:de3e580aebdc98272d4c4547daffe6525fcbae18a83a0e0bcf0d7444d4ee6f37"),
+                File(name: "tokenizer_config.json", bytes: 2740, sha256: "sha256:080d9e1aff284e2f6043889cd05367966f7c7b80e025fbc0b06745e218158656"),
+                File(name: "tokenizer.json", bytes: 32169626, sha256: "sha256:cc8d3a0ce36466ccc1278bf987df5f71db1719b9ca6b4118264f45cb627bfe0f"),
+            ], license: "Apache-2.0"),
+        "gemma4-12b": Entry(name: "Gemma 4 12B · 4-bit", backend: .mlx,
+            baseURL: "https://huggingface.co/mlx-community/gemma-4-12B-it-4bit/resolve/73bcf09092aa277861d5a191b989b666f7f32e8f/",
+            files: [
+                File(name: "chat_template.jinja", bytes: 17466, sha256: "sha256:36e3a42e5cf14cd0020e72d92e1fdd9970f59b82170e421f0cbe1bb42bead3f0"),
+                File(name: "config.json", bytes: 5415, sha256: "sha256:fbc1c1cb48ed86ec98482b2d41f5a03d3991aba74b7c29a93d430761e6518a38"),
+                File(name: "generation_config.json", bytes: 260, sha256: "sha256:a8349d9bd64cc5841297fcb5002f0fdc4749c473c8f1b10ea337f9ce4ee7014e"),
+                File(name: "model-00001-of-00002.safetensors", bytes: 5351756584, sha256: "sha256:0d58feed0c98a69c07317b4481aeae5ab2785f12a496ea96ab24c4842808de78"),
+                File(name: "model-00002-of-00002.safetensors", bytes: 1389282927, sha256: "sha256:5b00a1bcb596ce6e827b4cdea6ecf2a0f35bb01306eb87c1ea4b3bcde36c7755"),
+                File(name: "model.safetensors.index.json", bytes: 135329, sha256: "sha256:9ac99e7a6cf3e4d40eb8df01644fe9c04036ace94f3389df35db9d9449758516"),
+                File(name: "processor_config.json", bytes: 868, sha256: "sha256:016a1db9c4f41ea0c61919c46855ea5e7c45c6e4ae4bfbedfb5b6bed79a2fe92"),
+                File(name: "tokenizer.json", bytes: 32169626, sha256: "sha256:cc8d3a0ce36466ccc1278bf987df5f71db1719b9ca6b4118264f45cb627bfe0f"),
+                File(name: "tokenizer_config.json", bytes: 2719, sha256: "sha256:fc1384a911d2c9860ac07bc3ceafff20bff26695991744b7dbe5e1e4522bfa57"),
+            ], license: "Apache-2.0"),
+        "gemma4-26b-a4b": Entry(name: "Gemma 4 26B-A4B · 4-bit", backend: .mlx,
+            baseURL: "https://huggingface.co/mlx-community/gemma-4-26b-a4b-it-4bit/resolve/0d77464eeb233a2da68ebf9d7dc4edaac7db956d/",
+            files: [
+                File(name: "chat_template.jinja", bytes: 17466, sha256: "sha256:36e3a42e5cf14cd0020e72d92e1fdd9970f59b82170e421f0cbe1bb42bead3f0"),
+                File(name: "config.json", bytes: 12180, sha256: "sha256:419e13a27ec359654c1ce7dd06d1a87149fd07d0c8af9f770494185e62e1b2ba"),
+                File(name: "generation_config.json", bytes: 208, sha256: "sha256:d4226bbe3117d2d253ba4609720ba82c6c4ce4627a9a6ae05387c78983ac03de"),
+                File(name: "model-00001-of-00003.safetensors", bytes: 5320218487, sha256: "sha256:683f420ee09550b8027bf0335c4202e196b37eb520b60a4bcbe8690b9e388c07"),
+                File(name: "model-00002-of-00003.safetensors", bytes: 5363328422, sha256: "sha256:feab2873c2976fb7ed666f8462549564a29409364388e0c8f6b015729d165e15"),
+                File(name: "model-00003-of-00003.safetensors", bytes: 4657658867, sha256: "sha256:bc607486deb1de5bc7e459932fda5c776a4f816b368feaa661bab8cfbb47e567"),
+                File(name: "model.safetensors.index.json", bytes: 176940, sha256: "sha256:bf198c9f5ea6462addca1966e5dd669c407537a876e82cf06db9084c5c850b13"),
+                File(name: "processor_config.json", bytes: 1316, sha256: "sha256:de3e580aebdc98272d4c4547daffe6525fcbae18a83a0e0bcf0d7444d4ee6f37"),
+                File(name: "tokenizer.json", bytes: 32169626, sha256: "sha256:cc8d3a0ce36466ccc1278bf987df5f71db1719b9ca6b4118264f45cb627bfe0f"),
+                File(name: "tokenizer_config.json", bytes: 2740, sha256: "sha256:080d9e1aff284e2f6043889cd05367966f7c7b80e025fbc0b06745e218158656"),
             ], license: "Apache-2.0"),
         "qwen3-embedding-0.6b": Entry(name: "Qwen 3 Embedding 0.6B · 4-bit", backend: .mlx,
             baseURL: "https://huggingface.co/mlx-community/Qwen3-Embedding-0.6B-4bit-DWQ/resolve/6c3ae70858513f1a78e9cdca3cae330d9075cd2a/",
@@ -234,5 +286,41 @@ enum ModelCatalog {
                 File(name: "vae_encoder.safetensors", bytes: 637885335, sha256: "sha256:101970a6cdc83345fa591027d0e5106ae53a1b291220f76640b58c2177e407a5"),
                 File(name: "vocoder.safetensors", bytes: 258314115, sha256: "sha256:7316de9d2700a91497a833cb572ded629b0d2709b964917525acc22c7439a3f8"),
             ], kind: .videoGeneration, license: "LicenseRef-LTX-2-Community"),
+        // Runs on llama.cpp (ADR 0025): mlx-serve rejects qwen4exp. Shard 2 is the n-gram table that stays on disk,
+        // so only shard 1 counts as resident. IQ2_XXS exceeds the Metal working set at 16 GB.
+        "hf.co/unsloth/Qwen4-35B-A3B-GGUF:UD-IQ1_S": Entry(name: "Qwen 4 35B · 1-bit", backend: .llamaCPP,
+            baseURL: "https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/resolve/85a51187d937d87d799be9a10fa30732ee31432c/",
+            files: [
+                File(name: "UD-IQ1_S/Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf", bytes: 9_752_076_384,
+                     sha256: "sha256:83f6df72874c45d9340bb44a4de493a20484422035cb1c9b25cbf36d807a9a96"),
+                File(name: "UD-IQ1_S/Qwen4-35B-A3B-UD-IQ1_S-00002-of-00002.gguf", bytes: 11_520_258_240,
+                     sha256: "sha256:419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4"),
+            ], license: "Apache-2.0", minimumMemory: 16 << 30, residentBytes: 9_752_076_384),
+        // The 16 GB path to Inkling 2 Mini: the MLX packs need 12.4 GB free. All on the GPU at 8.5 GB, about 10 tok/s,
+        // no swap growth (16gb-big-models.md).
+        "hf.co/unsloth/Inkling-2-Mini-GGUF:UD-IQ2_XXS": Entry(name: "Inkling 2 Mini · 2-bit GGUF", backend: .llamaCPP,
+            baseURL: "https://huggingface.co/unsloth/Inkling-2-Mini-GGUF/resolve/8078d149286eec7193795413b9e0643da6d11fa1/",
+            files: [
+                File(name: "Inkling-2-Mini-UD-IQ2_XXS.gguf", bytes: 8_486_237_632,
+                     sha256: "sha256:2f953a44281cf861b19ccfdb2ce65f7648e1e92bda4af3729893604fd907c544"),
+            ], license: "Apache-2.0", minimumMemory: 16 << 30, residentBytes: 8_486_237_632),
+        // 24 GB and up: the GPU part (11.9 GB) is past the 16 GB Metal working set, where it swapped (16gb-big-models.md).
+        "hf.co/unsloth/Qwen4-35B-A3B-GGUF:UD-IQ2_XXS": Entry(name: "Qwen 4 35B · 2-bit", backend: .llamaCPP,
+            baseURL: "https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/resolve/85a51187d937d87d799be9a10fa30732ee31432c/",
+            files: [
+                File(name: "UD-IQ2_XXS/Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf", bytes: 11_876_524_128,
+                     sha256: "sha256:514843cfeff9b3d621db01b91ede4607b8796b2a3ad84a22120914bbc1cfa295"),
+                File(name: "UD-IQ2_XXS/Qwen4-35B-A3B-UD-IQ2_XXS-00002-of-00002.gguf", bytes: 11_520_258_240,
+                     sha256: "sha256:419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4"),
+            ], license: "Apache-2.0", minimumMemory: 24 << 30, residentBytes: 11_876_524_128),
+        // 48 GB and up, unverified here: measured by others on a 48 GB M4 Pro at 45 tok/s with 128K context.
+        "hf.co/unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M": Entry(name: "Qwen 4 35B · 4-bit", backend: .llamaCPP,
+            baseURL: "https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/resolve/85a51187d937d87d799be9a10fa30732ee31432c/",
+            files: [
+                File(name: "UD-Q4_K_M/Qwen4-35B-A3B-UD-Q4_K_M-00001-of-00002.gguf", bytes: 23_664_328_800,
+                     sha256: "sha256:e726deb276e49404c7f4c9f9b095755f658504fc7a2debd81c23f50be45f7d76"),
+                File(name: "UD-Q4_K_M/Qwen4-35B-A3B-UD-Q4_K_M-00002-of-00002.gguf", bytes: 11_520_258_240,
+                     sha256: "sha256:419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4"),
+            ], license: "Apache-2.0", minimumMemory: 48 << 30, residentBytes: 23_664_328_800),
     ]
 }

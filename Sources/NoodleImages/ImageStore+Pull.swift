@@ -89,7 +89,7 @@ extension ImageStore {
         let id = cfgDesc.digest
         let existed = images[id] != nil
         var img = images[id] ?? LocalImage(
-            id: id, manifestDigest: resolved.digest, repoTags: [], repoDigests: [], config: cfg, layers: layers,
+            id: id, manifestDigest: resolved.digest, repoTags: [], repoDigests: [], config: cfg, layers: fillingUnpacked(layers),
             created: ISO8601.parse(cfg.created) ?? Date(timeIntervalSince1970: 0),
             os: cfg.os ?? "linux", architecture: cfg.architecture ?? platform.architecture, variant: cfg.variant,
             parent: "", comment: "")

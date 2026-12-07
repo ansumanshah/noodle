@@ -49,12 +49,12 @@ import NoodleCore
         await #expect(throws: (any Error).self) { _ = try await store.load(from: archive, buildTags: ["leaked:latest"]) }
         await #expect(throws: (any Error).self) { _ = try await store.remove("app:stable") }
         await #expect(throws: (any Error).self) { _ = try await store.prune(danglingOnly: false, inUse: []) }
-        await store.setUnpackedBytes(imageID: old.id, layerDigest: layerDigest, bytes: 99)
+        await store.setUnpackedBytes(layerDigest: layerDigest, bytes: 99)
         #expect(try await store.resolve("app:latest").id == old.id)
         #expect(try await store.resolve("app:stable").id == old.id)
         #expect(try await store.resolve("other").id == second.id)
         await #expect(throws: (any Error).self) { _ = try await store.resolve("leaked:latest") }
-        #expect(await store.get(id: old.id)?.layers.first?.unpackedBytes == nil)
+        #expect(await store.get(id: old.id)?.layers.first?.unpackedBytes == 14)
         #expect(store.blobs.has(old.id) && store.blobs.has(layerDigest))
         _ = await store.collectBlobs()
         #expect(store.blobs.has(old.id) && store.blobs.has(layerDigest))

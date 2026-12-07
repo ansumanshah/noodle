@@ -23,7 +23,7 @@ import Testing
     }
 
     @Test func resources() {
-        page(ResourcesSettings(env: Fixture.env()), "settings-resources", shows: ["Linux VM", "CPUs", "Memory", "Save"])
+        page(ResourcesSettings(env: Fixture.env()), "settings-resources", shows: ["Containers can use", "Processors", "Memory", "Save"])
     }
 
     @Test func fileSharing() {

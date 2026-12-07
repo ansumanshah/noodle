@@ -17,7 +17,7 @@ public actor Engine {
     nonisolated let hostEvents: HostFileEvents
     let log = Logger(subsystem: "app.noodle", category: "engine")
     let hub = EventHub()
-    nonisolated static let serverVersion = "26.12.3"
+    nonisolated static let serverVersion = "26.12.4"
     nonisolated static let apiVersion = "1.51"
     nonisolated static let minAPIVersion = "1.24"
 
@@ -29,6 +29,16 @@ public actor Engine {
     var containers: [String: ContainerRecord] = [:]
     /// Image removals in flight. A container created meanwhile could reference an image the store is deleting.
     var imageRemovals = 0
+    /// Creates parked until the last removal finishes.
+    var imageRemovalWaiters: [UInt64: CheckedContinuation<Void, Never>] = [:]
+    var nextRemovalWaiter: UInt64 = 0
+    /// The guest calls inside a removal have no timeout, so a create gives up waiting after this.
+    var imageRemovalWaitLimit: Duration = .seconds(30)
+    /// When a container was last created from each image, or when the daily check first saw it (ADR 0027).
+    var imageLastUsed: [String: Date] = [:]
+    var lastImagePruneCheck: Date?
+    /// When the trim owed after a removal runs; nil when none is owed (ADR 0026).
+    var trimDue: ContinuousClock.Instant?
     var networks: [String: NetworkRecord] = [:]
     var ipams: [String: IPAM] = [:]
     var ipams6: [String: IPAM6] = [:]

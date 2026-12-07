@@ -32,6 +32,9 @@ struct ResourcesSettings: View {
     @State private var settings = VMSettings.defaults()
     @State private var saved = VMSettings.defaults()
     @State private var note: String?
+    @State private var restartPending = false
+    /// Days before an unused image is removed; nil is off. Written to vm.json as soon as it changes.
+    @State private var pruneDays: Int?
     private let hostCPUs = ProcessInfo.processInfo.activeProcessorCount
     private let hostMiB = Int(ProcessInfo.processInfo.physicalMemory / 1_048_576)
 
@@ -39,75 +42,112 @@ struct ResourcesSettings: View {
         Form {
             Section {
                 // Every value sits at the trailing edge, just before its control, so the three rows read alike.
-                LabeledContent("CPUs") {
+                LabeledContent("Processors") {
                     HStack(spacing: Space.s) {
                         Text("\(settings.cpus)").monospacedDigit()
-                        Stepper("CPUs", value: $settings.cpus, in: 1...hostCPUs).labelsHidden()
+                        Stepper("Processors", value: $settings.cpus, in: 1...hostCPUs).labelsHidden()
                     }
                 }
                 LabeledContent("Memory") {
                     HStack(spacing: Space.s) {
                         Text(Fmt.bytes(settings.memoryMiB * 1_048_576)).monospacedDigit()
                         Slider(value: Binding(get: { Double(settings.memoryMiB) }, set: { settings.memoryMiB = Int($0 / 256) * 256 }),
-                               in: 512...Double(max(1024, hostMiB / 2)), step: 256).frame(width: 220)
+                               in: 512...Double(max(1024, hostMiB / 2))).frame(width: 220)
                             .accessibilityLabel("Memory")
                     }
                 }
-                LabeledContent("New data disk") {
+                LabeledContent("Storage for new setups") {
                     HStack(spacing: Space.s) {
                         Text("\(settings.diskGiB) GB").monospacedDigit()
-                        Stepper("New data disk", value: $settings.diskGiB, in: 1...max(1024, saved.diskGiB)).labelsHidden()
+                        Stepper("Storage for new setups", value: $settings.diskGiB, in: 1...max(1024, saved.diskGiB)).labelsHidden()
                     }
                 }
             } header: {
-                Text("Linux VM")
+                Text("Containers can use")
             } footer: {
-                Text("CPU and memory changes apply the next time the VM starts.")
-                Text("Disk size is used only when Noodle creates a new data disk. An existing disk keeps its size.")
+                Text("Processor and memory changes apply the next time Noodle starts.")
+                Text("Storage is used only when Noodle creates new storage. Existing storage keeps its size.")
+            }
+            Section {
+                Toggle("Remove unused images", isOn: Binding(get: { pruneDays != nil }, set: { setPruneDays($0 ? 7 : nil) }))
+                    .disabled(env.demo)
+                if let days = pruneDays {
+                    LabeledContent("After") {
+                        HStack(spacing: Space.s) {
+                            Text(days == 1 ? "1 day" : "\(days) days").monospacedDigit()
+                            Stepper("Days before removal", value: Binding(get: { days }, set: { setPruneDays($0) }), in: 1...365)
+                                .labelsHidden()
+                        }
+                    }
+                }
+            } header: {
+                Text("Disk space")
+            } footer: {
+                Text("Images no container has used for this long are removed once a day. Volumes are never touched.")
             }
             Section {
                 HStack {
                     Spacer()
-                    Button("Revert") { settings = saved }.disabled(settings == saved)
-                    Button("Save") { save(restart: false) }.disabled(settings == saved || env.demo)
-                    Button("Save and Restart") { save(restart: true) }.disabled(settings == saved || env.demo)
+                    Button("Save") { save() }.disabled(settings == saved || env.demo)
+                }
+                if restartPending {
+                    HStack {
+                        Text("Restart Noodle to use the new processors and memory.").font(.callout).foregroundStyle(.secondary)
+                        Spacer()
+                        Button("Restart Now") { restartPending = false; restart() }.disabled(env.demo)
+                    }
                 }
                 if let note { Text(note).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
             }
         }
         .formStyle(.grouped)
-        .onAppear { let s = env.demo ? VMSettings.defaults() : VMSettings.load(paths: env.paths); settings = s; saved = s }
+        .onAppear { let s = env.demo ? VMSettings.defaults() : VMSettings.load(paths: env.paths); settings = s; saved = s; pruneDays = s.imagePruneDays.flatMap { $0 > 0 ? $0 : nil } }
     }
 
-    private func save(restart: Bool) {
+    private func setPruneDays(_ days: Int?) {
         guard !env.demo else { return }
         do {
+            try VMSettings.setImagePruneDays(days, paths: env.paths)
+            pruneDays = days
+        } catch { note = error.localizedDescription }
+    }
+
+    /// Only processors and memory change a running VM; the disk size applies to new setups alone.
+    private var needsRestart: Bool { settings.cpus != saved.cpus || settings.memoryMiB != saved.memoryMiB }
+
+    private func save() {
+        guard !env.demo else { return }
+        do {
+            let changed = needsRestart
             // vm.json may have changed while the form was open (`noodle share`, a hand-edited "host_loopback").
             settings = settings.keepingFileManagedValues(from: VMSettings.load(paths: env.paths))
             try settings.save(paths: env.paths)
             env.reloadVMSettings()
             saved = settings
-            note = restart ? "Restarting Noodle…" : "Saved. Applies the next time the VM starts."
-            if restart {
-                Task {
-                    await env.stopDaemon()
-                    if let error = env.connection.message {
-                        note = "Saved, but Noodle could not stop: \(error)"
-                    } else if (try? await env.service.ping()) != nil {
-                        note = "Saved, but Noodle is still running."
-                    } else {
-                        await env.startDaemon()
-                        if let error = env.connection.message {
-                            note = "Saved, but Noodle could not start: \(error)"
-                        } else if (try? await env.service.ping()) != nil {
-                            note = "Noodle restarted. New limits apply when the VM starts."
-                        } else {
-                            note = "Saved, but Noodle did not start."
-                        }
-                    }
+            restartPending = restartPending || changed
+            note = "Saved."
+        } catch { note = error.localizedDescription }
+    }
+
+    private func restart() {
+        note = "Restarting Noodle…"
+        Task {
+            await env.stopDaemon()
+            if let error = env.connection.message {
+                note = "Could not stop Noodle: \(error)"
+            } else if (try? await env.service.ping()) != nil {
+                note = "Noodle is still running."
+            } else {
+                await env.startDaemon()
+                if let error = env.connection.message {
+                    note = "Could not start Noodle: \(error)"
+                } else if (try? await env.service.ping()) != nil {
+                    note = "Noodle restarted."
+                } else {
+                    note = "Noodle did not start."
                 }
             }
-        } catch { note = error.localizedDescription }
+        }
     }
 }
 

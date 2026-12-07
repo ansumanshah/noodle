@@ -606,15 +606,43 @@ func makeImage(_ engine: Engine, tag: String = "tiny:latest", cmd: [String]? = [
         return try await engine.createContainer(name: nil, request: req).id
     }
 
-    @Test func createIsRefusedWhileAnImageRemovalIsInFlight() async throws {
+    @Test func createWaitsForAnImageRemovalInFlight() async throws {
         let paths = tempPaths(); defer { try? FileManager.default.removeItem(at: paths.root) }
         let engine = Engine(paths: paths)
         try await engine.start()
         _ = try await makeImage(engine)
         await engine.setImageRemovals(1)
+        let finished = LockedFlag()
+        let create = Task { let id = try await createTiny(engine); finished.set(); return id }
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(!finished.value)
+        await engine.endImageRemoval()
+        _ = try await create.value
+        await engine.shutdown()
+    }
+
+    @Test func createGivesUpWith409WhenARemovalStalls() async throws {
+        let paths = tempPaths(); defer { try? FileManager.default.removeItem(at: paths.root) }
+        let engine = Engine(paths: paths)
+        try await engine.start()
+        _ = try await makeImage(engine)
+        await engine.setImageRemovals(1)
+        await engine.setRemovalWaitLimit(.milliseconds(100))
         await #expect(throws: EngineError.self) { _ = try await createTiny(engine) }
-        await engine.setImageRemovals(0)
-        _ = try await createTiny(engine)
+        await engine.shutdown()
+    }
+
+    @Test func createFailsWith404WhenTheInFlightRemovalTookItsImage() async throws {
+        let paths = tempPaths(); defer { try? FileManager.default.removeItem(at: paths.root) }
+        let engine = Engine(paths: paths)
+        try await engine.start()
+        _ = try await makeImage(engine)
+        await engine.setImageRemovals(1)
+        let create = Task { try await createTiny(engine) }
+        try await Task.sleep(for: .milliseconds(100))
+        _ = try await engine.removeImage("tiny", force: true)
+        await engine.endImageRemoval()
+        await #expect(throws: EngineError.self) { _ = try await create.value }
         await engine.shutdown()
     }
 
@@ -700,6 +728,7 @@ private final class LockedFlag: @unchecked Sendable {
 
 private extension Engine {
     func setImageRemovals(_ n: Int) { imageRemovals = n }
+    func setRemovalWaitLimit(_ d: Duration) { imageRemovalWaitLimit = d }
     func expireExecGrace(_ id: String) { execs[id]?.finished = Date(timeIntervalSinceNow: -3600) }
     func registerExec(_ id: String, in container: String) {
         containers[container]?.execIDs.append(id)

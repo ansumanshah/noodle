@@ -20,11 +20,12 @@ extension ImageStore {
         return freed
     }
 
-    public func prune(danglingOnly: Bool, inUse: Set<String>) throws -> PruneImagesResult {
+    /// `only` narrows the prune to those image IDs.
+    public func prune(danglingOnly: Bool, inUse: Set<String>, only: Set<String>? = nil) throws -> PruneImagesResult {
         try validateCatalog()
         var images = images
         var result = PruneImagesResult()
-        for img in images.values where img.id != buildProvider && !inUse.contains(img.id) {
+        for img in images.values where img.id != buildProvider && !inUse.contains(img.id) && only?.contains(img.id) != false {
             let candidate = danglingOnly ? img.isDangling : true
             if candidate && (img.isDangling || !danglingOnly) {
                 if !danglingOnly { result.untagged += img.repoTags }
@@ -35,7 +36,8 @@ extension ImageStore {
         }
         try persist(images)
         _ = collectBlobs()
-        result.spaceReclaimed += blobs.sweepPartials()     // half-downloaded blobs nobody is filling
+        // half-downloaded blobs nobody is filling; the unattended daily prune leaves them so a pull can resume
+        if only == nil { result.spaceReclaimed += blobs.sweepPartials() }
         return result
     }
 }

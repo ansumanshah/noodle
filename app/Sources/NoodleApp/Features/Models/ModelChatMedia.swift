@@ -26,14 +26,15 @@ enum ModelChatMedia {
     /// A lone row stands for the running model.
     static func support(modelsJSON: Data, model: String) -> ModelInputSupport {
         struct List: Decodable {
-            struct Row: Decodable { let id: String?; let capabilities: [String]?; let input_modalities: [String]? }
+            struct Row: Decodable { let id: String?; let capabilities: [String]?; let input_modalities: [String]?; let context_length: Int? }
             let data: [Row]
         }
         guard let rows = try? JSONDecoder().decode(List.self, from: modelsJSON).data,
               let row = rows.first(where: { $0.id == model }) ?? (rows.count == 1 ? rows[0] : nil) else { return .init() }
         let input = Set(row.input_modalities ?? [])
         return .init(images: input.contains("image") || row.capabilities?.contains("vision") == true,
-                     video: input.contains("video"), audio: input.contains("audio"))
+                     video: input.contains("video"), audio: input.contains("audio"),
+                     contextLength: row.context_length.flatMap { $0 > 0 ? $0 : nil })
     }
 
     // MARK: Video

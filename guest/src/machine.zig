@@ -158,7 +158,8 @@ pub fn main() void {
     util.log("machine init starting for {s} (uid {d})", .{ cfg.user, cfg.uid });
     if (!waitFor("/dev/vda")) fail("no /dev/vda");
     _ = util.mkdirp("/mnt/root", 0o755);
-    if (sys.mount("/dev/vda", "/mnt/root", "ext4", sys.MS.NOATIME, null) < 0) fail("cannot mount /dev/vda");
+    // Online discard: deleted files leave disk.img on the Mac at the next journal commit (ADR 0026).
+    if (sys.mount("/dev/vda", "/mnt/root", "ext4", sys.MS.NOATIME, "discard") < 0) fail("cannot mount /dev/vda");
     if (util.exists("/dev/vdb") and !util.exists(marker)) {
         const fd = sys.open("/dev/vdb", sys.O.RDONLY, 0);
         const root = sys.open("/mnt/root", sys.O.RDONLY | sys.O.DIRECTORY, 0);

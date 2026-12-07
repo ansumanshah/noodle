@@ -140,4 +140,15 @@ import NoodleModels
         await store.resend(try #require(history.current?.messages[0]).id, text: "edited")  // server not running
         #expect(history.current?.messages.map(\.content) == ["one", "a1"])
     }
+
+    @Test func switchingModelClearsAProfileMadeForAnother() {
+        let profiles = [ModelProfile(name: "coding", model: "qwen4", temperature: 0.6)]
+        let settings = ModelChatSettings(temperature: 0.2, profile: "coding")
+        #expect(settings.switching(to: "qwen4", profiles: profiles) == settings)
+        let moved = settings.switching(to: "gemma4", profiles: profiles)
+        #expect(moved.profile == nil)
+        #expect(moved.temperature == 0.2)
+        #expect(settings.switching(to: nil, profiles: profiles).profile == nil)
+        #expect(ModelChatSettings(profile: "gone").switching(to: "qwen4", profiles: profiles).profile == nil)
+    }
 }

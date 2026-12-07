@@ -1,4 +1,5 @@
 import Foundation
+import NoodleModels
 
 /// Everything the menu bar menu shows, worked out from data already in memory. Pure, so it is tested without a menu.
 struct MenuBarSummary: Equatable {
@@ -39,6 +40,18 @@ struct MenuBarSummary: Equatable {
     var totalPorts = 0
     var machines: [Machine] = []
     var totalMachines = 0
+
+    /// "Running", "Starting…", or "Not running" for the model card.
+    static func modelState(_ phase: LocalModelStatus.Phase?, starting: Bool) -> String {
+        if starting || phase == .starting { return String(localized: "Starting…") }
+        return phase == .ready ? String(localized: "Running") : String(localized: "Not running")
+    }
+
+    /// "Using 3.4 of 16 GB".
+    static func memoryLine(modelBytes: UInt64, totalBytes: UInt64) -> String {
+        let gb = 1_073_741_824.0
+        return String(localized: "Using \(String(format: "%.1f", Double(modelBytes) / gb)) of \(Int((Double(totalBytes) / gb).rounded())) GB")
+    }
 
     static func vmStats(_ vm: VMReadiness, cpuPercent: Int?) -> String {
         let cpu = (vm.usage?.cpus ?? vm.cpus).flatMap { $0 > 0 ? $0 : nil }.map { count in

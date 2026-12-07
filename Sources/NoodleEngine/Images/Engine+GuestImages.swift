@@ -92,7 +92,7 @@ extension Engine {
             guard r["diff_id"]?.string == layer.diffID else {
                 throw EngineError.internalError("layer \(layer.digest) did not verify as \(layer.diffID)")
             }
-            if let id = imageID, let bytes = r["bytes"]?.int { await imageStore.setUnpackedBytes(imageID: id, layerDigest: layer.digest, bytes: bytes) }
+            if imageID != nil, let bytes = r["bytes"]?.int { await imageStore.setUnpackedBytes(layerDigest: layer.digest, bytes: bytes) }
         }
         rt.unpacking[key] = t
         defer { rt.unpacking[key] = nil }

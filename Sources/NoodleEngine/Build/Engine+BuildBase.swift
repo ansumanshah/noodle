@@ -22,6 +22,7 @@ extension Engine {
     func resolveBuildBase(_ reference: String, pull: Bool, preferLocal: Bool = false) async throws -> BuildBase? {
         guard let ref = try? ImageReference.parse(reference) else { return nil }
         var local = await imageStore.buildBase(matching: ref)
+        if let local { imageLastUsed[local.id] = Date() }   // a `FROM` is a use (ADR 0027)
         // Before the credential lookup, which can start a credential helper. A digest pin whose manifest the Mac
         // never stored (it pulled one platform of an index) falls through to the registry as before.
         if let image = local, preferLocal, !pull, let base = try? baseDescriptor(for: image, pinned: ref.digest) { return base }

@@ -12,11 +12,16 @@ struct ModelLibraryView: View {
     @State private var filter: ModelLibraryFilter
     @State private var kind: ModelKindFilter?
     @State private var selectedID: String?
+    let totalMemory: UInt64
+    let bandwidth: Double
 
-    init(store: ModelsPageStore, initialFilter: ModelLibraryFilter = .all, importModel: @escaping () -> Void,
+    init(store: ModelsPageStore, initialFilter: ModelLibraryFilter = .all, totalMemory: UInt64 = ProcessInfo.processInfo.physicalMemory,
+         bandwidth: Double = ModelLibraryPolicy.thisMacBandwidth(), importModel: @escaping () -> Void,
          removeModel: @escaping (LocalModel) -> Void, selectModel: @escaping (LocalModel) -> Void) {
         self.store = store
         self.importModel = importModel
+        self.totalMemory = totalMemory
+        self.bandwidth = bandwidth
         self.removeModel = removeModel
         self.selectModel = selectModel
         _filter = State(initialValue: initialFilter)
@@ -32,10 +37,16 @@ struct ModelLibraryView: View {
                 ?? shown.first { $0.id == store.status.model } ?? shown.first
             VStack(spacing: 0) {
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 18) {
+                    VStack(alignment: .leading, spacing: Space.l) {
                         ModelLibraryControls(query: $query, filter: $filter, kind: $kind, compact: compact,
                                              busy: store.busy, models: store.models, downloading: downloading,
                                              importModel: importModel, refresh: { Task { await store.refresh() } })
+                        if filter != .downloading, let hf = ModelLibraryHuggingFace.reference(query, catalog: store.models),
+                           !store.models.contains(where: { $0.id == hf.id }) {
+                            ModelLibraryHuggingFaceRow(reference: hf, busy: store.busy,
+                                                       gated: ModelLibraryHuggingFace.isGated(store.problem, id: hf.id),
+                                                       download: { Task { await store.perform(.download(hf.id)) } })
+                        }
                         if filter == .downloading {
                             downloads(downloading)
                         } else if shown.isEmpty {
@@ -68,19 +79,17 @@ struct ModelLibraryView: View {
     }
 
     @ViewBuilder private func list(_ shown: [LocalModel], selected: LocalModel?, compact: Bool) -> some View {
-        VStack(spacing: 0) {
-            ModelLibraryColumnHeading(count: shown.count, compact: compact)
-            ForEach(shown) { model in
-                ModelLibraryRow(model: model, status: store.status, activity: store.activity,
-                                progress: store.downloadProgress, busy: store.busy,
-                                selected: selected?.id == model.id, compact: compact,
-                                fit: ModelLibraryPolicy.fit(model),
-                                select: { selectedID = model.id },
-                                perform: { command in Task { await store.perform(command) } })
+        let groups = ModelLibraryPolicy.sections(shown, totalMemory: totalMemory, bandwidth: bandwidth,
+                                                 picks: query.isEmpty && filter == .all && kind == nil)
+        VStack(alignment: .leading, spacing: Space.l) {
+            if !groups.picked.isEmpty {
+                section(Text("Picked for your Mac"), groups.picked, selected: selected, compact: compact)
+            }
+            ForEach(groups.tiers, id: \.tier) { group in
+                section(Text(group.tier.title), group.models, selected: selected, compact: compact)
             }
         }
-        .clipShape(.rect(cornerRadius: Radius.card, style: .continuous))
-        .cardSurface(padding: 0, tinted: false)
+        .motion(Motion.snappy, value: shown.map(\.id))
         // A downloadable model not yet on this Mac already has its Download button in the row; the card would hold only "More options".
         if let selected, selected.installed || !selected.downloadable {
             ModelLibrarySelection(model: selected, status: store.status, busy: store.busy,
@@ -88,6 +97,33 @@ struct ModelLibraryView: View {
                                   importModel: importModel, chat: { selectModel(selected) })
             .id(selected.id)
             .transition(.opacity)
+        }
+    }
+
+    private func fit(_ model: LocalModel) -> ModelFit? {
+        ModelLibraryPolicy.libraryFit(model, totalMemory: totalMemory, bandwidth: bandwidth)
+    }
+
+    private func section(_ title: Text, _ models: [LocalModel], selected: LocalModel?, compact: Bool) -> some View {
+        VStack(alignment: .leading, spacing: Space.s) {
+            (title + Text(" · \(models.count)")).font(.caption.weight(.medium)).foregroundStyle(.secondary)
+                .accessibilityAddTraits(.isHeader).padding(.horizontal, Space.panel)
+            VStack(spacing: 0) {
+                ForEach(models) { model in
+                    let fit = fit(model)
+                    ModelLibraryRow(model: model, status: store.status, activity: store.activity,
+                                    progress: store.downloadProgress, busy: store.busy,
+                                    selected: selected?.id == model.id, compact: compact,
+                                    fit: fit,
+                                    fitReason: ModelLibraryPolicy.fitReason(fit, totalMemory: totalMemory),
+                                    remove: { removeModel(model) },
+                                    select: { selectedID = model.id },
+                                    perform: { command in Task { await store.perform(command) } })
+                        .transition(.row)
+                }
+            }
+            .clipShape(.rect(cornerRadius: Radius.card, style: .continuous))
+            .cardSurface(padding: 0, tinted: false)
         }
     }
 }

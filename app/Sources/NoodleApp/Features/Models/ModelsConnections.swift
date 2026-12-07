@@ -6,6 +6,7 @@ import NoodleModels
 struct ModelConnections: View {
     let store: ModelsPageStore
     @State private var example = ModelRequestExample.curl
+    @State private var shownKey: String?
     @State private var copiedKey = false
     @State private var copiedExample = false
 
@@ -30,11 +31,14 @@ struct ModelConnections: View {
                             .background(Color.secondary.opacity(0.12), in: .rect(cornerRadius: Radius.panel, style: .continuous))
                             .accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 6) {
-                            Text(store.status.phase == .starting ? "Server is starting" : "Server is stopped")
+                            Text(store.status.phase == .starting ? "Starting your model" : "Use Noodle from other apps")
                                 .font(.headline)
-                            Text("Start a model from Library. Its addresses and key appear here once it is ready.")
+                            Text("Start a model and other apps on this Mac can use it. The address to paste in appears here.")
                                 .font(.callout).foregroundStyle(.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
+                            if store.status.phase != .starting {
+                                ModelServerControl(store: store, selected: store.selectedModel).padding(.top, Space.xs)
+                            }
                         }
                     }
                     .cardSurface()
@@ -44,15 +48,15 @@ struct ModelConnections: View {
             .padding(Space.page)
             .frame(maxWidth: .infinity, alignment: .topLeading)
         }
-        .pageSummary(String(localized: "Use the local server with any app that supports an OpenAI-compatible API."))
-        .onChange(of: store.status.model) { copiedKey = false; copiedExample = false }
-        .onChange(of: store.status.phase) { copiedKey = false; copiedExample = false }
+        .pageSummary(String(localized: "Use Noodle from other apps"))
+        .onChange(of: store.status.model) { shownKey = nil; copiedKey = false; copiedExample = false }
+        .onChange(of: store.status.phase) { shownKey = nil; copiedKey = false; copiedExample = false }
     }
 
     private func serverDetails(baseURL: URL) -> some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
-                Label("Local server", systemImage: "network").font(.headline)
+                Label("Ready to use", systemImage: "network").font(.headline)
                 Spacer()
                 HStack(spacing: 5) {
                     ModelStatusDot(color: Status.running)
@@ -71,18 +75,20 @@ struct ModelConnections: View {
                 GridRow {
                     label("API key")
                     HStack(spacing: 12) {
-                        Text("••••••••••••••••••••").font(.callout.monospaced()).accessibilityLabel("API key hidden")
+                        Text(shownKey ?? "••••••••••••••••••••").font(.callout.monospaced()).textSelection(.enabled)
+                            .lineLimit(1).truncationMode(.middle).accessibilityLabel(shownKey == nil ? "API key hidden" : "API key")
                         Spacer(minLength: 8)
-                        Button(copiedKey ? "API Key Copied" : "Copy API Key", systemImage: copiedKey ? "checkmark" : "key") {
-                            Task {
-                                if let key = await store.connectionKey() {
-                                    copyToPasteboard(key, concealed: true)
-                                    copiedKey = true
-                                }
+                        if let shownKey {
+                            Button(copiedKey ? "Copied" : "Copy key", systemImage: copiedKey ? "checkmark" : "doc.on.doc") {
+                                copyToPasteboard(shownKey, concealed: true)
+                                copiedKey = true
                             }
+                            .buttonStyle(.neutralAction)
+                        } else {
+                            Button("Show key") { Task { shownKey = await store.connectionKey() } }
+                                .buttonStyle(.neutralAction)
+                                .disabled(store.busy)
                         }
-                        .buttonStyle(.neutralAction)
-                        .disabled(store.busy)
                     }
                 }
                 if let id = store.status.model {
@@ -99,7 +105,7 @@ struct ModelConnections: View {
                     }
                 }
             }
-            Text("The key stays the same until you rotate it. Copy it into your app’s API key field.")
+            Text("Paste the address and key into the other app’s settings.")
                 .font(.caption).foregroundStyle(.tertiary)
         }
         .cardSurface()
@@ -121,7 +127,7 @@ struct ModelConnections: View {
                 }
                 .pickerStyle(.segmented).labelsHidden().frame(width: 160)
             }
-            Text("Set NOODLE_API_KEY to the key copied above.")
+            Text("Set NOODLE_API_KEY to your API key.")
                 .font(.caption).foregroundStyle(.secondary)
             VStack(spacing: 0) {
                 HStack {

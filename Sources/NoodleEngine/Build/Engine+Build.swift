@@ -76,6 +76,8 @@ extension Engine {
                         try await progress("Downloading BuildKit v0.35.0…\n")
                         try await runPull(ref, platform: nil, credential: nil) { _ in }
                     }
+                    // A build is a use: the builder must not look stale to the daily image check (ADR 0027).
+                    if let builder = try? await imageStore.resolve(ref) { imageLastUsed[builder.id] = Date() }
                     let bases = try await prepareBuildBases(source: source, options: options, work: work)
                     return try await imageStore.withBuildProvider(ref) { builder in
                         try await self.runBuild(builder, source: source, size: size, work: work, options: options, bases: bases, progress: progress)

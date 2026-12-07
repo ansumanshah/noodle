@@ -24,7 +24,7 @@ export default async function Page(props: PageProps<'/docs/[...slug]'>) {
       nav={{
         title: (
           <span className="flex items-center gap-2 font-semibold">
-            <Mark size={24} />
+            <Mark size={30} />
             Noodle Docs
           </span>
         ),

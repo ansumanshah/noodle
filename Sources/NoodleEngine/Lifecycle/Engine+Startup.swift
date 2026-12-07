@@ -35,6 +35,11 @@ extension Engine {
             hooks.balloonHint = { [guest = rt.guest] in
                 guard await guest.isConnected,
                       let r = try? await guest.call(GuestOp.balloonHint, boot: false, activity: false) else { return (nil, nil) }
+                // Same quiet window: give blocks freed by removed images, containers and volumes back to the Mac (ADR 0026).
+                Task {
+                    await me.pruneUnusedImagesIfDue()
+                    _ = try? await guest.call(GuestOp.trim, boot: false, activity: false)
+                }
                 return (r["cache"]?.int.flatMap { UInt64(exactly: $0) }, r["used"]?.int.flatMap { UInt64(exactly: $0) })
             }
             hooks.cpuTicks = { [guest = rt.guest] in

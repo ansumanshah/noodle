@@ -47,13 +47,14 @@ import Testing
         let list = arguments()
         #expect(list.first == "/runtime/mlx-serve")
         #expect(value(after: "--model-dir", in: list) == model.path)
-        #expect(value(after: "--ctx-size", in: list) == "4096")
+        #expect(value(after: "--ctx-size", in: list) == "32768")
         let mlx = MLXServeLaunch.arguments(executable: "/r/mlx-serve", modelDirectories: [], host: "127.0.0.1", port: 1,
                                            idleEvictSeconds: nil, physicalMemory: 16 << 30, backend: .mlx)
         #expect(value(after: "--ctx-size", in: mlx) == "32768")
         #expect(!list.contains("--model"))
         #expect(value(after: "--llama-cache-entries", in: list) == "1")
         #expect(list.contains("--no-plugins"))
+        #expect(list.contains("--metrics"))
         #expect(value(after: "--log-file", in: list) == "off")
         #expect(!list.contains("--no-prevent-sleep"))
     }
@@ -63,6 +64,23 @@ import Testing
         #expect(MLXServeLaunch.prefixCacheMB(physicalMemory: memory) == megabytes)
         #expect(value(after: "--prefix-cache-mem", in: arguments(memory: memory)) == "\(megabytes)MB")
         #expect(value(after: "--prefix-cache-disk", in: arguments(memory: memory)) == "2GB")
+    }
+
+    @Test(arguments: zip([5, 100, 200, 1000].map { UInt64($0) << 30 }, [2, 10, 20, 32]))
+    func diskCacheIsATenthOfFreeSpaceClamped(free: UInt64, gigabytes: Int) {
+        #expect(MLXServeLaunch.diskCacheGB(freeBytes: free) == gigabytes)
+        let list = MLXServeLaunch.arguments(executable: "/r", modelDirectories: [], host: "127.0.0.1", port: 1,
+                                            idleEvictSeconds: nil, physicalMemory: 16 << 30, freeDiskBytes: free)
+        #expect(value(after: "--prefix-cache-disk", in: list) == "\(gigabytes)GB")
+    }
+
+    @Test(arguments: [(8, true, 16384), (16, true, 32768), (24, true, 32768), (32, false, 32768)])
+    func kvQuantAndGGUFWindowFollowMemory(gib: Int, quantized: Bool, gguf: Int) {
+        let memory = UInt64(gib) << 30
+        let list = arguments(memory: memory)
+        #expect(value(after: "--kv-quant", in: list) == (quantized ? "8" : nil))
+        #expect(value(after: "--llama-kv-quant", in: list) == (quantized ? "q8" : nil))
+        #expect(value(after: "--ctx-size", in: list) == "\(gguf)")
     }
 
     @Test func keepAliveMapsToIdleEviction() {
@@ -95,6 +113,21 @@ import Testing
         #expect(first == second)
         #expect(first.lastPathComponent == "qwen3-0.6b-mlx")
         #expect(try FileManager.default.destinationOfSymbolicLink(atPath: first.path) == weights.path)
+    }
+
+    @Test func splitGGUFLinksEveryShardUnderItsOwnName() throws {
+        let models = FileManager.default.temporaryDirectory.appendingPathComponent("mlx-split-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: models) }
+        let bundle = models.appendingPathComponent("weights/huggingface/key", isDirectory: true)
+        try FileManager.default.createDirectory(at: bundle, withIntermediateDirectories: true)
+        let names = ["m-00001-of-00002.gguf", "m-00002-of-00002.gguf"]
+        for name in names { try Data("GGUF".utf8).write(to: bundle.appendingPathComponent(name)) }
+        let link = try MLXServeLaunch.modelLink(id: "hf.co/Org/Repo:Q4_K_M", weights: bundle.appendingPathComponent(names[0]), in: models)
+        for name in names {
+            #expect(try FileManager.default.destinationOfSymbolicLink(atPath: link.appendingPathComponent(name).path)
+                    == bundle.appendingPathComponent(name).path)
+        }
+        #expect(!FileManager.default.fileExists(atPath: link.appendingPathComponent("model.gguf").path))
     }
 
     @Test func ggufAndHubModelsAreDiscoverableWithoutCopyingWeights() throws {

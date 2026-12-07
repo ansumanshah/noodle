@@ -49,7 +49,8 @@ struct KubernetesPage: View {
         .pageSummary(store.snapshot.flatMap { $0.exists || $0.hasData ? "Local cluster · " + Fmt.count($0.pods.count, "pod") : nil })
         .pageActions([PageAction(id: "refresh", title: "Refresh", symbol: "arrow.clockwise",
                                  disabled: store.refreshing || store.action != nil) { Task { await store.refresh() } }])
-        .background(KubernetesWindowVisibility { windowVisible = $0 })
+        // Zero-size: a page-sized AppKit host would be composited opaque over the page in the render harness.
+        .background(KubernetesWindowVisibility { windowVisible = $0 }.frame(width: 0, height: 0))
         .onChange(of: search) {
             if let id = selectedPod, !visiblePods(store.snapshot?.pods ?? []).contains(where: { $0.id == id }) { selectedPod = nil }
         }

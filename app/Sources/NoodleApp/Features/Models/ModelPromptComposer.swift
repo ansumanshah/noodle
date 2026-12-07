@@ -1,6 +1,7 @@
 // Portions Copyright (c) 2026 David Dalcu. MIT License; see NOTICE.
 import SwiftUI
 import UniformTypeIdentifiers
+import NoodleModels
 
 enum ModelComposerState: CaseIterable {
     case unavailable, ready, responding, cancelling, busy
@@ -31,24 +32,33 @@ struct ModelPromptComposer: View {
     /// One video and one audio clip per message; each gated like images.
     @Binding var video: ModelDraftVideo?
     @Binding var audio: ModelDraftAudio?
+    /// Documents (PDF, text, code) work with any text model.
+    @Binding var documents: [ModelDraftDocument]
+    var cancelsEdit = false
     var canAttachVideo = false
     var canAttachAudio = false
     /// Why audio can't be attached, shown as the button's tooltip when nothing else can be.
     var audioUnavailableReason = "The selected model can’t hear audio"
+    /// Shares a folder with the model's file tools; nil when this chat has tools off.
+    var addFolder: (() -> Void)?
+    /// The open chat; the attach error belongs to the chat it happened in.
+    var conversationID: UUID?
     @State private var attachProblem: String?
     @State private var choosingImages = false
     @State private var measuredHeight: CGFloat = 36
     @State private var hasMarkedText = false
     @Environment(\.colorScheme) private var colorScheme
 
-    private var hasAttachments: Bool { !images.isEmpty || video != nil || audio != nil }
+    private var hasAttachments: Bool { !images.isEmpty || video != nil || audio != nil || !documents.isEmpty }
     private var canSend: Bool { state.canSend(text, hasAttachments: hasAttachments) && !hasMarkedText }
     private var canAttachAny: Bool { canAttach || canAttachVideo || canAttachAudio }
-    private var attachTypes: [UTType] { (canAttach ? [.image] : []) + (canAttachVideo ? [.movie] : []) + (canAttachAudio ? [.audio] : []) }
+    private var attachTypes: [UTType] { ModelDocumentText.pickerTypes + (canAttach ? [.image] : []) + (canAttachVideo ? [.movie] : []) + (canAttachAudio ? [.audio] : []) }
 
     var body: some View {
         card
             .motion(Motion.snappy, value: images.count)
+            .onChange(of: conversationID) { attachProblem = nil }
+            .onChange(of: state) { attachProblem = nil }
             // Drops land in the text editor (ModelComposerTextView); a card-level drop target blanked offscreen renders.
             .fileImporter(isPresented: $choosingImages, allowedContentTypes: attachTypes, allowsMultipleSelection: true) { result in
                 guard case .success(let urls) = result else { return }
@@ -61,7 +71,7 @@ struct ModelPromptComposer: View {
             ModelPromptEditor(
                 text: $text, measuredHeight: $measuredHeight, state: state,
                 onMarkedTextChanged: { hasMarkedText = $0 }, onSend: send, onCancel: stop,
-                onImages: imageHandler, onMedia: mediaHandler, hasAttachments: hasAttachments)
+                onImages: imageHandler, onMedia: mediaHandler, onDocuments: addDocuments, onWebPages: addWebPages, cancelsEdit: cancelsEdit, hasAttachments: hasAttachments)
                 .frame(height: measuredHeight)
             if ModelComposerKey.showsPlaceholder(text, hasMarkedText: hasMarkedText) {
                 Text("Ask a question…")
@@ -100,17 +110,55 @@ struct ModelPromptComposer: View {
     /// Routes picked files by type: images, one movie, one audio file. Movies and audio are decoded off the main thread.
     private func addFiles(_ urls: [URL]) {
         var imageData: [Data] = []
+        var documentURLs: [URL] = []
         for url in urls {
             let scoped = url.startAccessingSecurityScopedResource()
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
             switch ModelChatMedia.kind(of: url) {
             case .video where canAttachVideo && video == nil: loadMedia(url) { video = ModelDraftVideo(try await ModelChatMedia.videoClip(from: $0)) }
             case .audio where canAttachAudio && audio == nil: loadMedia(url) { audio = ModelDraftAudio(clip: try await ModelChatMedia.audioClip(from: $0)) }
+            case .none where ModelDocumentText.isDocument(url): documentURLs.append(url)
             case .none: if let data = try? Data(contentsOf: url) { imageData.append(data) }
             default: break
             }
         }
         addImages(imageData)
+        addDocuments(documentURLs)
+    }
+
+    /// Reads and extracts off the main thread; unreadable, binary and scanned files are reported, not attached.
+    private func addDocuments(_ urls: [URL]) {
+        guard !urls.isEmpty else { return }
+        attachProblem = nil
+        Task {
+            let results = await Task.detached { urls.map { url -> Result<ModelChatDocument, Error> in
+                let scoped = url.startAccessingSecurityScopedResource()
+                defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+                return Result { try ModelDocumentText.extract(url: url) }
+            } }.value
+            for result in results {
+                switch result {
+                case .success(let document) where documents.count < ModelDocumentText.maximumPerMessage:
+                    documents.append(ModelDraftDocument(document: document))
+                case .success: attachProblem = String(localized: "A message can hold up to \(ModelDocumentText.maximumPerMessage) documents.")
+                case .failure(let error): attachProblem = error.localizedDescription
+                }
+            }
+        }
+    }
+
+    /// Fetches off the main thread; a page that can't be read is explained in plain words, not attached.
+    private func addWebPages(_ urls: [URL]) {
+        attachProblem = nil
+        Task {
+            for url in urls {
+                do {
+                    let document = try await ModelWebPage.document(from: url)
+                    if documents.count < ModelDocumentText.maximumPerMessage { documents.append(ModelDraftDocument(document: document)) }
+                    else { attachProblem = String(localized: "A message can hold up to \(ModelDocumentText.maximumPerMessage) documents.") }
+                } catch { attachProblem = error.localizedDescription }
+            }
+        }
     }
 
     /// Movie and audio decoding reads the file lazily, so the security scope is held until it finishes.
@@ -140,6 +188,9 @@ struct ModelPromptComposer: View {
         }
         if hasAttachments {
             HStack(spacing: Space.s) {
+                ForEach(documents) { draft in
+                    ModelDocumentChip(document: draft.document) { documents.removeAll { $0.id == draft.id } }
+                }
                 ForEach(Array(images.enumerated()), id: \.element.id) { index, image in
                     ModelDraftThumbnail(image: image, index: index + 1, count: images.count) {
                         images.removeAll { $0.id == image.id }
@@ -158,8 +209,8 @@ struct ModelPromptComposer: View {
     }
 
     private var attachHelp: String {
-        guard canAttachAny else { return "The selected model can’t read images, video or audio" }
-        let kinds = [canAttach ? "images" : nil, canAttachVideo ? "video" : nil, canAttachAudio ? "audio" : nil].compactMap { $0 }
+        guard canAttachAny else { return "Attach documents. The selected model can’t read images, video or audio" }
+        let kinds = ["documents", canAttach ? "images" : nil, canAttachVideo ? "video" : nil, canAttachAudio ? "audio" : nil].compactMap { $0 }
         let missing = canAttachAudio ? "" : ". Audio: \(audioUnavailableReason)"
         return "Attach " + kinds.joined(separator: ", ") + missing
     }
@@ -172,16 +223,24 @@ struct ModelPromptComposer: View {
 
     private var controls: some View {
         HStack(spacing: Space.s) {
-            Button("Attach file", systemImage: "photo.badge.plus") { choosingImages = true }
+            Button("Attach file", systemImage: "paperclip") { choosingImages = true }
                 .labelStyle(.iconOnly)
                 .buttonStyle(.plain)
                 .font(.system(size: 16, weight: .medium))
                 .foregroundStyle(.secondary)
                 .frame(width: ModelsChrome.composerControl, height: ModelsChrome.composerControl)
                 .contentShape(Rectangle())
-                .disabled(!canAttachAny)
                 .help(attachHelp)
                 .accessibilityIdentifier("model-prompt-attach")
+            if let addFolder {
+                Button("Add folder", systemImage: "folder.badge.plus", action: addFolder)
+                    .labelStyle(.iconOnly).buttonStyle(.plain)
+                    .font(.system(size: 16, weight: .medium)).foregroundStyle(.secondary)
+                    .frame(width: ModelsChrome.composerControl, height: ModelsChrome.composerControl)
+                    .contentShape(Rectangle())
+                    .help("Let the model read the files in a folder. Writing asks first")
+                    .accessibilityIdentifier("model-prompt-add-folder")
+            }
             if let modelName {
                 HStack(spacing: Space.xs) {
                     Image(systemName: "cpu").font(.callout.weight(.medium)).foregroundStyle(.secondary)

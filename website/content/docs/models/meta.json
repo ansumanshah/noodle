@@ -8,6 +8,8 @@
     "catalog",
     "create",
     "settings",
-    "api"
+    "profiles",
+    "api",
+    "mcp"
   ]
 }

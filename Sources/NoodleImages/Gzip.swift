@@ -130,6 +130,15 @@ public enum Gzip {
         return (hash.finalize(), total)
     }
 
+    /// ISIZE of a gzip file's last member (uncompressed size mod 2^32), nil when it is not gzip.
+    public static func trailerSize(_ url: URL) -> Int64? {
+        guard isGzip(url), let h = try? FileHandle(forReadingFrom: url) else { return nil }
+        defer { try? h.close() }
+        guard let end = try? h.seekToEnd(), end >= 4, (try? h.seek(toOffset: end - 4)) != nil,
+              let d = try? h.read(upToCount: 4), d.count == 4 else { return nil }
+        return Int64(d.enumerated().reduce(UInt32(0)) { $0 | UInt32($1.element) << (8 * UInt32($1.offset)) })
+    }
+
     public static func isGzip(_ url: URL) -> Bool {
         guard let h = try? FileHandle(forReadingFrom: url) else { return false }
         defer { try? h.close() }

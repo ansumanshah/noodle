@@ -1,4 +1,3 @@
-import { siClaude, siCurl, siCursor, type SimpleIcon } from 'simple-icons';
 import { InView } from '@/components/motion/InView';
 
 // Inline SVG diagrams drawn from theme tokens, so they follow light and dark. Moving dashes stop under Reduce Motion.
@@ -56,53 +55,6 @@ export function JobTimeline() {
           </span>
         </li>
       </ol>
-    </InView>
-  );
-}
-
-// Apps the Models docs and the app's connect list show working against the local endpoint
-// (models/api.mdx, ModelConnectApps.swift). Marks from Simple Icons where the brand is listed there.
-const clients: { name: string; icon?: SimpleIcon }[] = [
-  { name: 'Open WebUI' },
-  { name: 'AnythingLLM' },
-  { name: 'Claude Code', icon: siClaude },
-  { name: 'Cursor', icon: siCursor },
-  { name: 'Codex' },
-  { name: 'curl', icon: siCurl },
-];
-
-export function ConnectionMap() {
-  const cx = 380, cy = 150;
-  return (
-    <InView className="connection-map rounded-card border border-line bg-raised p-4 sm:p-6">
-      <svg viewBox="0 0 760 300" className="h-auto w-full" role="img" aria-labelledby="cm-title">
-        <title id="cm-title">One local endpoint, models.noodle.local, used by Open WebUI, AnythingLLM, Claude Code, Cursor, Codex and curl.</title>
-        <g fontFamily="var(--font-sans)">
-          {clients.map((c, i) => {
-            const left = i < 3;
-            const x = left ? 30 : 590;
-            const y = 46 + (i % 3) * 86;
-            const fromX = left ? cx - 110 : cx + 110;
-            const toX = left ? x + 140 : x;
-            const d = `M${fromX} ${cy} C${(fromX + toX) / 2} ${cy}, ${(fromX + toX) / 2} ${y + 22}, ${toX} ${y + 22}`;
-            return (
-              <g key={c.name}>
-                <path d={d} pathLength={1} className="map-line" style={{ transitionDelay: `${(i % 3) * 90 + (left ? 0 : 45)}ms` }} fill="none" stroke="var(--models)" strokeWidth="1.5" />
-                <rect x={x} y={y} width="140" height="44" rx="22" fill="var(--surface)" stroke="var(--line)" />
-                {c.icon ? (
-                  <svg x={x + 16} y={y + 12} width="20" height="20" viewBox="0 0 24 24" fill="var(--ink)" aria-hidden="true">
-                    <path d={c.icon.path} />
-                  </svg>
-                ) : null}
-                <text x={c.icon ? x + 44 : x + 70} y={y + 27} textAnchor={c.icon ? 'start' : 'middle'} fontSize="14" fontWeight="600" fill="var(--ink)">{c.name}</text>
-              </g>
-            );
-          })}
-          <rect x={cx - 110} y={cy - 34} width="220" height="68" rx="34" fill="var(--models-soft)" stroke="var(--models)" />
-          <text x={cx} y={cy - 4} textAnchor="middle" fontSize="15" fontWeight="700" fontFamily="var(--font-mono)" fill="var(--models-ink)">models.noodle.local</text>
-          <text x={cx} y={cy + 16} textAnchor="middle" fontSize="12" fill="var(--models-ink)">OpenAI · Anthropic API</text>
-        </g>
-      </svg>
     </InView>
   );
 }

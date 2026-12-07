@@ -47,7 +47,7 @@ try:
             if name in expected and expected[name]!=version: raise ValueError('conflicting source pins: '+name)
             expected[name]=version
     # Explicit required identities prevent deleting a component and its rule together.
-    required={'linux','e2fsprogs','tini','docker','docker-compose','docker-buildx','grype','syft','cloudflared','swiftterm','mlx-serve','mlx-serve/llama.cpp','mlx-serve/apache-2.0-notice','actions-runner'}
+    required={'linux','e2fsprogs','tini','docker','docker-compose','docker-buildx','grype','syft','cloudflared','swiftterm','mlx-serve','mlx-serve/llama.cpp','mlx-serve/apache-2.0-notice','llama.cpp','actions-runner'}
     if engine: required.remove('swiftterm')
     missing=(required|set(expected))-set(by)
     if missing: raise ValueError('missing components: '+', '.join(sorted(missing)))

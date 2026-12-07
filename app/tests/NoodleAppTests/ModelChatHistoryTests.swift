@@ -23,6 +23,43 @@ import NoodleModels
         #expect(history.current?.messages.count == 8)
     }
 
+    @Test func toolResultsReplayAsPlainContextWhenToolsAreOff() throws {
+        let history = ModelChatHistory()
+        history.configure(assistantID: nil, settings: ModelChatSettings(tools: false))
+        let id = history.appendUser("What does qa-door.txt say?", modelID: "local")
+        let call = ModelToolCall(id: "c1", name: "read_file", arguments: #"{"path":"qa-door.txt"}"#, state: .done,
+                                 summary: "Read qa-door.txt", detail: "open sesame")
+        history.appendAssistant("It says open sesame.", state: .completed, conversationID: id, tools: [call])
+        let messages = try requestMessages(history.current!.requestMessages)
+        #expect(messages.map { $0["role"] } == ["user", "assistant"])
+        #expect(messages[0]["content"]?.contains("open sesame") == true)
+        #expect(messages.allSatisfy { $0["content"]?.contains("[used") != true })
+        #expect(messages[1]["content"] == "It says open sesame.")
+    }
+
+    @Test func nextTurnReplaysEarlierMessagesByteIdentically() throws {
+        let history = ModelChatHistory()
+        let endpoint = LocalModelEndpoint(model: "local", baseURL: URL(string: "http://127.0.0.1:11345/v1")!, apiKey: "k")
+        let tools = ModelTools.definitions(folders: ["/tmp/a"])
+        func messages(_ chat: ModelConversation, next: String) -> [LocalModelChat.Message] {
+            chat.requestMessages(fitting: next) + [.init(role: .user, content: next)]
+        }
+        func encoded(_ list: [LocalModelChat.Message]) throws -> [Data] {
+            let request = try ModelPromptStream.request(messages: list, to: endpoint, tools: tools)
+            let object = try #require(try JSONSerialization.jsonObject(with: request.httpBody!) as? [String: Any])
+            return try (#require(object["messages"] as? [Any])).map { try JSONSerialization.data(withJSONObject: $0, options: [.sortedKeys]) }
+        }
+        let id = history.appendUser("Hello", modelID: "local")
+        let first = try encoded([.init(role: .user, content: "Hello")])
+        history.appendAssistant("Hi there.", state: .completed, conversationID: id)
+        let second = try encoded(messages(history.current!, next: "And now?"))
+        #expect(second.prefix(first.count) == first[...])
+        // The whole request body is stable run to run, not only per message.
+        let a = try ModelPromptStream.request(messages: [.init(role: .user, content: "x")], to: endpoint, tools: tools).httpBody
+        let b = try ModelPromptStream.request(messages: [.init(role: .user, content: "x")], to: endpoint, tools: tools).httpBody
+        #expect(a == b)
+    }
+
     @Test func longChatsDropOldestExchangesToFitTheRunnerContext() throws {
         let history = ModelChatHistory()
         let filler = String(repeating: "x", count: 3_000)

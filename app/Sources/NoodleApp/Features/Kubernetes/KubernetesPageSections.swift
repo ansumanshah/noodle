@@ -43,21 +43,43 @@ struct KubernetesPods: View {
             } else if pods.isEmpty {
                 Text(running ? "No pods in this cluster." : "Start Kubernetes to see pods.").foregroundStyle(.secondary)
             } else {
-                Table(pods, selection: $selection) {
-                    // Name takes whatever the fixed columns leave, so every column fits the card.
-                    TableColumn("Name", value: \.name).width(min: 160)
-                    TableColumn("Namespace", value: \.namespace).width(120)
-                    TableColumn("Status", value: \.phase).width(80)
-                    TableColumn("Ready", value: \.ready).width(50)
-                    TableColumn("Restarts") { pod in Text("\(pod.restarts)") }.width(64)
+                // Plain rows, not a Table or List: the page already scrolls, and Table's header hairline ran wider than its rows.
+                VStack(alignment: .leading, spacing: 0) {
+                    PodColumns(name: String(localized: "Name"), namespace: String(localized: "Namespace"), status: String(localized: "Status"),
+                               ready: String(localized: "Ready"), restarts: String(localized: "Restarts"))
+                        .foregroundStyle(.secondary).font(.callout)
+                        .padding(.horizontal, Space.s).padding(.bottom, Space.xxs)
+                    ForEach(pods) { pod in
+                        PodColumns(name: pod.name, namespace: pod.namespace, status: pod.phase, ready: pod.ready, restarts: "\(pod.restarts)")
+                            .frame(minHeight: RowSize.height - 2 * Space.xxs)
+                            .selectableRow(selected: selection == pod.id) { selection = pod.id }
+                    }
                 }
-                .standardRows()
-                .frame(minHeight: 180, idealHeight: min(420, CGFloat(pods.count) * RowSize.height + 35))
+                .selectionKeys(pods.map(\.id), selection: $selection)
                 if let pod = pods.first(where: { $0.id == selection }) {
                     Text("\(pod.namespace)/\(pod.name) · \(pod.phase) · \(pod.ready) ready · \(pod.restarts) restarts")
                         .font(.callout).textSelection(.enabled)
                 }
             }
         }
+    }
+}
+
+// MARK: - Pod row
+
+/// One pods row, also used for the header, so header and rows share column widths. Name takes what the fixed columns leave.
+private struct PodColumns: View {
+    let name: String, namespace: String, status: String, ready: String, restarts: String
+
+    var body: some View {
+        HStack(spacing: Space.m) {
+            Text(name).frame(maxWidth: .infinity, alignment: .leading).truncationMode(.middle)
+            Text(namespace).frame(width: 120, alignment: .leading)
+            Text(status).frame(width: 80, alignment: .leading)
+            Text(ready).frame(width: 50, alignment: .leading)
+            Text(restarts).frame(width: 64, alignment: .leading)
+        }
+        .lineLimit(1)
+        .accessibilityElement(children: .combine)
     }
 }

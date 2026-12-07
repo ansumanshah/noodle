@@ -18,7 +18,7 @@ enum ModelNameRoute {
     private struct Registration: Decodable {
         let token: String
         let host: String
-        /// The router's actual HTTP listener, including a fallback when port 80 is occupied.
+        /// The name route's actual HTTP listener, including a fallback when port 80 is occupied.
         let port: Int
     }
 

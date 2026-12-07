@@ -1,6 +1,6 @@
 # NoodleModels
 
-Local model metadata, memory fit checks, storage location settings, Hugging Face helpers and mlx-serve launch and supervision rules shared by `NoodleCLI`, `NoodleEngine` and `NoodleApp`.
+Local model metadata, memory fit checks, storage location settings, Hugging Face helpers and mlx-serve launch and supervision rules, and the chat tools' file access and web page reads (`ModelToolFiles`, `ModelWebPage`, also used by `noodle mcp`) shared by `NoodleCLI`, `NoodleEngine` and `NoodleApp`.
 
 ## Dependencies
 

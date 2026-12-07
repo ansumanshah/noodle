@@ -47,6 +47,7 @@ extension RenderTests {
             ("models-connections", CGSize(width: 920, height: 920), .connections, models(.running, .connections)),
             ("models-create", CGSize(width: 920, height: 680), .create, models(.installed, .create)),
             ("models-first-run", CGSize(width: 920, height: 680), .chat, models(.firstRun, .chat)),
+            ("models-downloading", CGSize(width: 920, height: 680), .chat, models(.downloading, .chat)),
             ("terminal", CGSize(width: 900, height: 260), nil, { env in
                 let workspace = TerminalWorkspace(socketPath: env.paths.socket.path, docker: TerminalLaunch.docker(paths: env.paths), demo: true)
                 workspace.open()
@@ -62,6 +63,14 @@ extension RenderTests {
             let compositeAppKit = !page.name.hasPrefix("models-")
             let r = await RenderHarness.render(styled, name: page.name, size: page.size, compositeAppKitControls: compositeAppKit)
             #expect(r.inkRatio > 0.02, "\(page.name) rendered blank: \(r.png.path)")
+        }
+
+        /// The composer's stats line with sample metrics.
+        @Test func chatStatsFooterIsNotBlank() async {
+            let metrics = ModelGenerationMetrics(timeToFirstToken: 0.5, elapsed: 4.5, outputTokens: 200, cachedTokens: 3000, promptTokens: 3100)
+            let view = ModelChatStatsFooter(metrics: metrics, modelName: "Qwen 3.5 4B", streaming: false, contextLimit: 32_000).padding()
+            let r = await RenderHarness.render(view, name: "models-chat-stats-footer", size: CGSize(width: 620, height: 60))
+            #expect(r.inkRatio > 0.005, "footer rendered blank: \(r.png.path)")
         }
 
         /// A search with no match still draws the page (and the selected machine's detail pane).

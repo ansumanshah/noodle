@@ -7,8 +7,6 @@ import NoodleCore
 public enum MLXServeLaunch {
     /// The key travels in this variable, never on the command line (`ps` is world-readable).
     public static let keyVariable = "NOODLE_MODEL_API_KEY"
-    public static let diskCacheGB = 2
-
     public static func home(in models: URL) -> URL { models.appendingPathComponent("mlx-home", isDirectory: true) }
 
     public static func cacheDirectory(in models: URL) -> URL {
@@ -46,7 +44,13 @@ public enum MLXServeLaunch {
         if weights.pathExtension == "gguf" {
             if (try? files.destinationOfSymbolicLink(atPath: link.path)) != nil { try files.removeItem(at: link) }
             try files.createDirectory(at: link, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-            try replaceLink(link.appendingPathComponent("model.gguf"), pointingAt: weights)
+            let shards = LocalModelHuggingFace.siblingShards(of: weights)
+            if shards.isEmpty {
+                try replaceLink(link.appendingPathComponent("model.gguf"), pointingAt: weights)
+            } else {
+                // llama.cpp finds the other shards from the first one's name, so each keeps its original name.
+                for shard in shards { try replaceLink(link.appendingPathComponent(shard.lastPathComponent), pointingAt: shard) }
+            }
         } else {
             try replaceLink(link, pointingAt: weights)
         }
@@ -62,11 +66,26 @@ public enum MLXServeLaunch {
         try files.createSymbolicLink(at: link, withDestinationURL: weights)
     }
 
-    /// Coding agents send 15,000 to 25,000 tokens before the first word, so MLX gets room for them: its KV grows
-    /// with use. GGUF reserves four full windows at load, so it keeps 4096, which is also the benchmark method.
+    /// Coding agents send 15,000 to 25,000 tokens before the first word, so every model gets room for them.
+    /// GGUF reserves four full windows at load, so below 16 GB it gets half the window.
     // shortcut: the process keeps the window it started with, so a GGUF model loaded into an MLX session
     // reserves the larger one; pass a per-model window when the runtime takes one.
-    public static func contextTokens(for backend: LocalModelBackend) -> Int { backend == .mlx ? 32768 : 4096 }
+    public static func contextTokens(for backend: LocalModelBackend, physicalMemory: UInt64 = 16 << 30) -> Int {
+        backend == .mlx || physicalMemory >= 16 << 30 ? 32768 : 16384
+    }
+
+    /// Quantized KV (8-bit) up to 24 GB of RAM, where the cache competes with the weights; off above.
+    public static func kvQuantizes(physicalMemory: UInt64) -> Bool { physicalMemory <= 24 << 30 }
+
+    /// SSD prefix cache: 10% of the free space on the cache volume, 2 to 32 GB.
+    public static func diskCacheGB(freeBytes: UInt64) -> Int { min(32, max(2, Int(min(freeBytes / 10, 1 << 50) >> 30))) }
+
+    public static func freeDiskBytes(at url: URL) -> UInt64 {
+        var url = url
+        while !FileManager.default.fileExists(atPath: url.path), url.path != "/" { url.deleteLastPathComponent() }
+        let free = try? url.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]).volumeAvailableCapacityForImportantUsage
+        return UInt64(max(0, free ?? 0))
+    }
 
     /// A 1/32 slice of RAM, 256 MB to 2 GB: half a gigabyte on this 16 GB Mac.
     public static func prefixCacheMB(physicalMemory: UInt64) -> Int {
@@ -76,18 +95,23 @@ public enum MLXServeLaunch {
     /// `idleEvictSeconds` is the keep-alive in whole seconds; nil keeps models loaded.
     public static func arguments(executable: String, modelDirectories: [URL], host: String, port: Int,
                                  idleEvictSeconds: UInt32?, physicalMemory: UInt64, network: Bool = false,
-                                 backend: LocalModelBackend = .llamaCPP) -> [String] {
+                                 backend: LocalModelBackend = .llamaCPP, freeDiskBytes: UInt64 = 20 << 30,
+                                 parallel: Int? = nil) -> [String] {
         var arguments = [executable] + modelDirectories.flatMap { ["--model-dir", $0.path] } + ["--serve",
                          // The runtime binds all interfaces unless told otherwise. Network access is the only wildcard bind;
                          // the key flags below stay on either way, so a non-loopback peer always needs the key.
                          "--host", network ? "0.0.0.0" : host, "--port", String(port),
                          "--api-key-env", keyVariable, "--api-key-strict",
                          "--prefix-cache-mem", "\(prefixCacheMB(physicalMemory: physicalMemory))MB",
-                         "--prefix-cache-disk", "\(diskCacheGB)GB",
+                         "--prefix-cache-disk", "\(diskCacheGB(freeBytes: freeDiskBytes))GB",
                          "--llama-cache-entries", "1",
                          // Upstream defaults to the model's maximum (8192 for GGUF, with 4 sequences).
-                         "--ctx-size", String(contextTokens(for: backend)),
-                         "--no-plugins", "--log-file", "off"]
+                         "--ctx-size", String(contextTokens(for: backend, physicalMemory: physicalMemory)),
+                         "--no-plugins", "--log-file", "off",
+                         // The memory guard reads requests_running from /metrics.json before it unloads.
+                         "--metrics"]
+        if kvQuantizes(physicalMemory: physicalMemory) { arguments += ["--kv-quant", "8", "--llama-kv-quant", "q8"] }
+        if let parallel { arguments += ["--max-concurrent", String(parallel)] }
         if let idleEvictSeconds, idleEvictSeconds > 0 {
             arguments += ["--idle-evict-secs", String(idleEvictSeconds)]
         }

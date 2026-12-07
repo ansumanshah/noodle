@@ -1,0 +1,27 @@
+---
+title: Profiles
+description: Several tuned setups for one installed model, each with its own name.
+---
+
+A profile is a named setup for an installed model: temperature, top-p, top-k, min-p, thinking on or off and a system prompt. One download can serve a thinking "coding" setup and a quick, no-thinking one.
+
+```sh
+noodle model profile add coding --model qwen4 --temperature 0.6 --thinking on --system "Be terse."
+noodle model profile add quick --model qwen4 --thinking off --top-k 20
+noodle model profile list
+noodle model profile rm quick
+```
+
+Profile names use letters, digits, `.`, `_` and `-`. They cannot contain `:` or `/`, because model ids such as `hf.co/org/repo:UD-IQ1_S` do, so a profile name is never mistaken for a model. A name that is already a model or a profile is refused.
+
+## Precedence
+
+A request field wins over the profile, and the profile wins over the model's default. A system message in the request replaces the profile's system prompt. Context size is not a profile setting: it needs a server restart, so it stays a server setting.
+
+## In the app
+
+Chat's assistant menu lists your profiles under the assistants. Choosing one selects its model and applies it to the chat; choosing it again turns it off. Chat settings you change by hand still win.
+
+## Not yet in the API or `noodle model run`
+
+Profiles apply in the app's chat. The OpenAI and Anthropic endpoint does not list profiles or accept their names yet, and `noodle model run` does not take one. The CLI only creates, lists and removes them. Switching a chat to a different model clears its profile.

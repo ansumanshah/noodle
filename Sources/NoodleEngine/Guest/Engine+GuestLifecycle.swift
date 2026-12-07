@@ -43,6 +43,8 @@ extension Engine {
         for name in r.volumes {
             try? await withLock("volume:\(name)") { try await removePendingGuestVolume(name, rt) }
         }
+        // Removals made while this VM slept were just applied: their blocks go back to the Mac too (ADR 0026).
+        if !r.layers.isEmpty || !r.containers.isEmpty || !r.volumes.isEmpty { scheduleTrim() }
         rt.epoch = boot
     }
 

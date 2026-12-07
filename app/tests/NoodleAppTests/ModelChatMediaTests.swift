@@ -131,6 +131,7 @@ import NoodleModels
         """#.utf8)
         #expect(ModelChatMedia.support(modelsJSON: list, model: "a") == .init(images: true, video: true, audio: false))
         #expect(ModelChatMedia.support(modelsJSON: list, model: "b") == .init(images: false, video: false, audio: true))
+        #expect(ModelChatMedia.support(modelsJSON: Data(#"{"data":[{"id":"a","context_length":32768}]}"#.utf8), model: "a").contextLength == 32768)
         #expect(ModelChatMedia.support(modelsJSON: list, model: "c") == .init(images: true, video: false, audio: false))
         #expect(ModelChatMedia.support(modelsJSON: list, model: "missing") == .init())
         #expect(ModelChatMedia.support(modelsJSON: Data("{}".utf8), model: "a") == .init())
@@ -156,6 +157,27 @@ import NoodleModels
         let content = try JSONSerialization.jsonObject(with: JSONEncoder().encode(try #require(sent.last))) as? [String: Any]
         let text = try #require(content?["content"] as? String, "audio is replaced, so the content is plain text")
         #expect(text == "Summarise\n\n[Transcribed from memo.m4a]\nhello from the clip")
+    }
+
+    @Test func retryReusesTheStoredTranscript() async throws {
+        let store = store()
+        var calls = 0
+        await store.runPrompt("Summarise", modelID: "m", attachments: .init(audio: clip),
+                              transcribe: { _ in calls += 1; return "hello" }) { _, emit, _ in emit("ok") }
+        let saved = try #require(store.chat.current?.messages.first)
+        #expect(calls == 1 && saved.transcript == "hello")
+        var retry = clip
+        retry.transcript = saved.transcript  // what resend does for an unchanged clip
+        await store.runPrompt("Summarise", modelID: "m", attachments: .init(audio: retry),
+                              transcribe: { _ in calls += 1; return "again" }) { _, emit, _ in emit("ok") }
+        #expect(calls == 1)
+        // A second retry reads the transcript saved on the retried message.
+        let again = try #require(store.chat.current?.messages.first)
+        #expect(again.transcript == "hello")
+        var second = clip
+        second.transcript = again.transcript
+        let heard = try await store.transcript(of: second, using: { _ in calls += 1; return "x" }, in: store.chat.current!.id)
+        #expect(heard == "hello" && calls == 1)
     }
 
     @Test func modelThatHearsGetsInputAudioAndFailedTranscriptionIsReported() async throws {

@@ -47,6 +47,8 @@ extension Engine {
             rt.containers.remove(id); rt.createdSpecs[id] = nil
             hostEvents.remove(containerID: id); await rt.vm.removeHostShares(containerID: id)
             for (eid, e) in execs where e.containerID == id { e.stream?.close(); execs[eid] = nil }
+            imageLastUsed[c.imageID] = Date()   // the unused window starts when the last container goes (ADR 0027)
+            scheduleTrim()
             containers[id] = nil; attachesBeforeStart[id] = nil
             if removeVolumes {
                 for m in c.mounts where m.Type == "volume" {

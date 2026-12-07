@@ -12,6 +12,7 @@ struct ModelSettings: View {
     @State private var busy = false
     @State private var note: String?
     @State private var keepAlive = "5m"
+    @State private var parallel = 0
     @State private var network = false
     @State private var networkURL: String?
     @State private var networkIP: String?
@@ -47,11 +48,20 @@ struct ModelSettings: View {
                     guard value != (ModelKeepAliveSetting.savedText(root: env.paths.root) ?? "5m") else { return }
                     Task { await run(["model", "keep-alive", value]) }
                 }
+                Picker("Requests at once", selection: $parallel) {
+                    Text("Default").tag(0)
+                    ForEach(ModelParallelSetting.range, id: \.self) { Text("\($0)").tag($0) }
+                }
+                .accessibilityLabel("Requests at once")
+                .onChange(of: parallel) { _, value in
+                    guard value != (ModelParallelSetting.saved(root: env.paths.root) ?? 0) else { return }
+                    Task { await run(["model", "parallel", value == 0 ? "--reset" : String(value)]) }
+                }
                 Button("Unload Now") { Task { await run(["model", "stop"]) } }
             } header: {
                 Text("Memory")
             } footer: {
-                Text("A model that has not been used for this long is unloaded to free memory, and the next request loads it again. A change applies the next time a model starts; a model that is running keeps its current setting until you unload it.")
+                Text("A model that has not been used for this long is unloaded to free memory, and the next request loads it again. Requests at once is how many requests a llama.cpp model server or an MLX model answers together; coding agents and containers often send several. It does not change GGUF models run inside the MLX server. A change applies the next time a model starts; a model that is running keeps its current setting until you unload it.")
             }
             .disabled(env.demo || busy)
             Section {
@@ -110,6 +120,7 @@ struct ModelSettings: View {
         folder = ModelLocation.weights(root: env.paths.root).path
         custom = ModelLocation.custom(root: env.paths.root) != nil
         keepAlive = ModelKeepAliveSetting.savedText(root: env.paths.root) ?? "5m"
+        parallel = ModelParallelSetting.saved(root: env.paths.root) ?? 0
         missing = ModelLocation.unavailable(root: env.paths.root) != nil
     }
 

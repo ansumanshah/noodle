@@ -1,6 +1,6 @@
 # Contributing
 
-Noodle is in its first public beta (v26.12.3). The most useful changes fix broken flows, UI bugs, Docker compatibility and release reliability. Open an issue before starting a new feature.
+Noodle is in its first public beta (v26.12.4). The most useful changes fix broken flows, UI bugs, Docker compatibility and release reliability. Open an issue before starting a new feature.
 
 Install the toolchains with `mise trust && mise install`. Run `just test-unit` for engine changes, `just test-app` for app changes, and exercise affected Docker behaviour with `just e2e`. Run `just test-release-source` and `just test-source-preview` for packaging changes. The website uses `bun install --frozen-lockfile` and `bun run build` from `website/`, and `bun run typecheck` there too.
 

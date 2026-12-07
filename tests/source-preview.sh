@@ -25,7 +25,7 @@ for name in ['docs/' + n + '.md' for n in ('backlog', 'ideas', 'test-gaps', 'rel
     assert not (tree / name).exists(), 'exported private file: ' + name
 assert not (tree / '.claude').exists() and not (tree / '.agents').exists()
 # Internal docs stay private: only licence texts, notice inputs, release notes, security and architecture ship.
-public_docs = {'third-party.json', 'notice-extra.txt', 'first-use-downloads.md', 'security.md', 'releases/26.11.1.md', 'releases/26.11.2.md', 'releases/26.11.3.md', 'releases/26.11.4.md', 'releases/26.11.5.md', 'releases/26.11.6.md', 'releases/26.11.7.md', 'releases/26.11.8.md', 'releases/26.11.9.md', 'releases/26.12.1.md', 'releases/26.12.2.md', 'releases/26.12.3.md',
+public_docs = {'third-party.json', 'notice-extra.txt', 'first-use-downloads.md', 'security.md', 'releases/26.11.1.md', 'releases/26.11.2.md', 'releases/26.11.3.md', 'releases/26.11.4.md', 'releases/26.11.5.md', 'releases/26.11.6.md', 'releases/26.11.7.md', 'releases/26.11.8.md', 'releases/26.11.9.md', 'releases/26.12.1.md', 'releases/26.12.2.md', 'releases/26.12.3.md', 'releases/26.12.4.md', 'decisions/0021-awake-memory-reclaim.md', 'decisions/0025-llama-cpp-second-engine.md', 'decisions/0026-disk-space-returns-to-the-mac.md', 'decisions/0027-unused-images-are-removed-after-a-window.md', 'decisions/0028-mcp-server.md',
                'architecture/protocol.md', 'architecture/engine-api.md',
                'architecture/guest-kernel-networking.md', 'architecture/models.md',
                'provenance/tini-LICENSE', 'provenance/mlx-serve-LICENSE', 'provenance/e2fsprogs.md',
@@ -57,7 +57,7 @@ print('Full-source inputs, app dependency notices, exclusions and hashes: passed
 PY
 # The exported .gitignore must not hide any exported file (a bare `build/` once hid Sources/NoodleEngine/Build).
 git -C "$work/source" init -q
-ignored=$(git -C "$work/source" status --short --ignored | grep '^!!' || true)
+ignored=$(git -C "$work/source" -c core.excludesFile=/dev/null status --short --ignored | grep '^!!' || true)
 [[ -z $ignored ]] || { echo "exported files ignored by the exported .gitignore: $ignored" >&2; exit 1; }
 rm -rf "$work/source/.git"
 echo 'Exported .gitignore hides nothing: passed'

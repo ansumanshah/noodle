@@ -16,6 +16,7 @@ extension Handlers {
         t.get("info") { _, w in try await w.json(await engine.info()) }
         t.get("noodle/vm/status") { req, w in try await w.json(await engine.vmStatus(includeUsage: req.bool("usage"))) }
         t.post("noodle/vm/sleep") { _, w in try await w.json(["slept": await engine.sleepVMsIfIdle()]) }
+        t.post("noodle/disk/reclaim") { _, w in try await w.json(["trimmedBytes": try await engine.reclaimDisk()]) }
         t.get("noodle/names") { _, w in try await w.json(await engine.namesStatus()) }
         t.get("system/df") { _, w in try await w.json(await engine.diskUsage()) }
         t.get("events") { req, w in

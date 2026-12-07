@@ -43,7 +43,7 @@ import Testing
     @Test func kubernetes() {
         _ = Fixture.env()   // demo mode must be on before the store reads it
         let store = KubernetesStore()
-        Self.page(KubernetesPage(store: store), "kubernetes", route: .kubernetes, shows: ["API server", "6443", "30000", "kubeconfig"])
+        Self.page(KubernetesPage(store: store), "kubernetes", route: .kubernetes, shows: ["API server", "6443", "8080", "17 more", "kubeconfig"])  // the ports line shows the first four, then a count
         // Pod rows sit in a Table, which the view tree does not expose: check the rows the table is given.
         let pods = store.snapshot?.pods ?? []
         #expect(pods.contains { $0.namespace == "kube-system" && $0.name.hasPrefix("coredns") && $0.phase == "Running" },

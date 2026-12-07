@@ -1,0 +1,78 @@
+{
+ "id": "unsloth/Qwen4-35B-A3B-GGUF",
+ "sha": "85a51187d937d87d799be9a10fa30732ee31432c",
+ "siblings": [
+  {
+   "rfilename": "MTP/mtp-Qwen4-35B-A3B-Q8_0.gguf",
+   "size": 2006805984,
+   "lfs": {
+    "sha256": "397b01d27efe1fc0f3f53bafb33f9d4f065cb1c22d7e4b5d042823e03b571f89",
+    "size": 2006805984,
+    "pointerSize": 135
+   }
+  },
+  {
+   "rfilename": "Q8_0/Qwen4-35B-A3B-Q8_0-00001-of-00002.gguf",
+   "size": 38232743776,
+   "lfs": {
+    "sha256": "f39d36937454185d1b29cd90efba3a00ab83ff99e21dccd63df153948a8909f8",
+    "size": 38232743776,
+    "pointerSize": 136
+   }
+  },
+  {
+   "rfilename": "Q8_0/Qwen4-35B-A3B-Q8_0-00002-of-00002.gguf",
+   "size": 21760487616,
+   "lfs": {
+    "sha256": "537fac733dd303202d4d13e517fd27eb0726b4e6452a45ae6540fa5db067ba0e",
+    "size": 21760487616,
+    "pointerSize": 136
+   }
+  },
+  {
+   "rfilename": "UD-IQ1_S/Qwen4-35B-A3B-UD-IQ1_S-00001-of-00002.gguf",
+   "size": 9752076384,
+   "lfs": {
+    "sha256": "83f6df72874c45d9340bb44a4de493a20484422035cb1c9b25cbf36d807a9a96",
+    "size": 9752076384,
+    "pointerSize": 135
+   }
+  },
+  {
+   "rfilename": "UD-IQ1_S/Qwen4-35B-A3B-UD-IQ1_S-00002-of-00002.gguf",
+   "size": 11520258240,
+   "lfs": {
+    "sha256": "419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4",
+    "size": 11520258240,
+    "pointerSize": 136
+   }
+  },
+  {
+   "rfilename": "UD-Q4_K_XL/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf",
+   "size": 24719106144,
+   "lfs": {
+    "sha256": "c70ce391c1a6bb464837e52c5c5648292cb48b7ab38fb01b2238ed0676b97cb8",
+    "size": 24719106144,
+    "pointerSize": 136
+   }
+  },
+  {
+   "rfilename": "UD-Q4_K_XL/Qwen4-35B-A3B-UD-Q4_K_XL-00002-of-00002.gguf",
+   "size": 11520258240,
+   "lfs": {
+    "sha256": "419b93856e79a6f2338160d98d3b6b75042c57786af92c3010405b7b808dc4b4",
+    "size": 11520258240,
+    "pointerSize": 136
+   }
+  },
+  {
+   "rfilename": "mmproj-F16.gguf",
+   "size": 899283200,
+   "lfs": {
+    "sha256": "3805de49141d2695d7d399ec67766b9f9d9b5f7b00050c1f3e78b3793be77ac6",
+    "size": 899283200,
+    "pointerSize": 134
+   }
+  }
+ ]
+}

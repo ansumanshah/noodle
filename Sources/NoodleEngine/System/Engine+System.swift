@@ -120,6 +120,37 @@ extension Engine {
         return slept
     }
 
+    /// `POST /noodle/disk/reclaim`: trim the data disk so blocks freed in the guest leave `data.img` (ADR 0026).
+    /// Boots the main VM when it sleeps; the privileged containers VM is trimmed only while it runs.
+    public func reclaimDisk() async throws -> UInt64 {
+        var total = try await Self.trimmed { try await self.main.guest.call(GuestOp.trim) }
+        if await workload.guest.isConnected {
+            let more = try? await Self.trimmed { try await self.workload.guest.call(GuestOp.trim, boot: false, activity: false) }
+            total = Self.saturatingSum(total, [more ?? 0])
+        }
+        return total
+    }
+
+    /// Bytes one guest trimmed. An older guest without the op (ENOSYS) trimmed nothing; other errors propagate.
+    nonisolated static func trimmed(_ call: @Sendable () async throws -> [String: JSONValue]) async throws -> UInt64 {
+        do { return (try await call())["bytes"]?.int.flatMap { UInt64(exactly: $0) } ?? 0 }
+        catch let e as GuestError where e.reported && e.errno == 38 { return 0 }
+    }
+
+    /// A removal just freed blocks in a guest: trim 2 seconds after the last one, so a prune or a `run --rm` loop
+    /// costs one trim. Armed only by a removal, never boots a VM and marks no activity.
+    func scheduleTrim() {
+        let armed = trimDue != nil
+        trimDue = .now + Self.trimDelay
+        guard !armed else { return }
+        Task {
+            while let due = trimDue, due > .now { try? await Task.sleep(until: due, tolerance: .milliseconds(200)) }
+            trimDue = nil
+            for rt in runtimes where await rt.guest.isConnected { _ = try? await rt.guest.call(GuestOp.trim, boot: false, activity: false) }
+        }
+    }
+    nonisolated static let trimDelay = Duration.seconds(2)
+
     /// Persist new VM sizing. Takes effect at the next cold boot.
     public func updateVMSettings(cpus: Int? = nil, memoryMiB: Int? = nil) async throws {
         let disk = VMSettings.load(paths: paths)

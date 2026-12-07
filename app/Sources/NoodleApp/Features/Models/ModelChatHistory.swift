@@ -14,29 +14,51 @@ struct ModelChatMessage: Identifiable, Codable, Equatable, Sendable {
     let state: State?
     /// File names under `<home>/models/chat-attachments/`; nil for text-only messages and chats saved before images.
     let attachments: [String]?
+    /// Extracted text of attached documents, kept with the chat; nil for chats saved before documents.
+    let documents: [ModelChatDocument]?
+    /// Tool calls the reply made, in order; nil when it made none.
+    var tools: [ModelToolCall]?
+    /// What the audio clip said, kept so a retry does not transcribe it again; nil without audio or before it was heard.
+    var transcript: String?
 
-    init(id: UUID = UUID(), role: Role, content: String, state: State? = nil, attachments: [String]? = nil) {
+    /// What the model reads for this message: the document blocks, then the prompt.
+    var requestText: String { ModelDocumentText.layout(prompt: content, documents: documents ?? []) }
+
+    init(id: UUID = UUID(), role: Role, content: String, state: State? = nil, attachments: [String]? = nil,
+         documents: [ModelChatDocument]? = nil, tools: [ModelToolCall]? = nil, transcript: String? = nil) {
         self.id = id
+        self.transcript = transcript
+        self.tools = tools?.isEmpty == false ? tools : nil
         self.role = role
         self.content = content
         self.state = state
         self.attachments = attachments?.isEmpty == false ? attachments : nil
+        self.documents = documents?.isEmpty == false ? documents : nil
     }
 }
 
 struct ModelConversation: Identifiable, Codable, Equatable, Sendable {
     let id: UUID
-    let title: String
+    var title: String
     let modelID: String?
     let messages: [ModelChatMessage]
     let updatedAt: Date
     /// Optional so chats saved before assistants existed still load.
     var assistantID: UUID?
     var settings: ModelChatSettings?
+    /// Folders the user added for the model's file tools, and those whose writes are always allowed.
+    var folders: [String]?
+    var alwaysWriteFolders: [String]?
+    /// Pinned chats list first. Optional so chats saved before pinning still load.
+    var pinned: Bool?
 
     init(id: UUID = UUID(), title: String = "New chat", modelID: String? = nil,
          messages: [ModelChatMessage] = [], updatedAt: Date = Date(),
-         assistantID: UUID? = nil, settings: ModelChatSettings? = nil) {
+         assistantID: UUID? = nil, settings: ModelChatSettings? = nil,
+         folders: [String]? = nil, alwaysWriteFolders: [String]? = nil, pinned: Bool? = nil) {
+        self.pinned = pinned
+        self.folders = folders
+        self.alwaysWriteFolders = alwaysWriteFolders
         self.assistantID = assistantID
         self.settings = settings
         self.id = id
@@ -53,29 +75,51 @@ struct ModelConversation: Identifiable, Codable, Equatable, Sendable {
 
     func requestMessages(fitting prompt: String, budget: Int = contextBudgetBytes) -> [LocalModelChat.Message] {
         var exchanges = completedExchanges
-        var total = prompt.utf8.count + exchanges.reduce(0) { $0 + $1.0.utf8.count + $1.1.utf8.count }
-        while total > budget, !exchanges.isEmpty {
-            let dropped = exchanges.removeFirst()
-            total -= dropped.0.utf8.count + dropped.1.utf8.count
+        var total = prompt.utf8.count + exchanges.reduce(0) { $0 + $1.size }
+        while total > budget, !exchanges.isEmpty { total -= exchanges.removeFirst().size }
+        return exchanges.flatMap(\.messages)
+    }
+
+    var requestMessages: [LocalModelChat.Message] { completedExchanges.flatMap(\.messages) }
+
+    /// One user turn and its answer. Past tool calls go back as OpenAI `tool_calls` plus `tool` results; with tools off
+    /// (some servers reject the `tool` role without them) their results become plain context after the user message, in no form the model could mimic as a tool call.
+    private struct Exchange {
+        let user: String, answer: String, tools: [ModelToolCall], asText: Bool
+
+        /// Bytes this exchange adds to the request, tool calls and results included.
+        var size: Int { user.utf8.count + answer.utf8.count + tools.reduce(0) { $0 + $1.arguments.utf8.count + $1.result.utf8.count } }
+
+        var messages: [LocalModelChat.Message] {
+            var result = [LocalModelChat.Message(role: .user, content: user)]
+            if asText {
+                let notes = tools.map { "Earlier, \($0.name) returned:\n\($0.result)" }.joined(separator: "\n\n")
+                result[0] = .init(role: .user, content: notes.isEmpty ? user : user + "\n\n" + notes)
+                return result + [.init(role: .assistant, content: answer)]
+            }
+            if !tools.isEmpty {
+                result.append(.init(role: .assistant, content: "", toolCalls: tools.map {
+                    .init(id: $0.id, name: $0.name, arguments: $0.validArguments)
+                }))
+                result += tools.map { .init(role: .tool, content: $0.result, toolCallID: $0.id) }
+            }
+            return result + [.init(role: .assistant, content: answer)]
         }
-        return exchanges.flatMap { [LocalModelChat.Message(role: .user, content: $0.0), .init(role: .assistant, content: $0.1)] }
     }
 
-    var requestMessages: [LocalModelChat.Message] {
-        completedExchanges.flatMap { [LocalModelChat.Message(role: .user, content: $0.0), .init(role: .assistant, content: $0.1)] }
-    }
-
-    private var completedExchanges: [(String, String)] {
-        var result: [(String, String)] = []
+    private var completedExchanges: [Exchange] {
+        let asText = !(settings ?? .init()).usesTools
+        var result: [Exchange] = []
         var pending: ModelChatMessage?
         for message in messages {
             if message.role == .user {
                 pending = message.state == .truncated ? nil : message
             } else {
                 if let user = pending, message.state == .completed,
-                   !user.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                   !user.requestText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
                    !message.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    result.append((user.content, message.content))
+                    result.append(Exchange(user: user.requestText, answer: message.content,
+                                           tools: (message.tools ?? []).filter { $0.state != .running }, asText: asText))
                 }
                 pending = nil
             }
@@ -135,6 +179,9 @@ final class ModelChatHistory {
     func delete(_ id: UUID) {
         guard conversations.contains(where: { $0.id == id }) else { return }
         let before = attachmentNames
+        if let home {
+            ModelToolSession.forgetUndo(conversations.first { $0.id == id }?.messages.flatMap { $0.tools ?? [] }.map(\.id) ?? [], home: home)
+        }
         conversations.removeAll { $0.id == id }
         if selectedID == id { selectedID = conversations.first?.id }
         save()
@@ -186,25 +233,55 @@ final class ModelChatHistory {
     }
 
     @discardableResult
-    func appendUser(_ content: String, modelID: String?, attachments: [String] = []) -> UUID {
+    func appendUser(_ content: String, modelID: String?, attachments: [String] = [], documents: [ModelChatDocument] = []) -> UUID {
         if current == nil || (current?.modelID != nil && current?.modelID != modelID) {
             beginNewConversation()
         }
         let conversation = current!
-        let title = conversation.messages.isEmpty
-            ? String(content.split(whereSeparator: \.isWhitespace).joined(separator: " ").prefix(64))
+        let title = conversation.messages.isEmpty && conversation.title == "New chat"
+            ? String((content.isEmpty ? documents.first?.name ?? "" : content).split(whereSeparator: \.isWhitespace).joined(separator: " ").prefix(64))
             : conversation.title
         replace(conversation, title: title.isEmpty ? "New chat" : title, modelID: modelID,
-                messages: conversation.messages + [.init(role: .user, content: content, attachments: attachments)])
+                messages: conversation.messages + [.init(role: .user, content: content, attachments: attachments, documents: documents)])
         return conversation.id
     }
 
-    func appendAssistant(_ content: String, state: ModelChatMessage.State, conversationID: UUID) {
-        guard !content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+    func appendAssistant(_ content: String, state: ModelChatMessage.State, conversationID: UUID, tools: [ModelToolCall] = []) {
+        guard !content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !tools.isEmpty,
               let conversation = conversations.first(where: { $0.id == conversationID }),
               conversation.messages.last?.role == .user else { return }
         replace(conversation, title: conversation.title, modelID: conversation.modelID,
-                messages: conversation.messages + [.init(role: .assistant, content: content, state: state)])
+                messages: conversation.messages + [.init(role: .assistant, content: content, state: state, tools: tools)])
+    }
+
+    /// Keeps the transcript on the chat's last (user) message.
+    func setTranscript(_ transcript: String, in conversationID: UUID) {
+        guard let conversation = conversations.first(where: { $0.id == conversationID }),
+              var last = conversation.messages.last, last.role == .user else { return }
+        last.transcript = transcript
+        replace(conversation, title: conversation.title, modelID: conversation.modelID, messages: conversation.messages.dropLast() + [last])
+    }
+
+    /// Replaces a saved tool card (after Undo) wherever it appears in the chat.
+    func updateTool(_ call: ModelToolCall, in conversationID: UUID) {
+        guard let conversation = conversations.first(where: { $0.id == conversationID }) else { return }
+        let messages = conversation.messages.map { message in
+            var message = message
+            message.tools = message.tools?.map { $0.id == call.id ? call : $0 }
+            return message
+        }
+        guard messages != conversation.messages else { return }
+        replace(conversation, title: conversation.title, modelID: conversation.modelID, messages: messages)
+    }
+
+    /// Sets the folders for the file tools; a removed folder also loses its "always allow writes".
+    func setFolders(_ folders: [String], alwaysWrite: [String]? = nil) {
+        if current == nil { beginNewConversation() }
+        guard let index = conversations.firstIndex(where: { $0.id == selectedID }) else { return }
+        conversations[index].folders = folders.isEmpty ? nil : folders
+        let always = (alwaysWrite ?? conversations[index].alwaysWriteFolders ?? []).filter(folders.contains)
+        conversations[index].alwaysWriteFolders = always.isEmpty ? nil : always
+        save()
     }
 
     /// Records the chat's assistant and settings, creating a draft chat when none is open.
@@ -238,8 +315,14 @@ final class ModelChatHistory {
     private func replace(_ conversation: ModelConversation, title: String, modelID: String?, messages: [ModelChatMessage]) {
         let updated = ModelConversation(id: conversation.id, title: title, modelID: modelID,
                                         messages: Self.bounded(messages), updatedAt: Date(),
-                                        assistantID: conversation.assistantID, settings: conversation.settings)
+                                        assistantID: conversation.assistantID, settings: conversation.settings,
+                                        folders: conversation.folders, alwaysWriteFolders: conversation.alwaysWriteFolders,
+                                        pinned: conversation.pinned)
         let before = attachmentNames
+        if let home {
+            let kept = Set(updated.messages.flatMap { $0.tools ?? [] }.map(\.id))
+            ModelToolSession.forgetUndo(conversation.messages.flatMap { $0.tools ?? [] }.map(\.id).filter { !kept.contains($0) }, home: home)
+        }
         conversations.removeAll { $0.id == conversation.id }
         conversations.insert(updated, at: 0)
         trimConversations()
@@ -247,17 +330,42 @@ final class ModelChatHistory {
         purgeUnreferenced(before)
     }
 
+    /// Pinned chats first; each group keeps its order.
+    static func pinnedFirst(_ list: [ModelConversation]) -> [ModelConversation] {
+        list.filter { $0.pinned == true } + list.filter { $0.pinned != true }
+    }
+
+    func setPinned(_ pinned: Bool, _ id: UUID) {
+        guard let index = conversations.firstIndex(where: { $0.id == id }) else { return }
+        conversations[index].pinned = pinned ? true : nil
+        conversations = Self.pinnedFirst(conversations)
+        save()
+    }
+
+    /// A blank name keeps the current one.
+    func rename(_ id: UUID, to name: String) {
+        let title = String(name.split(whereSeparator: \.isWhitespace).joined(separator: " ").prefix(64))
+        guard !title.isEmpty, let index = conversations.firstIndex(where: { $0.id == id }) else { return }
+        conversations[index].title = title
+        save()
+    }
+
     private func trimConversations() {
         var savedCount = 0
         var hasDraft = false
-        conversations = conversations.filter { conversation in
+        conversations = Self.pinnedFirst(conversations).filter { conversation in
             if conversation.messages.isEmpty {
                 guard !hasDraft else { return false }
                 hasDraft = true
                 return true
             }
-            savedCount += 1
-            return savedCount <= Self.maximumConversations
+            // Pinned chats are always kept and do not count toward the cap.
+            if conversation.pinned != true { savedCount += 1 }
+            guard savedCount <= Self.maximumConversations || conversation.pinned == true else {
+                if let home { ModelToolSession.forgetUndo(conversation.messages.flatMap { $0.tools ?? [] }.map(\.id), home: home) }
+                return false
+            }
+            return true
         }
     }
 
@@ -273,7 +381,7 @@ final class ModelChatHistory {
                 prefix.removeLast()
                 text = String(bytes: prefix, encoding: .utf8)
             }
-            bounded[bounded.count - 1] = .init(id: last.id, role: last.role, content: text! + marker, state: .truncated, attachments: last.attachments)
+            bounded[bounded.count - 1] = .init(id: last.id, role: last.role, content: text! + marker, state: .truncated, attachments: last.attachments, documents: last.documents, tools: last.tools, transcript: last.transcript)
         }
         var bytes = bounded.reduce(0) { $0 + $1.content.utf8.count }
         while bounded.count > 1 && bytes > maximumConversationBytes {
@@ -303,8 +411,10 @@ final class ModelChatHistory {
                 .prefix(Self.maximumConversations).map {
                 ModelConversation(id: $0.id, title: String($0.title.prefix(64)), modelID: $0.modelID,
                                   messages: Self.bounded($0.messages), updatedAt: $0.updatedAt,
-                                  assistantID: $0.assistantID, settings: $0.settings)
+                                  assistantID: $0.assistantID, settings: $0.settings,
+                                  folders: $0.folders, alwaysWriteFolders: $0.alwaysWriteFolders, pinned: $0.pinned)
             }
+            conversations = Self.pinnedFirst(conversations)
             selectedID = conversations.first?.id
         } catch {
             canSave = false

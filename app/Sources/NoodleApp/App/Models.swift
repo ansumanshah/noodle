@@ -268,7 +268,7 @@ enum Route: String, CaseIterable, Identifiable, Hashable {
         case .runnerRepos: "arrow.triangle.branch"
         case .runnerJobs: "list.bullet.rectangle"
         case .runnerCaches: "internaldrive"
-        case .chat: "bubble.left.and.bubble.right"
+        case .chat: "bubble.left"
         case .create: "wand.and.stars"
         case .library: "square.stack.3d.up"
         case .connections: "point.3.connected.trianglepath.dotted"

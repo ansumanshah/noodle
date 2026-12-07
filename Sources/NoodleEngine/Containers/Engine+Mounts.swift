@@ -86,13 +86,18 @@ extension Engine {
                 guestMounts.append(GuestMount(kind: "docker", source: src, target: dst, readOnly: ro))
                 return
             }
-            let path = try sharedHostPath(src)
+            var path = try sharedHostPath(src)
             // refuse before creating anything on the Mac
             if workload { try validateWorkloadBind(path) }
             try refuseRelayed(GuestMount(kind: "bind", source: path, target: dst))
             if !FileManager.default.fileExists(atPath: path) {
-                if create { try FileManager.default.createDirectory(atPath: path, withIntermediateDirectories: true) }
-                else { throw EngineError.invalid("invalid mount config for type \"bind\": bind source path does not exist: \(src)") }
+                if create {
+                    try FileManager.default.createDirectory(atPath: path, withIntermediateDirectories: true)
+                    // A missing path resolves no symlinks; once it exists a symlinked parent resolves.
+                    path = try sharedHostPath(path)
+                    if workload { try validateWorkloadBind(path) }
+                    try refuseRelayed(GuestMount(kind: "bind", source: path, target: dst))
+                } else { throw EngineError.invalid("invalid mount config for type \"bind\": bind source path does not exist: \(src)") }
             }
             try validateBindSource(path)
             var m = MountPoint(); m.Type = "bind"; m.Source = path; m.Destination = dst; m.RW = !ro; m.Mode = ro ? "ro" : ""; m.Propagation = "rprivate"

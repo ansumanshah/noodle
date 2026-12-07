@@ -86,5 +86,6 @@ struct EngineState: Codable {
     var networks: [NetworkRecord] = []
     var volumes: [VolumeRecord] = []
     var pending: Engine.PendingRemovals?
+    var imageLastUsed: [String: Date]?
     var version = 1
 }

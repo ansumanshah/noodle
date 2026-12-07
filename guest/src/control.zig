@@ -96,7 +96,7 @@ fn validName(s: []const u8) bool {
     return util.validVolumeName(s);
 }
 
-// Long filesystem walks (volume_size, diff) run in a forked child so PID 1's loop keeps serving DNS, output pipes and control.
+// Long filesystem work (volume_size, diff, trim) runs in a forked child so PID 1's loop keeps serving DNS, output pipes and control.
 // The child runs the normal handler and writes the response JSON to a pipe; the loop sends it, tagged job, once the pipe hits EOF.
 const Job = struct { fd: isize = -1, id: i64 = 0, bad: bool = false, buf: std.ArrayList(u8) = .empty };
 var jobs: [16]Job = @splat(.{});
@@ -176,9 +176,12 @@ pub fn handle(payload: []const u8) []const u8 {
     const req = json.parse(a, payload) catch return errorResponse(a, 0, "malformed request", sys.E.INVAL, false);
     const id = req.intOr("id", 0);
     const op = req.strOr("op", "");
-    if (!in_job and (eq(op, "volume_size") or eq(op, "diff")) and forkJob(id, payload)) return "";
+    const long = eq(op, "volume_size") or eq(op, "diff") or eq(op, "trim");
+    // A remove still deleting in its own child must finish first: the forked job cannot wait on PID 1's children.
+    if (!in_job and eq(op, "trim")) container.teardownFinish();
+    if (!in_job and long and forkJob(id, payload)) return "";
     // never walk in PID 1's loop; the host treats a failed diff as an error and a failed volume size as unknown
-    if (!in_job and (eq(op, "volume_size") or eq(op, "diff"))) return errorResponse(a, id, "guest busy, try again", sys.E.AGAIN, false);
+    if (!in_job and long) return errorResponse(a, id, "guest busy, try again", sys.E.AGAIN, false);
     var r = Resp.start(a, id);
 
     starting = false;
@@ -378,6 +381,16 @@ fn dispatch(r: *Resp, req: Value, op: []const u8, payload: []const u8) container
         const pages = meminfo.vmstat(util.readFile("/proc/vmstat", 16 << 10) orelse "", "nr_balloon_pages") orelse 0;
         const balloon = pages *| @as(u64, std.heap.pageSize());
         if (meminfo.guestUsed(util.readFile("/proc/meminfo", 16 << 10) orelse "", balloon)) |used| b.print(",\"used\":{d}", .{used}) catch {};
+    } else if (eq(op, "trim")) {
+        // FITRIM on the data disk: ext4 discards every free extent, and the virtio disk punches them out of data.img.
+        const fd = sys.open(util.base, sys.O.RDONLY | sys.O.DIRECTORY, 0);
+        if (fd < 0) return container.fail("open data disk: errno {d}", .{-fd}, fd);
+        defer sys.close(fd);
+        _ = sys.syncfs(fd); // blocks freed in the open journal transaction cannot be discarded until it commits
+        var range = [3]u64{ 0, std.math.maxInt(u64), 0 }; // start, len (in: whole disk, out: bytes trimmed), minlen
+        const rc = sys.ioctl(fd, sys.FITRIM, @intFromPtr(&range));
+        if (rc < 0) return container.fail("trim: errno {d}", .{-rc}, rc);
+        b.print(",\"bytes\":{d}", .{range[1]}) catch {};
     } else if (eq(op, "set_time")) {
         const sec = req.intOr("sec", 0);
         const ns = req.intOr("nsec", 0);

@@ -178,21 +178,7 @@ extension NavigationModel {
     }
 }
 
-private struct SidebarStatusDot: View {
-    let env: AppEnvironment
-
-    var body: some View {
-        let summary = env.runtimeSummary
-        Group {
-            if summary.busy { ProgressView().controlSize(.mini) } else { StateDot(state: summary.running ? "running" : "exited", size: 8) }
-        }
-        .frame(width: 22, height: 22)
-        .contentShape(Rectangle())
-        .motion(Motion.snappy, value: summary.running)
-    }
-}
-
-/// Engine dot plus this Mac's name, the way a terminal shows the host it is attached to.
+/// Noodle plus this Mac's name, the way a terminal shows the host it is attached to.
 struct HostChip: View {
     let env: AppEnvironment
     var compact = false
@@ -209,7 +195,6 @@ struct HostChip: View {
 
     private func chip(label: Bool) -> some View {
         HStack(spacing: Space.s) {
-            SidebarStatusDot(env: env).frame(width: 10, height: Control.height)
             if label {
                 Text("Noodle").fontWeight(.semibold)
                 Text("Beta").font(.caption.weight(.medium)).foregroundStyle(.secondary)

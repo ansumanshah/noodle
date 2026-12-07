@@ -12,7 +12,7 @@ struct ModelAgentSetupTests {
         try FileManager.default.createDirectory(at: own.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Data(#"{"model":"opus"}"#.utf8).write(to: own)
 
-        for agent in ModelAgentSetup.allCases {
+        for agent in ModelAgentSetup.allCases where agent != .continueDev {
             let file = try agent.install(baseURL: url, key: "k\"ey", model: "qwen3.5-4b", home: home, environment: [:])
             #expect(file.path.hasPrefix(home.path) && file.lastPathComponent.hasPrefix("noodle."))
             #expect(try FileManager.default.attributesOfItem(atPath: file.path)[.posixPermissions] as? Int == 0o600)
@@ -39,9 +39,38 @@ struct ModelAgentSetupTests {
             with: ModelAgentSetup.claudeCode.contents(baseURL: url, key: #"se"cret"#, model: "m")) as? [String: [String: String]]
         #expect(claude?["env"]?["ANTHROPIC_BASE_URL"] == "http://127.0.0.1:11345")
         #expect(claude?["env"]?["ANTHROPIC_AUTH_TOKEN"] == #"se"cret"#)
+        #expect(claude?["env"]?["ANTHROPIC_API_KEY"] == #"se"cret"#)
         let codex = String(decoding: try ModelAgentSetup.codex.contents(baseURL: url, key: "secret", model: #"a"b"#), as: UTF8.self)
         #expect(!codex.contains("secret"))
         #expect(codex.contains(#"model = "a\"b""#) && codex.contains(#"base_url = "http://127.0.0.1:11345/v1""#))
+    }
+
+    @Test func continueBacksUpYourConfigAndUndoRestoresIt() throws {
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent("agent-setup-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: home) }
+        let agent = ModelAgentSetup.continueDev
+        let file = agent.file(home: home, environment: [:])
+        #expect(file.path == home.path + "/.continue/config.yaml")
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("name: mine\n".utf8).write(to: file)
+
+        try agent.install(baseURL: url, key: "k", model: "m", home: home, environment: [:])
+        #expect(agent.isInstalled(home: home, environment: [:]))
+        #expect(try String(contentsOf: file, encoding: .utf8).contains(#"apiBase: "http://127.0.0.1:11345/v1""#))
+        // Setting up again (key refresh) must not overwrite the saved original.
+        try agent.install(baseURL: url, key: "k2", model: "m", home: home, environment: [:])
+        try agent.remove(home: home, environment: [:])
+        #expect(try String(contentsOf: file, encoding: .utf8) == "name: mine\n")
+        #expect(!FileManager.default.fileExists(atPath: agent.backup(home: home, environment: [:])!.path))
+        // With no config to start from, Undo just deletes the file.
+        try FileManager.default.removeItem(at: file)
+        try agent.install(baseURL: url, key: "k", model: "m", home: home, environment: [:])
+        try agent.remove(home: home, environment: [:])
+        #expect(!FileManager.default.fileExists(atPath: file.path))
+    }
+
+    @Test func claudeAndCodexNeedNoBackup() {
+        #expect(ModelAgentSetup.claudeCode.backup() == nil && ModelAgentSetup.codex.backup() == nil)
     }
 
     @Test func respectsTheAgentsOwnHomeVariables() {

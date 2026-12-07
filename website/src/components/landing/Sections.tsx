@@ -1,15 +1,10 @@
 import Link from 'next/link';
 import { ChatDemo } from '@/components/motion/ChatDemo';
-import { CiBill } from '@/components/product/CiBill';
 import { DownloadButton } from '@/components/site/DownloadButton';
 import { Command } from '@/components/ui/Command';
 import { Reveal } from '@/components/ui/Reveal';
-import { shot } from '@/lib/media';
-import { product } from '@/lib/site';
-import { ConnectSnippets } from './ConnectSnippets';
-import { ConnectionMap, JobTimeline, WhatRunsWhere } from './Diagrams';
-import { GithubButton } from './Hero';
-import { Screenshot } from './Media';
+import { models } from '@/lib/model-fit';
+import { siteConfig } from '@/lib/site';
 
 const link = 'font-medium text-[var(--accent-ink)] hover:underline';
 
@@ -32,216 +27,159 @@ function Heading({ id, eyebrow, title, children }: HeadingProps) {
   );
 }
 
-// ---------------------------------------------------------------------------------------------
-// Models
-// ---------------------------------------------------------------------------------------------
-export function ModelsSection() {
+// Small text links under a primary button: GitHub and the Homebrew install page.
+export function SecondaryLinks({ className = '' }: { className?: string }) {
   return (
-    <section id="models" aria-labelledby="models-title" className="shell mt-24 scroll-mt-24 stipple-top pt-16 md:mt-32 md:pt-20">
-      <div className="tone-models grid grid-cols-[minmax(0,1fr)] items-start gap-10 md:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)] md:gap-14">
-        <Reveal>
-          <p className="eyebrow">Models</p>
-          <h2 id="models-title" className="headline-mix mt-3 text-balance text-[clamp(2rem,4.4vw,3rem)]">
-            Local models, one <em>endpoint.</em>
-          </h2>
-          <p className="mt-4 text-muted">
-            GGUF and MLX on your Mac&apos;s own chip. OpenAI and Anthropic clients talk to <code className="rounded bg-surface px-1.5 py-0.5 font-mono text-[0.86em] text-ink">http://models.noodle.local/v1</code>.
-          </p>
-          <ConnectSnippets />
-          <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
-            <Link href="/models/" className="font-medium text-[var(--p-ink)] hover:underline">
-              Explore Models <span aria-hidden="true">→</span>
-            </Link>
-            <Link href="/docs/models/api/" className="text-muted hover:text-ink hover:underline">
-              Local API reference <span aria-hidden="true">→</span>
-            </Link>
-          </div>
-        </Reveal>
-        <Reveal delay={0.05} className="grid gap-3">
-          <ChatDemo />
-          <p className="px-1 text-xs leading-relaxed text-faint">
-            312 ms to the first words on Qwen3 0.6B GGUF. Ollama 0.40.16 decodes about 1.3× faster on half the memory.{' '}
-            <Link href="/docs/benchmarks/#models" className="underline hover:text-ink">
-              Models benchmark
-            </Link>
-          </p>
-        </Reveal>
-      </div>
-      <div className="tone-models mx-auto mt-12 max-w-[860px]">
-        <ConnectionMap />
-      </div>
-    </section>
+    <p className={`flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted ${className}`}>
+      <a href={`https://github.com/${siteConfig.repo}`} className="underline underline-offset-2 hover:text-ink">
+        Source on GitHub
+      </a>
+      <span aria-hidden="true" className="text-faint">/</span>
+      <Link href="/docs/install/" className="underline underline-offset-2 hover:text-ink">
+        Install with Homebrew
+      </Link>
+    </p>
   );
 }
 
 // ---------------------------------------------------------------------------------------------
-// Containers and VMs
-// Numbers checked against public/data/fresh-boot-resources.json, engines.json, daemon-footprint.json:
-// - "22x": API p50 bridge, Noodle 5.51 ms vs OrbStack 2.2.5 123.83 ms, 2 vCPU / 8 GiB, fresh boots.
-// - "8.5x": docker run p50 bridge, Noodle 14.68 ms vs Docker Desktop 124.08 ms, 4 vCPU / 2 GiB, six-engine run.
-// - "6.5 MB": daemon physical footprint after full benchmark (6.47 to 6.74 MB), VM asleep.
-// - Losses: Kiri is ahead on --network none and exec by 6 to 29 percent; OrbStack on bind-mount reads and small creates.
+// Your models, your files
 // ---------------------------------------------------------------------------------------------
-const containerFacts = [
-  'docker, Compose, Buildx and Kubernetes work as they are.',
-  'Web containers answer at api.localhost. No sudo, no hosts-file edit.',
-  'amd64 runs through Rosetta. The VM sleeps when idle.',
+const modelFacts = [
+  'Ask about a PDF, a photo or a screenshot.',
+  'Summarise, rewrite, translate, or just talk it through.',
+  'Pick another model and ask again. Each one downloads once.',
 ];
 
-const containerProof = [
-  { value: '22×', label: 'faster container start than OrbStack', note: 'Docker API p50, bridge, 2 vCPU / 8 GiB, fresh VM boots' },
-  { value: '8.5×', label: 'faster docker run than Docker Desktop', note: 'docker run p50, bridge, same Mac, 4 vCPU / 2 GiB' },
-  { value: '~7 MB', label: 'daemon memory while idle', note: '6.5 to 7.1 MB physical footprint after the full benchmark, VM asleep' },
-];
-
-export function ContainersSection() {
-  const c = product('containers');
+export function ModelsSection() {
   return (
-    <section id="containers" aria-labelledby="containers-title" className="shell tone-containers mt-24 scroll-mt-24 stipple-top pt-16 md:mt-32 md:pt-20">
-      <Heading id="containers-title" eyebrow="Containers and VMs" title={<>Containers, when you <em>need</em> them.</>}>
-        Switch one Docker context. Nothing else changes.
-      </Heading>
-
-      <Reveal className="mt-10 grid grid-cols-[minmax(0,1fr)] items-center gap-8 rounded-card border border-line bg-raised p-5 sm:p-8 md:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] md:gap-12 md:p-10">
-        <Screenshot
-          shot={shot('containers')}
-          alt="Noodle Containers: a Compose project with every service running and live logs open."
-        />
-        <div>
-          <h3 className="display text-balance text-[clamp(1.6rem,3vw,2.15rem)]">Same docker commands. Lighter engine.</h3>
+    <section id="models" aria-labelledby="models-title" className="shell mt-24 scroll-mt-24 stipple-top pt-16 md:mt-32 md:pt-20">
+      <div className="tone-models grid grid-cols-[minmax(0,1fr)] items-center gap-10 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:gap-14">
+        <Reveal>
+          <p className="eyebrow">Models</p>
+          <h2 id="models-title" className="headline-mix mt-3 text-balance text-[clamp(2rem,4.4vw,3rem)]">
+            Your models, your files. <em>Swap anytime.</em>
+          </h2>
+          <p className="mt-4 text-muted">
+            Open models from Google, Alibaba and others run on your Mac&apos;s own chip. Your chats and files never leave it.
+          </p>
           <ul className="mt-5 grid gap-2.5 text-[0.95rem] text-muted">
-            {containerFacts.map((f) => (
+            {modelFacts.map((f) => (
               <li key={f} className="flex gap-2.5">
                 <span aria-hidden="true" className="mt-[0.5em] size-2 shrink-0 rounded-full bg-[var(--p)]" />
                 {f}
               </li>
             ))}
           </ul>
-          <Command command={c.command} className="mt-6" />
-          <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
-            <Link href="/containers/" className="font-medium text-[var(--p-ink)] hover:underline">
-              Explore Containers <span aria-hidden="true">→</span>
+          <p className="mt-5 text-sm">
+            <Link href="/models/" className="font-medium text-[var(--p-ink)] hover:underline">
+              Explore Models <span aria-hidden="true">→</span>
             </Link>
-            <Link href="/docs/containers/migrating/" className="text-muted hover:text-ink hover:underline">
-              Migrate from Docker Desktop or OrbStack <span aria-hidden="true">→</span>
-            </Link>
-          </div>
-        </div>
-      </Reveal>
+          </p>
+        </Reveal>
+        <Reveal delay={0.05}>
+          <ChatDemo />
+        </Reveal>
+      </div>
+    </section>
+  );
+}
 
-      <Reveal className="mt-6 grid gap-6">
-        <WhatRunsWhere />
-        <dl className="grid gap-4 sm:grid-cols-3">
-          {containerProof.map((p) => (
-            <div key={p.value} className="rounded-card border border-line bg-raised p-5">
-              <dt className="text-sm text-muted">{p.label}</dt>
-              <dd className="display mt-1 text-[2.4rem] tabular-nums">{p.value}</dd>
-              <dd className="mt-1 text-xs text-faint">{p.note}</dd>
-            </div>
+// ---------------------------------------------------------------------------------------------
+// Featured models, straight from the fit page's list.
+// ---------------------------------------------------------------------------------------------
+const featuredIds = ['gemma4-e4b', 'qwen3.5-4b', 'flux2-klein-4b'];
+const featured = featuredIds.map((id) => models.find((m) => m.id === id)!);
+
+export function FeaturedModels() {
+  return (
+    <section aria-labelledby="featured-title" className="shell tone-models mt-20 md:mt-24">
+      <Reveal className="flex flex-wrap items-end justify-between gap-3">
+        <h2 id="featured-title" className="display text-[clamp(1.6rem,3vw,2.15rem)]">Good first models</h2>
+        <Link href="/models/fit/" className="text-sm font-medium text-[var(--p-ink)] hover:underline">
+          See what fits your Mac <span aria-hidden="true">→</span>
+        </Link>
+      </Reveal>
+      <ul className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-3">
+        {featured.map((m, i) => (
+          <Reveal key={m.id} delay={i * 0.04}>
+            <li className="h-full min-w-0 rounded-card border border-line bg-raised p-5">
+              <h3 className="text-lg font-semibold">{m.name}</h3>
+              <p className="mt-1.5 text-[0.95rem] text-muted">{m.use}</p>
+              <p className="mt-4 text-xs text-faint tabular-nums">{m.downloadGB} GB download · {m.tags.includes('images') ? 'Makes images' : 'Chat'}</p>
+            </li>
+          </Reveal>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+// ---------------------------------------------------------------------------------------------
+// Six plain benefits
+// ---------------------------------------------------------------------------------------------
+const benefits = [
+  { title: 'Works offline', text: 'Once a model is on your Mac, it answers with Wi-Fi off.' },
+  { title: 'Reads your files', text: 'Drop in a PDF, a receipt photo or a screenshot and ask about it.' },
+  { title: 'No account', text: 'No sign-up and no email. Open the app and start.' },
+  { title: 'Nothing leaves your Mac', text: 'Chats and files stay here. The app sends no telemetry.' },
+  { title: 'Fits your Mac', text: 'Each model says if it runs well on your memory before you download it.' },
+  { title: 'Free and open', text: 'Apache-2.0. No trial, no paid tier, and the code is public.' },
+];
+
+export function Benefits() {
+  return (
+    <section aria-labelledby="benefits-title" className="shell mt-24 stipple-top pt-16 md:mt-32 md:pt-20">
+      <Heading id="benefits-title" eyebrow="Why Noodle" title={<>Private by <em>default.</em></>} />
+      <ul className="mt-10 grid grid-cols-[minmax(0,1fr)] gap-x-8 gap-y-6 sm:grid-cols-2 md:grid-cols-3">
+        {benefits.map((b, i) => (
+          <Reveal key={b.title} delay={i * 0.03}>
+            <li>
+              <h3 className="font-semibold">{b.title}</h3>
+              <p className="mt-1 text-[0.95rem] text-muted">{b.text}</p>
+            </li>
+          </Reveal>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+// ---------------------------------------------------------------------------------------------
+// For developers: containers, runners and the numbers, in one compact band.
+// ---------------------------------------------------------------------------------------------
+const devLinks = [
+  { id: 'containers', title: 'Containers', text: 'Your docker, Compose and Buildx commands in one small Linux VM that sleeps when idle.', href: '/containers/' },
+  { id: 'runners', title: 'CI runners', text: 'GitHub Actions jobs run on your Mac, each in a fresh runner removed when it ends.', href: '/runners/' },
+  { id: 'containers', title: 'Benchmarks', text: 'Every number with raw data, the slow results too.', href: '/benchmarks/resources/' },
+] as const;
+
+export function DevelopersBand() {
+  return (
+    <section aria-labelledby="dev-title" className="shell mt-24 md:mt-32">
+      <Reveal className="rounded-card border border-line bg-surface p-6 md:p-8">
+        <p className="eyebrow">For developers</p>
+        <h2 id="dev-title" className="display mt-2 text-[clamp(1.4rem,2.6vw,1.8rem)]">Containers and CI runners live in the same app.</h2>
+        <ul className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-3">
+          {devLinks.map((d) => (
+            <li key={d.href} className={`tone-${d.id} min-w-0`}>
+              <Link href={d.href} className="spring hover-lift block h-full rounded-panel border border-line bg-raised p-4">
+                <span className="font-semibold text-[var(--p-ink)]">
+                  {d.title} <span aria-hidden="true">→</span>
+                </span>
+                <span className="mt-1.5 block text-sm text-muted">{d.text}</span>
+              </Link>
+            </li>
           ))}
-        </dl>
-        <p className="text-sm text-muted">
-          It is not fastest at everything: runs with no network and reads from mounted folders are a little slower.{' '}
-          <Link href="/docs/benchmarks/" className={link}>
-            Every number, the losses too, with raw data <span aria-hidden="true">→</span>
+        </ul>
+        <Command command="brew install --cask ansumanshah/tap/noodle" className="mt-5 w-full max-w-[27rem]" />
+        <p className="mt-3 text-xs text-muted">
+          Only macOS 27 has been tested so far.{' '}
+          <Link href="/docs/security/#untested" className={link}>
+            Known limits
           </Link>
         </p>
       </Reveal>
-    </section>
-  );
-}
-
-// ---------------------------------------------------------------------------------------------
-// CI Runners
-// ---------------------------------------------------------------------------------------------
-const workflowDiffs = [
-  {
-    os: 'Linux jobs (arm64 container)',
-    before: 'runs-on: ubuntu-latest',
-    after: 'runs-on: [self-hosted, noodle]',
-  },
-  {
-    os: 'macOS jobs (Xcode on your Mac)',
-    before: 'runs-on: macos-latest',
-    after: 'runs-on: [self-hosted, noodle-macos]',
-  },
-];
-
-export function RunnersSection() {
-  const p = product('runners');
-  return (
-    <section id="runners" aria-labelledby="runners-title" className="shell tone-runners mt-24 scroll-mt-24 stipple-top pt-16 md:mt-32 md:pt-20">
-      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-8 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:gap-12">
-        <Reveal>
-          <p className="eyebrow">GitHub Actions</p>
-          <h2 id="runners-title" className="headline-mix mt-3 text-balance text-[clamp(2rem,4.4vw,3rem)]">
-            Your Mac takes your <em>CI jobs.</em>
-          </h2>
-          <p className="mt-4 text-muted">
-            Change one line in a workflow and its jobs run on your Mac. Each job gets a fresh runner, removed when it ends. Private repos only by default.
-          </p>
-          <Command command={p.command} className="mt-6 max-w-md" />
-          <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
-            <Link href="/runners/" className="font-medium text-[var(--p-ink)] hover:underline">
-              Explore Runners <span aria-hidden="true">→</span>
-            </Link>
-            <Link href="/docs/runners/quickstart/" className="text-muted hover:text-ink hover:underline">
-              Runner quickstart <span aria-hidden="true">→</span>
-            </Link>
-          </div>
-        </Reveal>
-
-        <Reveal delay={0.05} className="grid gap-3">
-          {workflowDiffs.map((d) => (
-            <div key={d.os} className="rounded-card border border-line bg-raised p-4">
-              <p className="text-xs font-medium text-muted">{d.os}</p>
-              <pre className="mt-2 overflow-x-auto rounded-control bg-surface p-3 font-mono text-[0.82rem] leading-relaxed">
-                <code>
-                  <span className="block text-[var(--stop)]">- {d.before}</span>
-                  <span className="block text-[var(--p-ink)]">+ {d.after}</span>
-                </code>
-              </pre>
-            </div>
-          ))}
-        </Reveal>
-      </div>
-
-      <Reveal className="mt-8 grid gap-6">
-        <CiBill />
-        <JobTimeline />
-      </Reveal>
-    </section>
-  );
-}
-
-// ---------------------------------------------------------------------------------------------
-// Before you install: plain limits and the licence.
-// ---------------------------------------------------------------------------------------------
-const disclosures = [
-  {
-    term: 'Known limits in 26.12.3',
-    detail:
-      'Apple silicon, macOS 26 or later; only macOS 27 has been run. No outside security review of privileged containers. Bind-mount file reads trail OrbStack. Small GGUF decode trails Ollama.',
-  },
-  {
-    term: 'Licence',
-    detail:
-      'Apache-2.0. The guest Linux kernel is GPL-2.0, with matching sources on each release.',
-  },
-];
-
-export function BeforeYouInstall() {
-  return (
-    <section aria-labelledby="limits-title" className="shell stipple-top mt-24 pt-16 md:mt-32 md:pt-20">
-      <Heading id="limits-title" eyebrow="Before you install" title={<>What ships today, and what <em>does not.</em></>} />
-      <dl className="mt-10 divide-y divide-[var(--line)] border-y border-line">
-        {disclosures.map((row) => (
-          <div key={row.term} className="grid gap-2 py-5 md:grid-cols-[220px_1fr] md:gap-8">
-            <dt className="text-sm font-semibold text-ink">{row.term}</dt>
-            <dd className="text-[0.95rem] leading-relaxed text-muted">{row.detail}</dd>
-          </div>
-        ))}
-      </dl>
     </section>
   );
 }
@@ -254,16 +192,14 @@ export function ClosingCta() {
     <section aria-labelledby="cta-title" className="shell mt-20 text-center md:mt-28">
       <Reveal className="rounded-card border border-line bg-raised px-6 py-14 md:py-20">
         <h2 id="cta-title" className="headline-mix mx-auto max-w-[18ch] text-[clamp(2.1rem,5vw,3.4rem)]">
-          Install in one line and <em>try it.</em>
+          Download it and <em>ask something.</em>
         </h2>
-        <p className="mx-auto mt-4 max-w-[48ch] text-muted">
-          Your existing containers, models and hosts file stay untouched.
-        </p>
-        <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+        <p className="mx-auto mt-4 max-w-[48ch] text-muted">Free, no account. Your chats and files stay on this Mac.</p>
+        <div className="mt-8 flex flex-col items-center gap-2">
           <DownloadButton />
-          <GithubButton />
+          <p className="text-xs text-muted">Apple silicon · macOS 26 · Free and open source</p>
+          <SecondaryLinks className="mt-1 justify-center" />
         </div>
-        <Command command="brew install --cask ansumanshah/tap/noodle" className="mx-auto mt-5 w-full max-w-[27rem]" />
       </Reveal>
     </section>
   );

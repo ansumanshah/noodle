@@ -2,6 +2,36 @@
 
 All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions are date-based: year, month, then the release number in that month.
 
+## [Unreleased]
+
+## [26.12.4]
+
+### Added
+
+- Qwen 4 35B-A3B in the catalog at three sizes: 1-bit from 16 GB, 2-bit from 24 GB, 4-bit from 48 GB, served by llama.cpp with Qwen's sampling defaults. Qwen 4 gets a 32K context on 16 GB and 128K from 48 GB; other llama.cpp models get 32K from 24 GB.
+- Gemma 4 12B and 26B-A4B in the catalog.
+- Inkling 2 Mini 2-bit GGUF in the catalog for 16 GB Macs, served by llama.cpp.
+- Model chat can read web pages and folders, write files after you approve, and undo the write. It also reads attached PDFs and text files and searches past chats.
+- `noodle mcp`: an MCP server over stdio with read-only web page, folder list, file read and folder search tools, limited to folders added with `noodle mcp folders add`. `noodle mcp install --client claude-code|codex|cursor` adds it to the agent's config with a backup, and `--remove` takes it out.
+- Model profiles: named sampling, thinking and system prompt settings for a model, from `noodle model profile`, picked in the chat's assistant menu.
+- `noodle model pin` keeps a model loaded. On mlx-serve, an idle model unloads when swap grows by 512 MB since it loaded or pressure turns critical; a pinned one only at critical.
+- `noodle model parallel N` sets how many requests a model serves at once (`-np` with a shared cache on llama.cpp, `--max-concurrent` on mlx-serve).
+- Pin, rename and export chats to Markdown.
+- The Library sorts models by fit for this Mac, shows expected speed, and says why a model is too big before the download.
+- Menu bar panel with the local model, Start or Stop, memory used and an Ask field.
+- Connect Continue from the Models page, with backup and undo.
+- Disk space comes back to your Mac. After you remove images, containers or volumes, the Linux disk file (`~/.noodle/data.img`) shrinks by itself about 2 seconds later. `noodle disk reclaim` does it at once, and so does Clean Up in the app. Linux machines give deleted space back too, from their next start.
+- `noodle disk autoprune 7`, or the switch in Settings > Resources, removes images that no container has used for 7 days. It is off until you turn it on, and it never touches volumes.
+
+### Fixed
+
+- Claude Code set up by Noodle failed with 401 when `ANTHROPIC_API_KEY` was set in the shell.
+- `docker run` during an image cleanup waits for it instead of failing with "an image is being removed".
+- `docker image inspect` and `docker history` report the same size whether or not a layer has been unpacked yet.
+- `noodle disk reclaim` against an older guest counts it as nothing trimmed instead of failing.
+- Retrying a chat message with audio reuses its transcript.
+- Model errors say "model server" instead of "model runner".
+
 ## [26.12.3]
 
 ### Changed

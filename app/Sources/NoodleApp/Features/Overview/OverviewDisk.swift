@@ -81,7 +81,7 @@ enum OverviewDiskSource {
         (tags ?? []).allSatisfy { $0.hasPrefix("<none>") } && (digests ?? []).allSatisfy { $0.hasPrefix("<none>") }
     }
 
-    /// Docker's standard prune: containers, dangling images, networks. Returns the bytes freed.
+    /// Docker's standard prune: containers, dangling images, networks, then a disk trim. Returns the bytes pruned.
     static func cleanUp(socketPath: String) async throws -> Int {
         let socket = DockerSocket(path: socketPath)
         var freed = 0
@@ -90,6 +90,8 @@ enum OverviewDiskSource {
             guard r.status < 300 else { throw HTTPFailure(status: r.status, message: DockerSocket.errorMessage(r.body)) }
             freed += ((try? JSONSerialization.jsonObject(with: r.body) as? [String: Any])?["SpaceReclaimed"] as? NSNumber)?.intValue ?? 0
         }
+        // Pruned blocks stay in data.img until the guest trims them (ADR 0026). The quiet-window trim is the fallback.
+        _ = try? await socket.request("POST", "/noodle/disk/reclaim", timeout: 600)
         return freed
     }
 }

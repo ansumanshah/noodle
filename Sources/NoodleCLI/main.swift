@@ -3,7 +3,7 @@ import NoodleCore
 
 // noodle: Noodle management commands. Foundation + NoodleCore only.
 
-let version = "26.12.3"
+let version = "26.12.4"
 let agentLabel = "dev.getnoodle.noodled"   // keep in sync with the desktop launcher
 let env = ProcessInfo.processInfo.environment
 let home = env["HOME"].flatMap { $0.isEmpty ? nil : $0 } ?? NSHomeDirectory()
@@ -40,7 +40,7 @@ let commands = Set(commandGroups.map(\.name)).subtracting(["help"])
 let helpFlags = ["--help", "-h", "help"]
 if (argv.count == 2 && commands.contains(argv[0]) && helpFlags.contains(argv[1])) ||
     // A bare group prints its help, except groups whose bare form is a command.
-    (argv.count == 1 && CommandTable.hasSubcommands(argv[0]) && !["proxy", "link", "names"].contains(argv[0])) ||
+    (argv.count == 1 && CommandTable.hasSubcommands(argv[0]) && !["proxy", "link", "names", "mcp"].contains(argv[0])) ||
     wantsNestedHelp(argv) {
     printGroupHelp(argv[0])
     exit(0)
@@ -86,9 +86,11 @@ case "container": cmdContainer(Array(argv.dropFirst()))
 case "kube": cmdKube(Array(argv.dropFirst()))
 case "kubernetes": cmdKubernetes(Array(argv.dropFirst()))
 case "memory": cmdMemory(Array(argv.dropFirst()))
+case "disk": cmdDisk(Array(argv.dropFirst()))
 case "model": cmdModel(Array(argv.dropFirst()))
 case "link": cmdLink(Array(argv.dropFirst()))
 case "share": cmdShare(Array(argv.dropFirst()))
+case "mcp": cmdMCP(Array(argv.dropFirst()))
 case "finder": cmdFinder(Array(argv.dropFirst()))
 case "proxy": cmdProxy(Array(argv.dropFirst()))
 case "runners": cmdRunners(Array(argv.dropFirst()))

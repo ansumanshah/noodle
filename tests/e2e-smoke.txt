@@ -8,6 +8,8 @@ api-ping
 info-arm64-linux
 image-platform-arm64
 image-tag-rmi
+disk-reclaim-returns-space
+disk-shrinks-after-container-rm
 run-echo
 run-exit-code
 run-autoremove

@@ -116,7 +116,7 @@ extension AppEnvironment {
         if let store = ModelsPage.existingStore(demo: demo) {
             let status = store.status
             let busy = store.activity == .command(.stop) || status.phase == .starting
-            let name = status.model.flatMap { id in store.models.first { $0.id == id }?.name ?? id } ?? store.selectedModel?.name
+            let name = status.model.flatMap { id in store.models.first { $0.id == id }?.name ?? LocalModel.displayName(forID: id) } ?? store.selectedModel?.name
             if let name { s.model = (name, .init(state: status.label(busy: busy), running: status.phase == .ready, busy: busy)) }
         } else {
             s.model = FooterState.modelServer(cli: cliModel)

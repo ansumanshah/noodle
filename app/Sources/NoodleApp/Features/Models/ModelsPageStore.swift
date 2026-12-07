@@ -29,12 +29,17 @@ final class ModelsPageStore {
 
     private(set) var models: [LocalModel] = []
     private(set) var hasLoaded = false
+
+    /// Renders and tests only: swaps in a catalog on a demo store.
+    func showDemoCatalog(_ list: [LocalModel]) { if demo { models = list } }
     private(set) var status = LocalModelStatus(phase: .stopped)
     private(set) var activity: Activity?
     private(set) var downloadProgress: LocalModelPullProgress?
     private(set) var cancellingDownload = false
     private(set) var problem: Problem?
     let response = ModelPromptResponse()
+    /// Tool calls of the reply in progress, the pending write approval and undo.
+    let tools = ModelToolSession()
     let chat: ModelChatHistory
     let assistants: ModelAssistantStore
     private(set) var generationMetrics: ModelGenerationMetrics?
@@ -43,7 +48,7 @@ final class ModelsPageStore {
     private(set) var memoryRefused = false
     @ObservationIgnored var memoryRetryDelay: Duration = .seconds(10)
     /// The model the picker has chosen. It lives here so the sidebar card's Start acts on the same choice.
-    var selectedModelID: String?
+    var selectedModelID: String? { didSet { dropProfileForSelection() } }
     /// What the chat picker offers. Embedding and speech models are served as API only.
     var chatModels: [LocalModel] { models.filter { $0.kind == .chat } }
     var selectedModel: LocalModel? {
@@ -83,6 +88,7 @@ final class ModelsPageStore {
         assistants = assistantStore ?? ModelAssistantStore(home: demo ? nil : NoodlePaths.resolve().root)
         demoChat = demo && demoState == .streaming
         chat = chatHistory ?? ModelChatHistory(home: demo ? nil : NoodlePaths.resolve().root)
+        tools.undoFolder = chat.home.map(ModelToolSession.undoFolder)
         guard demo else { return }
         hasLoaded = true
         let bytes: UInt64 = 3_349_516_256
@@ -358,12 +364,12 @@ final class ModelsPageStore {
         await runPrompt(prompt, modelID: status.model, refreshOnFailure: true, attachments: attachments, transcribe: transcribe) { [self] messages, onText, onMetrics in
             let target = try await endpoint()
             try Task.checkCancellation()
-            guard target.model == status.model else {
-                throw ModelPromptError("The running model changed. Refresh Models and try again.")
-            }
+            guard target.model == status.model else { throw ModelPromptError("The running model changed. Refresh Models and try again.") }
             defer { waitingForMemory = false }
+            let (settings, definitions, runTool) = toolRunner()
             try await ModelMemoryRefusal.retrying(delay: memoryRetryDelay, onWait: { [self] in waitingForMemory = $0 }) {
-                try await ModelPromptStream.send(messages: messages, to: target, settings: chat.current?.settings ?? .init(), onText: onText, onMetrics: onMetrics)
+                try await ModelPromptStream.send(messages: messages, to: target, settings: settings, tools: definitions,
+                                                 runTool: runTool, onText: onText, onMetrics: onMetrics)
             }
         }
     }
@@ -387,19 +393,25 @@ final class ModelsPageStore {
         defer { activity = nil }
         if chat.current?.modelID != nil && chat.current?.modelID != modelID { chat.beginNewConversation() }
         let (system, budget) = systemPromptAndBudget()
-        let context = chat.current?.requestMessages(fitting: prompt, budget: budget) ?? []
         var attachments = attachments
         attachments.images = Array(attachments.images.prefix(ModelChatAttachments.maximumPerMessage))
-        let conversationID = chat.appendUser(prompt, modelID: modelID, attachments: chat.saveAttachments(attachments))
+        // Documents only shrink to the budget when the chat sets one; otherwise each file's own cap applies.
+        attachments.documents = ModelDocumentText.fit(Array(attachments.documents.prefix(ModelDocumentText.maximumPerMessage)),
+                                                      promptBytes: prompt.utf8.count,
+                                                      budget: chat.current?.settings?.contextBudgetBytes == nil ? nil : budget)
+        let text = ModelDocumentText.layout(prompt: prompt, documents: attachments.documents)
+        let context = chat.current?.requestMessages(fitting: text, budget: budget) ?? []
+        let conversationID = chat.appendUser(prompt, modelID: modelID, attachments: chat.saveAttachments(attachments),
+                                             documents: attachments.documents)
         // Earlier turns go as text only; media rides on the message it was attached to.
         let earlier = (system.isEmpty ? [] : [LocalModelChat.Message(role: .system, content: system)]) + context
-        let user = LocalModelChat.Message(role: .user, content: prompt, imageURLs: attachments.images.map(ModelChatAttachments.dataURL),
+        let user = LocalModelChat.Message(role: .user, content: text, imageURLs: attachments.images.map(ModelChatAttachments.dataURL),
                                           videos: attachments.video.map { [$0.message] } ?? [],
                                           audios: attachments.audio.map { [$0.message] } ?? [])
         let audio = attachments.audio
         await response.run { [self] onText in
             var user = user
-            if let audio, let transcribe { user = user.replacingAudio(with: try await transcribe(audio), source: audio.name) }
+            if let audio, let transcribe { user = user.replacingAudio(with: try await transcript(of: audio, using: transcribe, in: conversationID), source: audio.name) }
             try await operation(earlier + [user], onText) { [self] metrics in generationMetrics = metrics }
         }
         let state: ModelChatMessage.State = switch response.state {
@@ -407,7 +419,7 @@ final class ModelsPageStore {
         case .cancelled: .cancelled
         default: .failed
         }
-        chat.appendAssistant(response.text, state: state, conversationID: conversationID)
+        chat.appendAssistant(response.text, state: state, conversationID: conversationID, tools: tools.live)
         if state == .completed, !demo { NotificationCenter.default.post(name: StarAsk.chatReplied, object: nil) }
         if let failure = response.failure {
             if response.memoryRefusal { memoryRefused = true } else {
@@ -478,7 +490,9 @@ extension ModelsPageStore {
         guard let last = chat.current?.messages.last(where: { $0.role == .user }) else { return }
         // After a model switch the send starts a new chat; truncating first would lose the old message.
         if chat.current?.modelID != status.model {
-            await test(last.content, attachments: chat.attachmentSet(last.attachments ?? []))
+            var attachments = chat.attachmentSet(last.attachments ?? [])
+            attachments.documents = last.documents ?? []
+            await test(last.content, attachments: attachments)
         } else { await resend(last.id, text: last.content) }
     }
 

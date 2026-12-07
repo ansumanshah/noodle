@@ -68,6 +68,14 @@ import Testing
         #expect(Engine.pathStat(fromTarHeader: mtime) != nil)
     }
 
+    @Test func trimOfAnOlderGuestCountsAsNothingTrimmed() async throws {
+        let old = { var e = GuestError("unknown op trim", errno: 38); e.reported = true; return e }()
+        #expect(try await Engine.trimmed { throw old } == 0)
+        #expect(try await Engine.trimmed { ["bytes": .int(4096)] } == 4096)
+        let other = { var e = GuestError("trim failed", errno: 5); e.reported = true; return e }()
+        await #expect(throws: GuestError.self) { _ = try await Engine.trimmed { throw other } }
+    }
+
     @Test func statsArithmeticSaturates() {
         let split = Engine.cpuSplit(UInt64.max)
         #expect(split.user + split.kernel == UInt64.max, "the split must account for every nanosecond at the top of the range")

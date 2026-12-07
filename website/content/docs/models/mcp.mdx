@@ -1,0 +1,45 @@
+---
+title: Use Noodle from your agent
+description: Give Claude Code, Codex or Cursor the web page and folder tools from Noodle's model chat, over MCP.
+---
+
+`noodle mcp` is an MCP server. Your agent starts it and talks to it over stdin and stdout, so it opens no port and runs only while the agent does.
+
+## Add it
+
+```sh
+noodle mcp install --client cursor       # adds "noodle" to ~/.cursor/mcp.json
+noodle mcp install --client codex        # adds [mcp_servers.noodle] to ~/.codex/config.toml
+noodle mcp install --client claude-code  # prints the `claude mcp add` command to run
+```
+
+Restart the agent afterwards. Noodle changes only its own `noodle` entry: other servers and settings stay as they are. The first time it changes a file, your original is kept beside it as `<name>.noodle-backup`. A config that is a symlink is changed where it points, so dotfile managers keep working. Add `--remove` to take the entry out again. If you edited Noodle's block in the Codex config, Noodle leaves the file alone and asks you to remove the block by hand.
+
+For Claude Code, Noodle prints `claude mcp add --scope user noodle -- <path to noodle> mcp` instead of editing `~/.claude.json`, because running Claude Code sessions rewrite that file.
+
+## Tools
+
+| Tool | What it does |
+| --- | --- |
+| `read_web_page` | reads the text of a public https page |
+| `list_folder` | lists a folder |
+| `read_file` | reads a text file up to 1 MB |
+| `search_folder` | finds lines containing some text, case-insensitive |
+
+All four only read. The server has no tool that writes files.
+
+## Which folders it can read
+
+None, until you add one. Agents have their own list, separate from the folders you share with containers:
+
+```sh
+noodle mcp folders add ~/Code/my-project
+noodle mcp folders list
+noodle mcp folders rm ~/Code/my-project
+```
+
+Your home folder itself and `/` can't be added. The list is read on every call, so a removed folder is refused right away. `..` and links that lead out of a folder are refused, and a folder that is later replaced by a link stops being readable. `search_folder` stops after 5,000 files, 200 MB or 200 matches and says so.
+
+## Web pages
+
+`read_web_page` reads https pages only. It refuses local and private addresses (`localhost`, `10.x`, `192.168.x`, `.local` and others), including names that resolve to one and redirects that lead to one.

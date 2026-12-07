@@ -51,7 +51,7 @@ struct ModelLibraryControls: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: Control.gap) {
-                SearchField(prompt: String(localized: "Search models"), text: $query)
+                SearchField(prompt: String(localized: "Search models or paste a Hugging Face link"), text: $query)
                 if !compact {
                     Button("Import Model", systemImage: "square.and.arrow.down", action: importModel)
                         .buttonStyle(.neutralAction).disabled(busy)
@@ -91,21 +91,6 @@ struct ModelLibraryControls: View {
 
     private func chip(_ item: ModelLibraryFilter, count: Int) -> some View {
         FilterChip(title: item.rawValue, count: count, selected: filter == item, namespace: chipSpace) { filter = item }
-    }
-}
-
-struct ModelLibraryColumnHeading: View {
-    let count: Int
-    let compact: Bool
-
-    var body: some View {
-        HStack(spacing: ModelLibraryColumns.spacing) {
-            Text("Model · \(count)").frame(maxWidth: .infinity, alignment: .leading)
-            if !compact { Text("Size").frame(width: ModelLibraryColumns.size, alignment: .trailing) }
-            Text("Status").frame(width: ModelLibraryColumns.status(compact: compact), alignment: .trailing)
-        }
-        .font(.caption.weight(.medium)).foregroundStyle(.secondary)
-        .padding(.horizontal, Space.panel).padding(.vertical, Space.s)
     }
 }
 

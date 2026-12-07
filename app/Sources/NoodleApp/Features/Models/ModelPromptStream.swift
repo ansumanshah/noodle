@@ -9,52 +9,98 @@ enum ModelPromptStream {
         try await send(messages: [.init(role: .user, content: prompt)], to: endpoint, onText: onText)
     }
 
+    /// Streams one turn. With `runTool`, the request offers `tools`; when the model calls them they run, their results
+    /// go back as `tool` messages and the request continues, at most `ModelTools.maximumRounds` times. A server that
+    /// rejects `tools` gets the same request again without them.
     @MainActor
     static func send(messages: [LocalModelChat.Message], to endpoint: LocalModelEndpoint,
-                     settings: ModelChatSettings = .init(), onText: @MainActor (String) -> Void,
+                     settings: ModelChatSettings = .init(), tools: [[String: Any]] = [],
+                     runTool: (@MainActor (ModelToolRequest) async -> String)? = nil,
+                     onText: @MainActor (String) -> Void,
                      onMetrics: @MainActor (ModelGenerationMetrics) -> Void = { _ in }) async throws {
         let clock = ContinuousClock()
         let start = clock.now
         var firstToken: Double?
+        var prefill: Double?
         var decoder = ModelPromptDecoder()
+        var chunks = 0
+        var lastLive = 0.0
+        // Earlier tool rounds: tokens and generation time add up; prompt, context and cache come from the current round.
+        var roundStart = start
+        var priorTokens = 0
+        var priorSeconds = 0.0
         func metrics() -> ModelGenerationMetrics {
             ModelGenerationMetrics(timeToFirstToken: firstToken,
-                                   elapsed: seconds(start.duration(to: clock.now)), outputTokens: decoder.outputTokens,
-                                   cachedTokens: decoder.cachedTokens, promptTokens: decoder.promptTokens)
+                                   elapsed: priorSeconds + seconds(roundStart.duration(to: clock.now)),
+                                   outputTokens: decoder.outputTokens.map { $0 + priorTokens } ?? (priorTokens > 0 ? priorTokens : nil),
+                                   cachedTokens: decoder.cachedTokens, promptTokens: decoder.promptTokens, streamedChunks: chunks,
+                                   contextTokens: decoder.promptTokens.map { $0 + (decoder.outputTokens ?? 0) },
+                                   prefillSeconds: prefill)
         }
         defer { onMetrics(metrics()) }
         let session = URLSession(configuration: sessionConfiguration())
         defer { session.invalidateAndCancel() }
+        var offered = runTool == nil ? [] : tools
+        var extra: [[String: Any]] = []
+        var round = 0
         try await withTaskCancellationHandler {
-            try Task.checkCancellation()
-            let (bytes, response) = try await session.bytes(for: request(messages: messages, to: endpoint, settings: settings),
-                                                           delegate: ModelPromptRedirectPolicy())
-            guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
-                if (response as? HTTPURLResponse)?.statusCode == 400 {
-                    var body: [UInt8] = []
-                    for try await byte in bytes { body.append(byte); if body.count >= 4096 { break } }
-                    if ModelMemoryRefusal.matches(status: 400, body: String(decoding: body, as: UTF8.self)) {
-                        throw ModelMemoryRefusal()
-                    }
-                    throw ModelPromptError("The conversation is too long for the model. Start a new chat.")
-                }
-                throw ModelPromptError("The model could not answer. Check the runner and try again.")
-            }
-            for try await byte in bytes {
+            while true {
                 try Task.checkCancellation()
-                if let text = try decoder.consume(byte), !text.isEmpty {
-                    let isFirstToken = firstToken == nil
-                    if isFirstToken { firstToken = seconds(start.duration(to: clock.now)) }
-                    onText(text)
-                    if isFirstToken { onMetrics(metrics()) }
+                decoder = ModelPromptDecoder()
+                roundStart = clock.now
+                prefill = nil
+                let request = try request(messages: messages, to: endpoint, settings: settings, extra: extra,
+                                          tools: round < ModelTools.maximumRounds ? offered : [])
+                let (bytes, response) = try await session.bytes(for: request, delegate: ModelPromptRedirectPolicy())
+                guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
+                    let status = (response as? HTTPURLResponse)?.statusCode
+                    var body: [UInt8] = []
+                    if status == 400 || !offered.isEmpty {
+                        for try await byte in bytes { body.append(byte); if body.count >= 4096 { break } }
+                    }
+                    let text = String(decoding: body, as: UTF8.self)
+                    if status == 400, ModelMemoryRefusal.matches(status: 400, body: text) { throw ModelMemoryRefusal() }
+                    // The server may not take tools at all: ask again without them, once, before anything streamed.
+                    if !offered.isEmpty, round == 0 { offered = []; continue }
+                    if status == 400 { throw ModelPromptError("The conversation is too long for the model. Start a new chat.") }
+                    throw ModelPromptError("The model could not answer. Check the runner and try again.")
                 }
-                if decoder.isDone {
+                var said = ""
+                for try await byte in bytes {
+                    try Task.checkCancellation()
+                    if let text = try decoder.consume(byte), !text.isEmpty {
+                        let isFirstToken = firstToken == nil
+                        // Clocks run from this round's request, so a user's approval wait between rounds never counts.
+                        if isFirstToken { firstToken = priorSeconds + seconds(roundStart.duration(to: clock.now)) }
+                        if prefill == nil { prefill = seconds(roundStart.duration(to: clock.now)) }
+                        said += text
+                        onText(text)
+                        chunks += 1
+                        let now = seconds(start.duration(to: clock.now))
+                        // Live tok/s refreshes four times a second at most.
+                        if isFirstToken || now - lastLive >= 0.25 { lastLive = now; onMetrics(metrics()) }
+                    }
+                    if decoder.isDone { break }
+                }
+                try Task.checkCancellation()
+                if !decoder.isDone { try decoder.finish() }
+                let calls = decoder.toolCalls
+                guard let runTool, !calls.isEmpty, round < ModelTools.maximumRounds, !offered.isEmpty else {
                     if decoder.finishReason == "length" { onText(Self.lengthNotice) }
                     return
                 }
+                round += 1
+                priorTokens += decoder.outputTokens ?? 0
+                priorSeconds += seconds(roundStart.duration(to: clock.now))
+                extra.append(["role": "assistant", "content": said, "tool_calls": calls.map {
+                    ["id": $0.id, "type": "function", "function": ["name": $0.name, "arguments": $0.arguments]] as [String: Any]
+                }])
+                for call in calls {
+                    let result = await runTool(call)
+                    try Task.checkCancellation()
+                    extra.append(["role": "tool", "tool_call_id": call.id, "content": result])
+                }
             }
-            try Task.checkCancellation()
-            try decoder.finish()
         } onCancel: {
             session.invalidateAndCancel()
         }
@@ -77,7 +123,8 @@ enum ModelPromptStream {
     /// Only settings the user changed are sent; everything else keeps the model and server defaults.
     /// Context length is applied by the app when it trims history, because OpenAI-compatible servers take no such field.
     static func request(messages: [LocalModelChat.Message], to endpoint: LocalModelEndpoint,
-                        settings: ModelChatSettings = .init()) throws -> URLRequest {
+                        settings: ModelChatSettings = .init(), extra: [[String: Any]] = [],
+                        tools: [[String: Any]] = []) throws -> URLRequest {
         var request = URLRequest(url: endpoint.baseURL.appendingPathComponent("chat/completions"), timeoutInterval: 90)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -89,10 +136,20 @@ enum ModelPromptStream {
         }
         if let temperature = settings.clamped.temperature { object["temperature"] = temperature }
         object["stream"] = true
-        // Reasoning models spend most of a short answer thinking; off unless the user asks for it.
-        object["enable_thinking"] = settings.thinking ?? false
+        let profile = settings.profile.flatMap { ModelProfiles.resolve($0, in: ModelProfiles.load(root: NoodlePaths.resolve().root)) }
+        // Reasoning models spend most of a short answer thinking; off unless the user or the chat's profile asks for it.
+        let thinking = settings.thinking ?? profile?.thinking ?? false
+        object["enable_thinking"] = thinking
+        // llama-server (ADR 0025) reads the toggle only from the template arguments.
+        object["chat_template_kwargs"] = ["enable_thinking": thinking]
+        // Everything above is explicit; the profile fills only what is still unset (sampling, system prompt).
+        if let profile { object = profile.apply(to: object) }
         object["stream_options"] = ["include_usage": true]
-        request.httpBody = try JSONSerialization.data(withJSONObject: object)
+        // Tool rounds of this turn follow the encoded history: the assistant's calls, then each tool's result.
+        if !extra.isEmpty { object["messages"] = ((object["messages"] as? [Any]) ?? []) + extra }
+        if !tools.isEmpty { object["tools"] = tools }
+        // Sorted keys: byte-identical history and tool schemas each turn, so the server can reuse its prompt cache.
+        request.httpBody = try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys])
         return request
     }
 
@@ -109,6 +166,8 @@ struct ModelPromptDecoder {
     private(set) var cachedTokens: Int?
     private(set) var promptTokens: Int?
     private(set) var finishReason: String?
+    /// Calls streamed in `delta.tool_calls`, joined by index.
+    private var calls: [Int: (id: String?, name: String, arguments: String)] = [:]
     private var line: [UInt8] = []
     private var data: [String] = []
     private var eventName = ""
@@ -124,6 +183,13 @@ struct ModelPromptDecoder {
         guard eventBytes <= 1_048_576 else { throw ModelPromptError("The model returned an oversized response event.") }
         line.append(byte)
         return nil
+    }
+
+    var toolCalls: [ModelToolRequest] {
+        calls.sorted { $0.key < $1.key }.filter { !$0.value.name.isEmpty }.map {
+            ModelToolRequest(id: $0.value.id ?? "call_\($0.key)", name: $0.value.name,
+                             arguments: $0.value.arguments.isEmpty ? "{}" : $0.value.arguments)
+        }
     }
 
     mutating func finish() throws {
@@ -164,15 +230,33 @@ struct ModelPromptDecoder {
         }
         if let tokens = chunk.usage?.completion_tokens, tokens >= 0 { outputTokens = tokens }
         if let tokens = chunk.usage?.prompt_tokens, tokens >= 0 { promptTokens = tokens }
-        if let cached = chunk.usage?.prompt_tokens_details?.cached_tokens, cached >= 0 { cachedTokens = cached }
+        if let cached = chunk.usage?.prompt_tokens_details?.cached_tokens ?? chunk.timings?.cache_n, cached >= 0 { cachedTokens = cached }
         let choice = chunk.choices?.first(where: { ($0.index ?? 0) == 0 })
         if let reason = choice?.finish_reason { finishReason = reason }
+        for (position, call) in (choice?.delta?.tool_calls ?? []).enumerated() {
+            let index = call.index ?? position
+            var entry = calls[index] ?? (nil, "", "")
+            if let id = call.id, !id.isEmpty { entry.id = id }
+            if let name = call.function?.name, entry.name.isEmpty { entry.name = name }
+            entry.arguments += call.function?.arguments ?? ""
+            guard entry.arguments.utf8.count <= 1_048_576 else { throw ModelPromptError("The model returned an oversized tool request.") }
+            calls[index] = entry
+        }
         return choice?.delta?.content
     }
 
     private struct Chunk: Decodable {
         struct Choice: Decodable {
-            struct Delta: Decodable { let content: String? }
+            struct Delta: Decodable {
+                struct Call: Decodable {
+                    struct Function: Decodable { let name: String?; let arguments: String? }
+                    let index: Int?
+                    let id: String?
+                    let function: Function?
+                }
+                let content: String?
+                let tool_calls: [Call]?
+            }
             let index: Int?
             let delta: Delta?
             let finish_reason: String?
@@ -187,7 +271,10 @@ struct ModelPromptDecoder {
         let choices: [Choice]?
         let error: Failure?
         let message: String?
+        struct Timings: Decodable { let cache_n: Int? }
         let usage: Usage?
+        /// llama-server reports reused prompt tokens here.
+        let timings: Timings?
     }
 }
 

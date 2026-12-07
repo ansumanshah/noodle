@@ -2,7 +2,29 @@ import Foundation
 import NoodleCore
 import NoodleModels
 
+/// `noodle model parallel [N|--reset]`: shows or saves how many requests a model serves at once.
+private func modelParallel(_ args: [String], root: URL) throws -> String {
+    guard let value = args.first else { return ModelParallelSetting.saved(root: root).map(String.init) ?? "default" }
+    let reset = value == "--reset"
+    try ModelParallelSetting.set(reset ? nil : ModelParallelSetting.parse(value), root: root)
+    return (reset ? "Parallel requests reset to the engine default." : "Parallel requests saved as \(value).")
+        + " It applies to llama.cpp and MLX models, the next time a model starts."
+}
+
 private var modelUsage: String { CommandTable.groupHelp("model") }
+
+private func modelPin(_ id: String, pin: Bool, store: ModelStore) throws {
+    guard store.list(includeCatalog: false).contains(where: { $0.id == id }) else {
+        throw CLIError("model \(id) is not installed. Check 'noodle model list'.")
+    }
+    guard ModelPinSetting.isPinned(id, root: paths.root) != pin else {
+        return out(pin ? "\(id) is already pinned." : "\(id) is not pinned.")
+    }
+    try ModelPinSetting.set(id, pinned: pin, root: paths.root)
+    // Like the keep-alive, the idle policy is a launch argument. On mlx-serve it covers every model in that server.
+    out((pin ? "Pinned \(id). It never idle-unloads." : "Unpinned \(id). It idle-unloads again.")
+        + " Applies the next time the model starts.")
+}
 
 func cmdModel(_ args: [String]) {
     let store = modelStore()
@@ -28,7 +50,11 @@ func cmdModel(_ args: [String]) {
             } else {
                 out("\(status.phase.rawValue) \(status.model ?? "") \((status.namedBaseURL ?? status.baseURL)?.absoluteString ?? "")"
                     .trimmingCharacters(in: .whitespaces))
-                if status.lastCrash != nil || (status.restarts ?? 0) > 0 {
+                if status.pinned == true { out("Pinned: stays loaded; the memory guard unloads it only at critical pressure.") }
+                if let note = status.memoryNote { out("Note: \(note)") }
+                if let note = status.lastCrash, ModelMemoryWatchdog.isStopMessage(note) {
+                    out("Note: " + (note.split(separator: "\n").first.map(String.init) ?? note))
+                } else if status.lastCrash != nil || (status.restarts ?? 0) > 0 {
                     out("Note: the model runtime crashed (restarted \(status.restarts ?? 0) time(s)). See 'noodle model logs'.")
                 }
             }
@@ -59,15 +85,12 @@ func cmdModel(_ args: [String]) {
             try ModelLocation.set(URL(fileURLWithPath: (args[1] as NSString).expandingTildeInPath, isDirectory: true), root: paths.root)
             try? ModelRunner(store: modelStore()).refreshModels()
             out("Models install in \(ModelLocation.weights(root: paths.root).path). Models already installed stay in their old folder.")
-        case ["keep-alive"]:
-            out((ModelKeepAliveSetting.savedText(root: paths.root) ?? "5m"))
-        case ["keep-alive", "--reset"]:
-            try ModelKeepAliveSetting.set(nil, root: paths.root)
-            out("Keep-alive reset to 5m. It applies the next time a model starts.")
-        case _ where args.count == 2 && args[0] == "keep-alive":
-            _ = try modelKeepAlive(args[1])
-            try ModelKeepAliveSetting.set(args[1], root: paths.root)
-            out("Keep-alive saved as \(args[1]). It applies the next time a model starts.")
+        case _ where args.count == 2 && (args[0] == "pin" || args[0] == "unpin"):
+            try modelPin(args[1], pin: args[0] == "pin", store: store)
+        case _ where args.first == "keep-alive" && args.count <= 2:
+            out(try modelKeepAliveCommand(args.count == 2 ? args[1] : nil))
+        case _ where args.first == "parallel" && args.count <= 2:
+            out(try modelParallel(Array(args.dropFirst()), root: paths.root))
         case ["key"]:
             out(try ModelAPIKey.current(in: store.directory))
         case ["key", "--rotate"]:
@@ -90,9 +113,11 @@ func cmdModel(_ args: [String]) {
             let restarted = try store.withLock("operation") { try runner.restart() }
             out("Other devices \(on ? "can now" : "can no longer") use your models" + (on ? " with your key (noodle model key)." : ".")
                 + (restarted ? " The model server restarted." : " It applies the next time a model starts."))
+        case _ where args.first == "profile":
+            try cmdModelProfile(Array(args.dropFirst()), store: store)
         case ["logs"]:
             guard FileManager.default.fileExists(atPath: runner.log.path) else {
-                throw CLIError("there is no model runner log yet")
+                throw CLIError("there is no model server log yet")
             }
             let result = run("/usr/bin/tail", ["-n", "80", runner.log.path])
             guard result.code == 0 else { throw CLIError(result.out) }
@@ -149,6 +174,20 @@ func cmdModel(_ args: [String]) {
         }
     } catch {
         die(error.localizedDescription, code: exitCode(for: error))
+    }
+}
+
+private func modelKeepAliveCommand(_ value: String?) throws -> String {
+    switch value {
+    case nil:
+        return ModelKeepAliveSetting.savedText(root: paths.root) ?? "5m"
+    case "--reset":
+        try ModelKeepAliveSetting.set(nil, root: paths.root)
+        return "Keep-alive reset to 5m. It applies the next time a model starts."
+    case let value?:
+        _ = try modelKeepAlive(value)
+        try ModelKeepAliveSetting.set(value, root: paths.root)
+        return "Keep-alive saved as \(value). It applies the next time a model starts."
     }
 }
 

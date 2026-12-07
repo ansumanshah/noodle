@@ -1,3 +1,4 @@
+import { DownloadTracker } from '@/components/site/DownloadTracker';
 import type { Metadata, Viewport } from 'next';
 import { Bricolage_Grotesque, Fraunces, Geist_Mono } from 'next/font/google';
 import { siteConfig } from '@/lib/site';
@@ -54,6 +55,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           Skip to content
         </a>
         {children}
+        <DownloadTracker />
         {/* Cloudflare Web Analytics: no cookies, no personal data. Host allowed in the CSP (_headers, postbuild.mjs). */}
         <script
           defer

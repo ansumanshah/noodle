@@ -173,7 +173,14 @@ private func spawn(_ kind: RunnerKind, repo: String, name: String, jit: String) 
     case .linux:
         guard let docker = which("docker") else { throw NSError(domain: "runners", code: 4, userInfo: [NSLocalizedDescriptionKey: "docker CLI not found"]) }
         p.executableURL = URL(fileURLWithPath: docker)
-        p.arguments = RunnerPin.dockerArguments(name: name, repo: repo)
+        let root = runnerStore.cacheRoot()
+        if let why = RunnerCache.missingRoot(root) { throw NSError(domain: "runners", code: 6, userInfo: [NSLocalizedDescriptionKey: why]) }
+        if let root {
+            // Only the repo's own folder is created, never its parents: a missing drive must not become an empty folder.
+            let folder = RunnerPin.cacheFolder(repo: repo, root: root)
+            if !fm.fileExists(atPath: folder) { try fm.createDirectory(atPath: folder, withIntermediateDirectories: false) }
+        }
+        p.arguments = RunnerPin.dockerArguments(name: name, repo: repo, cacheRoot: root)
         p.environment = engineDockerEnvironment
         if let stdin { p.standardInput = stdin }
     case .macos:
@@ -580,6 +587,7 @@ private func gather(_ repo: RunnerRepo, api: GitHubRunnersAPI, xcode: String?, w
         // Held back, but still shown to the planner: its two-poll count starts over and its runners stay.
         if d.queued > 0 || d.warm {
             if kind == .linux, !ping() { note("The Noodle engine is not running; Linux jobs wait. Run `noodle start`."); d.blocked = true }
+            else if kind == .linux, let why = RunnerCache.missingRoot(runnerStore.cacheRoot()) { note(why); d.blocked = true }
             else if let why = crashes.paused(kind) { note("\(repo.repo): \(why)"); d.blocked = true }
             else if let why = visibility.knownRefusal(repo) { note(why); d.blocked = true }  // the full check runs before a start
         }

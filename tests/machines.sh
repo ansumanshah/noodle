@@ -144,6 +144,12 @@ for m in ubu alp; do
   expect "$m-sudo-after-restart" "0" "$(sh_ $m sudo -n id -u)"
 done
 
+# ---- deleted files leave the machine's disk file on the Mac (mounted with discard)
+dmib() { echo $(($(stat -f %b "$NOODLE_HOME/machines/alp/disk.img") / 2048)); }
+sh_ alp sh -c 'dd if=/dev/urandom of=$HOME/fill bs=1M count=200 2>/dev/null; sync'; full=$(dmib)
+sh_ alp sh -c 'rm $HOME/fill; sync; sleep 2'; sync; emptied=$(dmib)
+if [ $((full - emptied)) -ge 150 ]; then ok "alp-disk-shrinks-after-delete"; else bad "alp-disk-shrinks-after-delete" "disk.img ${full} MiB with the file, ${emptied} MiB after rm"; fi
+
 # ---- distro identity and systemd statement
 # shellcheck disable=SC2016 # Expand these variables in the guest shell.
 expect "ubu-is-ubuntu" "ubuntu" "$(sh_ ubu sh -c '. /etc/os-release; echo $ID')"

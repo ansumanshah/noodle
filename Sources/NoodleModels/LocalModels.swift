@@ -30,9 +30,11 @@ public struct LocalModel: Codable, Identifiable, Sendable {
     public let downloadable: Bool
     public let backend: LocalModelBackend
     public let kind: LocalModelKind
+    /// Memory the loaded model keeps resident when less than `bytes` (a split GGUF whose table stays on disk).
+    public let residentBytes: UInt64?
 
     public init(id: String, name: String, bytes: UInt64, installed: Bool, downloadable: Bool,
-                backend: LocalModelBackend = .llamaCPP, kind: LocalModelKind = .chat) {
+                backend: LocalModelBackend = .llamaCPP, kind: LocalModelKind = .chat, residentBytes: UInt64? = nil) {
         self.id = id
         self.name = name
         self.bytes = bytes
@@ -40,9 +42,15 @@ public struct LocalModel: Codable, Identifiable, Sendable {
         self.downloadable = downloadable
         self.backend = backend
         self.kind = kind
+        self.residentBytes = residentBytes
     }
 
-    private enum CodingKeys: String, CodingKey { case id, name, bytes, installed, downloadable, backend, kind }
+    /// A readable name for a model ID with no catalog name: Hugging Face references drop the host and "-GGUF".
+    public static func displayName(forID id: String) -> String {
+        (try? LocalModelHuggingFace.Reference(id))?.displayName ?? id
+    }
+
+    private enum CodingKeys: String, CodingKey { case id, name, bytes, installed, downloadable, backend, kind, residentBytes }
 
     public init(from decoder: any Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
@@ -53,6 +61,7 @@ public struct LocalModel: Codable, Identifiable, Sendable {
         downloadable = try values.decode(Bool.self, forKey: .downloadable)
         backend = try values.decodeIfPresent(LocalModelBackend.self, forKey: .backend) ?? .llamaCPP
         kind = try values.decodeIfPresent(LocalModelKind.self, forKey: .kind) ?? .chat
+        residentBytes = try values.decodeIfPresent(UInt64.self, forKey: .residentBytes)
     }
 }
 
@@ -87,10 +96,16 @@ public struct LocalModelStatus: Codable, Sendable, Equatable {
     /// Runtime restarts after crashes, and the last log lines of the latest one. Absent in older output.
     public let restarts: Int?
     public let lastCrash: String?
+    /// The selected model is pinned, so it never idle-unloads. Absent in older output.
+    public let pinned: Bool?
+    /// Plain-words reason the memory guard unloaded the model, until the next request reloads it.
+    public let memoryNote: String?
 
     public init(phase: Phase, model: String? = nil, baseURL: URL? = nil, workloadBaseURL: URL? = nil,
                 backend: LocalModelBackend? = nil, namedBaseURL: URL? = nil,
-                restarts: Int? = nil, lastCrash: String? = nil) {
+                restarts: Int? = nil, lastCrash: String? = nil, pinned: Bool? = nil, memoryNote: String? = nil) {
+        self.pinned = pinned
+        self.memoryNote = memoryNote
         self.restarts = restarts
         self.lastCrash = lastCrash
         self.phase = phase
@@ -125,7 +140,13 @@ public struct LocalModelEndpoint: Codable, Sendable {
 public enum LocalModelChat {
     public struct Message: Encodable, Sendable {
         public enum Role: String, Encodable, Sendable {
-            case system, user, assistant
+            case system, user, assistant, tool
+        }
+
+        /// A call an earlier assistant message made, sent back as OpenAI `tool_calls`.
+        public struct ToolCall: Sendable {
+            public let id: String, name: String, arguments: String
+            public init(id: String, name: String, arguments: String) { self.id = id; self.name = name; self.arguments = arguments }
         }
 
         public struct Video: Sendable {
@@ -149,13 +170,19 @@ public enum LocalModelChat {
         let imageURLs: [String]
         let videos: [Video]
         let audios: [Audio]
+        let toolCalls: [ToolCall]
+        /// Set on `tool` messages: the call this result answers.
+        let toolCallID: String?
 
-        public init(role: Role, content: String, imageURLs: [String] = [], videos: [Video] = [], audios: [Audio] = []) {
+        public init(role: Role, content: String, imageURLs: [String] = [], videos: [Video] = [], audios: [Audio] = [],
+                    toolCalls: [ToolCall] = [], toolCallID: String? = nil) {
             self.role = role
             self.content = content
             self.imageURLs = imageURLs
             self.videos = videos
             self.audios = audios
+            self.toolCalls = toolCalls
+            self.toolCallID = toolCallID
         }
 
         /// The same message with a transcript in place of its audio, for models that cannot hear.
@@ -165,7 +192,13 @@ public enum LocalModelChat {
                            imageURLs: imageURLs, videos: videos, audios: [])
         }
 
-        private enum CodingKeys: String, CodingKey { case role, content }
+        private enum CodingKeys: String, CodingKey { case role, content, tool_calls, tool_call_id }
+        private struct CallPart: Encodable {
+            struct Function: Encodable { let name: String; let arguments: String }
+            let id: String
+            let type = "function"
+            let function: Function
+        }
         private struct Part: Encodable {
             struct Image: Encodable { let url: String }
             struct VideoPart: Encodable { let frames: [String]; let fps: Double? }
@@ -181,6 +214,10 @@ public enum LocalModelChat {
         public func encode(to encoder: any Encoder) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
             try container.encode(role, forKey: .role)
+            if !toolCalls.isEmpty {
+                try container.encode(toolCalls.map { CallPart(id: $0.id, function: .init(name: $0.name, arguments: $0.arguments)) }, forKey: .tool_calls)
+            }
+            if let toolCallID { try container.encode(toolCallID, forKey: .tool_call_id) }
             guard !(imageURLs.isEmpty && videos.isEmpty && audios.isEmpty) else { return try container.encode(content, forKey: .content) }
             // A media-only message carries no empty text part.
             var parts = content.isEmpty ? [] : [Part(type: "text", text: content)]

@@ -362,6 +362,8 @@ public enum RunnerPin {
 
     /// One cache volume per repo, so a job starts with the last job's downloads and no other repo can touch them.
     public static func cacheVolume(repo: String) -> String { "noodle-runner-cache-" + repo.replacingOccurrences(of: "/", with: "_") }
+    /// The repo's cache folder when `noodle runners cache path` moved caches to a Mac folder.
+    public static func cacheFolder(repo: String, root: String) -> String { root + "/" + repo.replacingOccurrences(of: "/", with: "_") }
 
     /// A macOS job's environment. HOME is a scratch folder inside the job's work folder (deleted with it), so tools that
     /// read the home folder (git, ssh, gh, npm) see none of yours; GIT_CONFIG_NOSYSTEM drops the system git config and
@@ -378,8 +380,13 @@ public enum RunnerPin {
 
     /// The JIT config is read from stdin, so it never appears in these arguments, `ps` or `docker inspect`.
     /// shortcut: two jobs of one repo share the cache volume at once; tools that lock their cache (npm, pip, Go) cope.
-    public static func dockerArguments(name: String, repo: String) -> [String] {
-        ["run", "-i", "--rm", "--name", name, "-v", "/var/run/docker.sock:/var/run/docker.sock",
-         "-v", cacheVolume(repo: repo) + ":" + cachePath, image, "sh", "-c", startScript]
+    /// With `cacheRoot` set the cache is a bind of the repo's folder there; directory binds need no `noodle share` approval.
+    /// `--mount`, unlike `-v`, never creates a missing source, so a drive unmounted just before the run fails the job
+    /// instead of recreating its path on the boot disk.
+    public static func dockerArguments(name: String, repo: String, cacheRoot: String? = nil) -> [String] {
+        let cache = cacheRoot.map { ["--mount", "type=bind,src=" + cacheFolder(repo: repo, root: $0) + ",dst=" + cachePath] }
+            ?? ["-v", cacheVolume(repo: repo) + ":" + cachePath]
+        return ["run", "-i", "--rm", "--name", name, "-v", "/var/run/docker.sock:/var/run/docker.sock"]
+            + cache + [image, "sh", "-c", startScript]
     }
 }

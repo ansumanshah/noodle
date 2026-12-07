@@ -20,7 +20,8 @@ import Testing
     }
 
     @Test func messageActionsByRole() {
-        #expect(ModelMessageAction.available(role: .user, isLast: true) == [.copy, .delete])
+        #expect(ModelMessageAction.available(role: .user, isLast: true) == [.copy, .edit, .delete])
+        #expect(ModelMessageAction.available(role: .user, isLast: false) == [.copy, .edit, .delete])
         #expect(ModelMessageAction.available(role: .assistant, isLast: false) == [.copy, .delete])
         #expect(ModelMessageAction.available(role: .assistant, isLast: true) == [.copy, .regenerate, .delete])
     }

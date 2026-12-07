@@ -16,7 +16,7 @@ extension ImageStore {
         let id = try blobs.put(data)
         var images = images
         var img = images[id] ?? LocalImage(
-            id: id, manifestDigest: nil, repoTags: [], repoDigests: [], config: cfg, layers: layers,
+            id: id, manifestDigest: nil, repoTags: [], repoDigests: [], config: cfg, layers: fillingUnpacked(layers),
             created: ISO8601.parse(cfg.created) ?? Date(), os: cfg.os ?? "linux", architecture: cfg.architecture ?? "arm64",
             variant: cfg.variant, parent: parent, comment: comment)
         for t in tags { Self.setTag(&images, familiar: (try ImageReference.parse(t)).familiar, on: &img) }
@@ -25,12 +25,31 @@ extension ImageStore {
         return img
     }
 
-    public func setUnpackedBytes(imageID: String, layerDigest: String, bytes: Int64) {
-        guard var img = images[imageID], let i = img.layers.firstIndex(where: { $0.digest == layerDigest }) else { return }
+    /// Every image sharing the layer learns its unpacked size, so `Size` does not depend on which image ran first.
+    public func setUnpackedBytes(layerDigest: String, bytes: Int64) {
         var images = images
-        img.layers[i].unpackedBytes = bytes
-        images[imageID] = img
-        try? persist(images)
+        var changed = false
+        for (id, var img) in images {
+            var hit = false
+            for i in img.layers.indices where img.layers[i].digest == layerDigest && img.layers[i].unpackedBytes != bytes {
+                img.layers[i].unpackedBytes = bytes; hit = true
+            }
+            if hit { images[id] = img; changed = true }
+        }
+        if changed { try? persist(images) }
+    }
+
+    /// Unpacked size of layers the guest has not unpacked yet: a tar is its own size, a gzip ends with its ISIZE.
+    /// shortcut: a wrapped ISIZE (4 GiB), a multi-member gzip or a zstd layer stays nil and counts by blob size until unpacked.
+    func fillingUnpacked(_ layers: [LayerRef]) -> [LayerRef] {
+        layers.map { l in
+            var l = l
+            if l.unpackedBytes == nil {
+                if l.mediaType == MediaType.ociLayerTar { l.unpackedBytes = l.size }
+                else if let n = Gzip.trailerSize(blobs.url(l.digest)), n >= l.size - l.size / 16 { l.unpackedBytes = n }
+            }
+            return l
+        }
     }
 
     public func tag(_ source: String, as target: String) throws -> LocalImage {

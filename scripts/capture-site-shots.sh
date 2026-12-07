@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Capture the website's product screens from the app's demo mode, headless: no window is fronted or activated.
 # Usage: just app && scripts/capture-site-shots.sh [name...]   (names: containers models runners overview)
-# The window is 1060x600 pt, close to the card's shape, so it fills the card and its text reads at README width.
-# Writes website/public/media/<name>-{light,dark}.webp, framed by scripts/frame-shot.sh (gradient card, window shadow). Look at every frame before committing.
+# The window is 1160x656 pt: the narrowest size where the toolbar keeps its full labels on every page.
+# Writes website/public/media/<name>-{light,dark}.webp, cleaned up by scripts/frame-shot.sh (window only, transparent). Look at every frame before committing.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -41,7 +41,7 @@ capture() { # name mode
   mkdir -p "$home"
   local light=(); [[ $mode == light ]] && light=(NOODLE_DEMO_LIGHT=1)
   # shellcheck disable=SC2046
-  env HOME="$home" NOODLE_NO_ACTIVATE=1 ${light[@]+"${light[@]}"} "$app" $(args_for "$name") --demo-size=1060x600 >/dev/null 2>&1 &
+  env HOME="$home" NOODLE_NO_ACTIVATE=1 ${light[@]+"${light[@]}"} "$app" $(args_for "$name") --demo-size=1160x656 >/dev/null 2>&1 &
   pid=$!
   sleep 8
   id=$("$work/winid" "$pid")

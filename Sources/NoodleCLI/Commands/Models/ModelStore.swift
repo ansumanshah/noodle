@@ -17,8 +17,10 @@ struct ModelStore {
         if id.hasPrefix("hf.co/") {
             let reference = try LocalModelHuggingFace.Reference(id)
             let target = huggingFacePath(for: reference)
-            if files.fileExists(atPath: target.deletingLastPathComponent().path) {
-                _ = try huggingFaceReceipt(at: target.deletingLastPathComponent(), for: reference)
+            let bundle = target.deletingLastPathComponent()
+            if files.fileExists(atPath: bundle.path) {
+                // A split model is served from its first shard.
+                return bundle.appendingPathComponent(try huggingFaceReceipt(at: bundle, for: reference).storedNames[0])
             }
             return target
         }
@@ -67,8 +69,9 @@ struct ModelStore {
         }
         for model in huggingFaceModels() { byID[model.id] = model }
         if includeCatalog {
-            for (id, pin) in ModelCatalog.entries where byID[id] == nil {
-                byID[id] = LocalModel(id: id, name: pin.name, bytes: pin.bytes, installed: false, downloadable: true, backend: pin.backend, kind: pin.kind)
+            for (id, pin) in ModelCatalog.entries where byID[id] == nil && ProcessInfo.processInfo.physicalMemory >= pin.minimumMemory {
+                byID[id] = LocalModel(id: id, name: pin.name, bytes: pin.bytes, installed: false, downloadable: true, backend: pin.backend,
+                                      kind: pin.kind, residentBytes: pin.residentBytes)
             }
         }
         return byID.values.sorted { $0.id < $1.id }
@@ -76,6 +79,10 @@ struct ModelStore {
 
     func pull(_ id: String, report: (@Sendable (LocalModelPullProgress) -> Void)? = nil) throws {
         if id.hasPrefix("hf.co/") {
+            // Refuse before a 21 GB download that serve would refuse afterwards.
+            if let pin = ModelCatalog.entries[id], ProcessInfo.processInfo.physicalMemory < pin.minimumMemory {
+                throw CLIError(LlamaServer.tooLittleMemory)
+            }
             try pullHuggingFace(try LocalModelHuggingFace.Reference(id), report: report)
             return
         }
@@ -154,11 +161,17 @@ struct ModelStore {
     }
 
     func install(_ source: URL, at target: URL, receipt: LocalModelHuggingFace.Receipt? = nil) throws {
-        if source.pathExtension == "mlx" { try checkMLX(source) } else { try checkGGUF(source) }
+        if source.pathExtension == "mlx" { try checkMLX(source) }
+        else if let receipt {
+            for name in receipt.storedNames { try checkGGUF(source.deletingLastPathComponent().appendingPathComponent(name)) }
+        } else { try checkGGUF(source) }
         if let receipt {
             let bundle = source.deletingLastPathComponent().appendingPathComponent("model.hf", isDirectory: true)
             try files.createDirectory(at: bundle, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
-            try files.moveItem(at: source, to: bundle.appendingPathComponent("model.gguf"))
+            for name in receipt.storedNames {
+                try files.moveItem(at: source.deletingLastPathComponent().appendingPathComponent(name),
+                                   to: bundle.appendingPathComponent(name))
+            }
             let receiptFile = bundle.appendingPathComponent("receipt.json")
             try JSONEncoder().encode(receipt).write(to: receiptFile, options: .atomic)
             try files.setAttributes([.posixPermissions: 0o600], ofItemAtPath: receiptFile.path)

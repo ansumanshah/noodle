@@ -138,7 +138,7 @@
     },
     {
       "id": "mlx-serve/llama.cpp",
-      "version": "26.11.4",
+      "version": "26.12.2",
       "license": "MIT",
       "source": "https://github.com/ggml-org/llama.cpp",
       "use": "Embedded GGUF engine in the unmodified mlx-serve release",
@@ -817,7 +817,7 @@
     },
     {
       "id": "mlx-serve",
-      "version": "26.11.4",
+      "version": "26.12.2",
       "license": "MIT",
       "source": "https://github.com/ddalcu/mlx-serve",
       "use": "On-demand macOS MLX model runtime; the upstream release binary, downloaded on first use and run unmodified",
@@ -830,13 +830,26 @@
     },
     {
       "id": "mlx-serve/apache-2.0-notice",
-      "version": "26.11.4",
+      "version": "26.12.2",
       "license": "Apache-2.0",
-      "source": "https://github.com/ddalcu/mlx-serve/blob/v26.11.4/NOTICE",
+      "source": "https://github.com/ddalcu/mlx-serve/blob/v26.12.2/NOTICE",
       "use": "Apache-2.0 Metal kernels and jinja.cpp inside the mlx-serve release; its LICENSE, LICENSE-APACHE-2.0 and NOTICE stay beside the installed binary",
       "pin": {
         "kind": "regex",
         "path": "Sources/NoodleModels/MLXServeRuntime.swift",
+        "pattern": "static let version = \"([^\"]+)\""
+      },
+      "ships": "download"
+    },
+    {
+      "id": "llama.cpp",
+      "version": "b13007",
+      "license": "MIT",
+      "source": "https://github.com/ggml-org/llama.cpp",
+      "use": "llama-server for the few GGUF models mlx-serve cannot run; the upstream release binary, downloaded on first use and run unmodified",
+      "pin": {
+        "kind": "regex",
+        "path": "Sources/NoodleModels/LlamaServer.swift",
         "pattern": "static let version = \"([^\"]+)\""
       },
       "ships": "download"
@@ -877,6 +890,45 @@
         "kind": "regex",
         "path": "Sources/NoodleCLI/Commands/Models/ModelCatalog.swift",
         "pattern": "huggingface\\.co/mlx-community/Qwen3\\.5-4B-MLX-4bit/resolve/([a-f0-9]{40})/"
+      },
+      "ships": "download"
+    },
+    {
+      "id": "gemma4-e4b",
+      "version": "475b9088d29754a3379866cf5aeb6b41acd313c2",
+      "license": "Apache-2.0",
+      "source": "https://huggingface.co/mlx-community/gemma-4-e4b-it-4bit",
+      "use": "On-demand 4-bit MLX catalog model, the default on 16 GB Macs",
+      "pin": {
+        "kind": "regex",
+        "path": "Sources/NoodleCLI/Commands/Models/ModelCatalog.swift",
+        "pattern": "huggingface\\.co/mlx\\-community/gemma\\-4\\-e4b\\-it\\-4bit/resolve/([a-f0-9]{40})/"
+      },
+      "ships": "download"
+    },
+    {
+      "id": "gemma4-12b",
+      "version": "73bcf09092aa277861d5a191b989b666f7f32e8f",
+      "license": "Apache-2.0",
+      "source": "https://huggingface.co/mlx-community/gemma-4-12B-it-4bit",
+      "use": "On-demand 4-bit MLX catalog model",
+      "pin": {
+        "kind": "regex",
+        "path": "Sources/NoodleCLI/Commands/Models/ModelCatalog.swift",
+        "pattern": "huggingface\\.co/mlx\\-community/gemma\\-4\\-12B\\-it\\-4bit/resolve/([a-f0-9]{40})/"
+      },
+      "ships": "download"
+    },
+    {
+      "id": "gemma4-26b-a4b",
+      "version": "0d77464eeb233a2da68ebf9d7dc4edaac7db956d",
+      "license": "Apache-2.0",
+      "source": "https://huggingface.co/mlx-community/gemma-4-26b-a4b-it-4bit",
+      "use": "On-demand 4-bit MLX catalog model",
+      "pin": {
+        "kind": "regex",
+        "path": "Sources/NoodleCLI/Commands/Models/ModelCatalog.swift",
+        "pattern": "huggingface\\.co/mlx\\-community/gemma\\-4\\-26b\\-a4b\\-it\\-4bit/resolve/([a-f0-9]{40})/"
       },
       "ships": "download"
     },
@@ -996,6 +1048,32 @@
         "kind": "regex",
         "path": "Sources/NoodleCLI/Commands/Models/ModelCatalog.swift",
         "pattern": "huggingface\\.co/prism\\-ml/Ternary\\-Bonsai\\-2\\-27B\\-mlx\\-2bit/resolve/([a-f0-9]{40})/"
+      },
+      "ships": "download"
+    },
+    {
+      "id": "qwen4-35b-a3b-iq1s",
+      "version": "85a51187d937d87d799be9a10fa30732ee31432c",
+      "license": "Apache-2.0",
+      "source": "https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF",
+      "use": "On-demand chat model on llama.cpp: 1-bit from 16 GB, 2-bit from 24 GB, 4-bit from 48 GB",
+      "pin": {
+        "kind": "regex",
+        "path": "Sources/NoodleCLI/Commands/Models/ModelCatalog.swift",
+        "pattern": "huggingface\\.co/unsloth/Qwen4\\-35B\\-A3B\\-GGUF/resolve/([a-f0-9]{40})/"
+      },
+      "ships": "download"
+    },
+    {
+      "id": "hf.co/unsloth/Inkling-2-Mini-GGUF:UD-IQ2_XXS",
+      "version": "8078d149286eec7193795413b9e0643da6d11fa1",
+      "license": "Apache-2.0",
+      "source": "https://huggingface.co/unsloth/Inkling-2-Mini-GGUF",
+      "use": "On-demand chat model through llama.cpp, the Inkling 2 Mini that fits 16 GB",
+      "pin": {
+        "kind": "regex",
+        "path": "Sources/NoodleCLI/Commands/Models/ModelCatalog.swift",
+        "pattern": "huggingface\\.co/unsloth/Inkling\\-2\\-Mini\\-GGUF/resolve/([a-f0-9]{40})/"
       },
       "ships": "download"
     },

@@ -126,7 +126,9 @@ import NoodleModels
 
     @Test func catalogEntriesAreWellFormed() {
         for (id, entry) in ModelCatalog.entries {
-            #expect(ModelStore.validID(id))
+            // A Hugging Face GGUF pin keeps its repo's quant folder ("UD-IQ1_S/…gguf"); its ID is the hf.co reference.
+            let hfQuant = (try? LocalModelHuggingFace.Reference(id))?.quantization
+            #expect(ModelStore.validID(id) || hfQuant != nil)
             #expect(entry.baseURL.hasPrefix("https://huggingface.co/") && entry.baseURL.hasSuffix("/"))
             if entry.backend == .mlx {
                 // A pinned 40-character commit, never a branch.
@@ -138,7 +140,8 @@ import NoodleModels
                 #expect(!file.name.hasPrefix("/") && !file.name.contains(".."), "\(id)/\(file.name)")
                 // Only the one-level subfolders the importer accepts.
                 let parts = file.name.split(separator: "/")
-                #expect(parts.count == 1 || (parts.count == 2 && ModelStore.mlxSubfolders[String(parts[0])]?.contains((file.name as NSString).pathExtension) == true))
+                #expect(parts.count == 1 || (parts.count == 2 && ModelStore.mlxSubfolders[String(parts[0])]?.contains((file.name as NSString).pathExtension) == true)
+                        || (parts.count == 2 && String(parts[0]).uppercased() == hfQuant && file.name.hasSuffix(".gguf")), "\(id)/\(file.name)")
             }
         }
     }
@@ -157,6 +160,6 @@ import NoodleModels
     @Test func listCarriesTheKindFromTheCatalog() throws {
         let (store, root) = try store(); defer { try? FileManager.default.removeItem(at: root) }
         let models = Dictionary(uniqueKeysWithValues: store.list(includeCatalog: true).map { ($0.id, $0.kind) })
-        #expect(models["kokoro-82m"] == .textToSpeech && models["qwen3.5-2b"] == .chat && models["qwen3.5-4b"] == .chat)
+        #expect(models["kokoro-82m"] == .textToSpeech && models["qwen3.5-2b"] == .chat && models["qwen3.5-4b"] == .chat && models["gemma4-e4b"] == .chat)
     }
 }

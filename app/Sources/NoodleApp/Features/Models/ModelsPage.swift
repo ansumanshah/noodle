@@ -108,12 +108,12 @@ struct ModelsPage: View {
             Task { await store.finishImport(result) }
         }
         .fileDialogDefaultDirectory(importDirectory)
-        .alert("Remove model?", isPresented: $removal.isPresent(),
+        .alert("Delete \(removal?.name ?? "model")?", isPresented: $removal.isPresent(),
                presenting: removal) { model in
-            Button("Remove", role: .destructive) { Task { await store.perform(.remove(model.id)) } }
+            Button("Delete", role: .destructive) { Task { await store.perform(.remove(model.id)) } }
             Button("Cancel", role: .cancel) {}
         } message: { model in
-            Text("This removes the Noodle copy of \(model.name).")
+            Text("This frees \(ModelLibraryPolicy.size(model.bytes)).")
         }
     }
 }

@@ -95,5 +95,5 @@ enum URLParts {
 enum APIInfo {
     static let apiVersion = "1.51"
     static let minAPIVersion = "1.24"
-    static let serverVersion = "26.12.3"
+    static let serverVersion = "26.12.4"
 }

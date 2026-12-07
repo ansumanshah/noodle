@@ -71,7 +71,7 @@ extension ModelStore {
             case .fetch(let from):
                 var args = [
                     "--disable", "--fail", "--silent", "--show-error", "--location", "--proto", "=https",
-                    "--proto-redir", "=https", "--connect-timeout", "20", "--speed-limit", "1", "--speed-time", "60",
+                    "--proto-redir", "=https", "--connect-timeout", "60", "--speed-limit", "1", "--speed-time", "60",
                 ]
                 if from > 0 { args += ["--continue-at", String(from)] }
                 args += ["--output", "-", url]

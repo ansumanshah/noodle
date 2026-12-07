@@ -34,6 +34,22 @@ import Testing
         await engine.shutdown()
     }
 
+    // `-v` creates a missing folder even when a parent is a symlink, as Docker does (the e2e home sat under one).
+    @Test func missingBindUnderSymlinkedFolderIsCreated() async throws {
+        let paths = tempPaths(); defer { try? FileManager.default.removeItem(at: paths.root) }
+        let real = paths.root.appendingPathComponent("real"), link = paths.root.appendingPathComponent("link")
+        try FileManager.default.createDirectory(at: real, withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: real)
+        let engine = Engine(paths: paths)
+        try await engine.start()
+        _ = try await makeImage(engine)
+        let body = #"{"Image":"tiny","HostConfig":{"Binds":["\#(link.path)/new:/x"]}}"#
+        let req = try JSONDecoder().decode(ContainerCreateRequest.self, from: Data(body.utf8))
+        _ = try await engine.createContainer(name: nil, request: req)
+        #expect(FileManager.default.fileExists(atPath: real.appendingPathComponent("new").path))
+        await engine.shutdown()
+    }
+
     @Test func workloadVMHasItsOwnDiskLogAndNoShares() {
         let paths = NoodlePaths(root: URL(fileURLWithPath: "/tmp/noodle-routing"))
         let main = VMBootConfiguration(paths: paths, settings: .defaults())

@@ -77,6 +77,19 @@ public struct RunnerStore: Sendable {
     public var lockFile: URL { directory.appendingPathComponent("helper.lock") }
     public var workDirectory: URL { directory.appendingPathComponent("work", isDirectory: true) }
     public var logDirectory: URL { directory.appendingPathComponent("logs", isDirectory: true) }
+    private var cachePathFile: URL { directory.appendingPathComponent("cache-path") }
+
+    /// The Mac folder for per-repo caches, or nil for the default: a volume in Noodle's disk.
+    public func cacheRoot() -> String? {
+        let text = (try? String(contentsOf: cachePathFile, encoding: .utf8))?.trimmingCharacters(in: .whitespacesAndNewlines)
+        return text?.hasPrefix("/") == true ? text : nil
+    }
+
+    public func setCacheRoot(_ path: String?) throws {
+        guard let path else { try? FileManager.default.removeItem(at: cachePathFile); return }
+        try ensure()
+        try Data((path + "\n").utf8).write(to: cachePathFile, options: .atomic)
+    }
 
     public static func validRepo(_ text: String) -> Bool {
         let parts = text.split(separator: "/", omittingEmptySubsequences: false)

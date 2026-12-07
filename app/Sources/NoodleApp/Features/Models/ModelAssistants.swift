@@ -1,4 +1,5 @@
 import Foundation
+import NoodleModels
 import Observation
 
 /// A name, a system prompt and an optional default model.
@@ -30,6 +31,20 @@ struct ModelChatSettings: Codable, Equatable, Sendable {
     var contextLength: Int?
     /// Nil means off: the request always says so explicitly.
     var thinking: Bool?
+    /// Nil means on: the model may use the built-in tools.
+    var tools: Bool?
+    /// A saved profile (`noodle model profile`) whose sampling, thinking and system prompt fill what this chat leaves unset.
+    var profile: String?
+
+    var usesTools: Bool { tools ?? true }
+
+    /// Drops the profile when the chat moves to a model it was not made for, so its sampling never reaches that model.
+    func switching(to model: String?, profiles: [ModelProfile]) -> ModelChatSettings {
+        guard let name = profile, ModelProfiles.resolve(name, in: profiles)?.model != model else { return self }
+        var copy = self
+        copy.profile = nil
+        return copy
+    }
 
     static let maxTokensLimit = 131_072
     static let contextLengthLimit = 1_048_576
@@ -39,7 +54,7 @@ struct ModelChatSettings: Codable, Equatable, Sendable {
         .init(temperature: temperature.map { min(2, max(0, $0)) },
               maxTokens: maxTokens.map { min(Self.maxTokensLimit, max(1, $0)) },
               contextLength: contextLength.map { min(Self.contextLengthLimit, max(1, $0)) },
-              thinking: thinking)
+              thinking: thinking, tools: tools, profile: profile)
     }
     // shortcut: about four bytes of text per token, trimmed by the app only; use the model's tokenizer when it is exposed.
     var contextBudgetBytes: Int? { clamped.contextLength.map { max(256, $0) * 4 } }

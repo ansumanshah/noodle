@@ -16,9 +16,9 @@ import Testing
     }
 
     @Test func chat() {
-        page(.installed, "installed", shows: ["Gemma 4 E2B", "Stopped", "Browse Library"])
+        page(.installed, "installed", shows: ["Gemma 4 E2B", "Stopped", "Ready to chat once it starts."])
         // New Chat lives in the window toolbar, outside this inline page.
-        page(.starting, "starting", shows: ["Starting", "Loading the model"])
+        page(.starting, "starting", shows: ["Starting"])
         page(.running, "running", shows: ["Ready", "Stop Gemma 4 E2B"])
         page(.receiving, "receiving", shows: ["Responding", "Cancel response"])
         page(.mlxRunning, "mlx-running", shows: ["Qwen 3 0.6B", "MLX"])
@@ -26,6 +26,7 @@ import Testing
         #expect(ModelsPageStore(demo: true, demoState: .running).response.text.contains("running locally"))
         page(.mlxReceiving, "mlx-receiving", shows: ["Qwen 3 0.6B", "Responding", "Cancel response"])
         page(.firstRun, "first-run", shows: ["Your models. On your Mac.", "Qwen 3.5 4B", "Runs well", "Download"])
+        page(.downloading, "downloading", shows: ["Downloading Gemma 4 E2B · 43%", "Cancel"])
         page(.memoryShort, "memory-short", shows: ["short on memory", "Close a few apps", "Try Again"])
         page(.failed, "error", shows: ["Download failed", "connection dropped", "Try Again", "Dismiss"])
     }
@@ -39,7 +40,7 @@ import Testing
     }
 
     @Test func connectionsAndCreate() {
-        page(.running, "connections", shows: ["This Mac", "Compose and k3s", "Copy API Key", "Make a request"], tab: .connections)
+        page(.running, "connections", shows: ["This Mac", "Compose and k3s", "Show key", "Make a request"], tab: .connections)
         page(.installed, "create", shows: ["Image", "Speech", "Create", "Steps", "FLUX.2 klein", "What you make"], tab: .create)
     }
 

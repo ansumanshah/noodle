@@ -53,8 +53,10 @@ struct ModelWorkspaceHeader: View {
     var controls: some View {
         HStack(spacing: Control.gap) {
             modelPicker
-            ModelServerControl(store: store, selected: selected)
-                .motion(Motion.snappy, value: running || starting || stopping)
+            // The empty chat's card owns Start; a second one beside the picker is noise (and faded while not installed).
+            if running || starting || stopping || (selected?.installed == true && store.chat.current?.messages.isEmpty == false) {
+                ModelServerControl(store: store, selected: selected)
+            }
             Button("Refresh Models", systemImage: "arrow.clockwise") { Task { await store.refresh() } }
                 .labelStyle(.iconOnly).buttonStyle(.iconAction)
                 .help("Refresh models and server status")
