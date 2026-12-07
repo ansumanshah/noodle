@@ -1,4 +1,5 @@
 import AppKit
+import NoodleCore
 import SwiftUI
 
 extension NSAttributedString.Key {
@@ -15,8 +16,28 @@ enum ModelToolCardText {
         for call in calls {
             result.append(line(call, undoable: undoable.contains(call.id)))
             if expanded.contains(call.id) { result.append(details(call)) }
+            if let image = thumbnail(call) { result.append(image) }
         }
         return result
+    }
+
+    static let thumbnailHeight: CGFloat = 120
+
+    /// The image a tool returned, on its own line under the card.
+    static func thumbnail(_ call: ModelToolCall, home: URL = NoodlePaths.resolve().root) -> NSAttributedString? {
+        guard let name = call.image, let data = ModelChatAttachments.load(name, home: home),
+              let image = NSImage(data: data), image.size.height > 0 else { return nil }
+        let attachment = NSTextAttachment()
+        attachment.image = image
+        let scale = min(1, thumbnailHeight / image.size.height)
+        attachment.bounds = CGRect(x: 0, y: 0, width: (image.size.width * scale).rounded(), height: (image.size.height * scale).rounded())
+        image.accessibilityDescription = String(localized: "Image from \(call.name)")
+        let style = NSMutableParagraphStyle()
+        style.paragraphSpacing = 6
+        let line = NSMutableAttributedString(attachment: attachment)
+        line.append(NSAttributedString(string: "\n"))
+        line.addAttribute(.paragraphStyle, value: style, range: NSRange(location: 0, length: line.length))
+        return line
     }
 
     private static var font: NSFont { .systemFont(ofSize: 12.5) }

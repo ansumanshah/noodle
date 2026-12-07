@@ -4,6 +4,17 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [26.12.5]
+
+### Added
+
+- Chat tools pass images they read (folder files, image links) to models that take images, with a thumbnail in the transcript.
+- `noodle mcp` `read_file` returns images as MCP image content, up to 5 MB.
+
+### Fixed
+
+- `noodle mcp` tools time out (20 s web, 10 s search, 5 s reads) instead of hanging the agent.
+
 ## [26.12.4]
 
 ### Added

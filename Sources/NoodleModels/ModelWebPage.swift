@@ -78,7 +78,8 @@ public enum ModelWebPage {
 
     /// The page body and whether it is plain text rather than HTML. `forModel` is a model's tool call: https only,
     /// no private host even when typed, and a smaller cap.
-    public static func fetch(_ url: URL, forModel: Bool = false) async throws -> (data: Data, plain: Bool) {
+    /// `images` also accepts a png, jpeg, gif or webp body; `image` is then its MIME type.
+    public static func fetch(_ url: URL, forModel: Bool = false, images: Bool = false) async throws -> (data: Data, plain: Bool, image: String?) {
         let host = url.host ?? String(localized: "That page")
         let maximum = forModel ? maximumToolDownload : maximumDownload
         if forModel, url.scheme?.lowercased() != "https" { throw ModelToolError(String(localized: "Only https web pages can be read.")) }
@@ -90,7 +91,7 @@ public enum ModelWebPage {
             if blocked { throw ModelToolError(String(localized: "\(host) points to a private address, so it wasn’t opened.")) }
         }
         var request = URLRequest(url: url, timeoutInterval: timeout)
-        request.setValue("text/html,text/plain;q=0.9", forHTTPHeaderField: "Accept")
+        request.setValue(images ? "text/html,text/plain;q=0.9,image/*;q=0.8" : "text/html,text/plain;q=0.9", forHTTPHeaderField: "Accept")
         let configuration = URLSessionConfiguration.ephemeral
         configuration.timeoutIntervalForResource = 30
         let loader = Loader(maximum: maximum, httpsOnly: forModel)
@@ -113,8 +114,9 @@ public enum ModelWebPage {
         }
         guard (200..<300).contains(http.statusCode) else { throw ModelToolError(String(localized: "\(host) didn’t return the page (error \(http.statusCode)).")) }
         let kind = (http.value(forHTTPHeaderField: "Content-Type") ?? "text/html").lowercased()
+        if images, let mime = ModelToolFiles.imageTypes.values.first(where: { kind.hasPrefix($0) }) { return (loader.data, false, mime) }
         guard kind.contains("html") || kind.hasPrefix("text/plain") else { throw ModelToolError(String(localized: "\(host) isn’t a web page, so it can’t be read.")) }
-        return (loader.data, kind.hasPrefix("text/plain"))
+        return (loader.data, kind.hasPrefix("text/plain"), nil)
     }
 
     // MARK: Readability

@@ -73,7 +73,7 @@ public enum ModelToolFiles {
 
     /// A regular file's bytes, refused past `maximumFileBytes`. Checks run on the opened descriptor, so a path swapped
     /// for a symlink or a FIFO after `resolve` is refused instead of followed or waited on.
-    public static func contents(of path: String, folders: [String]) throws -> Data {
+    public static func contents(of path: String, folders: [String], maximum: Int = maximumFileBytes) throws -> Data {
         let fd = open(path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
         guard fd >= 0 else {
             if errno == ELOOP { throw ModelToolError(String(localized: "That path is outside the folders you added to this chat.")) }
@@ -84,7 +84,7 @@ public enum ModelToolFiles {
         guard fstat(fd, &info) == 0, info.st_mode & S_IFMT == S_IFREG else {
             throw ModelToolError(String(localized: "That is a folder, not a file."))
         }
-        guard info.st_size <= maximumFileBytes else { throw ModelToolError(String(localized: "That file is larger than 1 MB.")) }
+        guard info.st_size <= maximum else { throw tooLarge(maximum) }
         var opened = [CChar](repeating: 0, count: Int(MAXPATHLEN))
         guard fcntl(fd, F_GETPATH, &opened) == 0,
               case let actual = String(decoding: opened.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self),
@@ -92,9 +92,23 @@ public enum ModelToolFiles {
             throw ModelToolError(String(localized: "That path is outside the folders you added to this chat."))
         }
         // One byte over the cap shows a file that grew after fstat.
-        let data = try handle.read(upToCount: maximumFileBytes + 1) ?? Data()
-        guard data.count <= maximumFileBytes else { throw ModelToolError(String(localized: "That file is larger than 1 MB.")) }
+        let data = try handle.read(upToCount: maximum + 1) ?? Data()
+        guard data.count <= maximum else { throw tooLarge(maximum) }
         return data
+    }
+
+    private static func tooLarge(_ maximum: Int) -> ModelToolError {
+        let size = ByteCountFormatter.string(fromByteCount: Int64(maximum), countStyle: .file)
+        return ModelToolError(String(localized: "That file is larger than \(size)."))
+    }
+
+    public static let imageTypes = ["png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg", "gif": "image/gif", "webp": "image/webp"]
+
+    /// An image file's bytes and MIME type, or nil when the name is not an image type. Same checks as `read`, with its own size cap.
+    public static func image(_ path: String, folders: [String], maximum: Int = maximumFileBytes) throws -> (data: Data, mime: String, name: String)? {
+        let resolved = try resolve(path, in: folders).path
+        guard let mime = imageTypes[(resolved as NSString).pathExtension.lowercased()] else { return nil }
+        return (try contents(of: resolved, folders: folders, maximum: maximum), mime, (resolved as NSString).lastPathComponent)
     }
 
     /// Changed lines as `- old` and `+ new`, at most `limit` lines.

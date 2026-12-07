@@ -6,6 +6,8 @@ extension ModelsPageStore {
     /// Starts a turn: clears the live cards, returns the chat settings, tool definitions and the runner (none when tools are off).
     func toolRunner() -> (ModelChatSettings, [[String: Any]], (@MainActor (ModelToolRequest) async -> String)?) {
         tools.begin()
+        tools.acceptsImages = acceptsImages
+        tools.home = demo ? nil : NoodlePaths.resolve().root
         let settings = chat.current?.settings ?? .init()
         guard settings.usesTools, let conversationID = chat.current?.id else { return (settings, [], nil) }
         let folders = chat.current?.folders ?? []

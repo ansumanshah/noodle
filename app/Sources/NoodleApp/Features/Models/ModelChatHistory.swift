@@ -189,7 +189,7 @@ final class ModelChatHistory {
     }
 
     private var attachmentNames: Set<String> {
-        Set(conversations.flatMap(\.messages).flatMap { $0.attachments ?? [] })
+        Set(conversations.flatMap(\.messages).flatMap { ($0.attachments ?? []) + ($0.tools ?? []).compactMap(\.image) })
     }
 
     /// Deletes attachment files no remaining message points at (deleted chat or message, trimmed history).

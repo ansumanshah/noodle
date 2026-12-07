@@ -23,10 +23,10 @@ For Claude Code, Noodle prints `claude mcp add --scope user noodle -- <path to n
 | --- | --- |
 | `read_web_page` | reads the text of a public https page |
 | `list_folder` | lists a folder |
-| `read_file` | reads a text file up to 1 MB |
+| `read_file` | reads a text file up to 1 MB, or returns a png, jpg, gif or webp image up to 5 MB as image content |
 | `search_folder` | finds lines containing some text, case-insensitive |
 
-All four only read. The server has no tool that writes files.
+All four only read. The server has no tool that writes files. Each call has a time limit (20 s for web pages, 10 s for search, 5 s for the others); a call over its limit returns an error to the agent instead of hanging.
 
 ## Which folders it can read
 

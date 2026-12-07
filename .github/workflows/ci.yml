@@ -42,9 +42,18 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # On a Noodle macOS runner the job runs as the Mac's user: use the tools already there, install nothing.
+      # HOME is a scratch folder there, so point mise at the user's real home for its shims and global tools.
       - name: Use this Mac's tools
         if: runner.environment != 'github-hosted'
-        run: echo "$HOME/.local/share/mise/shims" >> "$GITHUB_PATH"
+        run: |
+          real=$(dscl . -read "/Users/$USER" NFSHomeDirectory | awk '{print $2}')
+          echo "$real/.local/share/mise/shims" >> "$GITHUB_PATH"
+          {
+            echo "MISE_DATA_DIR=$real/.local/share/mise"
+            echo "MISE_CONFIG_DIR=$real/.config/mise"
+            echo "MISE_STATE_DIR=$real/.local/state/mise"
+            echo "MISE_CACHE_DIR=$real/Library/Caches/mise"
+          } >> "$GITHUB_ENV"
 
       - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b # v5.2.7
         if: runner.environment == 'github-hosted'

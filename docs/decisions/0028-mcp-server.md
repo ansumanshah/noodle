@@ -20,7 +20,8 @@ The model chat has tools: read a web page, list and read files in folders added 
 ## Consequences
 
 - Agents read nothing from disk until the user adds a folder with `noodle mcp folders add`. Every agent with Noodle installed sees the same list.
-- A slow web read delays the next call until it finishes. Agents send calls one by one in practice.
+- Each call has a time limit: 20 s for `read_web_page`, 10 s for `search_folder`, 5 s for `list_folder` and `read_file`. A call over its limit is cancelled and answers with an `isError` result naming the tool. Work stuck in a blocking system call cannot be interrupted and is left behind, so a hung mount can still pin a thread until the agent exits.
+- `read_file` returns png, jpg, gif and webp files up to 5 MB as MCP `image` content (base64 data and `mimeType`); a larger image is an `isError` result. Chat tools in the app pass images to vision models the same way.
 - Cursor's file is rewritten with sorted keys and two-space indent; its content is kept.
 - `MCPServerTests`, `MCPFolderSafetyTests`, `MCPInstallTests` and `MCPInstallSafetyTests` cover the protocol, the folder list, FIFO and symlink refusals, search caps, address refusals and config changes that keep other servers, links, backups and unreadable files.
 - The readability pass is regex based with no time bound. A hostile page is capped at 500 KB for tool reads but could still make a read slow.

@@ -35,10 +35,21 @@ final class ModelToolSession {
     @ObservationIgnored var undoFolder: URL?
     @ObservationIgnored private(set) var undo: [String: UndoEntry] = [:]
     @ObservationIgnored private var decision: CheckedContinuation<ModelToolApproval.Decision, Never>?
-    @ObservationIgnored var readPage: (URL) async throws -> (text: String, bytes: Int) = {
-        let page = try await ModelWebPage.document(from: $0, forModel: true)
-        return (page.text, page.text.utf8.count)
+    @ObservationIgnored var readPage: (URL) async throws -> (text: String, bytes: Int, image: Data?) = {
+        let fetched = try await ModelWebPage.fetch($0, forModel: true, images: true)
+        if fetched.image != nil { return ("", fetched.data.count, fetched.data) }
+        let page = try ModelWebPage.document(html: fetched.data, url: $0, plain: fetched.plain)
+        return (page.text, page.text.utf8.count, nil)
     }
+    /// Whether the running model reads images; if not, an image result is described in words.
+    @ObservationIgnored var acceptsImages = false
+    /// Where a result image is saved for the transcript; nil (previews, tests) keeps it out of the chat's files.
+    @ObservationIgnored var home: URL?
+    @ObservationIgnored private var imageResult: Data?
+    @ObservationIgnored private var queuedImages: [String] = []
+
+    /// Images the last calls returned, as data URLs for the model; empties the queue.
+    func takeImages() -> [String] { defer { queuedImages = [] }; return queuedImages }
 
     var undoable: Set<String> {
         let saved = undoFolder.flatMap { try? FileManager.default.contentsOfDirectory(atPath: $0.path) } ?? []
@@ -65,7 +76,7 @@ final class ModelToolSession {
 
     private static func hash(_ data: Data) -> String { SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined() }
 
-    func begin() { live = []; expanded = [] }
+    func begin() { live = []; expanded = []; queuedImages = [] }
 
     func toggle(_ id: String) { if expanded.remove(id) == nil { expanded.insert(id) } }
 
@@ -104,7 +115,20 @@ final class ModelToolSession {
         live.append(call)
         let index = live.count - 1
         do {
-            let (summary, text) = try await perform(request, id: call.id, context: context)
+            imageResult = nil
+            var (summary, text) = try await perform(request, id: call.id, context: context)
+            if let data = imageResult {
+                guard let jpeg = ModelChatAttachments.downscaledJPEG(data) else { throw ModelToolError(String(localized: "That image could not be read.")) }
+                // shortcut: a turn that fails or is cancelled before its message saves leaves this file unreferenced; add a
+                // sweep that skips draft attachments if orphans pile up.
+                call.image = home.flatMap { try? ModelChatAttachments.save(jpeg, home: $0) }
+                if acceptsImages {
+                    queuedImages.append(ModelChatAttachments.dataURL(jpeg))
+                    text = "The image follows in the next message."
+                } else {
+                    text = "This is an image, and the current model cannot see images."
+                }
+            }
             call.state = .done
             call.summary = summary
             call.detail = ModelTools.excerpt(text)
@@ -143,12 +167,18 @@ final class ModelToolSession {
             let address = try ModelTools.argument("url", in: arguments)
             guard let url = URL(string: address) else { throw ModelToolError(String(localized: "That is not a web address.")) }
             let page = try await readPage(url)
+            imageResult = page.image
             return (String(localized: "Read \(url.host ?? address) · \(ModelTools.size(page.bytes))"), page.text)
         case "list_folder":
             let listing = try ModelToolFiles.list((try? ModelTools.argument("path", in: arguments)) ?? "", folders: context.folders)
             return (String(localized: "Listed \(listing.name) · \(listing.count) items"), listing.text)
         case "read_file":
-            let file = try ModelToolFiles.read(try ModelTools.argument("path", in: arguments), folders: context.folders)
+            let path = try ModelTools.argument("path", in: arguments)
+            if let image = try ModelToolFiles.image(path, folders: context.folders) {
+                imageResult = image.data
+                return (String(localized: "Read \(image.name) · \(ModelTools.size(image.data.count))"), "")
+            }
+            let file = try ModelToolFiles.read(path, folders: context.folders)
             return (String(localized: "Read \(file.name) · \(ModelTools.size(file.bytes))"), file.text)
         case "write_file":
             return try await write(try ModelTools.argument("path", in: arguments), try ModelTools.argument("content", in: arguments),

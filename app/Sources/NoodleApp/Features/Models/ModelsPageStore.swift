@@ -369,7 +369,7 @@ final class ModelsPageStore {
             let (settings, definitions, runTool) = toolRunner()
             try await ModelMemoryRefusal.retrying(delay: memoryRetryDelay, onWait: { [self] in waitingForMemory = $0 }) {
                 try await ModelPromptStream.send(messages: messages, to: target, settings: settings, tools: definitions,
-                                                 runTool: runTool, onText: onText, onMetrics: onMetrics)
+                                                 runTool: runTool, takeImages: { [tools] in tools.takeImages() }, onText: onText, onMetrics: onMetrics)
             }
         }
     }

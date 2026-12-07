@@ -81,9 +81,6 @@
     "%@ changed while waiting for your answer, so nothing was written." : {
 
     },
-    "%@ couldn’t be reached. Check the link and your connection." : {
-
-    },
     "%@ couldn’t be read." : {
 
     },
@@ -107,16 +104,6 @@
         }
       }
     },
-    "%@ didn’t return the page (error %lld)." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ didn’t return the page (error %2$lld)."
-          }
-        }
-      }
-    },
     "%@ has no readable text. Pages that load their content with scripts aren’t supported." : {
 
     },
@@ -135,20 +122,7 @@
     "%@ is too large to attach." : {
 
     },
-    "%@ is too large to read (over %@)." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ is too large to read (over %2$@)."
-          }
-        }
-      }
-    },
     "%@ isn’t a text file, so it can’t be attached." : {
-
-    },
-    "%@ isn’t a web page, so it can’t be read." : {
 
     },
     "%@ needs more memory than this Mac has. Pick a smaller model." : {
@@ -163,9 +137,6 @@
           }
         }
       }
-    },
-    "%@ points to a private address, so it wasn’t opened." : {
-
     },
     "%@ prefers %@, which isn't installed. Get it from Library, or keep chatting with the current model." : {
       "localizations" : {
@@ -187,9 +158,6 @@
 
     },
     "%@ s to first word" : {
-
-    },
-    "%@ sent Noodle to a private address, so it wasn’t opened." : {
 
     },
     "%@ setup copied" : {
@@ -318,6 +286,9 @@
     "%lld containers running" : {
 
     },
+    "%lld days" : {
+
+    },
     "%lld installed" : {
 
     },
@@ -444,6 +415,9 @@
     "1 container running" : {
 
     },
+    "1 day" : {
+
+    },
     "1 job" : {
 
     },
@@ -468,7 +442,10 @@
     "A message can hold up to %lld documents." : {
 
     },
-    "A model that has not been used for this long is unloaded to free memory, and the next request loads it again. A change applies the next time a model starts; a model that is running keeps its current setting until you unload it." : {
+    "A model that has not been used for this long is unloaded to free memory, and the next request loads it again. Requests at once is how many requests a llama.cpp model server or an MLX model answers together; coding agents and containers often send several. It does not change GGUF models run inside the MLX server. A change applies the next time a model starts; a model that is running keeps its current setting until you unload it." : {
+
+    },
+    "A pinned model is never unloaded for being idle. Noodle unloads it only when memory is critical." : {
 
     },
     "A running container with a web port gets a name ending in .localhost, over HTTP and HTTPS. For HTTPS without a browser warning, run noodle names trust once." : {
@@ -501,9 +478,6 @@
     "Add a Repo" : {
 
     },
-    "Add a folder to this chat first." : {
-
-    },
     "Add a private repo and its jobs run on this Mac." : {
 
     },
@@ -529,6 +503,9 @@
 
     },
     "Advanced" : {
+
+    },
+    "After" : {
 
     },
     "After this" : {
@@ -1037,6 +1014,9 @@
     "Copying from %@…" : {
 
     },
+    "Could not export the chat: %@" : {
+
+    },
     "Could not undo: %@" : {
 
     },
@@ -1111,6 +1091,9 @@
 
     },
     "Custom image" : {
+
+    },
+    "Days before removal" : {
 
     },
     "Default" : {
@@ -1213,6 +1196,9 @@
 
     },
     "Disk" : {
+
+    },
+    "Disk space" : {
 
     },
     "Disk: %lld GiB" : {
@@ -1380,6 +1366,9 @@
     "Export" : {
 
     },
+    "Export as Markdown…" : {
+
+    },
     "Failed" : {
 
     },
@@ -1515,6 +1504,9 @@
     "Image" : {
 
     },
+    "Image from %@" : {
+
+    },
     "Image reference" : {
 
     },
@@ -1522,6 +1514,9 @@
 
     },
     "Images" : {
+
+    },
+    "Images no container has used for this long are removed once a day. Volumes are never touched." : {
 
     },
     "Images used by a container can’t be deleted until the container is removed." : {
@@ -1600,6 +1595,9 @@
 
     },
     "Keep a model loaded for" : {
+
+    },
+    "Keep loaded" : {
 
     },
     "Keep the current model" : {
@@ -1968,9 +1966,6 @@
     "No cache matches “%@”" : {
 
     },
-    "No changes." : {
-
-    },
     "No chats match" : {
 
     },
@@ -2178,9 +2173,6 @@
     "Only GGUF repositories are supported." : {
 
     },
-    "Only https web pages can be read." : {
-
-    },
     "Open" : {
 
     },
@@ -2317,6 +2309,9 @@
 
     },
     "Picked for your Mac" : {
+
+    },
+    "Pin" : {
 
     },
     "Plain docker commands go to another engine. See what changes before you switch." : {
@@ -2506,6 +2501,9 @@
     "Remove this repo's cache volume" : {
 
     },
+    "Remove unused images" : {
+
+    },
     "Remove video" : {
 
     },
@@ -2531,6 +2529,15 @@
     "Removing…" : {
 
     },
+    "Rename" : {
+
+    },
+    "Rename chat" : {
+
+    },
+    "Rename…" : {
+
+    },
     "Repo caches" : {
 
     },
@@ -2541,6 +2548,9 @@
 
     },
     "Request language" : {
+
+    },
+    "Requests at once" : {
 
     },
     "Requires at least 40 GiB free" : {
@@ -3266,25 +3276,10 @@
     "That content is larger than 1 MB." : {
 
     },
-    "That file is larger than 1 MB." : {
-
-    },
-    "That file is not text." : {
-
-    },
-    "That folder does not exist." : {
-
-    },
-    "That is a folder, not a file." : {
+    "That image could not be read." : {
 
     },
     "That is not a web address." : {
-
-    },
-    "That page" : {
-
-    },
-    "That path is outside the folders you added to this chat." : {
 
     },
     "The VM for Kubernetes and privileged containers keeps access to %@ until it restarts. Restarting stops containers in it; run `noodle kubernetes start` afterwards to recreate the cluster node without the folder." : {
@@ -3366,9 +3361,6 @@
 
     },
     "There are no entries to show." : {
-
-    },
-    "There is no file at %@." : {
 
     },
     "Think before answering" : {
@@ -3487,6 +3479,9 @@
 
     },
     "Unload Now" : {
+
+    },
+    "Unpin" : {
 
     },
     "Unsafe file name" : {
@@ -3767,9 +3762,6 @@
 
     },
     "·" : {
-
-    },
-    "…and %lld more lines" : {
 
     }
   },

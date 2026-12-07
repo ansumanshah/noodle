@@ -94,6 +94,21 @@ private final class ScriptedServer: @unchecked Sendable {
         #expect(tool["role"] as? String == "tool" && tool["tool_call_id"] as? String == "call_1" && tool["content"] as? String == "hello")
     }
 
+    @Test func toolImagesFollowTheToolResultsAsOneUserMessage() async throws {
+        let server = ScriptedServer([(200, Self.toolCall), (200, Self.answer)])
+        var queued = ["data:image/jpeg;base64,AAAA"]
+        try await ModelPromptStream.send(messages: [.init(role: .user, content: "Look")], to: Self.endpoint(server),
+                                         tools: ModelTools.definitions(folders: ["/tmp"]),
+                                         runTool: { _ in "image below" }, takeImages: { defer { queued = [] }; return queued },
+                                         onText: { _ in })
+        let messages = try #require(server.bodies[1]["messages"] as? [[String: Any]])
+        #expect(messages[messages.count - 2]["role"] as? String == "tool")
+        let user = try #require(messages.last)
+        let parts = try #require(user["content"] as? [[String: Any]])
+        #expect(user["role"] as? String == "user" && parts.last?["type"] as? String == "image_url")
+        #expect((parts.last?["image_url"] as? [String: Any])?["url"] as? String == "data:image/jpeg;base64,AAAA")
+    }
+
     @Test func retriesWithoutToolsWhenTheServerRefusesThem() async throws {
         let server = ScriptedServer([(400, #"{"error":"tools not supported"}"#), (200, Self.answer)])
         var text = ""

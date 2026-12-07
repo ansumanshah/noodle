@@ -15,9 +15,12 @@ struct ModelToolCall: Identifiable, Codable, Equatable, Sendable {
     var summary: String
     /// Result excerpt or the error in plain words, shown when the card is expanded.
     var detail: String
+    /// An image the tool returned, as a file name in `ModelChatAttachments`; the transcript shows it under the card.
+    var image: String?
 
     init(id: String = UUID().uuidString, name: String, arguments: String, state: State = .running,
-         summary: String, detail: String = "") {
+         summary: String, detail: String = "", image: String? = nil) {
+        self.image = image
         self.id = id
         self.name = name
         self.arguments = String(arguments.prefix(2_000))

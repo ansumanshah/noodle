@@ -12,6 +12,18 @@ struct MCPServer: Sendable {
     let version: String
     let folders: @Sendable () -> [String]
     var readPage: @Sendable (URL) async throws -> String = MCPServer.page
+    /// A call that runs past this answers with an error instead of holding the agent. Tests shorten it.
+    var timeout: @Sendable (String) -> Duration = MCPServer.timeout
+    /// Images up to this size go back as image content; larger ones are refused.
+    static let maximumImageBytes = 5_000_000
+
+    static func timeout(_ tool: String) -> Duration {
+        switch tool {
+        case "read_web_page": .seconds(20)
+        case "search_folder": .seconds(10)
+        default: .seconds(5)
+        }
+    }
 
     // MARK: - JSON-RPC
 
@@ -45,13 +57,32 @@ struct MCPServer: Sendable {
             guard Self.tools.contains(where: { $0["name"] as? String == name }) else { return Self.error(id, -32602, "Unknown tool: \(name)") }
             let arguments = params["arguments"] as? [String: Any] ?? [:]
             do {
-                return Self.result(id, ["content": [["type": "text", "text": Self.cut(try await call(name, arguments))]], "isError": false])
+                let boxed = Content(value: [arguments])
+                let content = try await Self.within(timeout(name), tool: name) { try await call(name, boxed.value[0]) }
+                return Self.result(id, ["content": content, "isError": false])
             } catch {
                 return Self.result(id, ["content": [["type": "text", "text": error.localizedDescription]], "isError": true])
             }
         default: return Self.error(id, -32601, "Method not found: \(method)")
         }
     }
+
+    /// Runs `work` and gives up on it after `limit`, cancelling it (the search loop checks). Work stuck in a blocking call is left behind, not waited on.
+    static func within(_ limit: Duration, tool: String, _ work: @escaping @Sendable () async throws -> [[String: Any]]) async throws -> [[String: Any]] {
+        let (stream, results) = AsyncStream<Result<Content, Error>>.makeStream()
+        let job = Task { results.yield(await Result { Content(value: try await work()) }) }
+        let timer = Task {
+            try await Task.sleep(for: limit)
+            results.yield(.failure(ModelToolError("\(tool) took longer than \(limit.components.seconds) s and was stopped.")))
+        }
+        defer { job.cancel(); timer.cancel() }
+        for await result in stream { return try result.get().value }
+        throw CancellationError()
+    }
+
+    struct Content: @unchecked Sendable { let value: [[String: Any]] }
+
+    static func text(_ text: String) -> [[String: Any]] { [["type": "text", "text": cut(text)]] }
 
     private func encode(_ object: [String: Any]) -> Data {
         (try? JSONSerialization.data(withJSONObject: object, options: [.withoutEscapingSlashes])) ?? Data()
@@ -83,20 +114,20 @@ struct MCPServer: Sendable {
                  ["url": "The https address of the page."], required: ["url"]),
             tool("list_folder", "List the files in a shared folder or a folder inside one. Without a path, lists the first shared folder.",
                  ["path": path], required: []),
-            tool("read_file", "Read a text file (up to 1 MB) inside a shared folder.", ["path": path], required: ["path"]),
+            tool("read_file", "Read a text file (up to 1 MB) or an image (png, jpg, gif, webp, up to 5 MB) inside a shared folder.", ["path": path], required: ["path"]),
             tool("search_folder", "Find lines containing some text (case-insensitive) in the text files under a shared folder.",
                  ["path": path, "query": "The text to find."], required: ["path", "query"]),
         ]
     }
 
-    private func call(_ name: String, _ arguments: [String: Any]) async throws -> String {
+    private func call(_ name: String, _ arguments: [String: Any]) async throws -> [[String: Any]] {
         func argument(_ key: String) throws -> String {
             guard let value = arguments[key] as? String, !value.isEmpty else { throw ModelToolError("The request has no \(key).") }
             return value
         }
         if name == "read_web_page" {
             guard let url = URL(string: try argument("url")), url.host?.isEmpty == false else { throw ModelToolError("That is not a web address.") }
-            return try await readPage(url)
+            return Self.text(try await readPage(url))
         }
         let folders = folders()
         guard !folders.isEmpty else {
@@ -106,9 +137,14 @@ struct MCPServer: Sendable {
             switch name {
             case "list_folder":
                 let listing = try ModelToolFiles.list(arguments["path"] as? String ?? "", folders: folders)
-                return listing.count > 500 ? listing.text + "\n[First 500 of \(listing.count) shown.]" : listing.text
-            case "read_file": return try ModelToolFiles.read(try argument("path"), folders: folders).text
-            default: return try Self.search(try argument("query"), in: try argument("path"), folders: folders)
+                return Self.text(listing.count > 500 ? listing.text + "\n[First 500 of \(listing.count) shown.]" : listing.text)
+            case "read_file":
+                let path = try argument("path")
+                if let image = try ModelToolFiles.image(path, folders: folders, maximum: Self.maximumImageBytes) {
+                    return [["type": "image", "data": image.data.base64EncodedString(), "mimeType": image.mime]]
+                }
+                return Self.text(try ModelToolFiles.read(path, folders: folders).text)
+            default: return Self.text(try Self.search(try argument("query"), in: try argument("path"), folders: folders))
             }
         } catch let error as ModelToolError where error.message == String(localized: "That path is outside the folders you added to this chat.") {
             throw ModelToolError("That path is outside the folders shared with agents (`noodle mcp folders list`).")
@@ -126,6 +162,7 @@ struct MCPServer: Sendable {
         var hits: [String] = [], scanned = 0, bytes = 0, stopped: String?
         files: while let url = walker?.nextObject() as? URL {
             guard (try? url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true else { continue }
+            if Task.isCancelled { stopped = "Stopped: out of time; search a subfolder."; break }
             if scanned == maximumFiles { stopped = "Stopped after \(maximumFiles) files; search a subfolder."; break }
             if bytes >= maximumBytes { stopped = "Stopped after reading \(maximumBytes / 1_000_000) MB; search a subfolder."; break }
             scanned += 1

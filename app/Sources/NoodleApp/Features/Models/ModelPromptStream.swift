@@ -16,6 +16,7 @@ enum ModelPromptStream {
     static func send(messages: [LocalModelChat.Message], to endpoint: LocalModelEndpoint,
                      settings: ModelChatSettings = .init(), tools: [[String: Any]] = [],
                      runTool: (@MainActor (ModelToolRequest) async -> String)? = nil,
+                     takeImages: (@MainActor () -> [String])? = nil,
                      onText: @MainActor (String) -> Void,
                      onMetrics: @MainActor (ModelGenerationMetrics) -> Void = { _ in }) async throws {
         let clock = ContinuousClock()
@@ -99,6 +100,11 @@ enum ModelPromptStream {
                     let result = await runTool(call)
                     try Task.checkCancellation()
                     extra.append(["role": "tool", "tool_call_id": call.id, "content": result])
+                }
+                // Tool messages carry text only; images the tools returned follow as one user message.
+                if let images = takeImages?(), !images.isEmpty {
+                    extra.append(["role": "user", "content": [["type": "text", "text": "Images returned by the tool calls above:"]]
+                        + images.map { ["type": "image_url", "image_url": ["url": $0]] }])
                 }
             }
         } onCancel: {
