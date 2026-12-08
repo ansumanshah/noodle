@@ -416,6 +416,8 @@ final class ModelChatHistory {
             }
             conversations = Self.pinnedFirst(conversations)
             selectedID = conversations.first?.id
+            // Only after a clean load: a chat turn that failed or was cancelled can leave a tool image no message points at.
+            if let home { ModelChatAttachments.sweep(keeping: attachmentNames, home: home) }
         } catch {
             canSave = false
             persistenceIssue = String(localized: "Saved chats could not be opened. New chats will stay in memory; the existing file has been kept.")

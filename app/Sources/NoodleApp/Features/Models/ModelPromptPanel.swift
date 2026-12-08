@@ -167,6 +167,8 @@ struct ModelPromptPanel: View {
             if !store.chatFolders.isEmpty { ModelToolFolderChips(folders: store.chatFolders, remove: store.removeFolder) }
             ModelPromptComposer(text: $prompt, state: composerState, send: send, stop: { if editing == nil { store.cancelPrompt() } else { cancelEdit() } },
                                 modelName: chatModelName, modelReady: store.status.phase == .ready,
+                                modelChoices: store.chatModels.filter(\.installed).map { PickerOption(id: $0.id, label: $0.name) },
+                                selectedModelID: store.selectedModel?.id, selectModel: { store.selectedModelID = $0 },
                                 images: $images, canAttach: store.acceptsImages,
                                 video: $video, audio: $audio, documents: $documents, cancelsEdit: editing != nil, canAttachVideo: store.acceptsVideo,
                                 canAttachAudio: store.canAttachAudio, audioUnavailableReason: store.audioUnavailableReason,

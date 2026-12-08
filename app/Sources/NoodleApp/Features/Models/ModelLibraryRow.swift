@@ -77,7 +77,7 @@ struct ModelLibraryRow: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(model.name).font(.callout.weight(.medium)).foregroundStyle(.primary)
                             .lineLimit(2).multilineTextAlignment(.leading)
-                        statusLine.font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        statusLine.font(.caption).foregroundStyle(.secondary).lineLimit(2).multilineTextAlignment(.leading)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     if !compact {
@@ -185,7 +185,7 @@ struct ModelLibrarySelection: View {
             }
             }
             if model.installed {
-                Toggle("Keep loaded", isOn: Binding(
+                Toggle("Never unload", isOn: Binding(
                     get: { pinned ?? ModelPinSetting.isPinned(model.id, root: NoodlePaths.resolve().root) },
                     set: { value in
                         pinned = value

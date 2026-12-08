@@ -7,7 +7,7 @@ test {
     _ = @import("attach_input.zig").Input;
 }
 
-pub const version = "26.12.5";
+pub const version = "26.12.6";
 pub const base = "/var/lib/noodle";
 
 /// True in the workload VM (kernel command line `noodle.role=workload`).

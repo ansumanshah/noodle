@@ -49,7 +49,7 @@ import NoodleModels
     @Test func modelThatDoesNotFitSaysWhyInPlainWords() {
         let big = Self.catalog.first { $0.id == "gemma4-26b-a4b" }!
         let fit = ModelLibraryPolicy.libraryFit(big, totalMemory: 16 << 30)
-        #expect(ModelLibraryPolicy.fitReason(fit, totalMemory: 16 << 30) == "Needs 19 GB of memory; this Mac can give models about 11 GB")
+        #expect(ModelLibraryPolicy.fitReason(fit, totalMemory: 16 << 30) == "Needs 18.2 GB of memory; this Mac can give models about 11 GB")
         let small = ModelLibraryPolicy.libraryFit(Self.catalog[0], totalMemory: 16 << 30)
         #expect(ModelLibraryPolicy.fitReason(small, totalMemory: 16 << 30) == nil)
         #expect(ModelLibraryPolicy.fitReason(nil) == nil)
@@ -86,7 +86,7 @@ import NoodleModels
     @Test func wordsPerSecondMatchesTheSite() {
         // M4 (120 GB/s): 120 / 5.18 * 0.45 = 10.4 -> 10; Qwen 4 reads 0.84 GB per word: 64.3 -> 65.
         #expect(ModelLibraryPolicy.libraryFit(Self.catalog[4], totalMemory: 16 << 30, bandwidth: 120)?.wordsPerSecond == 10)
-        #expect(ModelLibraryPolicy.libraryFit(Self.qwen4, totalMemory: 16 << 30, bandwidth: 120)?.wordsPerSecond == 65)
+        #expect(ModelLibraryPolicy.libraryFit(Self.qwen4, totalMemory: 16 << 30, bandwidth: 120)?.wordsPerSecond == 25)
         #expect(ModelLibraryPolicy.bandwidth(chip: "Apple M4 Pro") == 273)
         #expect(ModelLibraryPolicy.bandwidth(chip: "Mystery") == 120)
     }

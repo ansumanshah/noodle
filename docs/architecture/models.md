@@ -204,7 +204,7 @@ model. The policy applies to the shared process rather than one format.
 ### Pin and memory guard
 
 `noodle model pin <id>` / `unpin <id>` store the id in `<root>/models/pinned.json`
-(`ModelPinSetting`); the app's model card has a "Keep loaded" toggle. A pinned
+(`ModelPinSetting`); the app's model card has a "Never unload" toggle. A pinned
 model launches without an idle-eviction flag, and pinning a running model
 restarts the server to apply it. `noodle model status` prints `Pinned`.
 

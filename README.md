@@ -13,7 +13,7 @@ docker run --rm alpine echo hello
 noodle model run qwen3.5-4b
 ```
 
-Apple silicon, macOS 26 or later (beta). Or download `Noodle-26.12.5.dmg` from [GitHub Releases](https://github.com/ansumanshah/noodle/releases). Homebrew 7 asks you to trust a third-party tap first (`brew trust ansumanshah/tap`).
+Apple silicon, macOS 26 or later (beta). Or download `Noodle-26.12.6.dmg` from [GitHub Releases](https://github.com/ansumanshah/noodle/releases). Homebrew 7 asks you to trust a third-party tap first (`brew trust ansumanshah/tap`).
 
 ## Against other engines, on the same Mac
 
@@ -80,7 +80,7 @@ Noodle needs no root and edits no system files (no `/etc/resolver`, no `/etc/hos
 
 </details>
 
-## Status and limits (v26.12.5 beta)
+## Status and limits (v26.12.6 beta)
 
 - Verified on a Mac mini M4 running macOS 27.2 against 599 Docker CLI end-to-end cases. macOS 26 (the stated minimum) has not been tested yet.
 - The privileged-container VM device policy has had no independent security review. Do not use Noodle as a sandbox for untrusted code.

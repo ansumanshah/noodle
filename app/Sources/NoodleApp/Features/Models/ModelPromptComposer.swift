@@ -25,6 +25,10 @@ struct ModelPromptComposer: View {
     let stop: () -> Void
     var modelName: String? = nil
     var modelReady = false
+    /// Installed chat models; with more than one, the model chip is a menu that switches between them.
+    var modelChoices: [PickerOption] = []
+    var selectedModelID: String?
+    var selectModel: (String) -> Void = { _ in }
     /// Images waiting to be sent, at most `ModelChatAttachments.maximumPerMessage`.
     @Binding var images: [ModelDraftImage]
     /// Whether the running model reads images; when false the attach button is disabled and paste/drop are plain.
@@ -242,18 +246,24 @@ struct ModelPromptComposer: View {
                     .accessibilityIdentifier("model-prompt-add-folder")
             }
             if let modelName {
-                HStack(spacing: Space.xs) {
-                    Image(systemName: "cpu").font(.callout.weight(.medium)).foregroundStyle(.secondary)
-                    Text(modelName).font(.callout.weight(.medium)).lineLimit(1).truncationMode(.middle)
-                        .frame(maxWidth: 170, alignment: .leading).fixedSize(horizontal: true, vertical: false)
-                    ModelStatusDot(color: modelReady ? Status.running : Color.secondary.opacity(0.5))
+                let status = modelReady ? "Model \(modelName), running" : "Model \(modelName), stopped"
+                if modelChoices.count > 1 {
+                    Menu {
+                        ForEach(modelChoices) { choice in
+                            Toggle(choice.label, isOn: Binding(get: { choice.id == selectedModelID }, set: { _ in selectModel(choice.id) }))
+                        }
+                    } label: { modelChip(modelName) }
+                    .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
+                    .disabled(state != .ready)
+                    .help("Choose the model for this chat")
+                    .accessibilityLabel(status)
+                    .accessibilityIdentifier("model-prompt-model")
+                } else {
+                    modelChip(modelName)
+                        .help(modelReady ? "Chatting with \(modelName)" : "\(modelName) is not running")
+                        .accessibilityElement(children: .combine)
+                        .accessibilityLabel(status)
                 }
-                .padding(.horizontal, 10)
-                .frame(height: ModelsChrome.composerControl)
-                .background(Color.secondary.opacity(0.12), in: .rect(cornerRadius: Radius.panel, style: .continuous))
-                .help(modelReady ? "Chatting with \(modelName)" : "\(modelName) is not running")
-                .accessibilityElement(children: .combine)
-                .accessibilityLabel(modelReady ? "Model \(modelName), running" : "Model \(modelName), stopped")
             }
             ViewThatFits(in: .horizontal) {
                 Text("Return to send · Shift-Return for a new line")
@@ -368,4 +378,19 @@ private func removeButton(_ title: LocalizedStringKey, action: @escaping () -> V
         .labelStyle(.iconOnly).buttonStyle(.plain)
         .font(.system(size: 16)).foregroundStyle(.white, .black.opacity(0.6))
         .offset(x: 5, y: -5)
+}
+
+extension ModelPromptComposer {
+    /// The model name and its running dot, also the label of the model menu.
+    func modelChip(_ modelName: String) -> some View {
+        HStack(spacing: Space.xs) {
+            Image(systemName: "cpu").font(.callout.weight(.medium)).foregroundStyle(.secondary)
+            Text(modelName).font(.callout.weight(.medium)).lineLimit(1).truncationMode(.middle)
+                .frame(maxWidth: 170, alignment: .leading).fixedSize(horizontal: true, vertical: false)
+            ModelStatusDot(color: modelReady ? Status.running : Color.secondary.opacity(0.5))
+        }
+        .padding(.horizontal, 10)
+        .frame(height: ModelsChrome.composerControl)
+        .background(Color.secondary.opacity(0.12), in: .rect(cornerRadius: Radius.panel, style: .continuous))
+    }
 }

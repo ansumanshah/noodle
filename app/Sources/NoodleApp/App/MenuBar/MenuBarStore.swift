@@ -13,6 +13,8 @@ final class MenuBarStore {
     private(set) var modelStatus: LocalModelStatus?
     /// Weight size of the running model, the panel's memory figure.
     private(set) var modelBytes: UInt64?
+    /// The catalog name ("Gemma 4 E2B") of the running model, so the panel matches the rest of the app.
+    private(set) var modelName: String?
     /// The Models store, once the user starts or asks. Never made just by opening the panel.
     private(set) var activeStore: ModelsPageStore?
     private(set) var asked = false
@@ -44,7 +46,9 @@ final class MenuBarStore {
         if fresh != machines { machines = fresh }
         let status = await model
         if status != modelStatus { modelStatus = status }
-        modelBytes = await loadModelBytes(status, demo: env.demo)
+        let entry = await loadModel(status, demo: env.demo)
+        modelBytes = entry?.bytes ?? (status?.phase == .ready ? modelBytes : nil)
+        modelName = entry?.name
     }
 
     private func loadModelStatus(demo: Bool) async -> LocalModelStatus? {
@@ -52,17 +56,18 @@ final class MenuBarStore {
         return await LocalModelStatus.loadFromCLI() ?? modelStatus
     }
 
-    private func loadModelBytes(_ status: LocalModelStatus?, demo: Bool) async -> UInt64? {
+    private func loadModel(_ status: LocalModelStatus?, demo: Bool) async -> LocalModel? {
         guard status?.phase == .ready, let id = status?.model else { return nil }
-        if demo { return ModelsPage.existingStore(demo: true)?.models.first { $0.id == id }?.bytes }
+        if demo { return ModelsPage.existingStore(demo: true)?.models.first { $0.id == id } }
         let result = await CLI.run(["model", "catalog", "--json"], timeout: 5)
-        guard result.code == 0, let models = try? JSONDecoder().decode([LocalModel].self, from: Data(result.output.utf8)) else { return modelBytes }
-        return models.first { $0.id == id }?.bytes
+        guard result.code == 0, let models = try? JSONDecoder().decode([LocalModel].self, from: Data(result.output.utf8)) else { return nil }
+        return models.first { $0.id == id }
     }
 
     /// Test and render hook: shows a model state without a runner.
     func show(status: LocalModelStatus?, bytes: UInt64?, store: ModelsPageStore?, asked: Bool) {
         modelStatus = status; modelBytes = bytes; activeStore = store; self.asked = asked
+        modelName = store?.models.first { $0.id == status?.model }?.name
     }
 
     private func modelsStore(_ env: AppEnvironment) -> ModelsPageStore {

@@ -24,6 +24,7 @@ export interface FitModel {
   downloadGB: number;
   weightsGB?: number; // in memory, when it differs from the download
   activeGB?: number; // mixture-of-experts: weights read per word
+  bandwidthUse?: number; // measured share of bandwidth when below the default 0.6
   streamsFromDiskMinGB?: number; // measured minimum memory when experts stream from disk; beats the formula
   experimental?: boolean;
   rank?: number; // top-pick order: lower wins; follows measured checks and what other Mac apps default to
@@ -41,9 +42,9 @@ export const models: FitModel[] = [
   { id: 'flux2-klein-4b', name: 'FLUX.2 klein 4B', use: 'Describe a picture, get a picture.', tags: ['images'], downloadGB: 4.62 },
   { id: 'hf.co/unsloth/Qwen3.5-9B-GGUF:Q4_K_M', name: 'Qwen 3.5 9B', use: 'Noticeably sharper writing, reasoning and code.', tags: ['chat', 'coding'], downloadGB: 5.7, rank: 5 },
   { id: 'bonsai2-27b', name: 'Bonsai 2 27B', use: 'A big model squeezed to 2 bits so it fits modest memory.', tags: ['chat', 'coding'], downloadGB: 8.61 },
-  { id: 'hf.co/unsloth/Qwen4-35B-A3B-GGUF:UD-IQ1_S', name: 'Qwen4 35B-A3B 1-bit', use: 'A huge model at 1 bit that only wakes a few parts per word. Rough around the edges.', tags: ['chat', 'coding'], downloadGB: 21.3, weightsGB: 9.8, activeGB: 0.84, streamsFromDiskMinGB: 16, experimental: true },
-  { id: 'hf.co/unsloth/Qwen4-35B-A3B-GGUF:UD-IQ2_XXS', name: 'Qwen4 35B-A3B 2-bit', use: 'The same big model at 2 bits: sharper than 1-bit, needs 24 GB.', tags: ['chat', 'coding'], downloadGB: 23.4, weightsGB: 11.9, activeGB: 1.02, streamsFromDiskMinGB: 24, experimental: true },
-  { id: 'hf.co/unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M', name: 'Qwen4 35B-A3B 4-bit', use: 'The big model at full strength for coding agents. Needs 48 GB.', tags: ['chat', 'coding'], downloadGB: 35.2, weightsGB: 23.7, activeGB: 2.04, streamsFromDiskMinGB: 48, experimental: true },
+  { id: 'hf.co/unsloth/Qwen4-35B-A3B-GGUF:UD-IQ1_S', name: 'Qwen4 35B-A3B 1-bit', use: 'A huge model at 1 bit that only wakes a few parts per word. Rough around the edges.', tags: ['chat', 'coding'], downloadGB: 21.3, weightsGB: 9.8, activeGB: 0.84, bandwidthUse: 0.21, streamsFromDiskMinGB: 16, experimental: true },
+  { id: 'hf.co/unsloth/Qwen4-35B-A3B-GGUF:UD-IQ2_XXS', name: 'Qwen4 35B-A3B 2-bit', use: 'The same big model at 2 bits: sharper than 1-bit, needs 24 GB.', tags: ['chat', 'coding'], downloadGB: 23.4, weightsGB: 11.9, activeGB: 1.02, bandwidthUse: 0.21, streamsFromDiskMinGB: 24, experimental: true },
+  { id: 'hf.co/unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M', name: 'Qwen4 35B-A3B 4-bit', use: 'The big model at full strength for coding agents. Needs 48 GB.', tags: ['chat', 'coding'], downloadGB: 35.2, weightsGB: 23.7, activeGB: 2.04, bandwidthUse: 0.21, streamsFromDiskMinGB: 48, experimental: true },
 ];
 
 export const usableGB = (mem: number) => Math.max(3, mem - 5);
@@ -61,6 +62,6 @@ export function fit(m: FitModel, mem: number): Fit {
 export function speed(m: FitModel, chip: string): number | null {
   if (m.tags.includes('images')) return null;
   const bw = bandwidth[chip] ?? bandwidth.m4;
-  const raw = (bw / (m.activeGB ?? m.weightsGB ?? m.downloadGB)) * 0.6 * 0.75;
+  const raw = (bw / (m.activeGB ?? m.weightsGB ?? m.downloadGB)) * (m.bandwidthUse ?? 0.6) * 0.75;
   return Math.max(5, Math.round(raw / 5) * 5);
 }

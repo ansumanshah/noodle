@@ -124,7 +124,7 @@ struct MenuBarModelCard: View {
         VStack(alignment: .leading, spacing: Space.s) {
             HStack(spacing: Space.s) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(verbatim: status?.model.flatMap { status?.phase == .stopped ? nil : $0 } ?? String(localized: "No model"))
+                    Text(verbatim: status?.model.flatMap { status?.phase == .stopped ? nil : (menu.modelName ?? $0) } ?? String(localized: "No model"))
                         .font(.callout.weight(.medium)).lineLimit(1)
                     Text(verbatim: MenuBarSummary.modelState(status?.phase, starting: menu.starting))
                         .font(.caption).foregroundStyle(.secondary)
@@ -142,7 +142,7 @@ struct MenuBarModelCard: View {
                 Text(verbatim: MenuBarSummary.memoryLine(modelBytes: bytes, totalBytes: ProcessInfo.processInfo.physicalMemory))
                     .font(.caption).foregroundStyle(.secondary)
             }
-            TextField("Ask…", text: $question)
+            TextField(text: $question, prompt: Text("Ask…")) { Text("Ask") }
                 .textFieldStyle(.plain).padding(.horizontal, Space.m)
                 .frame(height: Control.height).controlSurface()
                 .disabled(menu.asking)

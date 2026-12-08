@@ -86,6 +86,17 @@ enum ModelChatAttachments {
         return try? Data(contentsOf: directory(home: home).appendingPathComponent(name))
     }
 
+    /// Removes files this app wrote that no saved message names. Files changed within `grace` are kept: a turn in flight
+    /// saves its image before its message.
+    static func sweep(keeping names: Set<String>, home: URL, grace: TimeInterval = 3600, now: Date = Date()) {
+        let folder = directory(home: home)
+        let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
+        remove(files.filter { file in
+            let changed = (try? file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? now
+            return !names.contains(file.lastPathComponent) && now.timeIntervalSince(changed) > grace
+        }.map(\.lastPathComponent), home: home)
+    }
+
     static func remove(_ names: some Sequence<String>, home: URL) {
         for name in names where isValid(name) { try? FileManager.default.removeItem(at: directory(home: home).appendingPathComponent(name)) }
     }

@@ -18,7 +18,7 @@ extension RenderTests {
                                  tools: [read, list, failed]),
             ]
             let approval = ModelToolApproval(id: "write", path: "/Users/me/Notes/Todo.txt", folder: "/Users/me/Notes",
-                                             diff: "- buy milk\n+ buy milk\n+ read example.com", creates: false)
+                                             diff: "- buy milk\n+ buy oat milk\n+ read example.com", creates: false)
             let view = VStack(spacing: Space.s) {
                 ModelChatTranscriptView(conversationID: nil, messages: messages, liveText: "", fallbackText: "", receiving: false,
                                         tools: ModelToolState(expanded: ["list"]))

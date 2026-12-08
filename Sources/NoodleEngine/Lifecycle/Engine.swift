@@ -17,7 +17,7 @@ public actor Engine {
     nonisolated let hostEvents: HostFileEvents
     let log = Logger(subsystem: "app.noodle", category: "engine")
     let hub = EventHub()
-    nonisolated static let serverVersion = "26.12.5"
+    nonisolated static let serverVersion = "26.12.6"
     nonisolated static let apiVersion = "1.51"
     nonisolated static let minAPIVersion = "1.24"
 

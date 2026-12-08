@@ -48,7 +48,7 @@ struct SidebarChats: View {
         ForEach(searching ? conversations : Self.visible(conversations, selected: store.chat.selectedID, showsAll: showsAll, limit: limit)) { conversation in
             let id = SidebarView.conversationID(conversation.id)
             SidebarRow(title: conversation.title, symbol: conversation.pinned == true ? "pin" : "bubble.left", tone: tone,
-                       selected: selectedID == conversation.id, nested: true,
+                       selected: selectedID == conversation.id,
                        detail: conversation.updatedAt.formatted(.relative(presentation: .named))) {
                 open(conversation.id)
             }

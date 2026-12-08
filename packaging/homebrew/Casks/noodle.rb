@@ -1,6 +1,6 @@
 cask "noodle" do
-  version "26.12.5"
-  sha256 "4027d163dd7a03c692d2acc00bd4471ed046468263110a07b22506204a4e7c41" # set by update-cask.sh
+  version "26.12.6"
+  sha256 "83a6e22bffe7d92f31dd24d60a982ec262a8db8347c6ee73a8c235a5bee38aba" # set by update-cask.sh
 
   url "https://github.com/ansumanshah/noodle/releases/download/v#{version}/Noodle-#{version}.dmg"
   name "Noodle"

@@ -73,21 +73,22 @@ struct ModelConnectApps: View {
             Divider()
             HStack(spacing: Space.s) {
                 // The others are set up above; Cursor takes its settings by hand.
-                ForEach([ModelConnectApp.cursor]) { app in
-                    Button(copied == app ? String(localized: "Copied") : app.rawValue, systemImage: copied == app ? "checkmark" : "doc.on.doc") {
-                        Task {
-                            guard let key = await store.connectionKey() else { return }
-                            let model = MLXServeLaunch.modelID(store.status.model ?? "local")
-                            copyToPasteboard(app.snippet(baseURL: baseURL, key: key, model: model), concealed: true)
-                            copied = app
-                        }
+                let app = ModelConnectApp.cursor
+                Text(app.rawValue).font(.callout.weight(.medium)).frame(width: 96, alignment: .leading)
+                Text("Copies a short setup with this server’s address and key.").font(.caption).foregroundStyle(.secondary)
+                    .lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+                Button(copied == app ? String(localized: "Copied") : String(localized: "Copy"), systemImage: copied == app ? "checkmark" : "doc.on.doc") {
+                    Task {
+                        guard let key = await store.connectionKey() else { return }
+                        let model = MLXServeLaunch.modelID(store.status.model ?? "local")
+                        copyToPasteboard(app.snippet(baseURL: baseURL, key: key, model: model), concealed: true)
+                        copied = app
                     }
-                    .buttonStyle(.neutralAction).disabled(store.busy)
-                    .contentTransition(.symbolEffect(.replace))
-                    .accessibilityLabel(copied == app ? "\(app.rawValue) setup copied" : "Copy \(app.rawValue) setup")
                 }
+                .buttonStyle(.neutralAction).disabled(store.busy)
+                .contentTransition(.symbolEffect(.replace))
+                .accessibilityLabel(copied == app ? "\(app.rawValue) setup copied" : "Copy \(app.rawValue) setup")
             }
-            Text("Copies a short setup with this server’s address and key.").font(.caption).foregroundStyle(.secondary)
         }
         .cardSurface()
         // A set-up agent follows the model that is loaded; opening the page also picks up a rotated key.

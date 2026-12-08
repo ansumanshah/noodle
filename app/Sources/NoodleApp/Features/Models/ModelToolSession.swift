@@ -119,8 +119,7 @@ final class ModelToolSession {
             var (summary, text) = try await perform(request, id: call.id, context: context)
             if let data = imageResult {
                 guard let jpeg = ModelChatAttachments.downscaledJPEG(data) else { throw ModelToolError(String(localized: "That image could not be read.")) }
-                // shortcut: a turn that fails or is cancelled before its message saves leaves this file unreferenced; add a
-                // sweep that skips draft attachments if orphans pile up.
+                // Unreferenced if the turn fails before its message saves; the next launch sweeps it (ModelChatAttachments.sweep).
                 call.image = home.flatMap { try? ModelChatAttachments.save(jpeg, home: $0) }
                 if acceptsImages {
                     queuedImages.append(ModelChatAttachments.dataURL(jpeg))

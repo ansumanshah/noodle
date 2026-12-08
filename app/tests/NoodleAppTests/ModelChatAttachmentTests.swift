@@ -98,4 +98,24 @@ import NoodleModels
         #expect(ModelChatAttachments.load("../chat-history.json", home: home) == nil)
         #expect(!ModelChatAttachments.isValid("../x.jpg"))
     }
+
+    // A cancelled turn's image goes at the next launch; named, recent and foreign files stay.
+    @Test func sweepRemovesOnlyOldUnreferencedFiles() throws {
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent("sweep-\(UUID())", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: home) }
+        let kept = try ModelChatAttachments.save(Data([1]), home: home)
+        let orphan = try ModelChatAttachments.save(Data([2]), home: home)
+        let fresh = try ModelChatAttachments.save(Data([3]), home: home)
+        let folder = ModelChatAttachments.directory(home: home)
+        try Data([4]).write(to: folder.appendingPathComponent("notes.txt"))
+        let old = Date(timeIntervalSinceNow: -7200)
+        for name in [kept, orphan, "notes.txt"] {
+            try FileManager.default.setAttributes([.modificationDate: old], ofItemAtPath: folder.appendingPathComponent(name).path)
+        }
+        ModelChatAttachments.sweep(keeping: [kept], home: home)
+        #expect(ModelChatAttachments.load(kept, home: home) != nil)
+        #expect(ModelChatAttachments.load(orphan, home: home) == nil)
+        #expect(ModelChatAttachments.load(fresh, home: home) != nil)
+        #expect(FileManager.default.fileExists(atPath: folder.appendingPathComponent("notes.txt").path))
+    }
 }

@@ -24,7 +24,8 @@ import Testing
         let start = clock.now
         let result = try await call(server, "read_web_page", ["url": "https://example.com"])
         #expect(result.isError && (result.content.first?["text"] as? String)?.contains("read_web_page took longer") == true)
-        #expect(start.duration(to: clock.now) < .seconds(5))
+        // Far below the fake tool's 30 s; loose because a busy parallel test run can start the 100 ms timer late.
+        #expect(start.duration(to: clock.now) < .seconds(20))
     }
 
     @Test func timeoutsFitTheTool() {

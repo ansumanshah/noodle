@@ -39,4 +39,5 @@ jobs:
           bun install --frozen-lockfile
           bun run typecheck
           bun run lint
-          bun run build
+          # next/font downloads Google fonts at build time; one retry covers a dropped request on the runner network.
+          bun run build || { echo 'build failed, retrying once'; bun run build; }

@@ -2,7 +2,21 @@
 
 All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions are date-based: year, month, then the release number in that month.
 
-## [Unreleased]
+## [26.12.6]
+
+### Fixed
+
+- The chat box's model name is a menu when two or more chat models are installed; the toolbar picker was hidden in narrow windows, including the default size.
+- The assistant menu marks the current assistant and profile with a checkmark.
+- Library speed for Qwen 4 uses its measured speed (about 25 words a second on an M4, not 65).
+- Library rows that stream from disk say so; a model too big for the Mac shows one memory figure, and the reason wraps instead of being cut off.
+- The Library's pin switch is now "Never unload", so it no longer reads like the keep-alive setting.
+- Settings > Models explains keep-alive and requests at once under each control.
+- Connections lines up the Cursor row with the others; the toolbar no longer draws an empty chip; chats in the sidebar line up with Create and Library.
+- Tool cards keep their lines tight with a gap above the panel; the composer no longer repeats the model name under the picker.
+- The menu bar names the running model the way the rest of the app does, and its Ask field always shows a placeholder.
+- The assistant menu has a VoiceOver label.
+- Chat images left by a cancelled turn are removed at the next launch.
 
 ## [26.12.5]
 

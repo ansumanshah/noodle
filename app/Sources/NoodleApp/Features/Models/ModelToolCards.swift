@@ -99,6 +99,12 @@ enum ModelToolCardText {
             .font: ModelChatMarkdown.codeFont, .foregroundColor: NSColor.labelColor, .paragraphStyle: style,
             .modelCodeBlock: true, .modelToolAction: "toggle:\(call.id)",
         ])
+        // Air above the panel goes on its first line only: every line is its own paragraph.
+        let start = style.mutableCopy() as? NSMutableParagraphStyle ?? style
+        start.paragraphSpacingBefore = Space.s
+        let firstBreak = (block.string as NSString).range(of: "\n")
+        block.addAttribute(.paragraphStyle, value: start,
+                           range: NSRange(location: 0, length: firstBreak.location == NSNotFound ? block.length : firstBreak.location))
         // Air under the panel goes on its last line, as `ModelChatMarkdown.closeCodeBlock` does.
         let end = style.mutableCopy() as? NSMutableParagraphStyle ?? style
         end.paragraphSpacing = 12

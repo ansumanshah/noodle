@@ -8,7 +8,7 @@ struct ModelChatStatsFooter: View {
     let contextLimit: Int?
 
     var body: some View {
-        let line = metrics?.statsLine(model: modelName, streaming: streaming, contextLimit: contextLimit) ?? modelName ?? ""
+        let line = metrics?.statsLine(model: modelName, streaming: streaming, contextLimit: contextLimit) ?? ""
         if !line.isEmpty {
             Text(line).font(.caption).foregroundStyle(.secondary).monospacedDigit().lineLimit(1).truncationMode(.tail)
                 .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, Space.xs)

@@ -48,6 +48,8 @@ struct ModelSettings: View {
                     guard value != (ModelKeepAliveSetting.savedText(root: env.paths.root) ?? "5m") else { return }
                     Task { await run(["model", "keep-alive", value]) }
                 }
+                Text("An unused model unloads after this long. The next request loads it again.")
+                    .font(.caption).foregroundStyle(.secondary)
                 Picker("Requests at once", selection: $parallel) {
                     Text("Default").tag(0)
                     ForEach(ModelParallelSetting.range, id: \.self) { Text("\($0)").tag($0) }
@@ -57,11 +59,11 @@ struct ModelSettings: View {
                     guard value != (ModelParallelSetting.saved(root: env.paths.root) ?? 0) else { return }
                     Task { await run(["model", "parallel", value == 0 ? "--reset" : String(value)]) }
                 }
+                Text("How many requests a model answers together. Applies to llama.cpp and MLX models, the next time a model starts.")
+                    .font(.caption).foregroundStyle(.secondary)
                 Button("Unload Now") { Task { await run(["model", "stop"]) } }
             } header: {
                 Text("Memory")
-            } footer: {
-                Text("A model that has not been used for this long is unloaded to free memory, and the next request loads it again. Requests at once is how many requests a llama.cpp model server or an MLX model answers together; coding agents and containers often send several. It does not change GGUF models run inside the MLX server. A change applies the next time a model starts; a model that is running keeps its current setting until you unload it.")
             }
             .disabled(env.demo || busy)
             Section {

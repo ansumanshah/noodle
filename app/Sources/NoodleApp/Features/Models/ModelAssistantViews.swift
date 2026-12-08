@@ -16,7 +16,7 @@ struct ModelAssistantMenu: View {
     var body: some View {
         Menu {
             ForEach(store.assistants.all) { assistant in
-                Button {
+                choice(assistant.name, on: assistant.id == current.id) {
                     store.chat.configure(assistantID: assistant.id, settings: store.chat.current?.settings)
                     note = nil
                     if let model = assistant.modelID {
@@ -24,25 +24,19 @@ struct ModelAssistantMenu: View {
                             note = String(localized: "\(assistant.name) prefers \(model), which isn't installed. Get it from Library, or keep chatting with the current model.")
                         }
                     }
-                } label: {
-                    if assistant.id == current.id { Label(assistant.name, systemImage: "checkmark") } else { Text(assistant.name) }
                 }
             }
             let profiles = ModelProfiles.load(root: NoodlePaths.resolve().root)
             if !profiles.isEmpty {
                 Divider()
                 ForEach(profiles, id: \.name) { profile in
-                    Button {
+                    choice(profile.name, on: store.chat.current?.settings?.profile == profile.name) {
                         var settings = store.chat.current?.settings ?? .init()
                         settings.profile = settings.profile == profile.name ? nil : profile.name
                         store.chat.configure(assistantID: store.chat.current?.assistantID, settings: settings)
                         if settings.profile != nil, store.models.first(where: { $0.id == profile.model })?.installed == true {
                             selectModel(profile.model)
                         }
-                    } label: {
-                        if store.chat.current?.settings?.profile == profile.name {
-                            Label(profile.name, systemImage: "checkmark")
-                        } else { Text(profile.name) }
                     }
                 }
             }
@@ -61,7 +55,13 @@ struct ModelAssistantMenu: View {
             Text(note ?? "").font(.callout).padding(Space.m).frame(width: 260)
         }
         .help(compact ? "\(current.name). Choose who answers in this chat" : "Choose who answers in this chat")
+        .accessibilityLabel("Assistant: \(current.name)")
         .accessibilityIdentifier("models-assistant-menu")
+    }
+
+    /// A menu item with the native checkmark; a Label's checkmark image is not drawn in a macOS menu.
+    private func choice(_ title: String, on: Bool, _ action: @escaping () -> Void) -> some View {
+        Toggle(title, isOn: Binding(get: { on }, set: { _ in action() }))
     }
 }
 

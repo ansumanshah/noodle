@@ -54,7 +54,7 @@ struct WindowToolbar: View {
             // The sidebar lists the sections when it shows; a mode with one page has nothing to switch.
             if sidebarHidden, env.nav.mode.routes.count > 1 { SectionPill(env: env, iconsOnly: tight).fixedSize() }
             Spacer(minLength: Space.m)
-            ToolbarTrailing(env: env, terminal: terminal, pageActions: pageActions, windowWidth: width, compact: compact,
+            ToolbarTrailing(env: env, terminal: terminal, pageActions: pageActions, windowWidth: width, compact: compact, tight: tight,
                             searchFocused: $searchFocused, searchOpen: $searchOpen)
                 .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { measured in
                     if measured > trailingReserve { trailingReserve = measured }
@@ -89,6 +89,8 @@ private struct ToolbarTrailing: View {
     let pageActions: [PageAction]
     let windowWidth: CGFloat
     let compact: Bool
+    /// The narrowest row drops the model picker; the composer still names the model.
+    let tight: Bool
     var searchFocused: FocusState<Bool>.Binding
     /// The folded search was opened; it folds again once it loses focus while empty.
     @Binding var searchOpen: Bool
@@ -127,8 +129,9 @@ private struct ToolbarTrailing: View {
             if env.nav.route == .chat {
                 let store = ModelsPage.sharedStore(demo: env.demo)
                 ModelChatToolbarControls(store: store, compact: compact)
-                if !compact {
-                    ModelWorkspaceHeader(store: store, selected: store.selectedModel, select: { store.selectedModelID = $0 })
+                if !tight {
+                    ModelWorkspaceHeader(store: store, selected: store.selectedModel, select: { store.selectedModelID = $0 },
+                                         compact: compact)
                         .toolbarPicker
                 }
             }
@@ -193,9 +196,14 @@ struct HostChip: View {
         }
     }
 
-    private func chip(label: Bool) -> some View {
+    @ViewBuilder private func chip(label: Bool) -> some View {
+        // The dot-only form has nothing to show, so it draws no surface either.
+        if label { labelled } else { Color.clear.frame(width: 0, height: Control.height) }
+    }
+
+    private var labelled: some View {
         HStack(spacing: Space.s) {
-            if label {
+            Group {
                 Text("Noodle").fontWeight(.semibold)
                 Text("Beta").font(.caption.weight(.medium)).foregroundStyle(.secondary)
                     .padding(.horizontal, Space.s).padding(.vertical, Space.xxs)

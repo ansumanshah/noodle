@@ -33,10 +33,15 @@ extension ModelLibraryPolicy {
     static let activeGB: [String: Double] = [
         "hf.co/unsloth/Qwen4-35B-A3B-GGUF:UD-IQ1_S": 0.84, "hf.co/unsloth/Qwen4-35B-A3B-GGUF:UD-IQ2_XXS": 1.02, "hf.co/unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M": 2.04, "gemma4-26b-a4b": 2.3,
     ]
+    /// Share of memory bandwidth a model really gets, where measured lower than the default 0.6 (website `bandwidthUse`).
+    /// Qwen 4 on llama.cpp: 30 tok/s from 0.84 GB active on a 120 GB/s M4 (16gb-big-models.md).
+    static let bandwidthUse: [String: Double] = [
+        "hf.co/unsloth/Qwen4-35B-A3B-GGUF:UD-IQ1_S": 0.21, "hf.co/unsloth/Qwen4-35B-A3B-GGUF:UD-IQ2_XXS": 0.21, "hf.co/unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M": 0.21,
+    ]
     /// Short honest labels for models that run, but not like the rest.
     static let notes: [String: String] = [
-        "hf.co/unsloth/Qwen4-35B-A3B-GGUF:UD-IQ1_S": "Big model · 1-bit · slower", "hf.co/unsloth/Qwen4-35B-A3B-GGUF:UD-IQ2_XXS": "Big model · 2-bit",
-        "hf.co/unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M": "Big model · 4-bit",
+        "hf.co/unsloth/Qwen4-35B-A3B-GGUF:UD-IQ1_S": "Big model · 1-bit · streams from disk", "hf.co/unsloth/Qwen4-35B-A3B-GGUF:UD-IQ2_XXS": "Big model · 2-bit · streams from disk",
+        "hf.co/unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M": "Big model · 4-bit · streams from disk",
     ]
     /// Measured minimum memory in GiB for models whose experts and n-gram table stream from disk: the formula calls them
     /// too big, but they load from this much memory (ADR 0025; website `streamsFromDiskMinGB`).
@@ -52,7 +57,7 @@ extension ModelLibraryPolicy {
     static func fitReason(_ fit: ModelFit?, totalMemory: UInt64 = ProcessInfo.processInfo.physicalMemory) -> String? {
         guard let fit, fit.tier == .big else { return nil }
         let usable = max(3, Int(totalMemory >> 30) - 5)
-        return "Needs \(Int(fit.neededGB.rounded(.up))) GB of memory; this Mac can give models about \(usable) GB"
+        return "Needs \(String(format: "%.1f", fit.neededGB)) GB of memory; this Mac can give models about \(usable) GB"
     }
 
     /// GB per second by chip (website `bandwidth`).
@@ -91,7 +96,7 @@ extension ModelLibraryPolicy {
         if tier == .big, model.installed || (streamsFromDiskMinGiB[model.id].map { totalMemory >> 30 >= $0 } ?? false) {
             tier = .tight
         }
-        let perWord = bandwidth / (activeGB[model.id] ?? weights) * 0.6 * 0.75
+        let perWord = bandwidth / (activeGB[model.id] ?? weights) * (bandwidthUse[model.id] ?? 0.6) * 0.75
         let words = model.kind == .chat ? Int(max(5, (perWord / 5).rounded() * 5)) : nil
         return ModelFit(tier: tier, neededGB: needed, wordsPerSecond: words)
     }

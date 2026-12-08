@@ -442,9 +442,6 @@
     "A message can hold up to %lld documents." : {
 
     },
-    "A model that has not been used for this long is unloaded to free memory, and the next request loads it again. Requests at once is how many requests a llama.cpp model server or an MLX model answers together; coding agents and containers often send several. It does not change GGUF models run inside the MLX server. A change applies the next time a model starts; a model that is running keeps its current setting until you unload it." : {
-
-    },
     "A pinned model is never unloaded for being idle. Noodle unloads it only when memory is critical." : {
 
     },
@@ -547,6 +544,9 @@
     "Always for This Folder" : {
 
     },
+    "An unused model unloads after this long. The next request loads it again." : {
+
+    },
     "Answers with no special instructions. Add your own assistant to give the model a role." : {
 
     },
@@ -563,6 +563,9 @@
 
     },
     "Approved folders" : {
+
+    },
+    "Ask" : {
 
     },
     "Ask Noodle" : {
@@ -584,6 +587,9 @@
 
     },
     "Asleep" : {
+
+    },
+    "Assistant: %@" : {
 
     },
     "Assistants could not be saved. They are still available in this window." : {
@@ -1498,6 +1504,9 @@
     "Host memory %@" : {
 
     },
+    "How many requests a model answers together. Applies to llama.cpp and MLX models, the next time a model starts." : {
+
+    },
     "ID" : {
 
     },
@@ -1595,9 +1604,6 @@
 
     },
     "Keep a model loaded for" : {
-
-    },
-    "Keep loaded" : {
 
     },
     "Keep the current model" : {
@@ -1916,6 +1922,9 @@
 
     },
     "Networks with attached containers can’t be deleted." : {
+
+    },
+    "Never unload" : {
 
     },
     "New Chat" : {
