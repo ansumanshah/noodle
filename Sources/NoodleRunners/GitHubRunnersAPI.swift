@@ -166,10 +166,15 @@ public struct GitHubRunnersAPI: Sendable {
     /// Active runs with a stamp of their status and updated_at, nil when GitHub sent no updated_at.
     func activeRuns(_ repo: String) async throws -> [(id: Int, stamp: String?)] {
         var ids: [(id: Int, stamp: String?)] = []
-        for status in ["queued", "in_progress", "waiting"] {
-            let runs = try await json(request("/repos/\(repo)/actions/runs?status=\(status)&per_page=\(Self.maxRuns)"), conditional: true)["workflow_runs"] as? [[String: Any]] ?? []
-            for run in runs where run["status"] as? String == status {
-                if let id = run["id"] as? Int, !ids.contains(where: { $0.id == id }) { ids.append((id, (run["updated_at"] as? String).map { status + " " + $0 })) }
+        let active: [String?] = ["queued", "in_progress", "waiting"]
+        // nil reads the newest runs unfiltered: GitHub's status filter leaves out a re-run attempt that is queued
+        // (seen 2026-12-09), so its jobs never got a runner.
+        for status in active + [nil] {
+            let filter = status.map { "status=\($0)&" } ?? ""
+            let runs = try await json(request("/repos/\(repo)/actions/runs?\(filter)per_page=\(Self.maxRuns)"), conditional: true)["workflow_runs"] as? [[String: Any]] ?? []
+            for run in runs {
+                guard let now = run["status"] as? String, status.map({ $0 == now }) ?? active.contains(now) else { continue }
+                if let id = run["id"] as? Int, !ids.contains(where: { $0.id == id }) { ids.append((id, (run["updated_at"] as? String).map { now + " " + $0 })) }
             }
         }
         return Array(ids.prefix(Self.maxRuns))

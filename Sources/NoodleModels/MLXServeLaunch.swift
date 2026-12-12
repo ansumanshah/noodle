@@ -81,10 +81,7 @@ public enum MLXServeLaunch {
     public static func diskCacheGB(freeBytes: UInt64) -> Int { min(32, max(2, Int(min(freeBytes / 10, 1 << 50) >> 30))) }
 
     public static func freeDiskBytes(at url: URL) -> UInt64 {
-        var url = url
-        while !FileManager.default.fileExists(atPath: url.path), url.path != "/" { url.deleteLastPathComponent() }
-        let free = try? url.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]).volumeAvailableCapacityForImportantUsage
-        return UInt64(max(0, free ?? 0))
+        UInt64(max(0, DiskSpace.free(at: url.path) ?? 0))
     }
 
     /// A 1/32 slice of RAM, 256 MB to 2 GB: half a gigabyte on this 16 GB Mac.

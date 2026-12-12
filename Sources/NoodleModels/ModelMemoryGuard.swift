@@ -6,7 +6,25 @@ public enum ModelMemoryGuard {
     public static let swapGrowthLimit: UInt64 = 512 << 20
     public static let message = "Unloaded to free memory; it reloads on the next message"
 
-    /// Unpinned: when swap grew over 512 MB since the last load, or pressure is critical. Pinned: only at critical.
+    /// The swap level that growth is measured from. A load or a request writes the runtime log, so the baseline
+    /// follows swap until `settle` after the last such write: that growth is the model's own, not another app's.
+    public struct SwapBaseline: Sendable {
+        public static let settle: TimeInterval = 30
+        public private(set) var swap: UInt64
+        private var lastActivity: Date
+
+        /// Starting counts as activity: a load is what comes next.
+        public init(swap: UInt64, now: Date) { self.swap = swap; lastActivity = now }
+
+        public mutating func update(swapUsed: UInt64, newLog: String, now: Date) {
+            // mlx-serve logs `[hot-cache]` on every memory pressure change, loaded or idle. Counting those as
+            // activity would hold the baseline up exactly while another app is pushing the Mac into swap.
+            if newLog.split(separator: "\n").contains(where: { !$0.hasPrefix("[hot-cache]") }) { lastActivity = now }
+            if now.timeIntervalSince(lastActivity) < Self.settle { swap = swapUsed }
+        }
+    }
+
+    /// Unpinned: when swap grew over 512 MB since the model went quiet, or pressure is critical. Pinned: only at critical.
     /// Warning pressure alone is common on 16 GB and would unload after every reply, so it does not count.
     /// `busy` is only asked once the memory test passes, and it must answer true when the runtime cannot say.
     public static func shouldUnload(level: Int32, swapUsed: UInt64, baselineSwap: UInt64, pinned: Bool,

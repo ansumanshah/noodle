@@ -33,6 +33,7 @@ command -v footprint >/dev/null || { echo "memory: footprint(1) not found" >&2; 
 NOODLE_HOME=$(mktemp -d /tmp/noodle-mem.XXXXXX)
 export NOODLE_HOME
 export NOODLE_RESOURCES=${NOODLE_RESOURCES:-$ROOT/build/resources}
+export NOODLE_BOOT_CONSOLE=1  # vm.log carries NoodleGuest's resident size at shutdown
 SOCK=$NOODLE_HOME/run/docker.sock
 export DOCKER_HOST=unix://$SOCK
 DOCKER_CONFIG=$(mktemp -d "${TMPDIR:-/tmp}/noodle-mem-cfg.XXXXXX")
@@ -124,6 +125,8 @@ else
   elif [ -z "${alive:-}" ]; then
     echo "VM helper exited after ~${t}s"
     row "noodled, VM sleeping (after ${t}s)" "$(fp_bytes "$DPID")"
+    # NoodleGuest (PID 1) logs its resident size as it powers off; budget 500 KB.
+    echo "NoodleGuest at sleep: $(grep -ho 'VmRSS [0-9]* kB, VmHWM [0-9]* kB' "$NOODLE_HOME/vm.log" 2>/dev/null | tail -1)"
   else
     echo "VM helper still running after ${SLEEP_WAIT}s; guest RAM is still resident"
     row "noodled, VM still resident" "$(fp_bytes "$DPID")"

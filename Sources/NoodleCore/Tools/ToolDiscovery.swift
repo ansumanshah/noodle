@@ -133,11 +133,6 @@ public struct ToolDiscovery: Sendable {
 
     // MARK: lookup
 
-    /// A compatible tool outside Noodle's tools folder.
-    public func external(_ name: String) -> String? {
-        candidates(name, includeManaged: false).first { compatible($0, name: name) }
-    }
-
     /// The docker CLI to run: one found on this Mac, else Noodle's own downloaded copy.
     public func docker() -> String? {
         candidates("docker", includeManaged: true).first { compatible($0, name: "docker") }

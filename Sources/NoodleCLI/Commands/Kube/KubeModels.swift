@@ -1,5 +1,4 @@
 import Foundation
-import NoodleCore
 
 let kubeUsage = "usage: noodle kube play <file.yaml> [--down] | generate <container-or-pod>"
 let kubeOwnerLabel = "dev.noodle.kube"

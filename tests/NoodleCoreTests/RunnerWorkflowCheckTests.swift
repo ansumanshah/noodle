@@ -1,6 +1,5 @@
 import Foundation
 import Testing
-@testable import NoodleCore
 @testable import NoodleRunners
 
 @Suite struct RunnerWorkflowCheckTests {

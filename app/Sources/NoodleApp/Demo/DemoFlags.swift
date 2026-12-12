@@ -34,6 +34,7 @@ extension DemoFlags {
         case "verifying": .verifying
         case "starting": .starting
         case "running": .running
+        case "running-pair": .runningPair
         case "receiving": .receiving
         case "failed": .failed
         case "mlx-running": .mlxRunning

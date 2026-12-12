@@ -1,5 +1,4 @@
 import Foundation
-import NoodleCore
 import Darwin
 
 // Distribution diagnostics: inspect host integration without starting the daemon or VM.

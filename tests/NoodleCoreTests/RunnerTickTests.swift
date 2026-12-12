@@ -1,5 +1,4 @@
 import Testing
-@testable import NoodleCore
 @testable import NoodleRunners
 
 @Suite struct RunnerTickTests {

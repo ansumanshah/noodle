@@ -1,6 +1,5 @@
 import Foundation
 import Testing
-@testable import NoodleCore
 @testable import NoodleRunners
 
 private let gb = RunnerHealth.gigabyte

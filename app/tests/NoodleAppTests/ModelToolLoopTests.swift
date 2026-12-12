@@ -109,6 +109,23 @@ private final class ScriptedServer: @unchecked Sendable {
         #expect((parts.last?["image_url"] as? [String: Any])?["url"] as? String == "data:image/jpeg;base64,AAAA")
     }
 
+    /// Output tokens add up across tool rounds; the context is the last round's prompt plus its own output.
+    @Test func statsSumEveryToolRound() async throws {
+        func usage(_ prompt: Int, _ completion: Int) -> String {
+            #"{"choices":[],"usage":{"prompt_tokens":\#(prompt),"completion_tokens":\#(completion)}}"#
+        }
+        let call = Self.events([#"{"choices":[{"delta":{"tool_calls":[{"index":0,"id":"c","type":"function","function":{"name":"read_file","arguments":"{}"}}]},"finish_reason":"tool_calls"}]}"#, usage(100, 30)])
+        let reply = Self.events([#"{"choices":[{"delta":{"content":"ok"},"finish_reason":"stop"}]}"#, usage(200, 12)])
+        let server = ScriptedServer([(200, call), (200, reply)])
+        var last: ModelGenerationMetrics?
+        try await ModelPromptStream.send(messages: [.init(role: .user, content: "Go")], to: Self.endpoint(server),
+                                         tools: ModelTools.definitions(folders: ["/tmp"]), runTool: { _ in "r" },
+                                         onText: { _ in }, onMetrics: { last = $0 })
+        #expect(last?.outputTokens == 42)
+        #expect(last?.promptTokens == 200)
+        #expect(last?.contextTokens == 212)
+    }
+
     @Test func retriesWithoutToolsWhenTheServerRefusesThem() async throws {
         let server = ScriptedServer([(400, #"{"error":"tools not supported"}"#), (200, Self.answer)])
         var text = ""

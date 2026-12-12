@@ -1,5 +1,4 @@
 import AppKit
-import NoodleCore
 import SwiftUI
 import UniformTypeIdentifiers
 

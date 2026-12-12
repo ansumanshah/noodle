@@ -62,6 +62,4 @@ extension NameRouter {
         guard let opener = openers[t.containerID] else { return nil }
         return (t, opener)
     }
-
-    func names() -> [String] { lock.lock(); defer { lock.unlock() }; return targets.keys.sorted() }
 }

@@ -1,5 +1,4 @@
 import Foundation
-import NoodleCore
 import NoodleModels
 
 enum ModelLibraryFilter: String, CaseIterable, Identifiable {

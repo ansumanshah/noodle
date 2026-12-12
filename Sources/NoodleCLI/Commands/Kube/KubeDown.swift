@@ -1,5 +1,4 @@
 import Foundation
-import NoodleCore
 
 /// Remove every selected workload's containers first, then their volumes: a claim can be mounted by
 /// a container that belongs to a later workload, and deleting the volume early would abort midway.

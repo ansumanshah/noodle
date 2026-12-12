@@ -23,9 +23,8 @@ public struct NoodlePaths: Sendable, Equatable {
     }
 
     public var runDir: URL { root.appendingPathComponent("run", isDirectory: true) }
-    /// Docker API socket. Unix socket paths are capped near 104 bytes; callers should check `socketPathFits`.
+    /// Docker API socket.
     public var socket: URL { runDir.appendingPathComponent("docker.sock") }
-    public var socketPathFits: Bool { socket.path.utf8.count < 100 }
     /// The same API for guest containers that bind the Docker socket; `/noodle/*` is refused there.
     public var guestSocket: URL { runDir.appendingPathComponent("guest.sock") }
     public var bootDir: URL { root.appendingPathComponent("boot", isDirectory: true) }

@@ -1,6 +1,5 @@
 import Foundation
 import IOKit.pwr_mgt
-import NoodleCore
 import NoodleRunners
 
 struct IOKitAssertions: PowerAssertions {

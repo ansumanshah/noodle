@@ -1,6 +1,4 @@
-import NoodleCore
 import SwiftUI
-import NoodleModels
 
 struct MenuBarLabel: View {
     let env: AppEnvironment

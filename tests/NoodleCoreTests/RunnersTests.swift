@@ -99,6 +99,7 @@ private final class FakePower: PowerAssertions, @unchecked Sendable {
             if url.contains("status=queued") { return (200, [:], #"{"workflow_runs":[{"id":7,"status":"queued"}]}"#) }
             if url.contains("status=in_progress") { return (200, [:], #"{"workflow_runs":[{"id":7,"status":"queued"},{"id":9,"status":"in_progress"}]}"#) }
             if url.contains("status=waiting") { return (200, [:], #"{"workflow_runs":[{"id":11,"status":"waiting"}]}"#) }
+            if url.contains("/actions/runs?") { return (200, [:], #"{"workflow_runs":[{"id":9,"status":"in_progress"},{"id":5,"status":"completed"}]}"#) }
             let page = Int(URLComponents(string: url)!.queryItems!.first { $0.name == "page" }!.value!)!
             // Run 9 has a full page each time: the loop must stop at its cap. Run 11 has exactly one full page.
             let count = url.contains("/runs/7/") ? 1 : 100, total = url.contains("/runs/11/") ? 100 : 10_000
@@ -107,11 +108,22 @@ private final class FakePower: PowerAssertions, @unchecked Sendable {
         }
         let jobs = try await api.queuedJobs("o/r")
         let urls = StubProtocol.seen.map(\.url!.absoluteString)
-        #expect(urls.filter { $0.contains("/actions/runs?") }.count == 3)
+        #expect(urls.filter { $0.contains("/actions/runs?") }.count == 4)
         #expect(urls.filter { $0.contains("/runs/7/jobs?filter=latest&per_page=100&page=1") }.count == 1)  // run 7 once, though listed twice
         #expect(urls.filter { $0.contains("/runs/9/jobs") }.count == 5)
         #expect(urls.filter { $0.contains("/runs/11/jobs") }.count == 1)  // total_count reached: no empty second page
         #expect(jobs.count == 1 + 500 + 100)
+    }
+
+    /// GitHub's status filter leaves out a queued re-run attempt; only the unfiltered list shows it.
+    @Test func aQueuedReRunMissingFromTheStatusFilterIsStillSeen() async throws {
+        let api = stubbedAPI { r in
+            let url = r.url!.absoluteString
+            if url.contains("status=") { return (200, [:], #"{"workflow_runs":[]}"#) }
+            if url.contains("/actions/runs?") { return (200, [:], #"{"workflow_runs":[{"id":7,"status":"queued","run_attempt":2}]}"#) }
+            return (200, [:], #"{"total_count":1,"jobs":[{"id":1,"status":"queued","labels":["self-hosted","noodle-macos"]}]}"#)
+        }
+        #expect(try await api.queuedJobs("o/r").map(\.id) == [1])
     }
 
     @Test func anUnchangedListCostsOnlyA304AndAChangedOneReplacesTheCache() async throws {
@@ -130,7 +142,7 @@ private final class FakePower: PowerAssertions, @unchecked Sendable {
         StubProtocol.seen = []
         #expect(try await api.queuedJobs("o/r").map(\.id) == [1])  // the 304 reuses the cached run list
         let lists = StubProtocol.seen.filter { $0.url!.absoluteString.contains("/actions/runs?") }
-        #expect(lists.count == 3 && lists.allSatisfy { $0.value(forHTTPHeaderField: "If-None-Match") != nil })
+        #expect(lists.count == 4 && lists.allSatisfy { $0.value(forHTTPHeaderField: "If-None-Match") != nil })
         tag = "b"; runs = #"{"workflow_runs":[]}"#
         #expect(try await api.queuedJobs("o/r").isEmpty)  // a new ETag replaces the list
         StubProtocol.seen = []
@@ -148,18 +160,18 @@ private final class FakePower: PowerAssertions, @unchecked Sendable {
         }
         for _ in 0..<2 { _ = try await api.queuedJobs("o/r"); _ = try await api.idleRunnerNames("o/r") }
         // The runners list is never conditional: its busy flag must be fresh.
-        #expect(codes == [200, 200, 200, 200, 304, 304, 304, 200])
+        #expect(codes == [200, 200, 200, 200, 200, 304, 304, 304, 304, 200])
         #expect(StubProtocol.seen.filter { $0.url!.path.hasSuffix("/runners") }.allSatisfy { $0.value(forHTTPHeaderField: "If-None-Match") == nil })
         // Forgetting the sign-in or the repo drops the cached lists: the next ask is a full one.
         api.clearCaches(); codes = []
         _ = try await api.queuedJobs("o/r")
-        #expect(codes == [200, 200, 200])
+        #expect(codes == [200, 200, 200, 200])
         api.keepCaches(repos: ["o/other"]); codes = []
         _ = try await api.queuedJobs("o/r")
-        #expect(codes == [200, 200, 200])
+        #expect(codes == [200, 200, 200, 200])
         api.keepCaches(repos: ["o/r"]); codes = []
         _ = try await api.queuedJobs("o/r")
-        #expect(codes == [304, 304, 304])
+        #expect(codes == [304, 304, 304, 304])
     }
 
     @Test func aRunsJobsAreReusedUntilItChangesOrAMinutePasses() async throws {

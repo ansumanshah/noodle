@@ -1,6 +1,5 @@
 import Darwin
 import Foundation
-import NoodleCore
 import NoodleModels
 
 extension ModelRunner {

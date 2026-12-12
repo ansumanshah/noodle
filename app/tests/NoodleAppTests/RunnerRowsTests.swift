@@ -1,5 +1,4 @@
 import Foundation
-import NoodleCore
 import Testing
 @testable import NoodleApp
 import NoodleRunners
@@ -21,8 +20,9 @@ import NoodleRunners
     }
 
     @Test func durationAndLogCap() {
-        #expect(RunnerRows.duration(94) == "1 min, 34 secs")
-        #expect(RunnerRows.duration(-5) == "0 secs")
+        // "sec" or "secs" depending on the Mac's region.
+        #expect(RunnerRows.duration(94).hasPrefix("1 min, 34 sec"))
+        #expect(RunnerRows.duration(-5).hasPrefix("0 sec"))
         #expect(RunnerRows.logLines(nil) == "No log was kept for this job.")
         let long = (1...1_000).map(String.init).joined(separator: "\n")
         let shown = RunnerRows.logLines(long, maxLines: 400)

@@ -1,5 +1,4 @@
 import Foundation
-import NoodleCore
 import NoodleRunners
 
 /// The PATH a macOS job gets. The probes use it too, so they see what a job sees.

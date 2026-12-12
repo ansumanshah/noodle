@@ -804,6 +804,9 @@
     "Choose a builder" : {
 
     },
+    "Choose the model for this chat" : {
+
+    },
     "Choose what to copy" : {
 
     },
@@ -1850,12 +1853,6 @@
 
     },
     "Model" : {
-
-    },
-    "Model %@, running" : {
-
-    },
-    "Model %@, stopped" : {
 
     },
     "Model ID" : {
@@ -3678,6 +3675,15 @@
     "built-in" : {
 
     },
+    "container running" : {
+
+    },
+    "containers" : {
+
+    },
+    "containers running" : {
+
+    },
     "dev" : {
 
     },
@@ -3701,6 +3707,12 @@
 
     },
     "from command to exit" : {
+
+    },
+    "job running" : {
+
+    },
+    "jobs running" : {
 
     },
     "last reply %@ tok/s" : {
@@ -3738,6 +3750,12 @@
 
     },
     "macOS runs as you" : {
+
+    },
+    "machine running" : {
+
+    },
+    "machines running" : {
 
     },
     "message" : {

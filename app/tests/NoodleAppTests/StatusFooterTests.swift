@@ -1,4 +1,3 @@
-import NoodleCore
 import SwiftUI
 import Testing
 @testable import NoodleApp
@@ -32,6 +31,8 @@ import NoodleModels
         #expect(chips[1].badge == 3 && chips[1].text == nil && chips[1].value == "Running, 3 containers, 1 GB / 4 GB")
         #expect(chips[2].badge == nil && chips[2].text == nil && chips[2].value == "Stopped")
         #expect(chips[3].badge == 1 && chips[3].value == "2 machines, 1 running" && chips[3].running)
+        #expect(chips[1].words == "containers running" && chips[3].words == "machine running" && chips[4].words == "Kubernetes")
+        #expect(chips[5].badge == 1 && chips[5].words == "job running")
         #expect(chips[5].text == "1 job" && chips[5].value == "1 job, Runners on")
     }
 
@@ -43,7 +44,7 @@ import NoodleModels
         s.runnersShown = true
         let chips = s.chips
         #expect(chips[0].badge == 1 && chips[0].value == "Running, 1 container")
-        #expect(chips[1].badge == nil && chips[1].value == "1 machine, 0 running" && !chips[1].running)
+        #expect(chips[1].badge == nil && chips[1].value == "1 machine, 0 running" && !chips[1].running && chips[1].words == "1 machine")
         #expect(chips[2].text == nil && chips[2].value == "Runners off" && !chips[2].running)
     }
 

@@ -1,7 +1,6 @@
 import AVFoundation
 import AppKit
 import ImageIO
-import NoodleCore
 import UniformTypeIdentifiers
 import NoodleModels
 

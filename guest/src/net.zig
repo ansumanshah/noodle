@@ -1014,15 +1014,41 @@ fn inNetns(pid: i32, peer: []const u8, a_opt: ?AttachSpec) isize {
         const code = netnsBody(pid, peer, a_opt);
         sys.exit(@intCast(code));
     }
+    const code = exitCode(child);
+    if (code == 0) return 0;
+    return -@as(isize, code);
+}
+
+fn exitCode(child: isize) u32 {
     var status: u32 = 0;
     while (true) {
-        const w = sys.wait4(child, &status, 0);
+        const w = sys.wait4(@intCast(child), &status, 0);
         if (w == -sys.E.INTR) continue;
         break;
     }
-    const code = (status >> 8) & 0xff;
-    if (code == 0) return 0;
-    return -@as(isize, code);
+    return (status >> 8) & 0xff;
+}
+
+/// Add default routes in `pid`'s network namespace. A family that already has one keeps it (EEXIST).
+pub fn addMissingDefaultRoutes(pid: i32, ifname: []const u8, gw: ?[4]u8, gw6: ?[16]u8) void {
+    const child = sys.fork();
+    if (child < 0) return util.logErr("default route fork", child);
+    if (child == 0) {
+        _ = sys.sigprocmask(2, 0);
+        const fd = sys.open(util.zf("/proc/{d}/ns/net", .{pid}).ptr, sys.O.RDONLY, 0);
+        if (fd < 0 or sys.setns(@intCast(fd), sys.CLONE.NEWNET) < 0) sys.exit(1);
+        if (gw) |g| {
+            const rc = addDefaultRoute(g);
+            if (rc < 0 and rc != -sys.E.EXIST) util.logErr("default route", rc);
+        }
+        if (gw6) |g| {
+            const idx = linkIndex(ifname);
+            const rc = if (idx < 0) idx else addDefaultRoute6(@intCast(idx), g);
+            if (rc < 0 and rc != -sys.E.EXIST) util.logErr("default route6", rc);
+        }
+        sys.exit(0);
+    }
+    if (exitCode(child) != 0) util.logErr("default route netns", -sys.E.INVAL);
 }
 
 fn netnsBody(pid: i32, peer: []const u8, a_opt: ?AttachSpec) u32 {
@@ -1057,11 +1083,10 @@ fn netnsBody(pid: i32, peer: []const u8, a_opt: ?AttachSpec) u32 {
     if (a.ip6) |ip6| {
         r2 = addAddr6(@intCast(pidx), ip6, a.prefix6);
         if (r2 < 0) return @intCast(-r2);
-        // Internal networks carry no IPv6 default route (peers are on-link); the nft filter drops forwarding as well.
-        if (a.gateway6) |gw6| if (!a.net.internal) {
+        if (a.gateway6) |gw6| {
             r2 = addDefaultRoute6(@intCast(pidx), gw6);
             if (r2 < 0 and r2 != -sys.E.EXIST) return @intCast(-r2);
-        };
+        }
     }
     return 0;
 }

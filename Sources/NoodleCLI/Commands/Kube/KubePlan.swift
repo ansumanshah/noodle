@@ -1,5 +1,4 @@
 import Foundation
-import NoodleCore
 
 func kubePlan(_ documents: [[String: Any]]) throws -> [KubeWorkload] {
     var maps: [String: [String: Any]] = [:]

@@ -1,5 +1,4 @@
 import Foundation
-import NoodleCore
 import Observation
 import NoodleModels
 

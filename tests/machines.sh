@@ -200,6 +200,10 @@ systemctl daemon-reload && systemctl start noodle-test.service'
   case "$state" in running|degraded) ok "systemd-boot-under-60s" ;; *) bad "systemd-boot-under-60s" "$state" ;; esac
   expect "systemd-clean-stop" "clean" "$(sh_ sd cat /var/lib/noodle-unit-stop)"
   expect "systemd-restart-pid1" "systemd" "$(sh_ sd cat /proc/1/comm)"
+  # A unit stalling sysinit.target must not hide the agent: start still succeeds (the agent is not ordered after dbus.socket).
+  sh_ sd sudo sh -c 'printf "[Unit]\nDefaultDependencies=no\nBefore=sysinit.target\n[Service]\nType=oneshot\nTimeoutStartSec=300\nExecStart=/bin/sleep 250\n[Install]\nWantedBy=sysinit.target\n" > /etc/systemd/system/stall.service && systemctl enable stall.service'
+  T 110 "$NOODLE" machine stop sd >/dev/null 2>&1
+  T 120 "$NOODLE" machine start sd >/dev/null 2>&1; expect "systemd-start-with-stalled-sysinit" "0" "$?"
 fi
 T 110 "$NOODLE" machine delete sd --yes >/dev/null 2>&1
 

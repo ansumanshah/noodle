@@ -39,10 +39,6 @@ pub fn ackErr(fd: isize, msg: []const u8, errno: i32) void {
     _ = sendFrame(fd, b.bytes());
 }
 
-fn ackFail(fd: isize) void {
-    ackErr(fd, container.emsg, container.eno);
-}
-
 fn readFrameAlloc(fd: isize) ?[]u8 {
     var h: [4]u8 = undefined;
     const n = sys.readAll(fd, &h);

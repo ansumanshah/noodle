@@ -1,7 +1,6 @@
 import SwiftUI
 import Testing
 @testable import NoodleApp
-import NoodleRunners
 
 /// The Runners pages with the demo repos and jobs, read from the view tree.
 @MainActor @Suite struct RunnersContentTests {

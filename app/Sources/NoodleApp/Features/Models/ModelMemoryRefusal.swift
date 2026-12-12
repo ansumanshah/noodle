@@ -1,5 +1,4 @@
 import Foundation
-import NoodleCore
 import NoodleModels
 
 /// The runner could not hold the model. `transient` refusals may pass when memory frees up, so they are retried;

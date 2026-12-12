@@ -1,6 +1,5 @@
 import Darwin
 import Foundation
-import NoodleCore
 import NoodleModels
 
 /// First-use download and launch of the engine for GGUF and MLX models, and of llama.cpp for the few it cannot run.

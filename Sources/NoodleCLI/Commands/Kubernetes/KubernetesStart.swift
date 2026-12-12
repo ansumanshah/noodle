@@ -26,7 +26,7 @@ func k8sStart(_ args: [String]) {
     let wantPorts = ports ?? (existing.exists ? existing.ports : K8s.defaultPorts)
     guard let list = K8s.parsePorts(wantPorts) else { die("--ports takes numbers and ranges such as 8080-8089,8443 (at most 256 ports)", code: 2) }
     if list.contains(wantAPI) { die("port \(wantAPI) is both the API port and a forwarded port", code: 2) }
-    let folders = k8sSharedFolders(enabled: k8sSharedFoldersEnabled(clusterExists: existing.exists))
+    let folders = k8sSharedFolders(enabled: k8sSharedFoldersEnabled())
     let wantFolders = folders.joined(separator: "\n")
 
     var info = existing

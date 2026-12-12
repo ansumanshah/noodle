@@ -18,7 +18,7 @@ private func sharedFoldersRequest(_ enable: Bool?, restart: Bool = false) -> Sha
 /// New clusters start with shared folders off.
 let k8sSharedFoldersDefault = false
 
-func k8sSharedFoldersEnabled(clusterExists: Bool) -> Bool {
+func k8sSharedFoldersEnabled() -> Bool {
     if let on = sharedFoldersRequest(nil).Enabled { return on }
     _ = sharedFoldersRequest(k8sSharedFoldersDefault)
     note("Kubernetes does not use your shared folders. Turn it on with: noodle kubernetes shared-folders on")

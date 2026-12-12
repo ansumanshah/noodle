@@ -1,6 +1,5 @@
 import Foundation
 import Testing
-@testable import NoodleCore
 @testable import NoodleModels
 
 @Suite struct ModelMemoryGuardTests {
@@ -34,6 +33,29 @@ import Testing
         #expect(unload(level: 1, swap: growth))
         #expect(!unload(level: 1, swap: ModelMemoryGuard.swapGrowthLimit))
         #expect(unload(level: critical))
+    }
+
+    /// Loading a multi-GB model swaps on a 16 GB Mac. Counting that as pressure unloaded it before the first request.
+    @Test func swapFromTheLoadItselfDoesNotUnload() {
+        var baseline = ModelMemoryGuard.SwapBaseline(swap: 0, now: now)   // taken before the load
+        func unloads(at seconds: TimeInterval, swap: UInt64, log: String = "") -> Bool {
+            baseline.update(swapUsed: swap, newLog: log, now: now.addingTimeInterval(seconds))
+            return ModelMemoryGuard.shouldUnload(level: 1, swapUsed: swap, baselineSwap: baseline.swap, pinned: false, busy: { false })
+        }
+        #expect(!unloads(at: 1, swap: growth, log: "[llama] opening engine: m.gguf\n"))
+        #expect(!unloads(at: 20, swap: 3 * growth))                        // a silent stretch of the load
+        #expect(!unloads(at: 25, swap: 3 * growth, log: "[registry] model id=m ready\n"))
+        #expect(!unloads(at: 90, swap: 3 * growth))                        // idle, nothing new
+        #expect(unloads(at: 120, swap: 4 * growth))                        // idle and other apps push into swap
+    }
+
+    /// The server logs every pressure change by itself; that must not keep moving the baseline.
+    @Test func pressureLinesDoNotHideSwapGrowth() {
+        var baseline = ModelMemoryGuard.SwapBaseline(swap: 0, now: now)
+        for second in stride(from: 40.0, through: 100, by: 10) {
+            baseline.update(swapUsed: growth, newLog: "[hot-cache] memory pressure worse: warning\n", now: now.addingTimeInterval(second))
+        }
+        #expect(baseline.swap == 0)
     }
 
     @Test func neverUnloadsMidRequest() {

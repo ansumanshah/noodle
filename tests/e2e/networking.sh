@@ -116,6 +116,36 @@ t_net_internal_blocks_egress() {
   fails d exec e2e-internal-client wget -q -T 5 -O /dev/null http://1.1.1.1
   fails d run --rm "$IMG" wget -q -T 5 -O /dev/null "http://$target"
 }
+t_net_internal_never_takes_the_default_route() {
+  d network create --internal e2e-n12 >/dev/null
+  local gw; gw=$(d network inspect -f '{{(index .IPAM.Config 0).Gateway}}' bridge)
+  # Connected before start: the internal network takes eth0.
+  d create --name e2e-route-before "$IMG" sleep 600 >/dev/null
+  d network connect e2e-n12 e2e-route-before
+  d start e2e-route-before >/dev/null
+  has "$(d exec e2e-route-before ip route)" "default via $gw "
+  # Started on the internal network only, then connected to bridge.
+  sleeper e2e-route-after --network e2e-n12
+  lacks "$(d exec e2e-route-after ip route)" default
+  d network connect bridge e2e-route-after
+  has "$(d exec e2e-route-after ip route)" "default via $gw "
+}
+t_net_default_route_moves_on_disconnect() {
+  d network create --ipv6 --subnet fd77:d1::/64 e2e-n13 >/dev/null
+  d network create --ipv6 --subnet fd77:d2::/64 e2e-n14 >/dev/null
+  d network create --internal e2e-n15 >/dev/null
+  local gw; gw=$(d network inspect -f '{{(index .IPAM.Config 0).Gateway}}' e2e-n14)
+  sleeper e2e-route-move --network e2e-n13
+  d network connect e2e-n15 e2e-route-move
+  d network connect e2e-n14 e2e-route-move
+  d network disconnect e2e-n13 e2e-route-move
+  has "$(d exec e2e-route-move ip route)" "default via $gw "
+  has "$(d exec e2e-route-move ip -6 route)" "default via fd77:d2::1 "
+  # Only the internal network is left: no default route.
+  d network disconnect e2e-n14 e2e-route-move
+  lacks "$(d exec e2e-route-move ip route)" default
+  lacks "$(d exec e2e-route-move ip -6 route)" default
+}
 t_net_dns_flags_and_add_host() {
   local r; r=$(d run --rm --dns 9.9.9.9 --dns-search example.test --dns-option ndots:2 --add-host foo.test:1.2.3.4 \
     "$IMG" sh -c 'cat /etc/resolv.conf /etc/hosts')

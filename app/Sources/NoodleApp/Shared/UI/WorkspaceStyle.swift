@@ -11,7 +11,6 @@ enum WorkspaceStyle {
     static let accent = adaptive(dark: 0.42, light: 0.25)
     static let sidebar = adaptive(dark: 0.066, light: 0.951, warmth: 0.012)
     static let content = adaptive(dark: 0.105, light: 0.991, warmth: 0.006)
-    static let selection = adaptive(dark: 0.174, light: 0.887, warmth: 0.018)
 
     /// The three mode tones, defined once for light and dark (each pair is light / dark). `base` for icons and fills,
     /// `soft` for washes behind content, `ink` for text and selection on `soft` or on a `base` tint. Pastels: contrast of
@@ -105,23 +104,5 @@ extension View {
             .padding(.top, Space.page)
             self
         }
-    }
-}
-
-struct WorkspaceHeading: View {
-    let title: String
-    let detail: String
-    var body: some View {
-        // Route names live in the sidebar; an empty title leaves only the summary line.
-        VStack(alignment: .leading, spacing: 3) {
-            if !title.isEmpty {
-                Text(title).font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
-            }
-            if !detail.isEmpty {
-                Text(detail).font(.caption).foregroundStyle(.secondary).contentTransition(.numericText())
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, Space.page).padding(.top, Space.panel).padding(.bottom, Space.m)
     }
 }

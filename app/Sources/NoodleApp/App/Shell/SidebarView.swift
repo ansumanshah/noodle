@@ -1,4 +1,3 @@
-import NoodleCore
 import SwiftUI
 
 /// One sidebar that lists only the selected mode's pages (Compose projects sit under Compose).

@@ -11,8 +11,6 @@ enum ModelsChrome {
     static let bubbleRadius: CGFloat = 14
     static let composerRadius: CGFloat = 18
     static let composerControl: CGFloat = 30
-    /// Chat and history header bar.
-    static let headerHeight: CGFloat = 44
 
     /// The user's turn: the Models brand wash under label-coloured text, so it reads in both appearances.
     static let userBubble = WorkspaceStyle.models.soft

@@ -36,7 +36,6 @@ func hasYes(_ args: [String]) -> Bool { args.contains { yesFlags.contains($0) } 
 struct CLIError: Error, CustomStringConvertible, LocalizedError, ExitCoded {
     let description: String
     let exitCode: Int32
-    var message: String { description }
     var errorDescription: String? { description }
     init(_ description: String, exitCode: Int32 = ExitCode.failure) { self.description = description; self.exitCode = exitCode }
     static func usage(_ message: String) -> CLIError { CLIError(message, exitCode: ExitCode.usage) }

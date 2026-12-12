@@ -69,6 +69,23 @@ struct ModelAgentSetupTests {
         #expect(!FileManager.default.fileExists(atPath: file.path))
     }
 
+    /// A backup left by a failed Set Up would make every retry refuse the user's own config.
+    @Test func aFailedSetUpLeavesNoBackupSoARetryWorks() throws {
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent("agent-setup-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: home) }
+        let agent = ModelAgentSetup.continueDev
+        let file = agent.file(home: home, environment: [:])
+        // A folder where the file belongs: it copies to the backup, then the write over it fails.
+        try FileManager.default.createDirectory(at: file, withIntermediateDirectories: true)
+        #expect(throws: (any Error).self) { try agent.install(baseURL: url, key: "k", model: "m", home: home, environment: [:]) }
+        #expect(!FileManager.default.fileExists(atPath: agent.backup(home: home, environment: [:])!.path))
+
+        try FileManager.default.removeItem(at: file)
+        try Data("name: mine\n".utf8).write(to: file)
+        try agent.install(baseURL: url, key: "k", model: "m", home: home, environment: [:])
+        #expect(agent.isInstalled(home: home, environment: [:]))
+    }
+
     @Test func claudeAndCodexNeedNoBackup() {
         #expect(ModelAgentSetup.claudeCode.backup() == nil && ModelAgentSetup.codex.backup() == nil)
     }

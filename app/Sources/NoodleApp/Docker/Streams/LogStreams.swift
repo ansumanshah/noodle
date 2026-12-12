@@ -19,7 +19,6 @@ struct LineSplitter {
 enum LogLevel: Int, CaseIterable, Identifiable, Sendable, Comparable {
     case debug, info, warn, error
     var id: Int { rawValue }
-    var label: String { ["Debug", "Info", "Warning", "Error"][rawValue] }
     static func < (a: LogLevel, b: LogLevel) -> Bool { a.rawValue < b.rawValue }
 
     static func detect(_ line: String, stderr: Bool) -> LogLevel {

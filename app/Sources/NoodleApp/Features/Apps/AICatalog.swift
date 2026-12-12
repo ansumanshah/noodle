@@ -75,8 +75,6 @@ struct AICatalog: Codable, Sendable {
 
 enum AIAppState: Equatable, Sendable {
     case notInstalled, running, stopped
-
-    var isInstalled: Bool { self != .notInstalled }
 }
 
 extension AIApp {

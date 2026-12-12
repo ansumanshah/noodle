@@ -482,7 +482,8 @@ extension ModelRunner {
         let root = store.directory.deletingLastPathComponent()
         let idleSeconds = try? ModelPinSetting.idleEvictSeconds(session.keepAlive ?? .default, pinned: isPinned(session.model))
         var watchdog = ModelMemoryWatchdog(startSwap: ModelMemoryWatchdog.swapUsed())
-        var baselineSwap = ModelMemoryWatchdog.swapUsed()
+        var baseline = ModelMemoryGuard.SwapBaseline(swap: ModelMemoryWatchdog.swapUsed(), now: Date())
+        var logOffset: UInt64 = 0
         var unloadedLog: Date?
         while watch.generation == generation, !runnerStopping, runnerChild == child {
             let lastActivity = logModified()
@@ -491,17 +492,18 @@ extension ModelRunner {
                 waitForLogWrite(since: lastActivity)
                 // Swap other apps grew while the model was unloaded is not this load's doing.
                 watchdog = ModelMemoryWatchdog(startSwap: ModelMemoryWatchdog.swapUsed())
-                baselineSwap = ModelMemoryWatchdog.swapUsed()
+                baseline = ModelMemoryGuard.SwapBaseline(swap: ModelMemoryWatchdog.swapUsed(), now: Date())
                 unloadedLog = nil
                 continue
             }
             Thread.sleep(forTimeInterval: 1)
             guard watch.generation == generation, !runnerStopping, runnerChild == child else { continue }
             let level = ModelMemoryWatchdog.pressureLevel(), swap = ModelMemoryWatchdog.swapUsed()
+            baseline.update(swapUsed: swap, newLog: logAppended(since: &logOffset), now: Date())
             let name = store.list(includeCatalog: false).first { $0.id == session.model }?.name ?? session.model
             // llama-server sleeps by itself (--sleep-idle-seconds) and has no in-place unload, so only mlx-serve is guarded.
             if session.llamaServer != true,
-               ModelMemoryGuard.shouldUnload(level: level, swapUsed: swap, baselineSwap: baselineSwap,
+               ModelMemoryGuard.shouldUnload(level: level, swapUsed: swap, baselineSwap: baseline.swap,
                                              pinned: ModelPinSetting.isPinned(session.model, root: root),
                                              busy: { !isIdle(session) }),
                (try? request("unload-model", session: session, body: ["model": MLXServeLaunch.modelID(session.model)],
@@ -534,6 +536,17 @@ extension ModelRunner {
         // Memory is short, so a server that ignores SIGTERM does not get a minute.
         Thread.sleep(forTimeInterval: 5)
         if runnerChild == child { kill(child, SIGKILL) }
+    }
+
+    /// What the runtime logged since `offset` (at most the last 16 KB), moving `offset` to the end.
+    private func logAppended(since offset: inout UInt64) -> String {
+        guard let handle = try? FileHandle(forReadingFrom: log) else { return "" }
+        defer { try? handle.close() }
+        let size = (try? handle.seekToEnd()) ?? 0
+        let from = max(offset <= size ? offset : 0, size > 16_384 ? size - 16_384 : 0)
+        offset = size
+        try? handle.seek(toOffset: from)
+        return String(decoding: (try? handle.readToEnd()) ?? Data(), as: UTF8.self)
     }
 
     /// The last ~20 lines of the runtime log, read from the file's tail.

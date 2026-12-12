@@ -1,4 +1,5 @@
 import Foundation
+import NoodleCore
 
 /// Size limits for request bodies that are spooled to disk (image load, image import, chunked archive uploads).
 /// `NOODLE_MAX_UPLOAD_BYTES` overrides the default, mainly for tests.
@@ -25,7 +26,7 @@ public enum UploadLimits {
     /// The commit cap, further limited by the free space in `dir`.
     public static func commitAllowance(in dir: URL) -> Int64 {
         var limit = commitMaximumBytes
-        if let free = try? dir.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]).volumeAvailableCapacityForImportantUsage {
+        if let free = DiskSpace.free(at: dir.path) {
             limit = min(limit, max(0, free - freeSpaceReserve))
         }
         return limit
@@ -34,7 +35,7 @@ public enum UploadLimits {
     /// Bytes the daemon will accept for a body that is written to `dir`: the limit, capped by free space minus a reserve.
     public static func allowance(in dir: URL) -> Int64 {
         var limit = maximumBytes
-        if let free = try? dir.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]).volumeAvailableCapacityForImportantUsage {
+        if let free = DiskSpace.free(at: dir.path) {
             limit = min(limit, max(0, free - freeSpaceReserve))
         }
         return limit

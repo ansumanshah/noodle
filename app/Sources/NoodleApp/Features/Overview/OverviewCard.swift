@@ -19,16 +19,6 @@ struct OverviewCard<Content: View>: View {
     }
 }
 
-enum OverviewStyle {
-    static let hover = adaptive(dark: 0.25, light: 0.93)
-
-    private static func adaptive(dark: CGFloat, light: CGFloat) -> Color {
-        Color(nsColor: NSColor(name: nil) { appearance in
-            NSColor(white: appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? dark : light, alpha: 1)
-        })
-    }
-}
-
 /// Status dot: green running, orange warning, red failed, gray everything else.
 struct OverviewDot: View {
     let color: Color

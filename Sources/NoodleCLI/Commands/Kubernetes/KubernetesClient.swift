@@ -1,5 +1,4 @@
 import Foundation
-import NoodleCore
 
 /// docker with a hard timeout (the process is killed when it passes).
 @discardableResult

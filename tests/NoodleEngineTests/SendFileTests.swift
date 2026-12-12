@@ -2,11 +2,12 @@ import Foundation
 import NIOCore
 import NIOEmbedded
 import NIOHTTP1
+import NIOPosix
 import Testing
 @testable import NoodleAPI
 
 /// File replies stream in chunks but keep one Content-Length reply with the exact byte range.
-@Suite struct SendFileTests {
+@Suite(.serialized) struct SendFileTests {
     @Test func streamsTheRangeInChunksWithContentLength() async throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("sendfile-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: url) }
@@ -39,5 +40,21 @@ import Testing
         #expect(chunks > 1)
         #expect(ended)
         _ = try await channel.finish(acceptAlreadyClosed: true)
+    }
+
+    /// Each chunk is read on a NIO pool thread, which never drains its autorelease pool; a chunk must be freed once
+    /// it is dropped, not when the thread exits.
+    @Test func aChunkReadOnThePoolIsFreed() async throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("sendfile-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: url) }
+        try Data(repeating: 7, count: 1 << 20).write(to: url)
+        let file = try FileHandle(forReadingFrom: url)
+        defer { try? file.close() }
+        let address = try await NIOThreadPool.singleton.runIfActive {
+            let chunk = try ResponseWriter.readChunk(file, 1 << 20)
+            return chunk.withUnsafeBytes { UInt(bitPattern: $0.baseAddress) }
+        }
+        #expect(address != 0)
+        #expect(malloc_size(UnsafeRawPointer(bitPattern: address)) == 0)
     }
 }

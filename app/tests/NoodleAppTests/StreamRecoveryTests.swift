@@ -46,7 +46,8 @@ private actor RecoveryService: DockerService {
     func removeVolume(_ name: String) async throws {}
     func removeNetwork(_ id: String) async throws {}
     func logs(_ id: String, tty: Bool, tail: Int) async throws -> AsyncThrowingStream<LogEntry, Error> {
-        try await base.logs(id, tty: tty, tail: tail)
+        if id == "silent" { return AsyncThrowingStream { $0.finish() } }
+        return try await base.logs(id, tty: tty, tail: tail)
     }
     func exec(_ id: String, argv: [String], timeout: Double) async throws -> DockerAPI.ExecResult {
         try await base.exec(id, argv: argv, timeout: timeout)
@@ -92,6 +93,13 @@ private actor RecoveryService: DockerService {
         #expect(model.samples.map(\.id) == [1])
         task.cancel()
         await task.value
+    }
+
+    /// `streaming` false means "still loading", so it must stay true when a silent container's stream ends.
+    @Test func aLogThatEndsWithoutOutputDoesNotGoBackToLoading() async {
+        let model = LogsModel()
+        await model.run(sources: [(id: "silent", label: nil)], service: RecoveryService())
+        #expect(model.streaming && model.total == 0 && model.failure == nil)
     }
 
     @Test func olderFolderResponseCannotReplaceANewerFolder() async {

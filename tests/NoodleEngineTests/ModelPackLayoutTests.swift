@@ -1,7 +1,6 @@
 import Foundation
 import Testing
 @testable import NoodleCLI
-import NoodleCore
 import NoodleModels
 
 @Suite struct ModelPackLayoutTests {

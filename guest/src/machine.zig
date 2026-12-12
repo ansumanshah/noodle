@@ -195,6 +195,17 @@ pub fn main() void {
     serveSessions();
 }
 
+/// An unprivileged systemctl needs the system bus, so a session under systemd waits for its socket. The agent
+/// unit cannot order itself after dbus.socket: that unit follows sysinit.target, and a stalled sysinit would
+/// then hide the agent too, so `machine start` timed out. Bounded: with a stalled boot the shell runs without the bus.
+fn waitSystemBus() void {
+    if (!util.exists("/run/noodle-systemd")) return;
+    // An image without D-Bus never creates the socket; it must not pay the wait on every session.
+    if (!util.exists("/usr/lib/systemd/system/dbus.socket") and !util.exists("/lib/systemd/system/dbus.socket")) return;
+    var waited: u64 = 0;
+    while (!util.exists("/run/dbus/system_bus_socket") and waited < 20_000) : (waited += 50) sys.sleep_ms(50);
+}
+
 fn serveSessions() noreturn {
     // agent: host-initiated vsock, one forked process per session
     const l = sys.socket(sys.AF_VSOCK, sys.SOCK_STREAM, 0);
@@ -222,6 +233,7 @@ fn serveSessions() noreturn {
             const pid = sys.fork();
             if (pid == 0) {
                 sys.close(l);
+                waitSystemBus();
                 session.serve(c);
             }
             sys.close(c);

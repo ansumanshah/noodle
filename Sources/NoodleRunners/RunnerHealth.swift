@@ -26,11 +26,8 @@ public enum RunnerHold: Equatable, Sendable {
 
 public enum RunnerHealth {
     /// Free bytes on the volume holding `path`, measured at the nearest folder that exists (the home may not exist yet).
-    /// A fresh URL each call: a URL caches resource values, so a reused one would report the first reading forever.
     public static func freeBytes(near path: String) -> Int64? {
-        var dir = URL(fileURLWithPath: path)
-        while !FileManager.default.fileExists(atPath: dir.path), dir.path != "/" { dir.deleteLastPathComponent() }
-        return (try? dir.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]))?.volumeAvailableCapacityForImportantUsage
+        DiskSpace.free(at: path)
     }
 
     public static let gigabyte: Int64 = 1_000_000_000

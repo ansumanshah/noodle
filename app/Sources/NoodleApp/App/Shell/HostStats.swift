@@ -105,13 +105,12 @@ struct HostStats: Equatable {
         let ticks = cpuTicks()
         let cpu = lastTicks.flatMap { old in ticks.flatMap { HostStats.cpuPercent(from: old, to: $0) } }
         lastTicks = ticks
-        let disk = try? URL(fileURLWithPath: dataPath)
-            .resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey, .volumeTotalCapacityKey])
+        // statfs, not the purgeable-space resource key: that query can hang, and this runs on the main actor.
+        let disk = DiskSpace.volume(at: dataPath)
         let used = memoryUsed(), total = ProcessInfo.processInfo.physicalMemory
         let cpuNow = cpu ?? stats?.cpuPercent
         var next = HostStats(cpuPercent: cpuNow, memoryUsed: used, memoryTotal: total,
-                             diskFree: disk?.volumeAvailableCapacityForImportantUsage,
-                             diskTotal: disk?.volumeTotalCapacity.map(Int64.init))
+                             diskFree: disk?.free, diskTotal: disk?.total)
         next.cpuHistory = cpu.map { HostStats.appending($0, to: stats?.cpuHistory ?? []) } ?? stats?.cpuHistory ?? []
         next.memoryHistory = HostStats.appending(total > 0 ? Double(used) / Double(total) : 0, to: stats?.memoryHistory ?? [])
         if next != stats { stats = next }

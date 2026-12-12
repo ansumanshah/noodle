@@ -954,11 +954,13 @@ fn setupNets(c: *Cont, spec: Value, pid: i32) ?Fail {
 
 fn attachOne(c: *Cont, cn: *CNet, idx: usize, pid: i32) ?Fail {
     const network = net.findNet(cn.name[0..cn.nlen]) orelse return fail("network {s} not found", .{cn.name[0..cn.nlen]}, sys.E.NOENT);
-    // Each family's default route goes through the first network that has that family.
-    var first4 = true;
-    var first6 = true;
+    // Each family's default route goes through the first non-internal network that has that family.
+    var first4 = !network.internal;
+    var first6 = !network.internal;
     for (c.nets[0..idx]) |*prev| {
         if (!prev.used) continue;
+        const other = net.findNet(prev.name[0..prev.nlen]) orelse continue;
+        if (other.internal) continue;
         if (prev.ip != null) first4 = false;
         if (prev.ip6 != null) first6 = false;
     }
@@ -1052,6 +1054,16 @@ pub fn netDisconnect(cid: []const u8, network_name: []const u8) Fail!void {
         if (cn.attached) net.deleteLinkByName(cn.host_if[0..cn.hlen]);
         cn.used = false;
         cn.attached = false;
+    }
+    if (c.pid <= 0) return; // exited: slots stay marked attached, but there is no namespace
+    // The kernel dropped the removed link's routes. Offer each remaining ordinary network in order: the first one wins.
+    for (&c.nets, 0..) |*cn, i| {
+        if (!cn.attached) continue;
+        const n = net.findNet(cn.name[0..cn.nlen]) orelse continue;
+        if (n.internal) continue;
+        var eb: [8]u8 = undefined;
+        const ifname = std.fmt.bufPrint(&eb, "eth{d}", .{i}) catch unreachable;
+        net.addMissingDefaultRoutes(c.pid, ifname, cn.gateway, cn.gateway6);
     }
 }
 
@@ -2194,11 +2206,6 @@ pub fn diff(id: []const u8, b: *json.Buf) Fail!void {
     var ctx = DiffCtx{ .b = b, .lower = lower.items };
     diffWalk(&ctx, fd, "", 0);
     b.byte(']') catch {};
-}
-
-pub fn specLayers(id: []const u8) ?[]const Value {
-    const spec = loadSpec(id) catch return null;
-    return spec.list("layers");
 }
 
 pub fn updateLimits(id: []const u8, req: Value) Fail!void {

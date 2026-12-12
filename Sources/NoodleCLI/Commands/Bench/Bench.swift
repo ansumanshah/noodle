@@ -1,5 +1,4 @@
 import Foundation
-import NoodleCore
 
 func percentile(_ xs: [Double], _ p: Double) -> Double {
     let s = xs.sorted()

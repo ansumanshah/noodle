@@ -310,3 +310,75 @@ YML
   has "$(cat "$out")" "tick-4"
   d compose -f "$c/compose.yaml" down -t 1 -v >/dev/null
 }
+
+# Release acceptance: one project with a built image, health-gated startup, a folder bind and an approved single-file bind.
+t_compose_build_health_approved_mounts() {
+  [ -x "$ROOT/build/tools/cli-plugins/docker-compose" ] || skip "compose plugin missing (scripts/fetch-tools.sh)"
+  local cli=${NOODLE_CLI:-$ROOT/.build/release/noodle}
+  [ -x "$cli" ] || skip "noodle CLI not found (set NOODLE_CLI)"
+  local c p=e2e-accept; c=$(mkctx)
+  mkdir "$c/data" "$c/conf"
+  echo from-mac >"$c/data/host.txt"
+  echo conf-from-mac >"$c/conf/app.conf"
+  printf 'FROM %s\nRUN echo built-by-compose >/built\n' "$IMG" >"$c/Dockerfile"
+  cat >"$c/compose.yaml" <<YML
+name: $p
+services:
+  db:
+    build: .
+    image: e2e/compose-accept:1
+    command: ["sh", "-c", "sleep 3; touch /tmp/ready /state/ready; exec sleep 600"]
+    volumes: ["state:/state"]
+    healthcheck:
+      test: ["CMD", "test", "-f", "/tmp/ready"]
+      interval: 1s
+      retries: 30
+  app:
+    image: e2e/compose-accept:1
+    depends_on:
+      db: {condition: service_healthy}
+    command: ["sh", "-c", "test -f /state/ready && cat /data/host.txt /etc/app.conf >/data/seen.txt; exec sleep 600"]
+    volumes:
+      - state:/state
+      - ./data:/data
+      - ./conf/app.conf:/etc/app.conf
+volumes:
+  state:
+YML
+  local dc=(d compose -f "$c/compose.yaml")
+  # Expand now: the locals are gone when the test subshell exits.
+  # shellcheck disable=SC2064
+  trap "'$DOCKER' compose -f '$c/compose.yaml' down -t 1 -v >/dev/null 2>&1 || true; '$cli' share remove '$c/conf' >/dev/null 2>&1 || true" EXIT
+  "${dc[@]}" build >/dev/null 2>"$c/build.err" || { cat "$c/build.err"; return 1; }
+
+  # The single-file bind is refused until its folder is approved.
+  local why; why=$("${dc[@]}" up -d --wait 2>&1) && { echo "up succeeded without approval"; return 1; }
+  has "$why" "noodle share add"
+  "$cli" share add "$c/conf" >/dev/null
+  "${dc[@]}" up -d --wait >/dev/null 2>"$c/up.err" || { cat "$c/up.err"; "${dc[@]}" logs; return 1; }
+
+  eq "$("${dc[@]}" ps --services --status running | names_of)" "app db "
+  eq "$("${dc[@]}" ps --format '{{.Health}}' db)" healthy
+  eq "$("${dc[@]}" exec -T app cat /built)" built-by-compose
+  # app only writes seen.txt if db was already ready when it started
+  wait_for 10 test -s "$c/data/seen.txt"
+  eq "$(cat "$c/data/seen.txt")" "$(printf 'from-mac\nconf-from-mac')"
+
+  # both binds, both directions, while the containers run
+  echo mac-later >"$c/data/host.txt"
+  eq "$("${dc[@]}" exec -T app cat /data/host.txt)" mac-later
+  "${dc[@]}" exec -T app sh -c 'echo from-container >/data/guest.txt'
+  eq "$(cat "$c/data/guest.txt")" from-container
+  echo conf-later >"$c/conf/app.conf"
+  eq "$("${dc[@]}" exec -T app cat /etc/app.conf)" conf-later
+  "${dc[@]}" exec -T app sh -c 'echo conf-from-container >/etc/app.conf'
+  eq "$(cat "$c/conf/app.conf")" conf-from-container
+
+  "${dc[@]}" down -t 1 -v >/dev/null
+  eq "$(d ps -aq --filter label=com.docker.compose.project=$p | count)" 0
+  eq "$(d volume ls -q --filter label=com.docker.compose.project=$p | count)" 0
+  eq "$(d network ls -q --filter label=com.docker.compose.project=$p | count)" 0
+  eq "$(cat "$c/data/guest.txt")" from-container                          # down -v leaves bind folders alone
+  "$cli" share remove "$c/conf" >/dev/null
+  trap - EXIT
+}

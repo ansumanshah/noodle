@@ -1,5 +1,4 @@
 import Foundation
-import NoodleCore
 import NoodleModels
 
 /// Reads the stores the rest of the app uses, so the welcome and the pages always agree.

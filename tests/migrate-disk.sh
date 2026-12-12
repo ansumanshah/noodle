@@ -7,9 +7,11 @@
 # 2. The journal is removed with tune2fs (the on-disk state of an old experimental home).
 # 3. The daemon must refuse that disk, unmodified, naming the exact `noodle migrate-disk` command.
 # 4. `noodle migrate-disk` is SIGKILLed mid-copy: the original stays byte-identical and the disk is still refused.
-# 5. A retry migrates; the original is kept as a backup, the disk has a journal and passes a read-only fsck,
+# 5. A second run is SIGKILLed after the backup link is made, just before the rename that swaps data.img.
+# 6. A retry migrates; the original is kept as a backup, the disk has a journal and passes a read-only fsck,
 #    the daemon starts and the volume's data hashes the same as before.
 # Isolation: NOODLE_HOME and DOCKER_CONFIG are fresh temp dirs; ~/.noodle and ~/.docker are never used.
+# SIGKILL stands in for power loss: it does not drop unflushed writes, so fsync ordering is not exercised.
 # Env: NOODLED, NOODLE_BIN, NOODLE_RESOURCES, DOCKER_BIN, E2E_IMAGE.
 # shellcheck disable=SC2015  # ok and fail only print, so A && B || C is safe here
 set -u
@@ -122,12 +124,32 @@ fi
 [ "$(sum "$DISK")" = "$ORIG" ] && ok "after the kill the original is byte-identical" || fail "original changed by the interrupted migration"
 [ "$(journal "$DISK")" = no ] && ok "after the kill the disk is still refused (no half-migrated disk in place)" || fail "disk was switched during an interrupted run"
 
-# 5. Retry to completion.
+# 5. Die at the worst moment: copy converted and checked, backup linked, data.img not yet swapped.
+# The window is microseconds wide, so an injected library SIGKILLs the process as it calls that rename.
+cat >"$WORK/die.c" <<'C'
+#include <signal.h>
+#include <stdio.h>
+#include <string.h>
+#include <unistd.h>
+static int die_on_swap(const char *from, const char *to) {
+  if (strstr(from, "data.img.migrating")) kill(getpid(), SIGKILL);
+  return rename(from, to);
+}
+__attribute__((used, section("__DATA,__interpose"))) static struct { const void *new, *old; } interpose = { (const void *)die_on_swap, (const void *)rename };
+C
+cc -dynamiclib -o "$WORK/die.dylib" "$WORK/die.c" || fail "could not build the kill-before-swap library"
+BACKUP=$NOODLE_HOME/data.img.legacy-backup
+DYLD_INSERT_LIBRARIES=$WORK/die.dylib "$NOODLE" migrate-disk >"$EVID/migrate-killed-preswap.txt" 2>&1; rc=$?
+[ $rc = 137 ] && ok "SIGKILLed migrate-disk just before the swap" || fail "pre-swap kill did not happen (exit $rc): $(cat "$EVID/migrate-killed-preswap.txt")"
+[ -f "$DISK.migrating" ] && [ "$(journal "$DISK.migrating")" = yes ] && [ "$DISK" -ef "$BACKUP" ] && ok "left behind: converted staging copy, and the original under both data.img and the backup name" || fail "unexpected files after pre-swap kill: $(ls "$NOODLE_HOME")"
+[ "$(sum "$DISK")" = "$ORIG" ] && [ "$(journal "$DISK")" = no ] && ok "after the pre-swap kill the original is byte-identical and still in place" || fail "original changed or swapped by the run killed before the swap"
+
+# 6. Retry to completion.
 "$NOODLE" migrate-disk >"$EVID/migrate.txt" 2>&1; rc=$?
 cat "$EVID/migrate.txt"
 [ $rc = 0 ] && ok "migrate-disk exit 0" || fail "migrate-disk exit $rc"
-BACKUP=$NOODLE_HOME/data.img.legacy-backup
 [ -f "$BACKUP" ] && [ "$(sum "$BACKUP")" = "$ORIG" ] && ok "original kept untouched as $(basename "$BACKUP")" || fail "backup missing or modified"
+[ "$(ls "$NOODLE_HOME" | grep -c legacy-backup)" = 1 ] && ok "retry reused the existing backup name (no duplicate)" || fail "duplicate backups: $(ls "$NOODLE_HOME")"
 [ ! -e "$DISK.migrating" ] && ok "no staging file left behind" || fail "staging file left behind"
 [ "$(journal "$DISK")" = yes ] && ok "data.img now has a journal" || fail "data.img has no journal"
 "$RES/e2fsck" -fn "$DISK" >"$EVID/final-fsck.log" 2>&1 && ok "read-only fsck of migrated disk is clean" || fail "fsck of migrated disk: $(tail -3 "$EVID/final-fsck.log")"

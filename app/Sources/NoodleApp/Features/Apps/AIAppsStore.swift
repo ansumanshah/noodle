@@ -2,8 +2,7 @@ import Foundation
 import NoodleCore
 import Observation
 
-/// Install, update and remove run `docker compose` against the project `noodle-app-<id>`. Stop and Start reuse the
-/// Containers page's project actions. Installed state is never stored here: it is read from the project label.
+/// Install, update and remove run `docker compose` against the project `noodle-app-<id>`. Installed state is never stored here: it is read from the project label.
 @MainActor @Observable
 final class AIAppsStore {
     typealias Compose = @Sendable (_ arguments: [String], _ onLine: @escaping @Sendable (String) -> Void) async -> CLI.Result
@@ -11,9 +10,6 @@ final class AIAppsStore {
     let catalog: [AIApp]
     private(set) var progress: [String: String] = [:]
     var error: String?
-    /// Remove asks two separate questions: remove the app, then keep or delete its data.
-    var confirmRemove: AIApp?
-    var askDeleteData: AIApp?
 
     @ObservationIgnored private let containers: ContainersModel
     @ObservationIgnored private let directory: URL
@@ -29,8 +25,6 @@ final class AIAppsStore {
         self.compose = compose
     }
 
-    func state(_ app: AIApp) -> AIAppState { app.state(in: containers.items) }
-    func url(_ app: AIApp) -> URL { app.openURL(in: containers.items, names: containers.names) }
     func busy(_ app: AIApp) -> Bool { progress[app.id] != nil }
 
     // MARK: - Actions
@@ -54,9 +48,6 @@ final class AIAppsStore {
         }
         if !deleteData || error == nil { try? FileManager.default.removeItem(at: directory.appendingPathComponent(app.id)) }
     }
-
-    func start(_ app: AIApp) async { await containers.perform(.start, project: app.project) }
-    func stop(_ app: AIApp) async { await containers.perform(.stop, project: app.project) }
 
     private func run(_ app: AIApp, first: String, arguments: @escaping () async throws -> [String]) async {
         guard !busy(app) else { return }

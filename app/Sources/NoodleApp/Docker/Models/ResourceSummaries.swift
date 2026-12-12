@@ -69,7 +69,6 @@ struct NetworkSummary: Identifiable, Hashable, Sendable, Decodable {
 }
 
 struct ImageHistory: Decodable, Sendable {
-    let identity = UUID()
     let id: String
     let created: Int
     let createdBy: String

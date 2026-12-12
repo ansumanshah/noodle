@@ -1,5 +1,4 @@
 import Foundation
-import NoodleCore
 import NoodleModels
 
 /// What Create makes. Each kind maps to one model kind and one mlx-serve endpoint.

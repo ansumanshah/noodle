@@ -1,4 +1,3 @@
-import NoodleCore
 import SwiftUI
 import NoodleModels
 

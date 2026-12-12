@@ -1,4 +1,3 @@
-import NoodleCore
 import NoodleModels
 
 /// Decides whether a status change was the runner exiting without a request from the app.

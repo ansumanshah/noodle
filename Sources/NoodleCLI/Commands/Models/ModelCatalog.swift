@@ -1,4 +1,3 @@
-import NoodleCore
 import NoodleModels
 
 /// Immutable model inputs. Runtime selection belongs to the model, not a global setting.

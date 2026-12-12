@@ -1,5 +1,4 @@
 import Foundation
-import NoodleCore
 
 func selfDirectory() -> String {
     var size: UInt32 = 0

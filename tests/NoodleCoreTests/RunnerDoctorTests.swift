@@ -1,6 +1,5 @@
 import Foundation
 import Testing
-@testable import NoodleCore
 @testable import NoodleRunners
 
 @Suite struct RunnerDoctorTests {
@@ -51,6 +50,16 @@ import Testing
         let f = RunnerDoctor.findings(p).first { $0.id == "github-signin" }
         #expect(f?.level == .problem && f?.message.contains("c/d") == true)
         #expect(RunnerDoctor.exitCode(RunnerDoctor.findings(p)) == 1)
+    }
+
+    /// The doctor and the health gate must agree: a disk that holds jobs is a problem, one that resumes them is ok.
+    @Test(arguments: [1, 4, 5, 9, 10, 11, 14, 15, 19, 20, 25, 39, 40, 100] as [Int64])
+    func diskFindingAgreesWithTheHealthGate(freeGB: Int64) {
+        var p = Self.healthy()
+        let free = freeGB * RunnerHealth.gigabyte
+        p.freeDiskBytes = free
+        let expected: DoctorLevel = free < RunnerHealth.holdBytes ? .problem : free < RunnerHealth.resumeBytes ? .warning : .ok
+        #expect(Self.level("disk", p) == expected)
     }
 
     @Test func freeSpaceIsTruncatedLikeTheHoldText() {

@@ -1,5 +1,4 @@
 import Foundation
-import NoodleCore
 import NoodleModels
 
 /// One runtime in the status footer: an icon with a state dot, an optional count badge and at most a short word.
@@ -11,7 +10,7 @@ struct FooterChip: Identifiable, Equatable {
     var label: String
     /// The few words the chip shows beside its icon: the model's name, "1 job". Nil for icon-only chips.
     var text: String?
-    /// A count drawn as a badge: running containers, running machines.
+    /// A count drawn as a badge: running containers, machines and jobs.
     var badge: Int?
     /// The state in full words.
     var state: String
@@ -72,6 +71,7 @@ struct FooterState {
         if runnersShown {
             let jobs = runnerJobs == 1 ? String(localized: "1 job") : String(localized: "\(runnerJobs) jobs")
             chips.append(FooterChip(kind: .runners, label: String(localized: "Runners"), text: runnersOn && runnerJobs > 0 ? jobs : nil,
+                                    badge: runnersOn && runnerJobs > 0 ? runnerJobs : nil,
                                     state: runnersOn ? String(localized: "Runners on") : String(localized: "Runners off"),
                                     running: runnersOn, busy: runnersBusy))
         }

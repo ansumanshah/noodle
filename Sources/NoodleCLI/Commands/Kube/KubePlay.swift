@@ -1,5 +1,4 @@
 import Foundation
-import NoodleCore
 
 private func kubeInfraName(_ plan: KubeWorkload) -> String { "noodle-kube-\(plan.name)-infra" }
 

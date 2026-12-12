@@ -4,7 +4,6 @@ import Foundation
 import PDFKit
 import Testing
 @testable import NoodleApp
-import NoodleCore
 import NoodleModels
 
 @MainActor @Suite struct ModelChatDocumentTests {

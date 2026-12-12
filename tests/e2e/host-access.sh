@@ -268,7 +268,7 @@ t_host_internal_loopback_invalid_settings_refuse_start() { # finding 4: fail clo
 t_host_internal_loopback_refuses_other_daemons_name_router() { # finding 2: claims cross NOODLE_HOME
   local out
   serve e2e-hostlo-nm --expose 80   # no -p: reachable from the Mac only through this daemon's name router
-  wait_for 20 test "$(curl -sf --max-time 3 -H 'Host: e2e-hostlo-nm.localhost' "http://127.0.0.1:$NOODLE_HTTP_PORT/")" = hi || return 1
+  wait_for 20 sh -c "[ \"\$(curl -sf --max-time 3 -H 'Host: e2e-hostlo-nm.localhost' http://127.0.0.1:$NOODLE_HTTP_PORT/)\" = hi ]" || return 1
   hostlo_b_up '{}' || return 1
   parity_gaps_mac_service 127.0.0.1 "$(port 180)" || return 1
   # Daemon B's relay works ...

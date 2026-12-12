@@ -7,10 +7,9 @@ const unit =
     "[Unit]\n" ++
     "Description=Noodle machine shell sessions\n" ++
     "DefaultDependencies=no\n" ++
-    // A session runs as the Mac user, and an unprivileged systemctl needs the D-Bus socket. Starting
-    // before it listens makes the first shell of a boot fail with "Failed to connect to bus".
-    // An After= on a unit the image does not have is ignored.
-    "After=systemd-remount-fs.service dbus.socket\n" ++
+    // No After=dbus.socket: it follows sysinit.target, and a stalled sysinit would hide the agent. Each session
+    // waits for the bus socket itself (machine.zig waitSystemBus).
+    "After=systemd-remount-fs.service\n" ++
     "Before=basic.target shutdown.target\n" ++
     "Conflicts=shutdown.target\n" ++
     "[Service]\n" ++

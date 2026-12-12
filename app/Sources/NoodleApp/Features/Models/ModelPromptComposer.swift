@@ -252,7 +252,7 @@ struct ModelPromptComposer: View {
                         ForEach(modelChoices) { choice in
                             Toggle(choice.label, isOn: Binding(get: { choice.id == selectedModelID }, set: { _ in selectModel(choice.id) }))
                         }
-                    } label: { modelChip(modelName) }
+                    } label: { modelChip(modelName, menu: true) }
                     .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize()
                     .disabled(state != .ready)
                     .help("Choose the model for this chat")
@@ -382,12 +382,14 @@ private func removeButton(_ title: LocalizedStringKey, action: @escaping () -> V
 
 extension ModelPromptComposer {
     /// The model name and its running dot, also the label of the model menu.
-    func modelChip(_ modelName: String) -> some View {
+    func modelChip(_ modelName: String, menu: Bool = false) -> some View {
         HStack(spacing: Space.xs) {
-            Image(systemName: "cpu").font(.callout.weight(.medium)).foregroundStyle(.secondary)
+            Image(systemName: "cpu").font(.callout.weight(.medium)).foregroundStyle(.secondary).accessibilityHidden(true)
             Text(modelName).font(.callout.weight(.medium)).lineLimit(1).truncationMode(.middle)
                 .frame(maxWidth: 170, alignment: .leading).fixedSize(horizontal: true, vertical: false)
             ModelStatusDot(color: modelReady ? Status.running : Color.secondary.opacity(0.5))
+            // The same cue as the toolbar picker, so the chip reads as a menu.
+            if menu { Image(systemName: "chevron.up.chevron.down").font(.caption2).foregroundStyle(.secondary).accessibilityHidden(true) }
         }
         .padding(.horizontal, 10)
         .frame(height: ModelsChrome.composerControl)

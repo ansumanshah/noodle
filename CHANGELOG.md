@@ -2,6 +2,20 @@
 
 All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions are date-based: year, month, then the release number in that month.
 
+## [Unreleased]
+
+## [26.12.7]
+
+### Fixed
+
+- Linux machines start when a boot step stalls in `sysinit.target`.
+- The footer's status items show a count with a text label.
+- A mistyped `noodle` command prints one line naming the likely command instead of the whole help.
+- `noodled` frees memory after `docker build`. Every base-image layer BuildKit read through the daemon stayed in memory, about 60 MB for `node:22-alpine`.
+- Runners pick up a re-run's queued jobs. GitHub's queued-runs filter leaves out a re-run attempt, so the helper never saw its jobs and started no runner.
+- The app's status bar reads free disk space with `statfs` too, so it no longer waits on the purgeable-space query on the main thread.
+- Runners, model starts and uploads read free disk space with `statfs`. The macOS purgeable-space query they used could hang while disk images or simulators were busy, which left queued CI jobs with no runner.
+
 ## [26.12.6]
 
 ### Fixed

@@ -1,5 +1,4 @@
 import Testing
-@testable import NoodleCore
 @testable import NoodleModels
 
 @Suite struct ModelMemoryFitTests {

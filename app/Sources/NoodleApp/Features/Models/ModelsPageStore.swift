@@ -21,7 +21,8 @@ final class ModelsPageStore {
     enum DemoState: Equatable {
         case available, installed, downloading, verifying, starting, running, receiving, failed
         /// Nothing installed: the welcome card and library fit labels. `memoryShort`: the runner refused for memory.
-        case firstRun, memoryShort
+        /// `runningPair`: `running` plus a second installed chat model, so the composer's model menu shows.
+        case firstRun, memoryShort, runningPair
         case mlxRunning, mlxReceiving
         /// Streams until cancelled, then answers each new prompt with a short canned reply. For cancel checks.
         case streaming
@@ -92,8 +93,8 @@ final class ModelsPageStore {
         guard demo else { return }
         hasLoaded = true
         let bytes: UInt64 = 3_349_516_256
-        let installed = [.installed, .starting, .running, .receiving, .memoryShort].contains(demoState)
-        models = [LocalModel(id: "gemma4", name: "Gemma 4 E2B", bytes: bytes, installed: installed, downloadable: true)]
+        let installed = [.installed, .starting, .running, .runningPair, .receiving, .memoryShort].contains(demoState)
+        models = [LocalModel(id: "gemma4", name: "Gemma 4 E2B", bytes: bytes, installed: installed, downloadable: true)] + (demoState == .runningPair ? [Self.demoSecondChat] : [])
         switch demoState {
         case .available, .installed:
             break
@@ -109,7 +110,7 @@ final class ModelsPageStore {
             downloadProgress = .init(phase: .verifying, receivedBytes: bytes, totalBytes: bytes)
         case .starting:
             activity = .command(.start("gemma4"))
-        case .running, .receiving, .memoryShort:
+        case .running, .runningPair, .receiving, .memoryShort:
             status = .init(phase: .ready, model: "gemma4", baseURL: URL(string: "http://127.0.0.1:11345/v1"),
                            workloadBaseURL: URL(string: "http://192.168.64.1:11345/v1"))
             response.showDemo(text: demoState == .receiving
@@ -528,4 +529,10 @@ extension ModelsPageStore {
 private struct ModelPageError: LocalizedError {
     let message: String
     var errorDescription: String? { message }
+}
+
+extension ModelsPageStore {
+    /// The second installed chat model of the `runningPair` demo.
+    static let demoSecondChat = LocalModel(id: "qwen3-0.6b-mlx", name: "Qwen 3 0.6B · 4-bit", bytes: 351_383_618,
+                                           installed: true, downloadable: true, backend: .mlx)
 }

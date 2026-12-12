@@ -1,6 +1,5 @@
 import CryptoKit
 import Foundation
-import NoodleCore
 import NoodleModels
 
 /// Models other tools already downloaded: LM Studio and the Hugging Face hub cache. Read-only, never copied.

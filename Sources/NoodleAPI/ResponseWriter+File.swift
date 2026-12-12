@@ -23,12 +23,18 @@ extension ResponseWriter {
         var left = isHead ? 0 : count
         while left > 0, let file {
             let size = Int(min(left, 1 << 20))
-            let data = try await NIOThreadPool.singleton.runIfActive { try file.read(upToCount: size) ?? Data() }
+            let data = try await NIOThreadPool.singleton.runIfActive { try Self.readChunk(file, size) }
             // The file shrank after Content-Length went out: the reply cannot complete, so drop the connection.
             guard !data.isEmpty else { channel.close(promise: nil); throw ConnectionClosed() }
             left -= Int64(data.count)
             try await channel.writeAndFlush(HTTPServerResponsePart.body(.byteBuffer(ByteBuffer(bytes: data)))).get()
         }
         try await channel.writeAndFlush(HTTPServerResponsePart.end(nil)).get()
+    }
+
+    /// The read returns an autoreleased NSData, and a NIO pool thread never drains its pool: without the pool here
+    /// every chunk stayed alive (a docker build kept its 60 MB base image in noodled).
+    static func readChunk(_ file: FileHandle, _ size: Int) throws -> Data {
+        try autoreleasepool { try file.read(upToCount: size) ?? Data() }
     }
 }

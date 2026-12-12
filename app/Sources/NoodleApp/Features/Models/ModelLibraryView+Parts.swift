@@ -1,5 +1,4 @@
 import Foundation
-import NoodleCore
 import SwiftUI
 import NoodleModels
 

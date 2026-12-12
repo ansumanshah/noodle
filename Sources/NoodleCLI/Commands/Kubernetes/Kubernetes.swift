@@ -1,5 +1,4 @@
 import Foundation
-import NoodleCore
 
 // noodle kubernetes: managed single-node k3s. The CLI starts a detached watcher that mirrors cluster services to the host; `stop` and `delete` wait for it.
 // Everything here is the CLI driving the Docker API through the docker client: the daemon gains no code,

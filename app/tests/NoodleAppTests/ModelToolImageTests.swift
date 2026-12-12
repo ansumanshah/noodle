@@ -49,6 +49,17 @@ import Testing
         #expect(text.contains("cannot see images") && session.takeImages().isEmpty)
     }
 
+    /// A cancelled turn never takes its images; they must not ride along with the next question.
+    @Test func aNewTurnDropsImagesTheCancelledOneQueued() async throws {
+        let root = try folder()
+        defer { try? FileManager.default.removeItem(atPath: root) }
+        let session = ModelToolSession()
+        session.acceptsImages = true
+        _ = await read(session, in: root)
+        session.begin()
+        #expect(session.takeImages().isEmpty)
+    }
+
     @Test func aWebImageComesBackAsAnImage() async throws {
         let session = ModelToolSession()
         session.acceptsImages = true

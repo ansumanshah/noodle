@@ -92,9 +92,6 @@ public struct ImageReference: Sendable, Hashable, CustomStringConvertible {
         return h == "localhost" || h == "127.0.0.1" || h == "::1" || h.hasSuffix(".localhost")
     }
 
-    /// `repo` without domain: `library/ubuntu`
-    public var repository: String { path }
-
     /// What the user would type: `ubuntu`, `user/app`, `ghcr.io/o/r`.
     public var familiarName: String {
         if domain == Self.hubDomain { return path.hasPrefix("library/") && path.dropFirst(8).contains("/") == false ? String(path.dropFirst(8)) : path }

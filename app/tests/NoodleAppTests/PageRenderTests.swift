@@ -2,7 +2,6 @@ import AppKit
 import SwiftUI
 import Testing
 @testable import NoodleApp
-import NoodleRunners
 
 /// Every suite that draws pixels sits in here, so they run one at a time (renders share the process appearance) and
 /// `swift test --skip RenderTests` (`just test-app-fast`) leaves them all out. PNGs land in `app/.build/render/`.

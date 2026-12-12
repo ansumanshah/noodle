@@ -1,6 +1,5 @@
 import Darwin
 import Foundation
-import NoodleCore
 import NoodleRunners
 
 /// Reads the real Mac: one resource read and one sysctl, no timer.

@@ -1,5 +1,4 @@
 import Foundation
-import NoodleCore
 
 /// A failed load may have installed an image or moved tags. Undo only images supplied by this copy.
 struct ImageImportRollback {

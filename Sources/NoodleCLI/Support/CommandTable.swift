@@ -37,6 +37,35 @@ enum CommandTable {
     /// True for commands with named subcommands (`runners`), false for single commands (`status`).
     static func hasSubcommands(_ name: String) -> Bool { entries(name).contains { $0.sub != nil } }
 
+    /// One line for an unknown command, so a typo costs a sentence instead of the whole help.
+    static func unknownCommand(_ name: String) -> String {
+        let hint = closest(to: name).map { " Did you mean `noodle \($0)`?" }
+            ?? " Use docker --context noodle for container, image, build and Compose commands."
+        return "unknown command '\(name)'.\(hint) Run `noodle help` for the list."
+    }
+
+    /// The command a typo most likely meant: a plural or prefix (`models`), or one edit away (two for longer names).
+    static func closest(to name: String) -> String? {
+        let typed = name.lowercased()
+        guard typed.count > 1 else { return nil }
+        let scored = commandGroups.map(\.name).map { ($0, typed.hasPrefix($0) || $0.hasPrefix(typed) ? 0 : distance(typed, $0)) }
+        return scored.filter { $0.1 <= (typed.count < 5 ? 1 : 2) }.min { $0.1 < $1.1 }?.0
+    }
+
+    /// Edit distance, counting a swap of two neighbours as one edit.
+    private static func distance(_ a: String, _ b: String) -> Int {
+        let a = Array(a), b = Array(b)
+        guard !a.isEmpty, !b.isEmpty else { return max(a.count, b.count) }
+        var d = (0...a.count).map { i in (0...b.count).map { j in i == 0 ? j : j == 0 ? i : 0 } }
+        for i in 1...a.count {
+            for j in 1...b.count {
+                d[i][j] = min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] == b[j - 1] ? 0 : 1))
+                if i > 1, j > 1, a[i - 1] == b[j - 2], a[i - 2] == b[j - 1] { d[i][j] = min(d[i][j], d[i - 2][j - 2] + 1) }
+            }
+        }
+        return d[a.count][b.count]
+    }
+
     static func topLevelHelp(version: String) -> String {
         var lines = ["noodle \(version): small Docker-compatible runtime for macOS", "", "Usage: noodle <command>"]
         for g in commandGroups {

@@ -75,4 +75,16 @@ import Testing
         #expect(CommandTable.groupHelp("pod").contains("Pods use container labels only."))
         #expect(!CommandTable.groupHelp("status").contains("\n\n\n"))
     }
+
+    /// A mistyped command gets one line with the likely command, not the whole help.
+    @Test func anUnknownCommandSuggestsTheClosestOne() {
+        #expect(CommandTable.closest(to: "statsu") == "status")
+        #expect(CommandTable.closest(to: "models") == "model")
+        #expect(CommandTable.closest(to: "machines") == "machine")
+        #expect(CommandTable.closest(to: "ps") == nil)
+        let line = CommandTable.unknownCommand("statsu")
+        #expect(line == "unknown command 'statsu'. Did you mean `noodle status`? Run `noodle help` for the list.")
+        #expect(CommandTable.unknownCommand("ps").contains("docker --context noodle"))
+        #expect(!line.contains("\n") && line.count < 200)
+    }
 }

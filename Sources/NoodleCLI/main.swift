@@ -3,7 +3,7 @@ import NoodleCore
 
 // noodle: Noodle management commands. Foundation + NoodleCore only.
 
-let version = "26.12.6"
+let version = "26.12.7"
 let agentLabel = "dev.getnoodle.noodled"   // keep in sync with the desktop launcher
 let env = ProcessInfo.processInfo.environment
 let home = env["HOME"].flatMap { $0.isEmpty ? nil : $0 } ?? NSHomeDirectory()
@@ -101,6 +101,5 @@ case "import":
     exit(runImport(Array(argv.dropFirst()), destSocket: socketPath, dockerConfig: dockerEnv["DOCKER_CONFIG"] ?? env["DOCKER_CONFIG"] ?? home + "/.docker",
                    tmpRoot: paths.tmpDir, env: env))
 default:
-    err(CommandTable.topLevelHelp(version: version))
-    usageDie("unknown command '\(argv.first ?? "")'. Use docker --context noodle for container, image, build and Compose commands.")
+    usageDie(CommandTable.unknownCommand(argv.first ?? ""))
 }

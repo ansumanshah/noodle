@@ -2,17 +2,19 @@
 # shellcheck shell=bash disable=SC2016,SC2086
 # E2E checks: local-names-and-ssh-agent. Sourced by tests/e2e.sh; do not run directly.
 
+# wait_for runs its command again each try; a $(curl) argument would be fetched only once.
+url_says() { [ "$(curl -sf --max-time 3 "$1")" = "$2" ]; } # url body
 # ===================================================================== checks: local names and SSH agent (mac lane)
 name_url() { echo "http://$1:$NOODLE_HTTP_PORT/"; }
 names_json() { curl -sf --max-time 5 --unix-socket "$SOCK" http://localhost/noodle/names; }
 t_names_container_name_serves_http() {
   serve e2e-nm-basic --expose 80
-  wait_for 20 test "$(curl -sf --max-time 3 "$(name_url e2e-nm-basic.localhost)")" = hi
+  wait_for 20 url_says "$(name_url e2e-nm-basic.localhost)" hi
   eq "$(curl -s -o /dev/null -w '%{http_code}' --max-time 3 -H 'Host: nobody.localhost' "http://127.0.0.1:$NOODLE_HTTP_PORT/")" 404
 }
 t_names_compose_and_custom_domain() {
   serve e2e-nm-web --expose 80 --label com.docker.compose.project=e2eproj --label com.docker.compose.service=web --label app.noodle.domain=e2e-custom
-  wait_for 20 test "$(curl -sf --max-time 3 "$(name_url web.e2eproj.localhost)")" = hi
+  wait_for 20 url_says "$(name_url web.e2eproj.localhost)" hi
   eq "$(curl -sf --max-time 3 "$(name_url e2eproj.localhost)")" hi
   eq "$(curl -sf --max-time 3 "$(name_url e2e-custom.localhost)")" hi
 }
@@ -20,26 +22,26 @@ t_names_label_port_without_published_port() {
   d run -d --name e2e-nm-port --label app.noodle.http.port=8080 "$IMG" sh -c '
     printf "%s\n" "#!/bin/sh" '\''printf "HTTP/1.1 200 OK\r\nContent-Length: 3\r\nConnection: close\r\n\r\nok8\n"'\'' > /tmp/r; chmod +x /tmp/r
     exec nc -lk -p 8080 -e /tmp/r' >/dev/null
-  wait_for 20 test "$(curl -sf --max-time 3 "$(name_url e2e-nm-port.localhost)")" = ok8
+  wait_for 20 url_says "$(name_url e2e-nm-port.localhost)" ok8
 }
 t_names_collision_keeps_both_reachable() {
   serve e2e-nm-one --expose 80 --label app.noodle.domain=e2e-dup
-  wait_for 20 test "$(curl -sf --max-time 3 "$(name_url e2e-dup.localhost)")" = hi
+  wait_for 20 url_says "$(name_url e2e-dup.localhost)" hi
   sleep 1
   serve e2e-nm-two --expose 80 --label app.noodle.domain=e2e-dup
   local id2; id2=$(insp e2e-nm-two '{{.Id}}')
-  wait_for 20 test "$(curl -sf --max-time 3 "$(name_url "e2e-dup-${id2:0:6}.localhost")")" = hi
+  wait_for 20 url_says "$(name_url "e2e-dup-${id2:0:6}.localhost")" hi
   # The first owner keeps the plain host; the second got the suffixed one (checked above). JSON key order is not stable.
   names_json | python3 -c 'import json,sys; id=sys.argv[1]; sys.exit(0 if any(n["host"]=="e2e-dup.localhost" and n["containerID"]==id for n in json.load(sys.stdin)["names"]) else 1)' "$(insp e2e-nm-one '{{.Id}}')"
 }
 t_names_stop_restart_remove() {
   serve e2e-nm-cycle --expose 80
-  wait_for 20 test "$(curl -sf --max-time 3 "$(name_url e2e-nm-cycle.localhost)")" = hi
+  wait_for 20 url_says "$(name_url e2e-nm-cycle.localhost)" hi
   d stop -t 1 e2e-nm-cycle >/dev/null
   # the only named container stopped: the listener is gone, not just the name
   wait_for 10 fails curl -s --max-time 2 "$(name_url e2e-nm-cycle.localhost)"
   d start e2e-nm-cycle >/dev/null
-  wait_for 20 test "$(curl -sf --max-time 3 "$(name_url e2e-nm-cycle.localhost)")" = hi
+  wait_for 20 url_says "$(name_url e2e-nm-cycle.localhost)" hi
   d rm -f e2e-nm-cycle >/dev/null
   wait_for 10 fails curl -s --max-time 2 "$(name_url e2e-nm-cycle.localhost)"
 }

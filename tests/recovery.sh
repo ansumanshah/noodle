@@ -72,6 +72,68 @@ for i in $(seq 1 "$CYCLES"); do
   "$DOCKER" rm -f "rec-busy-$i" >/dev/null 2>&1
 done
 
+# Phase: SIGKILL mid `docker pull`. Bytes in $NOODLE_HOME/partial prove a download is in flight.
+BIG=${RECOVERY_PULL_IMAGE:-python:3.13}
+partial_bytes() { find "$NOODLE_HOME/partial" -name '*.part' -exec stat -f %z {} + 2>/dev/null | awk '{s+=$1} END {print s+0}'; }
+"$DOCKER" image inspect "$BIG" >/dev/null 2>&1 && fail "pull: $BIG already present"
+"$DOCKER" pull "$BIG" >"$EVID/pull-killed.out" 2>&1 & PULLP=$!
+got=0
+for _ in $(seq 1 1200); do
+  got=$(partial_bytes)
+  [ "$got" -ge 5000000 ] && break
+  kill -0 "$PULLP" 2>/dev/null || break
+  sleep 0.1
+done
+if [ "$got" -ge 5000000 ] && kill -0 "$PULLP" 2>/dev/null; then
+  echo "pull-kill: client still pulling, $got bytes in partial layers at SIGKILL"
+else
+  fail "pull-kill: kill would not land mid-pull (partial=$got)"
+fi
+kill -KILL "$PID"; wait "$PID" 2>/dev/null
+wait "$PULLP"; rc=$?
+echo "pull-kill: interrupted client exit $rc: $(tail -1 "$EVID/pull-killed.out")"
+[ "$rc" != 0 ] || fail "pull-kill: interrupted pull reported success"
+echo "pull-kill: $(partial_bytes) partial bytes on disk before restart"
+start_daemon boot-pull || fail "pull-kill: daemon did not come back"
+"$DOCKER" image inspect "$BIG" >/dev/null 2>&1 && fail "pull-kill: half-pulled image is listed"
+if "$DOCKER" pull "$BIG" >"$EVID/pull-retry.out" 2>&1; then echo "pull-kill: retry pull ok"; else fail "pull-kill: retry pull: $(tail -3 "$EVID/pull-retry.out")"; fi
+out=$("$DOCKER" run --rm "$BIG" python3 -c 'import ssl, sqlite3, json; print("pyok")' 2>&1)
+[ "$out" = pyok ] && echo "pull-kill: docker run from $BIG ok" || fail "pull-kill: run: $out"
+bad=0; total=0
+for f in "$NOODLE_HOME"/blobs/sha256/*; do
+  total=$((total + 1)); [ "$(shasum -a 256 "$f" | cut -d' ' -f1)" = "${f##*/}" ] || bad=$((bad + 1))
+done
+echo "pull-kill: $total blobs rehashed, $bad mismatched"
+[ "$bad" = 0 ] || fail "pull-kill: corrupt blobs"
+
+# Phase: SIGKILL while a container writes its own rootfs. Only /canary, synced before the kill,
+# is asserted; /scratch is unsynced and nothing is claimed about it.
+"$DOCKER" run -d --name rec-rootfs "$IMG" sh -c '
+  [ -f /canary ] || { dd if=/dev/urandom of=/canary bs=1M count=8 2>/dev/null && sync && touch /ready; }
+  while :; do dd if=/dev/urandom of=/scratch bs=1M count=256 2>/dev/null; done' >/dev/null || fail "rootfs-kill: start"
+for _ in $(seq 1 100); do "$DOCKER" exec rec-rootfs test -f /ready -a -s /scratch 2>/dev/null && break; sleep 0.1; done
+want=$("$DOCKER" exec rec-rootfs sha256sum /canary | cut -d' ' -f1)
+[ ${#want} = 64 ] || fail "rootfs-kill: no canary hash"
+sizes=$("$DOCKER" exec rec-rootfs sh -c 'for i in 1 2 3 4 5; do stat -c %s /scratch; sleep 0.05; done' | tr '\n' ' ')
+echo "rootfs-kill: /scratch sizes just before SIGKILL: $sizes"
+[ "$(echo "$sizes" | tr ' ' '\n' | sed '/^$/d' | sort -u | wc -l)" -ge 2 ] || fail "rootfs-kill: no active write seen"
+kill -KILL "$PID"; wait "$PID" 2>/dev/null
+start_daemon boot-rootfs || fail "rootfs-kill: daemon did not come back"
+echo "rootfs-kill: state after restart: $("$DOCKER" inspect -f '{{.State.Status}} exit={{.State.ExitCode}}' rec-rootfs 2>&1)"
+rm -f "$WORK/canary"
+"$DOCKER" cp rec-rootfs:/canary "$WORK/canary" || fail "rootfs-kill: docker cp"
+got=$(shasum -a 256 "$WORK/canary" 2>/dev/null | cut -d' ' -f1)
+[ "$got" = "$want" ] && echo "rootfs-kill: docker cp canary intact ($want)" || fail "rootfs-kill: cp hash $got != $want"
+if "$DOCKER" start rec-rootfs >/dev/null; then
+  got=$("$DOCKER" exec rec-rootfs sha256sum /canary | cut -d' ' -f1)
+  [ "$got" = "$want" ] && echo "rootfs-kill: docker start + exec canary intact" || fail "rootfs-kill: exec hash $got != $want"
+else
+  fail "rootfs-kill: docker start"
+fi
+"$DOCKER" rm -f rec-rootfs >/dev/null || fail "rootfs-kill: rm"
+"$DOCKER" inspect rec-rootfs >/dev/null 2>&1 && fail "rootfs-kill: container still present after rm"
+"$DOCKER" run --rm "$IMG" true || fail "rootfs-kill: run after rm"
+
 # Phase 2: deterministic version of the race. A second daemon (home B) shares the data disk's
 # inode with the first (home A). While A's VM holds the disk, B's VM start gets the real
 # "storage device attachment is invalid" error; killing A releases it and B must recover.

@@ -1,5 +1,4 @@
 import Foundation
-import NoodleCore
 import Testing
 @testable import NoodleApp
 

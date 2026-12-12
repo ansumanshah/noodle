@@ -61,7 +61,17 @@ extension FooterChip {
         let state = (state.split(separator: ",").first.map(String.init) ?? state).lowercased()
         switch kind {
         case .model: return [text, state].compactMap { $0 }.joined(separator: " ")
-        case .linuxVM: return String(localized: "Containers") + " " + state
+        // Count chips: the badge is the count, the words are lowercase and follow it ("7 containers running").
+        case .linuxVM:
+            guard let n = badge else { return String(localized: "containers") + " " + state }
+            return n == 1 ? String(localized: "container running") : String(localized: "containers running")
+        case .machines:
+            guard let n = badge else { return state }
+            return n == 1 ? String(localized: "machine running") : String(localized: "machines running")
+        case .runners:
+            guard let n = badge else { return nil }
+            return n == 1 ? String(localized: "job running") : String(localized: "jobs running")
+        case .kubernetes: return label
         default: return text
         }
     }
@@ -95,7 +105,8 @@ struct FooterChipPopover: View {
             Button(String(localized: "Open \(kind.route.title)")) {
                 close()
                 env.nav.selectedProject = nil
-                if kind == .macVM { env.nav.machinePlatform = .macOS } else if kind == .machines { env.nav.machinePlatform = .linux }
+                if kind == .macVM { env.nav.machinePlatform = .macOS }
+                if kind == .machines { env.nav.machinePlatform = .linux }
                 Motion.animate(Motion.standard) { env.nav.route = kind.route }
             }
             .buttonStyle(ControlButtonStyle(tint: .primary, fill: true))
