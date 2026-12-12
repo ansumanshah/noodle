@@ -84,8 +84,9 @@ struct BuildProgressStep: Identifiable, Equatable {
                   let id = Int(line[line.index(after: line.startIndex)..<space]) else { continue }
             let message = String(line[line.index(after: space)...])
             let index: Int
-            if let existing = indexes[id] { index = existing }
-            else { index = steps.count; indexes[id] = index; steps.append(BuildProgressStep(id: id)) }
+            if let existing = indexes[id] {
+                index = existing
+            } else { index = steps.count; indexes[id] = index; steps.append(BuildProgressStep(id: id)) }
             steps[index].output.append(line)
             if message.hasPrefix("DONE") {
                 steps[index].status = "Done"

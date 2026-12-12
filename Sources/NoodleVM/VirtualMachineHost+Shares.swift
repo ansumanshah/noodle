@@ -9,7 +9,9 @@ extension VirtualMachineHost {
         try await withCheckedThrowingContinuation { cont in
             queue.async { [self] in
                 do {
-                    guard let device = vm?.directorySharingDevices.compactMap({ $0 as? VZVirtioFileSystemDevice }).first(where: { $0.tag == "host" }) else { throw VMError.notRunning }
+                    guard let device = vm?.directorySharingDevices.compactMap({ $0 as? VZVirtioFileSystemDevice }).first(where: { $0.tag == "host" }) else {
+                        throw VMError.notRunning
+                    }
                     guard containerID.range(of: "^[a-f0-9]+$", options: .regularExpression) != nil else { throw VMError.invalidConfiguration("invalid container ID") }
                     var mapped = mounts
                     var entries: [String: HostShareTable.Entry] = [:]

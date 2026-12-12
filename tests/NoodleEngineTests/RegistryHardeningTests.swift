@@ -4,14 +4,14 @@ import NoodleCore
 @testable import NoodleImages
 
 private final class HardeningProtocol: URLProtocol, @unchecked Sendable {
-    nonisolated(unsafe) static var handler: (@Sendable (URLRequest) -> (Int, [String: String], Data))!
+    nonisolated(unsafe) static var handler: @Sendable (URLRequest) -> (Int, [String: String], Data) = { _ in (500, [:], Data()) }
     nonisolated(unsafe) static var tokenFetches = 0
-    override class func canInit(with request: URLRequest) -> Bool { true }
-    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override static func canInit(with request: URLRequest) -> Bool { true }
+    override static func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func startLoading() {
         if request.url?.path == "/token" { Self.tokenFetches += 1 }
         let (status, headers, body) = Self.handler(request)
-        client?.urlProtocol(self, didReceive: HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: headers)!, cacheStoragePolicy: .notAllowed)
+        guard sendResponse(status: status, headers: headers) else { return }
         if !body.isEmpty { client?.urlProtocol(self, didLoad: body) }
         client?.urlProtocolDidFinishLoading(self)
     }
@@ -37,7 +37,7 @@ private final class HardeningProtocol: URLProtocol, @unchecked Sendable {
     @Test func oversizedBlobStreamFails() async throws {
         let (client, store, ref, root) = try rig(host: "127.0.0.1:5000"); defer { try? FileManager.default.removeItem(at: root) }
         HardeningProtocol.handler = { [blob] req in
-            req.url!.path == "/v2/" ? (200, [:], Data()) : (200, [:], blob + blob)
+            req.urlPath == "/v2/" ? (200, [:], Data()) : (200, [:], blob + blob)
         }
         await #expect(throws: (any Error).self) {
             try await client.fetchBlob(ref, digest: digest, expectedSize: Int64(blob.count), into: store)
@@ -51,7 +51,7 @@ private final class HardeningProtocol: URLProtocol, @unchecked Sendable {
         let otherDigest = Digest.sha256(other)
         nonisolated(unsafe) var rejectOnce = false
         HardeningProtocol.handler = { [blob] req in
-            let path = req.url!.path
+            let path = req.urlPath
             if path == "/v2" || path == "/v2/" { return (401, ["WWW-Authenticate": "Bearer realm=\"https://registry.example/token\",service=\"r\""], Data()) }
             if path == "/token" { return (200, [:], Data("{\"token\":\"t\",\"expires_in\":300}".utf8)) }
             if rejectOnce { rejectOnce = false; return (401, [:], Data()) }
@@ -63,7 +63,7 @@ private final class HardeningProtocol: URLProtocol, @unchecked Sendable {
         let third = Data(repeating: 3, count: 100)
         let thirdDigest = Digest.sha256(third)
         HardeningProtocol.handler = { req in
-            let path = req.url!.path
+            let path = req.urlPath
             if path == "/v2" || path == "/v2/" { return (401, ["WWW-Authenticate": "Bearer realm=\"https://registry.example/token\",service=\"r\""], Data()) }
             if path == "/token" { return (200, [:], Data("{\"token\":\"t\",\"expires_in\":300}".utf8)) }
             if rejectOnce { rejectOnce = false; return (401, [:], Data()) }

@@ -104,11 +104,20 @@ final class PortListener: @unchecked Sendable {
         src.resume()
     }
 
+    /// One requested publication: where it listens on the Mac and the container port it reaches.
+    struct Mapping {
+        var proto: String
+        var hostIP: String
+        var hostPort: Int
+        var containerPort: Int
+    }
+
     /// Bind one requested publication. An empty host address means both wildcards on one port, as
     /// Docker does. A Mac without IPv6 keeps the IPv4 listener; a port someone holds on `::` is
     /// refused, or picks another port when the caller did not ask for one.
-    static func publish(proto: String, hostIP: String, hostPort: Int, endpoint: EndpointRecord, containerPort: Int, opener: @escaping Opener,
+    static func publish(_ mapping: Mapping, endpoint: EndpointRecord, opener: @escaping Opener,
                         created: (PortListener) -> Void) throws -> [PortListener] {
+        let (proto, hostIP, hostPort, containerPort) = (mapping.proto, mapping.hostIP, mapping.hostPort, mapping.containerPort)
         // A saved container may predate create-time checks; refuse here so the socket code never sees a bad port.
         guard (0...65535).contains(hostPort), (1...65535).contains(containerPort) else {
             throw EngineError.invalid("invalid port mapping \(hostPort):\(containerPort)")

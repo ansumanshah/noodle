@@ -66,7 +66,10 @@ struct BrowserSignInSection: View {
                 if useForGit {
                     let helper = await Task.detached { Self.gitHelperConfigured() }.value
                     guard helper else {
-                        throw BrowserSignIn.Failure("Signed in for images. Git has no credential helper set, so the sign-in was not saved for git. Run git config --global credential.helper osxkeychain, then try again.")
+                        throw BrowserSignIn.Failure("""
+                            Signed in for images. Git has no credential helper set, so the sign-in was not saved for git. Run git config \
+                            --global credential.helper osxkeychain, then try again.
+                            """)
                     }
                     guard let input = BrowserSignIn.Provider.gitCredential(user: account, token: value) else {
                         throw BrowserSignIn.Failure("Signed in for images, but this token cannot be saved for git.")

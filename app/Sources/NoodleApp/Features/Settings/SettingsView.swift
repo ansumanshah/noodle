@@ -101,7 +101,12 @@ struct ResourcesSettings: View {
             }
         }
         .formStyle(.grouped)
-        .onAppear { let s = env.demo ? VMSettings.defaults() : VMSettings.load(paths: env.paths); settings = s; saved = s; pruneDays = s.imagePruneDays.flatMap { $0 > 0 ? $0 : nil } }
+        .onAppear {
+            let s = env.demo ? VMSettings.defaults() : VMSettings.load(paths: env.paths)
+            settings = s
+            saved = s
+            pruneDays = s.imagePruneDays.flatMap { $0 > 0 ? $0 : nil }
+        }
     }
 
     private func setPruneDays(_ days: Int?) {
@@ -177,4 +182,3 @@ struct AppearanceSettings: View {
         .formStyle(.grouped)
     }
 }
-

@@ -198,46 +198,12 @@ final class ModelChatHistory {
         ModelChatAttachments.remove(candidates.subtracting(attachmentNames), home: home)
     }
 
-    /// Stores downscaled JPEGs for a message about to be appended. Without a home (previews, tests) nothing is kept.
-    func saveAttachments(_ images: [Data]) -> [String] {
-        guard let home else { return [] }
-        return images.prefix(ModelChatAttachments.maximumPerMessage).compactMap { try? ModelChatAttachments.save($0, home: home) }
-    }
-
-    /// Images, then the video and audio of one message, each saved as its own file.
-    func saveAttachments(_ set: ModelAttachmentSet) -> [String] {
-        guard let home else { return [] }
-        var names = saveAttachments(set.images)
-        if let video = set.video, let data = try? JSONEncoder().encode(video), let name = try? ModelChatAttachments.save(data, extension: "vid", home: home) { names.append(name) }
-        if let audio = set.audio, let name = try? ModelChatAttachments.save(audio.wav, extension: "wav", home: home) { names.append(name) }
-        return names
-    }
-
-    func attachmentSet(_ names: [String]) -> ModelAttachmentSet {
-        guard let home else { return .init() }
-        var set = ModelAttachmentSet()
-        for name in names {
-            guard let data = ModelChatAttachments.load(name, home: home) else { continue }
-            switch name.split(separator: ".").last {
-            case "jpg": set.images.append(data)
-            case "vid": set.video = try? JSONDecoder().decode(ModelVideoClip.self, from: data)
-            default: set.audio = ModelAudioClip(wav: data)
-            }
-        }
-        return set
-    }
-
-    func attachmentData(_ names: [String]) -> [Data] {
-        guard let home else { return [] }
-        return names.compactMap { ModelChatAttachments.load($0, home: home) }
-    }
-
     @discardableResult
     func appendUser(_ content: String, modelID: String?, attachments: [String] = [], documents: [ModelChatDocument] = []) -> UUID {
         if current == nil || (current?.modelID != nil && current?.modelID != modelID) {
             beginNewConversation()
         }
-        let conversation = current!
+        guard let conversation = current else { preconditionFailure("beginNewConversation selects the draft it inserts") }
         let title = conversation.messages.isEmpty && conversation.title == "New chat"
             ? String((content.isEmpty ? documents.first?.name ?? "" : content).split(whereSeparator: \.isWhitespace).joined(separator: " ").prefix(64))
             : conversation.title
@@ -375,13 +341,12 @@ final class ModelChatHistory {
         if let last = bounded.last, last.content.utf8.count > maximumConversationBytes {
             let marker = "\n\n[Saved message shortened to fit chat history.]"
             var prefix = Array(last.content.utf8.prefix(maximumConversationBytes / 2 - marker.utf8.count))
-            var text = String(bytes: prefix, encoding: .utf8)
             // A byte prefix can end inside a scalar. Remove only the incomplete scalar's bytes.
-            while text == nil {
-                prefix.removeLast()
-                text = String(bytes: prefix, encoding: .utf8)
-            }
-            bounded[bounded.count - 1] = .init(id: last.id, role: last.role, content: text! + marker, state: .truncated, attachments: last.attachments, documents: last.documents, tools: last.tools, transcript: last.transcript)
+            while String(bytes: prefix, encoding: .utf8) == nil { prefix.removeLast() }
+            let text = String(decoding: prefix, as: UTF8.self)
+            bounded[bounded.count - 1] = .init(
+                id: last.id, role: last.role, content: text + marker, state: .truncated, attachments: last.attachments,
+                documents: last.documents, tools: last.tools, transcript: last.transcript)
         }
         var bytes = bounded.reduce(0) { $0 + $1.content.utf8.count }
         while bounded.count > 1 && bytes > maximumConversationBytes {
@@ -442,6 +407,42 @@ final class ModelChatHistory {
     }
 }
 /// Removes a notification observer when its owner goes away.
+extension ModelChatHistory {
+    /// Stores downscaled JPEGs for a message about to be appended. Without a home (previews, tests) nothing is kept.
+    func saveAttachments(_ images: [Data]) -> [String] {
+        guard let home else { return [] }
+        return images.prefix(ModelChatAttachments.maximumPerMessage).compactMap { try? ModelChatAttachments.save($0, home: home) }
+    }
+
+    /// Images, then the video and audio of one message, each saved as its own file.
+    func saveAttachments(_ set: ModelAttachmentSet) -> [String] {
+        guard let home else { return [] }
+        var names = saveAttachments(set.images)
+        if let video = set.video, let data = try? JSONEncoder().encode(video), let name = try? ModelChatAttachments.save(data, extension: "vid", home: home) { names.append(name) }
+        if let audio = set.audio, let name = try? ModelChatAttachments.save(audio.wav, extension: "wav", home: home) { names.append(name) }
+        return names
+    }
+
+    func attachmentSet(_ names: [String]) -> ModelAttachmentSet {
+        guard let home else { return .init() }
+        var set = ModelAttachmentSet()
+        for name in names {
+            guard let data = ModelChatAttachments.load(name, home: home) else { continue }
+            switch name.split(separator: ".").last {
+            case "jpg": set.images.append(data)
+            case "vid": set.video = try? JSONDecoder().decode(ModelVideoClip.self, from: data)
+            default: set.audio = ModelAudioClip(wav: data)
+            }
+        }
+        return set
+    }
+
+    func attachmentData(_ names: [String]) -> [Data] {
+        guard let home else { return [] }
+        return names.compactMap { ModelChatAttachments.load($0, home: home) }
+    }
+}
+
 private final class ObserverToken: @unchecked Sendable {
     private let token: NSObjectProtocol
     init(_ token: NSObjectProtocol) { self.token = token }

@@ -58,8 +58,9 @@ public struct Request: Sendable {
     public func json<T: Decodable>(_ type: T.Type) async throws -> T? {
         let data = try await body.readAll(limit: 16 << 20)
         if data.isEmpty { return nil }
-        do { return try JSONDecoder().decode(T.self, from: data) }
-        catch { throw APIError(status: 400, message: "invalid JSON: \(error.localizedDescription)") }
+        do {
+            return try JSONDecoder().decode(T.self, from: data)
+        } catch { throw APIError(status: 400, message: "invalid JSON: \(error.localizedDescription)") }
     }
 }
 

@@ -90,7 +90,10 @@ extension AIApp {
     func openURL(in all: [ContainerSummary], names: LocalNameTable) -> URL {
         let web = containers(in: all).first { $0.service == service && $0.isRunning }
         if let web, let link = names.link(for: web) { return link.url }
-        return URL(string: "http://localhost:\(web?.ports.compactMap(\.publicPort).first ?? port)")!
+        var components = URLComponents()
+        components.scheme = "http"; components.host = "localhost"; components.port = web?.ports.compactMap(\.publicPort).first ?? port
+        guard let url = components.url else { preconditionFailure("a scheme, host and port always form a URL") }
+        return url
     }
 }
 

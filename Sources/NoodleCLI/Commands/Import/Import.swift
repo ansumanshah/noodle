@@ -83,8 +83,32 @@ private func wanted(_ o: Options, _ names: [String]) -> Bool {
 
 private func mib(_ n: Int) -> String { String(format: "%.1f MiB", Double(n) / 1_048_576) }
 
-func runImport(_ args: [String], destSocket: String, dockerConfig: String, tmpRoot: URL, env: [String: String]) -> Int32 {
-    let cancellation = ImportCancellation()
+/// Counts and records each copy step of one import run.
+private final class ImportTally {
+    let cancellation: ImportCancellation
+    var done = 0, skipped = 0, failed = 0
+    var results: [[String: Any]] = []
+
+    init(cancellation: ImportCancellation) { self.cancellation = cancellation }
+
+    func step(_ kind: String, _ name: String, _ work: () throws -> String) throws {
+        try cancellation.check()
+        do {
+            let r = try work()
+            importLog("\(kind) \(name): \(r)")
+            let wasSkipped = r.hasPrefix("skipped") || r.hasPrefix("already")
+            if wasSkipped { skipped += 1 } else { done += 1 }
+            results.append(["kind": kind, "name": name, "status": wasSkipped ? "skipped" : "copied", "detail": r])
+        } catch {
+            if cancellation.isCancelled { throw error }
+            importLog("\(kind) \(name): FAILED \(error)"); failed += 1
+            results.append(["kind": kind, "name": name, "status": "failed", "detail": "\(error)"])
+        }
+    }
+}
+
+/// Turns SIGINT, SIGTERM and SIGHUP into a cancellation. The returned closure puts the old handlers back.
+private func cancelOnSignals(_ cancellation: ImportCancellation) -> () -> Void {
     let signals = [SIGINT, SIGTERM, SIGHUP].map { number in
         let previous = signal(number, SIG_IGN)
         let source = DispatchSource.makeSignalSource(signal: number, queue: .global())
@@ -92,7 +116,51 @@ func runImport(_ args: [String], destSocket: String, dockerConfig: String, tmpRo
         source.resume()
         return (number, previous, source)
     }
-    defer { for (number, previous, source) in signals { source.cancel(); signal(number, previous) } }
+    return { for (number, previous, source) in signals { source.cancel(); signal(number, previous) } }
+}
+
+private func printImportInventory(images: [ImageInfo], volumes: [JSON], stopped: [JSON], total: Int) {
+    let tagged = images.filter { !$0.tags.isEmpty }.count
+    let pinned = images.filter { $0.tags.isEmpty && !$0.refs.isEmpty }.count
+    let unreferenced = images.filter { $0.refs.isEmpty }.count
+    importList("images (\(tagged) tagged, \(pinned) digest-pinned, \(unreferenced) unreferenced and never copied)")
+    for i in images where !i.refs.isEmpty { importList("  \(i.refs.joined(separator: ", "))  \(mib(i.size))") }
+    importList("volumes (\(volumes.count))")
+    for v in volumes { importList("  \(v["Name"] as? String ?? "?")  driver=\(v["Driver"] as? String ?? "?")") }
+    importList("stopped containers (\(stopped.count) of \(total) total; running ones are not copied)")
+    for c in stopped { importList("  \((c["Names"] as? [String])?.first?.dropFirst() ?? "?")  image=\(c["Image"] as? String ?? "?")") }
+    importLog("Choose with --images, --volumes, --containers, --all or --only NAME. Add --dry-run to preview.")
+}
+
+/// What the source engine holds, read once per run.
+private struct ImportInventory {
+    var images: [ImageInfo]
+    var volumes: [JSON]
+    var containers: [JSON]
+    var stopped: [JSON] { containers.filter { ["exited", "created"].contains($0["State"] as? String ?? "") } }
+}
+
+private func copyEverything(_ o: Options, inventory: ImportInventory, ctx: ImportContext, tally: ImportTally) throws {
+    if o.kinds.contains("images") {
+        for i in inventory.images where !i.refs.isEmpty && wanted(o, i.refs + [i.id]) { try tally.step("image", i.refs[0], { try ctx.importImage(i) }) }
+    }
+    if o.kinds.contains("volumes") {
+        for v in inventory.volumes where wanted(o, [v["Name"] as? String ?? ""]) {
+            try tally.step("volume", v["Name"] as? String ?? "?", { try ctx.importVolume(v, images: inventory.images) })
+        }
+    }
+    if o.kinds.contains("containers") {
+        for c in inventory.stopped {
+            let name = String(((c["Names"] as? [String])?.first ?? "").dropFirst())
+            if wanted(o, [name, c["Id"] as? String ?? ""]) { try tally.step("container", name, { try ctx.importContainer(c) }) }
+        }
+    }
+}
+
+func runImport(_ args: [String], destSocket: String, dockerConfig: String, tmpRoot: URL, env: [String: String]) -> Int32 {
+    let cancellation = ImportCancellation()
+    let restoreSignals = cancelOnSignals(cancellation)
+    defer { restoreSignals() }
     do {
         let o = try parse(args)
         let sourcePath = try resolveSource(o.source, dockerConfig: dockerConfig, env: env, cancellation: cancellation)
@@ -107,65 +175,32 @@ func runImport(_ args: [String], destSocket: String, dockerConfig: String, tmpRo
                                                                 socketExists: FileManager.default.fileExists(atPath: sourcePath)))
         }
         guard (try? dst.call("GET", "/_ping").status) == 200 else { throw ImportError.engineDown("Noodle is not running. Start it with `noodle start`.") }
-        let images = try src.images(), volumes = try src.volumes(), containers = try src.containers()
-        let stopped = containers.filter { ["exited", "created"].contains($0["State"] as? String ?? "") }
+        let inventory = ImportInventory(images: try src.images(), volumes: try src.volumes(), containers: try src.containers())
+        let stopped = inventory.stopped
         if o.list && o.json {
-            out(jsonLine(importInventoryJSON(source: o.source, images: images, volumes: volumes, stopped: stopped)))
+            out(jsonLine(importInventoryJSON(source: o.source, images: inventory.images, volumes: inventory.volumes, stopped: stopped)))
             return 0
         }
         if o.list {
-            importList("images (\(images.filter { !$0.tags.isEmpty }.count) tagged, \(images.filter { $0.tags.isEmpty && !$0.refs.isEmpty }.count) digest-pinned, \(images.filter { $0.refs.isEmpty }.count) unreferenced and never copied)")
-            for i in images where !i.refs.isEmpty { importList("  \(i.refs.joined(separator: ", "))  \(mib(i.size))") }
-            importList("volumes (\(volumes.count))")
-            for v in volumes { importList("  \(v["Name"] as? String ?? "?")  driver=\(v["Driver"] as? String ?? "?")") }
-            importList("stopped containers (\(stopped.count) of \(containers.count) total; running ones are not copied)")
-            for c in stopped { importList("  \((c["Names"] as? [String])?.first?.dropFirst() ?? "?")  image=\(c["Image"] as? String ?? "?")") }
-            importLog("Choose with --images, --volumes, --containers, --all or --only NAME. Add --dry-run to preview.")
+            printImportInventory(images: inventory.images, volumes: inventory.volumes, stopped: stopped, total: inventory.containers.count)
             return 0
         }
         try FileManager.default.createDirectory(at: tmpRoot, withIntermediateDirectories: true)
         let tmp = tmpRoot.appendingPathComponent("import-\(UUID().uuidString.prefix(8))")
         try FileManager.default.createDirectory(at: tmp, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: tmp) }
-        var done = 0, skipped = 0, failed = 0
-        var results: [[String: Any]] = []
-        func step(_ kind: String, _ name: String, _ work: () throws -> String) throws {
-            try cancellation.check()
-            do {
-                let r = try work()
-                importLog("\(kind) \(name): \(r)")
-                let wasSkipped = r.hasPrefix("skipped") || r.hasPrefix("already")
-                if wasSkipped { skipped += 1 } else { done += 1 }
-                results.append(["kind": kind, "name": name, "status": wasSkipped ? "skipped" : "copied", "detail": r])
-            } catch {
-                if cancellation.isCancelled { throw error }
-                importLog("\(kind) \(name): FAILED \(error)"); failed += 1
-                results.append(["kind": kind, "name": name, "status": "failed", "detail": "\(error)"])
-            }
-        }
-
+        let tally = ImportTally(cancellation: cancellation)
         let ctx = ImportContext(src: src, dst: dst, tmp: tmp, options: (o.policy, o.retries, o.dryRun))
         defer { do { try dst.cleanup { try ctx.cleanup() } } catch { importLog("cleanup: FAILED \(error)") } }
-        if o.kinds.contains("images") {
-            for i in images where !i.refs.isEmpty && wanted(o, i.refs + [i.id]) { try step("image", i.refs[0], { try ctx.importImage(i) }) }
-        }
-        if o.kinds.contains("volumes") {
-            for v in volumes where wanted(o, [v["Name"] as? String ?? ""]) { try step("volume", v["Name"] as? String ?? "?", { try ctx.importVolume(v, images: images) }) }
-        }
-        if o.kinds.contains("containers") {
-            for c in stopped {
-                let name = String(((c["Names"] as? [String])?.first ?? "").dropFirst())
-                if wanted(o, [name, c["Id"] as? String ?? ""]) { try step("container", name, { try ctx.importContainer(c) }) }
-            }
-        }
+        try copyEverything(o, inventory: inventory, ctx: ctx, tally: tally)
         try cancellation.check()
         try dst.cleanup { try ctx.cleanup() }
-        importLog("done: \(done) copied, \(skipped) unchanged or skipped, \(failed) failed\(o.dryRun ? " (dry run)" : "")")
+        importLog("done: \(tally.done) copied, \(tally.skipped) unchanged or skipped, \(tally.failed) failed\(o.dryRun ? " (dry run)" : "")")
         if o.json {
-            out(jsonLine(importResultJSON(source: o.source, dryRun: o.dryRun, results: results,
-                                          copied: done, skipped: skipped, failed: failed)))
+            let counts = (copied: tally.done, skipped: tally.skipped, failed: tally.failed)
+            out(jsonLine(importResultJSON(source: o.source, dryRun: o.dryRun, results: tally.results, counts: counts)))
         }
-        return failed == 0 ? 0 : 1
+        return tally.failed == 0 ? 0 : 1
     } catch {
         FileHandle.standardError.write(Data("noodle: import: \(error)\n".utf8))
         return cancellation.isCancelled ? 130 : exitCode(for: error)
@@ -186,9 +221,9 @@ func importInventoryJSON(source: String, images: [ImageInfo], volumes: [JSON], s
     ]
 }
 
-func importResultJSON(source: String, dryRun: Bool, results: [[String: Any]], copied: Int, skipped: Int, failed: Int) -> [String: Any] {
+func importResultJSON(source: String, dryRun: Bool, results: [[String: Any]], counts: (copied: Int, skipped: Int, failed: Int)) -> [String: Any] {
     ["schemaVersion": 1, "source": source, "dryRun": dryRun, "items": results,
-     "summary": ["copied": copied, "skipped": skipped, "failed": failed]]
+     "summary": ["copied": counts.copied, "skipped": counts.skipped, "failed": counts.failed]]
 }
 
 /// Shutdown interrupts blocked transfers. Short control requests and cleanup finish before cancellation unwinds.

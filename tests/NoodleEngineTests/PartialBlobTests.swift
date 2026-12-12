@@ -5,14 +5,15 @@ import NoodleCore
 
 /// Registry stand-in that honours, ignores or refuses `Range`, and can cut a transfer short.
 private final class BlobProtocol: URLProtocol, @unchecked Sendable {
-    nonisolated(unsafe) static var handler: (@Sendable (URLRequest) -> (Int, [String: String], Data, Bool))!   // status, headers, body, cutAfterBody
+    // status, headers, body, cutAfterBody
+    nonisolated(unsafe) static var handler: @Sendable (URLRequest) -> (Int, [String: String], Data, Bool) = { _ in (500, [:], Data(), false) }
     nonisolated(unsafe) static var ranges: [String?] = []
-    override class func canInit(with request: URLRequest) -> Bool { true }
-    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override static func canInit(with request: URLRequest) -> Bool { true }
+    override static func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func startLoading() {
         Self.ranges.append(request.value(forHTTPHeaderField: "Range"))
         let (status, headers, body, cut) = Self.handler(request)
-        client?.urlProtocol(self, didReceive: HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: headers)!, cacheStoragePolicy: .notAllowed)
+        guard sendResponse(status: status, headers: headers) else { return }
         if !body.isEmpty { client?.urlProtocol(self, didLoad: body) }
         if cut { client?.urlProtocol(self, didFailWithError: URLError(.networkConnectionLost)) } else { client?.urlProtocolDidFinishLoading(self) }
     }
@@ -41,7 +42,7 @@ private final class BlobProtocol: URLProtocol, @unchecked Sendable {
     }
 
     private func honouring(_ req: URLRequest) -> (Int, [String: String], Data, Bool) {
-        if req.url!.path == "/v2/" { return (200, [:], Data(), false) }
+        if req.urlPath == "/v2/" { return (200, [:], Data(), false) }
         guard let r = req.value(forHTTPHeaderField: "Range"), let from = Int(r.dropFirst(6).dropLast()) else { return (200, [:], blob, false) }
         return (206, ["Content-Range": "bytes \(from)-\(blob.count - 1)/\(blob.count)"], blob.suffix(from: from), false)
     }
@@ -79,7 +80,7 @@ private final class BlobProtocol: URLProtocol, @unchecked Sendable {
         BlobProtocol.handler = { [self] in honouring($0) }
         try await client.fetchBlob(ref, digest: digest, expectedSize: Int64(blob.count), into: store)
         #expect(BlobProtocol.ranges.compactMap { $0 }.count == 1)       // one ranged try, then a plain refetch
-        #expect(BlobProtocol.ranges.last! == nil)
+        #expect(BlobProtocol.ranges.last == .some(nil))
         #expect(try store.read(digest) == blob)
     }
 
@@ -96,7 +97,7 @@ private final class BlobProtocol: URLProtocol, @unchecked Sendable {
         let (client, store, ref, root) = try rig(); defer { try? FileManager.default.removeItem(at: root) }
         nonisolated(unsafe) var cuts = 0
         BlobProtocol.handler = { [blob] req in
-            if req.url!.path != "/v2/", cuts == 0 { cuts += 1; return (200, [:], Data(), true) }
+            if req.urlPath != "/v2/", cuts == 0 { cuts += 1; return (200, [:], Data(), true) }
             return (200, [:], blob, false)
         }
         try await client.fetchBlob(ref, digest: digest, expectedSize: Int64(blob.count), into: store)

@@ -50,9 +50,11 @@ func cmdContainer(_ args: [String]) {
         var restart = false, dryRun = false, index = 2
         while index < args.count {
             let flag = args[index]
-            if flag == "--restart" { restart = true }
-            else if flag == "--dry-run" { dryRun = true }
-            else if let key = keys[flag] {
+            if flag == "--restart" {
+                restart = true
+            } else if flag == "--dry-run" {
+                dryRun = true
+            } else if let key = keys[flag] {
                 index += 1
                 guard index < args.count, !args[index].isEmpty else { usageDie("\(flag) requires a value\n" + containerEditUsage) }
                 values[key, default: []].append(args[index])

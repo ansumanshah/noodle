@@ -46,8 +46,9 @@ import NoodleModels
         let frames = AVAudioFrameCount(seconds * rate)
         let buffer = try #require(AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frames))
         buffer.frameLength = frames
+        let channelData = try #require(buffer.floatChannelData)
         for channel in 0..<Int(channels) {
-            for index in 0..<Int(frames) { buffer.floatChannelData![channel][index] = sinf(Float(index) * 440 * 2 * .pi / Float(rate)) * 0.3 }
+            for index in 0..<Int(frames) { channelData[channel][index] = sinf(Float(index) * 440 * 2 * .pi / Float(rate)) * 0.3 }
         }
         try AVAudioFile(forWriting: url, settings: format.settings).write(from: buffer)
         return url
@@ -80,13 +81,15 @@ import NoodleModels
 
     // MARK: Video
 
-    @Test func sampleTimesAreAboutOnePerSecondCappedAndInsideTheClip() {
+    @Test func sampleTimesAreAboutOnePerSecondCappedAndInsideTheClip() throws {
         #expect(ModelChatMedia.sampleTimes(duration: 0) == [0])
         #expect(ModelChatMedia.sampleTimes(duration: 0.2).count == 1)
         #expect(ModelChatMedia.sampleTimes(duration: 10).count == 10)
         let long = ModelChatMedia.sampleTimes(duration: 600)
         #expect(long.count == ModelChatMedia.maximumFrames)
-        #expect(long == long.sorted() && long.first! > 0 && long.last! < 600)
+        let first = try #require(long.first)
+        let last = try #require(long.last)
+        #expect(long == long.sorted() && first > 0 && last < 600)
     }
 
     @Test func videoClipSamplesDownscaledFrames() async throws {
@@ -152,8 +155,9 @@ import NoodleModels
     @Test func modelWithoutAudioGetsTheTranscriptAndANote() async throws {
         let store = store()
         var sent: [LocalModelChat.Message] = []
+        let transcriber: (ModelAudioClip) async throws -> String = { _ in "hello from the clip" }
         await store.runPrompt("Summarise", modelID: "m", attachments: .init(audio: clip),
-                              transcribe: { _ in "hello from the clip" }) { messages, emit, _ in sent = messages; emit("ok") }
+                              transcribe: transcriber) { messages, emit, _ in sent = messages; emit("ok") }
         let content = try JSONSerialization.jsonObject(with: JSONEncoder().encode(try #require(sent.last))) as? [String: Any]
         let text = try #require(content?["content"] as? String, "audio is replaced, so the content is plain text")
         #expect(text == "Summarise\n\n[Transcribed from memo.m4a]\nhello from the clip")
@@ -162,21 +166,23 @@ import NoodleModels
     @Test func retryReusesTheStoredTranscript() async throws {
         let store = store()
         var calls = 0
+        let hello: (ModelAudioClip) async throws -> String = { _ in calls += 1; return "hello" }
         await store.runPrompt("Summarise", modelID: "m", attachments: .init(audio: clip),
-                              transcribe: { _ in calls += 1; return "hello" }) { _, emit, _ in emit("ok") }
+                              transcribe: hello) { _, emit, _ in emit("ok") }
         let saved = try #require(store.chat.current?.messages.first)
         #expect(calls == 1 && saved.transcript == "hello")
         var retry = clip
         retry.transcript = saved.transcript  // what resend does for an unchanged clip
+        let again: (ModelAudioClip) async throws -> String = { _ in calls += 1; return "again" }
         await store.runPrompt("Summarise", modelID: "m", attachments: .init(audio: retry),
-                              transcribe: { _ in calls += 1; return "again" }) { _, emit, _ in emit("ok") }
+                              transcribe: again) { _, emit, _ in emit("ok") }
         #expect(calls == 1)
         // A second retry reads the transcript saved on the retried message.
-        let again = try #require(store.chat.current?.messages.first)
-        #expect(again.transcript == "hello")
+        let latest = try #require(store.chat.current?.messages.first)
+        #expect(latest.transcript == "hello")
         var second = clip
-        second.transcript = again.transcript
-        let heard = try await store.transcript(of: second, using: { _ in calls += 1; return "x" }, in: store.chat.current!.id)
+        second.transcript = latest.transcript
+        let heard = try await store.transcript(of: second, using: { _ in calls += 1; return "x" }, in: try #require(store.chat.current).id)
         #expect(heard == "hello" && calls == 1)
     }
 
@@ -185,7 +191,8 @@ import NoodleModels
         var sent: [LocalModelChat.Message] = []
         await store.runPrompt("", modelID: "m", attachments: .init(audio: clip)) { messages, emit, _ in sent = messages; emit("ok") }
         #expect(try parts(try #require(sent.last)).map { $0["type"] as? String } == ["input_audio"])
-        await store.runPrompt("again", modelID: "m", attachments: .init(audio: clip), transcribe: { _ in throw ModelPromptError("no asr") }) { _, _, _ in }
+        let failing: (ModelAudioClip) async throws -> String = { _ in throw ModelPromptError("no asr") }
+        await store.runPrompt("again", modelID: "m", attachments: .init(audio: clip), transcribe: failing) { _, _, _ in }
         #expect(store.chat.current?.messages.last?.state == .failed || store.problem != nil)
     }
 
@@ -203,7 +210,7 @@ import NoodleModels
         let video = ModelVideoClip(duration: 2, frames: [Data([9, 9]), Data([8])])
         let names = history.saveAttachments(.init(images: [Data([1])], video: video, audio: clip))
         #expect(names.count == 3 && names.allSatisfy(ModelChatAttachments.isValid))
-        #expect(names.map { String($0.split(separator: ".").last!) } == ["jpg", "vid", "wav"])
+        #expect(names.map { $0.split(separator: ".").last.map(String.init) } == ["jpg", "vid", "wav"])
         let id = history.appendUser("look", modelID: "m", attachments: names)
         history.flush()
         let saved = try String(contentsOf: folder.appendingPathComponent("models/chat-history.json"), encoding: .utf8)

@@ -64,7 +64,7 @@ ok "finding 7: README and distribution describe automatic first use and explicit
 
 # 1. A tampered download is rejected and nothing is installed.
 mkdir -p "$work/mirror"
-for f in docker-29.9.3.tgz docker-compose-darwin-aarch64 buildx-v0.39.0.darwin-arm64 docker-model-v1.2.9.darwin-arm64; do echo tampered >"$work/mirror/$f"; done
+for f in docker-29.10.2.tgz docker-compose-darwin-aarch64 buildx-v0.39.1.darwin-arm64 docker-model-v1.2.9.darwin-arm64; do echo tampered >"$work/mirror/$f"; done
 if NOODLE_TOOLS_MIRROR=file://$work/mirror "$noodle" tools install >"$work/tamper.out" 2>&1; then fail "tampered mirror accepted"; fi
 grep -q "SHA-256 mismatch" "$work/tamper.out" && ok "tampered download is rejected" || fail "no mismatch message: $(cat "$work/tamper.out")"
 [ ! -e "$NOODLE_HOME/tools/docker" ] && [ -z "$(ls "$NOODLE_HOME/tools/cli-plugins" 2>/dev/null)" ] && ok "nothing installed from a bad download" || fail "files left behind"
@@ -134,9 +134,9 @@ mkdir -p "$work/provided/bin"
 cat >"$work/provided/bin/docker" <<'PROVIDED'
 #!/bin/sh
 case "$1" in
-  --version) echo 'Docker version 29.9.3, build fixture' ;;
-  compose) echo 'Docker Compose version v5.7.1' ;;
-  buildx) echo 'github.com/docker/buildx v0.39.0' ;;
+  --version) echo 'Docker version 29.10.2, build fixture' ;;
+  compose) echo 'Docker Compose version v5.8.1' ;;
+  buildx) echo 'github.com/docker/buildx v0.39.1' ;;
   model) printf 'Client:\n Version: v1.2.9\n OS/Arch: darwin/arm64\n\nServer:\n Version: (not reachable)\n' ;;
   context) exit 0 ;;
   *) exit 1 ;;
@@ -183,11 +183,11 @@ if host_has docker; then
 else
   fake_docker "$work/old/bin" 'Docker version 19.03.15, build abc'; fake_plugins "$work/old/bin" compose buildx
   reuse_case old "$work/old/bin"
-  grep -q "docker 29.9.3: downloading" "$work/old.out" && ok "too-old docker is replaced by the pinned download" || fail "old docker not downloaded: $(cat "$work/old.out")"
+  grep -q "docker 29.10.2: downloading" "$work/old.out" && ok "too-old docker is replaced by the pinned download" || fail "old docker not downloaded: $(cat "$work/old.out")"
   grep -Eq "^docker-(compose|buildx) [0-9.]+: downloading" "$work/old.out" && fail "downloaded plugins that were present" || ok "present plugins are not downloaded with a missing docker"
   fake_docker "$work/broken/bin" ''; fake_plugins "$work/broken/bin" compose buildx
   reuse_case broken "$work/broken/bin"
-  grep -q "docker 29.9.3: downloading" "$work/broken.out" && ok "broken docker is replaced by the pinned download" || fail "broken docker not downloaded: $(cat "$work/broken.out")"
+  grep -q "docker 29.10.2: downloading" "$work/broken.out" && ok "broken docker is replaced by the pinned download" || fail "broken docker not downloaded: $(cat "$work/broken.out")"
 fi
 
 # `tools install` still fetches every pinned tool, whatever is on PATH.
@@ -195,7 +195,7 @@ fake_docker "$work/ti/bin" 'Docker version 27.0.1, build abc'; fake_plugins "$wo
 mkdir -p "$work/ti/home" "$work/ti/cfg"
 if HOME=$work/ti/home NOODLE_HOME=$work/ti/noodle DOCKER_CONFIG=$work/ti/cfg PATH="$work/ti/bin:/usr/bin:/bin" \
    NOODLE_TOOLS_MIRROR=file://$work/mirror "$noodle" tools install >"$work/ti.out" 2>&1; then fail "tampered mirror accepted by tools install"; fi
-grep -q "docker 29.9.3: downloading" "$work/ti.out" && ok "tools install ignores tools found on PATH" || fail "tools install skipped docker: $(cat "$work/ti.out")"
+grep -q "docker 29.10.2: downloading" "$work/ti.out" && ok "tools install ignores tools found on PATH" || fail "tools install skipped docker: $(cat "$work/ti.out")"
 
 # Real Docker dispatch with local upstream binaries. No network, daemon or VM. A fixture CLI
 # refuses external plugins so setup creates its real stubs even on a Mac with Docker Desktop.
@@ -209,7 +209,7 @@ if [ -n "${TOOLS_FIXTURE_DIR:-}" ]; then
     cat >"$fixture/bin/docker" <<'LAZYDOCKER'
 #!/bin/sh
 case "$1" in
-  --version) echo 'Docker version 29.9.3, build fixture' ;;
+  --version) echo 'Docker version 29.10.2, build fixture' ;;
   context) exit 0 ;;
   *) exit 1 ;;
 esac
@@ -252,7 +252,7 @@ PYMETA
     grep -q 'Noodle lazy Docker plugin' "$DOCKER_CONFIG/cli-plugins/docker-compose" || fail 'offline failure removed stub'
     ok 'offline first use keeps the stub and names the prefetch command'
     cp "$TOOLS_FIXTURE_DIR/cli-plugins/docker-compose" "$fixture/mirror/docker-compose-darwin-aarch64"
-    cp "$TOOLS_FIXTURE_DIR/cli-plugins/docker-buildx" "$fixture/mirror/buildx-v0.39.0.darwin-arm64"
+    cp "$TOOLS_FIXTURE_DIR/cli-plugins/docker-buildx" "$fixture/mirror/buildx-v0.39.1.darwin-arm64"
     python3 - "$noodle" "$fixture" "$fixture_docker" <<'PYREVIEW'
 import errno, hashlib, json, os, pathlib, signal, subprocess, sys, time
 noodle, fixture, docker = sys.argv[1:]
@@ -289,15 +289,15 @@ try:
     assert not (root / "tools/cli-plugins").exists()
     invoke([noodle, "setup", "--tools", "--no-use"], env)
     offline = dict(env, NOODLE_TOOLS_MIRROR="file:///does-not-exist")
-    assert b"v5.7.1" in invoke([docker, "compose", "version"], offline)
-    assert b"v0.39.0" in invoke([docker, "buildx", "version"], offline)
+    assert b"v5.8.1" in invoke([docker, "compose", "version"], offline)
+    assert b"v0.39.1" in invoke([docker, "buildx", "version"], offline)
     print("ok   finding 1: explicit --tools prefetch works offline")
     directory, env = sandbox("prefetch-cache")
     invoke([noodle, "tools", "install", "--no-link", "docker-compose", "docker-buildx"], env)
     offline = dict(env, NOODLE_TOOLS_MIRROR="file:///does-not-exist")
     invoke([noodle, "setup", "--tools", "--no-use"], offline)
-    assert b"v5.7.1" in invoke([docker, "compose", "version"], offline)
-    assert b"v0.39.0" in invoke([docker, "buildx", "version"], offline)
+    assert b"v5.8.1" in invoke([docker, "compose", "version"], offline)
+    assert b"v0.39.1" in invoke([docker, "buildx", "version"], offline)
     print("ok   finding 1: explicit prefetch reuses verified caches behind existing stubs")
 
     # 4: missing CLI, malformed script, and a foreign default CLI all repair without a fetch.
@@ -309,13 +309,13 @@ try:
     stub.write_text("#!/bin/sh\nexit 91\n")
     invoke([noodle, "setup", "--no-use"], env)
     link = pathlib.Path(env["DOCKER_CONFIG"], "cli-plugins/docker-compose")
-    assert b"v5.7.1" in invoke([str(link), "docker-cli-plugin-metadata"], env)
+    assert b"v5.8.1" in invoke([str(link), "docker-cli-plugin-metadata"], env)
     retained.write_text("#!/bin/sh\necho foreign-cli\nexit 88\n")
     invoke([noodle, "setup", "--no-use"], env)
     assert "foreign-cli" in retained.read_text()
     fallback = root / "bin/noodle"
     assert str(fallback) in stub.read_text()
-    assert b"v5.7.1" in invoke([str(link), "docker-cli-plugin-metadata"], env)
+    assert b"v5.8.1" in invoke([str(link), "docker-cli-plugin-metadata"], env)
     assert not (root / "tools/cli-plugins").exists()
     print("ok   finding 4: setup repairs owned stubs and preserves a foreign CLI without downloading")
 
@@ -332,7 +332,7 @@ try:
     helper.chmod(0o755)
     invoke([noodle, "update", "confirm", "--app", str(directory / "New.app")], env)
     assert digest(fallback) == digest(helper)
-    assert b"v5.7.1" in invoke([str(link), "docker-cli-plugin-metadata"], env)
+    assert b"v5.8.1" in invoke([str(link), "docker-cli-plugin-metadata"], env)
     assert not (root / "tools/cli-plugins").exists()
     print("ok   finding 3: update refreshes unused stubs and retained pins without a download")
 
@@ -376,7 +376,7 @@ try:
         assert not (root / "tools").exists() and not link.is_symlink()
         slow_config.unlink()
         invoke([noodle, "setup", "--no-use"], env)
-        assert b"v5.7.1" in invoke([docker, "compose", "version"], env)
+        assert b"v5.8.1" in invoke([docker, "compose", "version"], env)
     print("ok   findings 5/6: removal waits for downloads; INT and TERM cancel cleanly and permit retry")
 
     # 6: a FIFO reader proves upstream Compose has executed before sending its signal.
@@ -417,7 +417,7 @@ PYREVIEW
       "$fixture_docker" compose -f - config >"$fixture/second.out" 2>"$fixture/second.err" & second=$!
     wait "$first" || fail 'first concurrent compose invocation failed'
     wait "$second" || fail 'second concurrent compose invocation failed'
-    grep -q 'Docker Compose version v5.7.1' "$fixture/first.out" || fail 'upstream Compose did not run'
+    grep -q 'Docker Compose version v5.8.1' "$fixture/first.out" || fail 'upstream Compose did not run'
     grep -q 'stdin-and-environment' "$fixture/second.out" || fail 'plugin lost argv, stdin or environment'
     for output in first second; do
       ! grep -q downloading "$fixture/$output.out" || fail 'installer polluted plugin stdout'
@@ -430,11 +430,11 @@ PYREVIEW
     [ ! -e "$NOODLE_HOME/tools/cli-plugins/docker-buildx" ] || fail 'disabled BuildKit downloaded Buildx'
     ok 'DOCKER_BUILDKIT=0 preserves Docker legacy dispatch without a download'
     DOCKER_BUILDKIT=1 "$fixture_docker" build --help >"$fixture/build.out" 2>"$fixture/build.err"
-    grep -q 'docker-buildx 0.39.0: downloading' "$fixture/build.err" || fail 'docker build did not fetch buildx'
-    "$fixture_docker" buildx version | grep -q 0.39.0 || fail 'upstream Buildx did not run'
+    grep -q 'docker-buildx 0.39.1: downloading' "$fixture/build.err" || fail 'docker build did not fetch buildx'
+    "$fixture_docker" buildx version | grep -q 0.39.1 || fail 'upstream Buildx did not run'
     ok 'standard docker build dispatch downloads upstream Buildx'
     rm -rf "$fixture/mirror"
-    "$fixture_docker" compose version | grep -q 5.7.1 || fail 'installed Compose still needs the mirror'
+    "$fixture_docker" compose version | grep -q 5.8.1 || fail 'installed Compose still needs the mirror'
     ok 'subsequent invocation works offline'
     "$noodle" uninstall >"$fixture/uninstall.out"
     [ ! -e "$DOCKER_CONFIG/cli-plugins/docker-compose" ] && [ ! -e "$DOCKER_CONFIG/cli-plugins/docker-buildx" ] || fail 'uninstall retained owned plugins'
@@ -462,9 +462,9 @@ docker=$NOODLE_HOME/tools/docker
 "$docker" context use desktop-linux >/dev/null
 [ "$(readlink "$DOCKER_CONFIG/cli-plugins/docker-compose")" = "$work/desktop/docker-compose" ] && ok "existing compose plugin link is kept" || fail "compose link replaced"
 [ "$(readlink "$DOCKER_CONFIG/cli-plugins/docker-buildx")" = "$NOODLE_HOME/tools/cli-plugins/docker-buildx" ] && ok "absent buildx plugin is linked" || fail "buildx link"
-"$docker" buildx version | grep -q "0.39.0" && ok "bundled docker runs the pinned buildx" || fail "buildx version"
+"$docker" buildx version | grep -q "0.39.1" && ok "bundled docker runs the pinned buildx" || fail "buildx version"
 "$docker" compose version | grep -q desktop-compose && ok "existing compose wins over ours" || fail "compose precedence"
-"$docker" --version | grep -q 29.9.3 && ok "docker client is the pinned version" || fail "docker version"
+"$docker" --version | grep -q 29.10.2 && ok "docker client is the pinned version" || fail "docker version"
 
 # 3. setup keeps the user's context selection; uninstall removes only what Noodle added.
 "$noodle" setup --no-start --no-use >"$work/setup.out"

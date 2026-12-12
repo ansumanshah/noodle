@@ -33,7 +33,7 @@ extension Handlers {
             let stream = try await engine.attach(id, stdin: wantIn, stdout: wantOut, stderr: wantErr, logs: req.bool("logs"))
             defer { stream.close() }
             let conn = try await w.hijack(contentType: tty ? "application/vnd.docker.raw-stream" : "application/vnd.docker.multiplexed-stream")
-            await Bridge.run(stream: stream, conn: conn, tty: tty, stdin: wantIn, stdout: wantOut, stderr: wantErr)
+            await Bridge.run(stream: stream, conn: conn, tty: tty, channels: .init(stdin: wantIn, stdout: wantOut, stderr: wantErr))
         }
         t.get("containers/{id}/attach/ws") { _, _ in throw APIError(status: 501, message: "websocket attach is not supported by Noodle") }
 
@@ -50,6 +50,12 @@ extension Handlers {
                 throw APIError(status: 500, message: "no stats sample")
             }
         }
+
+        archiveRoutes(&t)
+    }
+
+    private func archiveRoutes(_ t: inout RouteTable) {
+        let engine = self.engine
 
         t.get("containers/{id}/export") { req, w in
             let stream = try await engine.exportContainer(req.param("id"))
@@ -86,8 +92,9 @@ extension Handlers {
             defer { spool?.remove() }
             let stream = try await engine.archivePut(id, path: path, size: size, copyUIDGID: req.bool("copyUIDGID"))
             defer { stream.close() }
-            if let spool { try await stream.send(file: spool.url) }
-            else {
+            if let spool {
+                try await stream.send(file: spool.url)
+            } else {
                 while let b = try await req.body.next() { try await stream.write(Data(b.readableBytesView)) }
             }
             stream.finishWriting()

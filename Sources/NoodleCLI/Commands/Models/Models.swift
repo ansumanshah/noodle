@@ -26,154 +26,196 @@ private func modelPin(_ id: String, pin: Bool, store: ModelStore) throws {
         + " Applies the next time the model starts.")
 }
 
+private func printModelJSON(_ value: some Encodable) { out(jsonLine(encoding: value)) }
+
+private func modelList(_ args: [String], store: ModelStore) {
+    let entries = store.list(includeCatalog: args[0] == "catalog")
+    if args.contains("--json") {
+        printModelJSON(entries)
+        return
+    }
+    for entry in entries {
+        out("\(entry.id)\t\(fmtBytes(entry.bytes))\t\(entry.installed ? "installed" : "available")")
+    }
+}
+
+private func modelStatus(_ args: [String], runner: ModelRunner) {
+    let status = runner.status()
+    if args.count == 2 {
+        printModelJSON(status)
+        return
+    }
+    out("\(status.phase.rawValue) \(status.model ?? "") \((status.namedBaseURL ?? status.baseURL)?.absoluteString ?? "")"
+        .trimmingCharacters(in: .whitespaces))
+    if status.pinned == true { out("Pinned: stays loaded; the memory guard unloads it only at critical pressure.") }
+    if let note = status.memoryNote { out("Note: \(note)") }
+    if let note = status.lastCrash, ModelMemoryWatchdog.isStopMessage(note) {
+        out("Note: " + (note.split(separator: "\n").first.map(String.init) ?? note))
+    } else if status.lastCrash != nil || (status.restarts ?? 0) > 0 {
+        out("Note: the model runtime crashed (restarted \(status.restarts ?? 0) time(s)). See 'noodle model logs'.")
+    }
+}
+
+private func modelEndpoint(_ args: [String], runner: ModelRunner) throws {
+    let endpoint = try runner.endpoint()
+    if args.count == 2 {
+        printModelJSON(endpoint)
+        return
+    }
+    out("Model: \(endpoint.model)\nOpenAI base URL: \((endpoint.namedBaseURL ?? endpoint.baseURL).absoluteString)")
+    if let url = endpoint.workloadBaseURL { out("Workload base URL: \(url.absoluteString)") }
+    out("API key: \(endpoint.apiKey)")
+    if ModelNetworkSetting.enabled(root: paths.root),
+       let address = ModelNetworkAddress.current(port: endpoint.baseURL.port ?? ModelBinding.defaultPort) {
+        out("Network base URL: \(address.name)" + (address.ip.map { "\nNetwork base URL (by address): \($0)" } ?? ""))
+    }
+}
+
+/// `noodle model location [PATH|--reset]`.
+private func modelLocation(_ args: [String]) throws {
+    switch args.count {
+    case 1:
+        out(ModelLocation.weights(root: paths.root).path)
+    case 2 where args[1] == "--reset":
+        try ModelLocation.set(nil, root: paths.root)
+        try? ModelRunner(store: modelStore()).refreshModels()
+        out("Models install in \(ModelLocation.weights(root: paths.root).path)")
+    default:
+        guard !args[1].hasPrefix("-") else { throw CLIError.usage("unknown option \(args[1])\n" + modelUsage) }
+        try ModelLocation.set(URL(fileURLWithPath: (args[1] as NSString).expandingTildeInPath, isDirectory: true), root: paths.root)
+        try? ModelRunner(store: modelStore()).refreshModels()
+        out("Models install in \(ModelLocation.weights(root: paths.root).path). Models already installed stay in their old folder.")
+    }
+}
+
+private func modelKey(_ args: [String], store: ModelStore, runner: ModelRunner) throws {
+    guard args.count == 2 else {
+        out(try ModelAPIKey.current(in: store.directory))
+        return
+    }
+    try ModelAPIKey.rotate(in: store.directory)
+    let restarted = try store.withLock("operation") { try runner.restart() }
+    out(restarted ? "New key saved. The model server restarted to use it; the old key no longer works."
+                  : "New key saved. It applies the next time a model starts; the old key no longer works.")
+}
+
+private func modelNetwork(_ args: [String], store: ModelStore, runner: ModelRunner) throws {
+    if args.count == 2, args[1] == "on" || args[1] == "off" {
+        let on = args[1] == "on"
+        try ModelNetworkSetting.set(on, root: paths.root)
+        let restarted = try store.withLock("operation") { try runner.restart() }
+        out("Other devices \(on ? "can now" : "can no longer") use your models" + (on ? " with your key (noodle model key)." : ".")
+            + (restarted ? " The model server restarted." : " It applies the next time a model starts."))
+        return
+    }
+    let on = ModelNetworkSetting.enabled(root: paths.root)
+    let port = runner.status().baseURL?.port ?? ModelBinding.defaultPort
+    let address = on ? ModelNetworkAddress.current(port: port) : nil
+    if args.count == 2 {
+        printModelJSON(ModelNetworkAddress.Report(enabled: on, url: address?.name, ipURL: address?.ip))
+    } else if on {
+        out("on \(address?.name ?? "")")
+    } else { out("off") }
+}
+
+private func modelLogs(_ runner: ModelRunner) throws {
+    guard FileManager.default.fileExists(atPath: runner.log.path) else {
+        throw CLIError("there is no model server log yet")
+    }
+    let result = run("/usr/bin/tail", ["-n", "80", runner.log.path])
+    guard result.code == 0 else { throw CLIError(result.out) }
+    out(result.out)
+}
+
 func cmdModel(_ args: [String]) {
     let store = modelStore()
     let runner = ModelRunner(store: store)
-    func printJSON(_ value: some Encodable) { out(jsonLine(encoding: value)) }
     do {
         switch args {
         case [], ["help"], ["--help"], ["-h"]:
             out(modelUsage)
         case ["list"], ["list", "--json"], ["catalog"], ["catalog", "--json"]:
-            let entries = store.list(includeCatalog: args[0] == "catalog")
-            if args.contains("--json") {
-                printJSON(entries)
-            } else {
-                for entry in entries {
-                    out("\(entry.id)\t\(fmtBytes(entry.bytes))\t\(entry.installed ? "installed" : "available")")
-                }
-            }
+            modelList(args, store: store)
         case ["status"], ["status", "--json"]:
-            let status = runner.status()
-            if args.count == 2 {
-                printJSON(status)
-            } else {
-                out("\(status.phase.rawValue) \(status.model ?? "") \((status.namedBaseURL ?? status.baseURL)?.absoluteString ?? "")"
-                    .trimmingCharacters(in: .whitespaces))
-                if status.pinned == true { out("Pinned: stays loaded; the memory guard unloads it only at critical pressure.") }
-                if let note = status.memoryNote { out("Note: \(note)") }
-                if let note = status.lastCrash, ModelMemoryWatchdog.isStopMessage(note) {
-                    out("Note: " + (note.split(separator: "\n").first.map(String.init) ?? note))
-                } else if status.lastCrash != nil || (status.restarts ?? 0) > 0 {
-                    out("Note: the model runtime crashed (restarted \(status.restarts ?? 0) time(s)). See 'noodle model logs'.")
-                }
-            }
+            modelStatus(args, runner: runner)
         case ["endpoint"], ["endpoint", "--json"]:
-            let endpoint = try runner.endpoint()
-            if args.count == 2 {
-                printJSON(endpoint)
-            } else {
-                out("Model: \(endpoint.model)\nOpenAI base URL: \((endpoint.namedBaseURL ?? endpoint.baseURL).absoluteString)")
-                if let url = endpoint.workloadBaseURL { out("Workload base URL: \(url.absoluteString)") }
-                out("API key: \(endpoint.apiKey)")
-                if ModelNetworkSetting.enabled(root: paths.root),
-                   let address = ModelNetworkAddress.current(port: endpoint.baseURL.port ?? ModelBinding.defaultPort) {
-                    out("Network base URL: \(address.name)" + (address.ip.map { "\nNetwork base URL (by address): \($0)" } ?? ""))
-                }
-            }
+            try modelEndpoint(args, runner: runner)
         case ["stop"]:
             try stopModelRunnerIfPresent(allModels: false)
             out("Model stopped")
-        case ["location"]:
-            out(ModelLocation.weights(root: paths.root).path)
-        case ["location", "--reset"]:
-            try ModelLocation.set(nil, root: paths.root)
-            try? ModelRunner(store: modelStore()).refreshModels()
-            out("Models install in \(ModelLocation.weights(root: paths.root).path)")
-        case _ where args.count == 2 && args[0] == "location":
-            guard !args[1].hasPrefix("-") else { throw CLIError.usage("unknown option \(args[1])\n" + modelUsage) }
-            try ModelLocation.set(URL(fileURLWithPath: (args[1] as NSString).expandingTildeInPath, isDirectory: true), root: paths.root)
-            try? ModelRunner(store: modelStore()).refreshModels()
-            out("Models install in \(ModelLocation.weights(root: paths.root).path). Models already installed stay in their old folder.")
+        case _ where args.first == "location" && args.count <= 2:
+            try modelLocation(args)
         case _ where args.count == 2 && (args[0] == "pin" || args[0] == "unpin"):
             try modelPin(args[1], pin: args[0] == "pin", store: store)
         case _ where args.first == "keep-alive" && args.count <= 2:
             out(try modelKeepAliveCommand(args.count == 2 ? args[1] : nil))
         case _ where args.first == "parallel" && args.count <= 2:
             out(try modelParallel(Array(args.dropFirst()), root: paths.root))
-        case ["key"]:
-            out(try ModelAPIKey.current(in: store.directory))
-        case ["key", "--rotate"]:
-            try ModelAPIKey.rotate(in: store.directory)
-            let restarted = try store.withLock("operation") { try runner.restart() }
-            out(restarted ? "New key saved. The model server restarted to use it; the old key no longer works."
-                          : "New key saved. It applies the next time a model starts; the old key no longer works.")
-        case ["network"], ["network", "--json"]:
-            let on = ModelNetworkSetting.enabled(root: paths.root)
-            let port = runner.status().baseURL?.port ?? ModelBinding.defaultPort
-            let address = on ? ModelNetworkAddress.current(port: port) : nil
-            if args.count == 2 {
-                printJSON(ModelNetworkAddress.Report(enabled: on, url: address?.name, ipURL: address?.ip))
-            } else if on {
-                out("on \(address?.name ?? "")")
-            } else { out("off") }
-        case ["network", "on"], ["network", "off"]:
-            let on = args[1] == "on"
-            try ModelNetworkSetting.set(on, root: paths.root)
-            let restarted = try store.withLock("operation") { try runner.restart() }
-            out("Other devices \(on ? "can now" : "can no longer") use your models" + (on ? " with your key (noodle model key)." : ".")
-                + (restarted ? " The model server restarted." : " It applies the next time a model starts."))
+        case ["key"], ["key", "--rotate"]:
+            try modelKey(args, store: store, runner: runner)
+        case ["network"], ["network", "--json"], ["network", "on"], ["network", "off"]:
+            try modelNetwork(args, store: store, runner: runner)
         case _ where args.first == "profile":
             try cmdModelProfile(Array(args.dropFirst()), store: store)
         case ["logs"]:
-            guard FileManager.default.fileExists(atPath: runner.log.path) else {
-                throw CLIError("there is no model server log yet")
-            }
-            let result = run("/usr/bin/tail", ["-n", "80", runner.log.path])
-            guard result.code == 0 else { throw CLIError(result.out) }
-            out(result.out)
+            try modelLogs(runner)
         default:
             guard args.count >= 2 else { die(modelUsage, code: 2) }
-            let takesID = ["pull", "run", "serve", "rm"].contains(args[0])
-            if takesID, args[1].hasPrefix("-") { throw CLIError.usage("unknown option \(args[1])\n" + modelUsage) }
-            let id: String
-            if takesID, args[1].hasPrefix("hf.co/") {
-                do { id = try LocalModelHuggingFace.Reference(args[1]).id } catch { throw CLIError.usage(error.localizedDescription) }
-            } else { id = args[1] }
-            switch args[0] {
-            case "pull" where args.count == 2:
-                try store.withLock("operation") {
-                    try store.pull(id)
-                    try? runner.refreshModels()
-                }
-                out("Installed \(id)")
-            case "pull" where args.count == 3 && args[2] == "--progress-json":
-                try store.withLock("operation") {
-                    try store.pull(id, report: emitModelPullProgress)
-                    try? runner.refreshModels()
-                }
-            case "run":
-                let (remaining, keepAlive) = try modelKeepAliveOptions(Array(args.dropFirst(2)))
-                guard remaining.count <= 1 else { throw CLIError.usage(modelUsage) }
-                // A prompt may start with "-" ("-5 + 3"); only a long option is rejected.
-                if let flag = remaining.first, flag.hasPrefix("--") { throw CLIError.usage("unknown option \(flag)\n" + modelUsage) }
-                try runner.ensureRunning(id, keepAlive: keepAlive)
-                try modelChat(runner, model: id, prompt: remaining.first)
-            case "import" where args.count == 3:
-                let file = URL(fileURLWithPath: (args[1] as NSString).expandingTildeInPath)
-                try store.withLock("operation") {
-                    try store.importWeights(file, as: args[2])
-                    try? runner.refreshModels()
-                }
-                out("Installed \(args[2])")
-            case "rm" where args.count == 2:
-                try store.withLock("operation") { try runner.remove(id) }
-                out("Removed \(id)")
-            case "serve":
-                let (remaining, keepAlive) = try modelKeepAliveOptions(Array(args.dropFirst(2)))
-                let binding = try ModelBinding(arguments: remaining[...])
-                let status = try store.withLock("operation") {
-                    try runner.serve(id, host: binding.host, port: binding.port, keepAlive: keepAlive)
-                }
-                out("Serving \(id) at \((status.namedBaseURL ?? status.baseURL)?.absoluteString ?? "")")
-            case "_exec" where args.count == 2:
-                try runner.launch(id)
-            default:
-                die(modelUsage, code: 2)
-            }
+            try modelIDCommand(args, store: store, runner: runner)
         }
     } catch {
         die(error.localizedDescription, code: exitCode(for: error))
+    }
+}
+
+/// The commands that name a model or file: pull, run, import, rm, serve and the internal launch.
+private func modelIDCommand(_ args: [String], store: ModelStore, runner: ModelRunner) throws {
+    let takesID = ["pull", "run", "serve", "rm"].contains(args[0])
+    if takesID, args[1].hasPrefix("-") { throw CLIError.usage("unknown option \(args[1])\n" + modelUsage) }
+    let id: String
+    if takesID, args[1].hasPrefix("hf.co/") {
+        do { id = try LocalModelHuggingFace.Reference(args[1]).id } catch { throw CLIError.usage(error.localizedDescription) }
+    } else { id = args[1] }
+    switch args[0] {
+    case "pull" where args.count == 2:
+        try store.withLock("operation") {
+            try store.pull(id)
+            try? runner.refreshModels()
+        }
+        out("Installed \(id)")
+    case "pull" where args.count == 3 && args[2] == "--progress-json":
+        try store.withLock("operation") {
+            try store.pull(id, report: emitModelPullProgress)
+            try? runner.refreshModels()
+        }
+    case "run":
+        let (remaining, keepAlive) = try modelKeepAliveOptions(Array(args.dropFirst(2)))
+        guard remaining.count <= 1 else { throw CLIError.usage(modelUsage) }
+        // A prompt may start with "-" ("-5 + 3"); only a long option is rejected.
+        if let flag = remaining.first, flag.hasPrefix("--") { throw CLIError.usage("unknown option \(flag)\n" + modelUsage) }
+        try runner.ensureRunning(id, keepAlive: keepAlive)
+        try modelChat(runner, model: id, prompt: remaining.first)
+    case "import" where args.count == 3:
+        let file = URL(fileURLWithPath: (args[1] as NSString).expandingTildeInPath)
+        try store.withLock("operation") {
+            try store.importWeights(file, as: args[2])
+            try? runner.refreshModels()
+        }
+        out("Installed \(args[2])")
+    case "rm" where args.count == 2:
+        try store.withLock("operation") { try runner.remove(id) }
+        out("Removed \(id)")
+    case "serve":
+        let (remaining, keepAlive) = try modelKeepAliveOptions(Array(args.dropFirst(2)))
+        let binding = try ModelBinding(arguments: remaining[...])
+        let status = try store.withLock("operation") {
+            try runner.serve(id, host: binding.host, port: binding.port, keepAlive: keepAlive)
+        }
+        out("Serving \(id) at \((status.namedBaseURL ?? status.baseURL)?.absoluteString ?? "")")
+    case "_exec" where args.count == 2:
+        try runner.launch(id)
+    default:
+        die(modelUsage, code: 2)
     }
 }
 

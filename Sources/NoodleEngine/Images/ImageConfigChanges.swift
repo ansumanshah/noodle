@@ -12,7 +12,12 @@ extension Engine {
         r.exposedPorts = c.ExposedPorts?.mapValues { _ in ImageConfig.EmptyObject() }
         r.volumes = c.Volumes?.mapValues { _ in ImageConfig.EmptyObject() }
         r.stopSignal = c.StopSignal; r.shell = c.Shell
-        if let h = c.Healthcheck { var hh = ImageConfig.Health(); hh.test = h.Test; hh.interval = h.Interval; hh.timeout = h.Timeout; hh.startPeriod = h.StartPeriod; hh.startInterval = h.StartInterval; hh.retries = h.Retries; r.healthcheck = hh }
+        if let h = c.Healthcheck {
+            var hh = ImageConfig.Health()
+            hh.test = h.Test; hh.interval = h.Interval; hh.timeout = h.Timeout
+            hh.startPeriod = h.StartPeriod; hh.startInterval = h.StartInterval; hh.retries = h.Retries
+            r.healthcheck = hh
+        }
         return r
     }
 
@@ -41,7 +46,10 @@ extension Engine {
                 cfg.ExposedPorts = m
             case "LABEL":
                 var l = cfg.Labels ?? [:]
-                for p in rest.split(separator: " ") { let kv = p.split(separator: "=", maxSplits: 1); if kv.count == 2 { l[String(kv[0])] = String(kv[1]).trimmingCharacters(in: CharacterSet(charactersIn: "\"")) } }
+                for p in rest.split(separator: " ") {
+                    let kv = p.split(separator: "=", maxSplits: 1)
+                    if kv.count == 2 { l[String(kv[0])] = String(kv[1]).trimmingCharacters(in: CharacterSet(charactersIn: "\"")) }
+                }
                 cfg.Labels = l
             case "USER": cfg.User = rest
             case "VOLUME":

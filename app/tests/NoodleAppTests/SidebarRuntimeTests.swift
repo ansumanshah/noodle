@@ -24,7 +24,7 @@ import Testing
         #expect(store.selectedModel?.id == store.models.last?.id)
     }
 
-    @Test func chatsNestUnderChatAndArrowsWalkThem() {
+    @Test func chatsNestUnderChatAndArrowsWalkThem() throws {
         let ids = [UUID(), UUID()]
         #expect(SidebarView.rowIDs(mode: .models, projects: [], chats: ids)
             == ["chat"] + ids.map(SidebarView.conversationID) + ["create", "library", "connections"])
@@ -34,7 +34,7 @@ import Testing
             history.appendUser("chat \(index)", modelID: nil)
         }
         let all = history.conversations
-        let oldest = all.last!.id
+        let oldest = try #require(all.last).id
         #expect(SidebarChats.visible(all, selected: nil, showsAll: false).count == SidebarChats.visibleLimit)
         #expect(SidebarChats.visible(all, selected: oldest, showsAll: false).last?.id == oldest)
         #expect(SidebarChats.visible(all, selected: nil, showsAll: true).count == all.count)

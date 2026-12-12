@@ -5,9 +5,9 @@ import Testing
     @Test func kubectlIsAPinnedSingleBinaryNotADockerPlugin() throws {
         let pin = try #require(Tools.extras.first { $0.name == "kubectl" })
         #expect(pin.kind == .binary)
-        #expect(pin.version == "1.37.2")
-        #expect(pin.sha256 == "55701af0d51815ee335f240e48acf0959c3c23017ed3fa816e880c4a92bae581")
-        #expect(pin.url(mirror: nil) == "https://dl.k8s.io/release/v1.37.2/bin/darwin/arm64/kubectl")
+        #expect(pin.version == "1.37.4")
+        #expect(pin.sha256 == "8d1fa50cc2f7d4bce004a0fd91c3e4d25cb4f8af4ba72c0ca2f6087c594b4e70")
+        #expect(pin.url(mirror: nil) == "https://dl.k8s.io/release/v1.37.4/bin/darwin/arm64/kubectl")
         #expect(!Tools.pluginNames.contains("kubectl"))
         #expect(!Tools.pins.contains { $0.name == "kubectl" })
     }

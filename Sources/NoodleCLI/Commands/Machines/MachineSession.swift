@@ -16,7 +16,7 @@ private func frame(_ kind: UInt8, _ payload: [UInt8]) -> [UInt8] {
 private func writeFully(_ fd: Int32, _ bytes: [UInt8]) -> Bool {
     var off = 0
     while off < bytes.count {
-        let n = bytes.withUnsafeBytes { write(fd, $0.baseAddress! + off, bytes.count - off) }
+        let n = bytes.withUnsafeBytes { raw in raw.baseAddress.map { write(fd, $0 + off, bytes.count - off) } ?? -1 }
         if n < 0, errno == EINTR { continue }
         if n <= 0 { return false }
         off += n
@@ -77,6 +77,37 @@ private func windowSize() -> (rows: Int, cols: Int) {
     return (24, 80)
 }
 
+/// Relay termination signals (and, on a tty, window size changes) to the remote process.
+private func forwardSignals(to link: Link, tty: Bool) -> [DispatchSourceSignal] {
+    var sources: [DispatchSourceSignal] = []
+    func watch(_ sig: Int32, _ action: @escaping @Sendable () -> Void) {
+        signal(sig, SIG_IGN)
+        let s = DispatchSource.makeSignalSource(signal: sig, queue: .global())
+        s.setEventHandler(handler: action)
+        s.resume()
+        sources.append(s)
+    }
+    for sig in [SIGINT, SIGTERM, SIGHUP] { watch(sig) { link.send(Kind.signal, [UInt8(sig)]) } }
+    if tty {
+        watch(SIGWINCH) {
+            let (r, c) = windowSize()
+            link.send(Kind.winch, [UInt8(r >> 8), UInt8(r & 255), UInt8(c >> 8), UInt8(c & 255)])
+        }
+    }
+    return sources
+}
+
+private func forwardStdin(to link: Link, tty: Bool) {
+    Thread.detachNewThread {
+        var buf = [UInt8](repeating: 0, count: 16384)
+        while true {
+            let n = read(0, &buf, buf.count)
+            if n <= 0 { if !tty { link.send(Kind.eof, []) }; return }
+            link.send(Kind.input, Array(buf[0..<n]))
+        }
+    }
+}
+
 /// Run one session. `forwardInput` pipes this process's stdin in; `tty` also puts the terminal in raw mode and
 /// follows its size. Output goes to stdout/stderr, or to `capture` when given. Returns the exit status of the
 /// remote process, or nil when the connection could not be made or dropped before one arrived.
@@ -96,32 +127,9 @@ func runMachineSession(socket path: String, request: MachineRequest, forwardInpu
     }
     defer { if rawMode { tcsetattr(0, TCSANOW, &saved) } }
 
-    var sources: [DispatchSourceSignal] = []
-    func watch(_ sig: Int32, _ action: @escaping @Sendable () -> Void) {
-        signal(sig, SIG_IGN)
-        let s = DispatchSource.makeSignalSource(signal: sig, queue: .global())
-        s.setEventHandler(handler: action)
-        s.resume()
-        sources.append(s)
-    }
-    for sig in [SIGINT, SIGTERM, SIGHUP] { watch(sig) { link.send(Kind.signal, [UInt8(sig)]) } }
-    if request.tty {
-        watch(SIGWINCH) {
-            let (r, c) = windowSize()
-            link.send(Kind.winch, [UInt8(r >> 8), UInt8(r & 255), UInt8(c >> 8), UInt8(c & 255)])
-        }
-    }
-    let tty = request.tty
-    if forwardInput {
-        Thread.detachNewThread {
-            var buf = [UInt8](repeating: 0, count: 16384)
-            while true {
-                let n = read(0, &buf, buf.count)
-                if n <= 0 { if !tty { link.send(Kind.eof, []) }; return }
-                link.send(Kind.input, Array(buf[0..<n]))
-            }
-        }
-    }
+    let sources = forwardSignals(to: link, tty: request.tty)
+    defer { withExtendedLifetime(sources) {} }
+    if forwardInput { forwardStdin(to: link, tty: request.tty) }
 
     var pending: [UInt8] = []
     var chunk = [UInt8](repeating: 0, count: 65536)

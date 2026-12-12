@@ -32,7 +32,8 @@ extension Engine {
         let dns = nameRouter?.dns.status
         let errors = ([namesError].compactMap { $0 } + (dns?.errors.sorted { $0.key < $1.key }.map { "\($0.key): \($0.value)" } ?? []))
         return NamesStatus(enabled: Self.namesEnabled, port: nameRouter?.port ?? Self.namesConfig.httpPrimary, httpsPort: nameRouter?.httpsPort,
-                           names: nameTable, error: errors.isEmpty ? nil : errors.joined(separator: " "), dns: dns, notice: namesNotice(), ca: nameRouter?.httpsPort == nil ? nil : ca.certificate.path)
+                           names: nameTable, error: errors.isEmpty ? nil : errors.joined(separator: " "), dns: dns, notice: namesNotice(),
+                           ca: nameRouter?.httpsPort == nil ? nil : ca.certificate.path)
     }
 
     public struct DevRegistration: Codable, Sendable {
@@ -148,8 +149,9 @@ extension Engine {
         guard table != nameTable || (table.isEmpty && nameRouter != nil) || (!table.isEmpty && nameRouter == nil) else { return }
         nameTable = table
         if table.isEmpty { nameRouter?.stop(); nameRouter = nil; namesError = nil; return }
-        do { _ = try ensureNamesRouter() }
-        catch { namesError = "\(error)"; return }
+        do {
+            _ = try ensureNamesRouter()
+        } catch { namesError = "\(error)"; return }
         var openers: [String: NameRouter.Opener] = [:]
         for t in containers where openers[t.containerID] == nil {
             let guest = runtime(t.containerID).guest

@@ -48,7 +48,8 @@ struct LogsTab: View {
                         .contentTransition(.numericText())
                     Spacer()
                     Button("Follow", systemImage: m.follow ? "arrow.down.to.line.circle.fill" : "arrow.down.to.line") { m.follow.toggle() }
-                        .labelStyle(.iconOnly).buttonStyle(.iconAction).help("Follow new output").accessibilityValue(m.follow ? "On" : "Off").accessibilityAddTraits(m.follow ? .isSelected : [])
+                        .labelStyle(.iconOnly).buttonStyle(.iconAction).help("Follow new output")
+                        .accessibilityValue(m.follow ? "On" : "Off").accessibilityAddTraits(m.follow ? .isSelected : [])
                     Button("Copy All", systemImage: "doc.on.doc") {
                         copyToPasteboard(model.plainText)
                     }.buttonStyle(.neutralAction).help("Copy all visible lines (respects the filter). Select lines to copy part of it with Command-C.")
@@ -71,10 +72,15 @@ struct LogsTab: View {
         if let f = model.failure, model.total == 0 {
             EmptyState(symbol: "exclamationmark.triangle.fill", title: String(localized: "Couldn’t read logs"), message: f, compact: true)
         } else if model.total == 0 && !env.connection.isUp {
-            EmptyState(symbol: "text.alignleft", title: String(localized: "Waiting for Noodle"), message: String(localized: "Logs resume when the engine reconnects."), compact: true)
+            EmptyState(
+                symbol: "text.alignleft", title: String(localized: "Waiting for Noodle"),
+                message: String(localized: "Logs resume when the engine reconnects."), compact: true)
         } else if model.total == 0 {
-            if model.streaming { EmptyState(symbol: "text.alignleft", title: String(localized: "No output yet"), message: String(localized: "New lines appear here as the container writes them."), compact: true) }
-            else { LoadingState(label: String(localized: "Loading logs…")) }
+            if model.streaming {
+                EmptyState(
+                    symbol: "text.alignleft", title: String(localized: "No output yet"),
+                    message: String(localized: "New lines appear here as the container writes them."), compact: true)
+            } else { LoadingState(label: String(localized: "Loading logs…")) }
         } else if model.visible.isEmpty {
             EmptyState.search(model.query.isEmpty ? "this level" : model.query)
         } else {
@@ -121,7 +127,12 @@ struct LogLine: View, Equatable {
     }
 
     private var color: Color {
-        switch entry.level { case .error: Status.error; case .warn: Status.warning; case .debug: .secondary; case .info: .primary }
+        switch entry.level {
+        case .error: Status.error
+        case .warn: Status.warning
+        case .debug: .secondary
+        case .info: .primary
+        }
     }
     private var attributed: AttributedString {
         var a = AttributedString(entry.text)

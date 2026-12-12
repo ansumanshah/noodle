@@ -1,5 +1,30 @@
 import Foundation
 
+private func podShowInspect(_ pod: Pod, _ endpoint: EngineEndpoint, json: Bool) throws {
+    if json {
+        try podPrintJSON(podInspect(pod, endpoint))
+    } else {
+        podPrintTable([pod])
+        out("SHARE\tnet")
+        out("CONTAINER ID\tNAME\tROLE\tSTATE")
+        for container in pod.containers {
+            out("\(container.id.prefix(12))\t\(container.name)\t\(container.id == pod.infra.id ? "network" : "member")\t\(container.state)")
+        }
+    }
+}
+
+private func podRemove(_ pod: Pod, _ endpoint: EngineEndpoint, force: Bool, json: Bool) throws {
+    guard force || !pod.containers.contains(where: \.running) else { throw CLIError("pod is running; stop it first or use pod rm -f") }
+    for container in Array(pod.members.reversed()) + [pod.infra] {
+        try endpoint.call("DELETE", podRoute(container) + (force ? "?force=1" : ""), ok: [404])
+    }
+    if json {
+        try podPrintJSON(["id": pod.infra.id, "name": pod.name, "removed": pod.containers.map(\.id)])
+    } else {
+        out("POD ID\tNAME\tREMOVED"); out("\(pod.infra.id.prefix(12))\t\(pod.name)\t\(pod.containers.count)")
+    }
+}
+
 func cmdPod(_ args: [String]) {
     guard let command = args.first, !["help", "--help", "-h"].contains(command) else { out(podUsage); return }
     if args.dropFirst().elementsEqual(["--help"]) { out(podUsage); return }
@@ -21,17 +46,7 @@ func cmdPod(_ args: [String]) {
         guard positionals.count == 1, let reference = positionals.first, !reference.isEmpty, !reference.hasPrefix("-") else { throw CLIError.usage(podUsage) }
         let pod = try podFind(reference, endpoint)
         switch command {
-        case "inspect":
-            if json { try podPrintJSON(podInspect(pod, endpoint)) }
-            else {
-                podPrintTable([pod])
-                out("SHARE\tnet")
-                out("CONTAINER ID\tNAME\tROLE\tSTATE")
-                for container in pod.containers {
-                    out("\(container.id.prefix(12))\t\(container.name)\t\(container.id == pod.infra.id ? "network" : "member")\t\(container.state)")
-                }
-            }
-            return
+        case "inspect": try podShowInspect(pod, endpoint, json: json); return
         case "logs": try podLogs(pod, endpoint, json: json); return
         case "top": try podTop(pod, endpoint, json: json); return
         case "start": try podStart(pod, endpoint)
@@ -40,14 +55,7 @@ func cmdPod(_ args: [String]) {
             try podRequireRestartable(pod.members, endpoint)
             try podStop(pod, endpoint)
             try podStart(podFind(pod.infra.id, endpoint), endpoint)
-        case "rm":
-            guard force || !pod.containers.contains(where: \.running) else { throw CLIError("pod is running; stop it first or use pod rm -f") }
-            for container in Array(pod.members.reversed()) + [pod.infra] {
-                try endpoint.call("DELETE", podRoute(container) + (force ? "?force=1" : ""), ok: [404])
-            }
-            if json { try podPrintJSON(["id": pod.infra.id, "name": pod.name, "removed": pod.containers.map(\.id)]) }
-            else { out("POD ID\tNAME\tREMOVED"); out("\(pod.infra.id.prefix(12))\t\(pod.name)\t\(pod.containers.count)") }
-            return
+        case "rm": try podRemove(pod, endpoint, force: force, json: json); return
         default: break
         }
         let refreshed = try podFind(pod.infra.id, endpoint)

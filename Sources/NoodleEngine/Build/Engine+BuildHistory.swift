@@ -64,8 +64,9 @@ extension Engine {
             record.duration = end.timeIntervalSince(start.startedAt)
         }
         try await BuildHistoryWriter.shared.write(record, root: paths.root)
-        if record.status == "running" { owner.buildHistoryRecords[record.id] = record }
-        else { owner.buildHistoryRecords.removeValue(forKey: record.id) }
+        if record.status == "running" {
+            owner.buildHistoryRecords[record.id] = record
+        } else { owner.buildHistoryRecords.removeValue(forKey: record.id) }
     }
 
     func finishAbandonedNativeBuilds(_ owner: NativeBuilder) async {
@@ -73,8 +74,9 @@ extension Engine {
         owner.buildHistoryRecords.removeAll()
         for var record in pending.values {
             record.status = "cancelled"
-            record.endedAt = Date()
-            record.duration = max(0, record.endedAt!.timeIntervalSince(record.startedAt))
+            let now = Date()
+            record.endedAt = now
+            record.duration = max(0, now.timeIntervalSince(record.startedAt))
             record.error = "BuildKit stopped before reporting completion"
             try? await BuildHistoryWriter.shared.cancelIfRunning(record, root: paths.root)
         }

@@ -12,7 +12,10 @@ struct ProjectsCard: View {
         case project(ContainerGroup, failed: [ContainerSummary])
         case container(ContainerSummary)
         var id: String {
-            switch self { case .project(let g, _): "project:" + (g.project ?? ""); case .container(let c): c.id }
+            switch self {
+            case .project(let g, _): "project:" + (g.project ?? "")
+            case .container(let c): c.id
+            }
         }
     }
 
@@ -155,7 +158,8 @@ private struct OverviewContainerRow: View {
 
     var body: some View {
         let busy = env.containers.pending[c.id] != nil
-        OverviewRow(accessibilityLabel: c.name, value: c.status, action: { env.nav.open(container: c.id) }) {
+        let show = { env.nav.open(container: c.id) }
+        OverviewRow(accessibilityLabel: c.name, value: c.status, action: show) {
             HStack(spacing: 12) {
                 OverviewDot(color: OverviewDot.color(c, finished: finished))
                 Text(c.name).font(.headline).lineLimit(1)

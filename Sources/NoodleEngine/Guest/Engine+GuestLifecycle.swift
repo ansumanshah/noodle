@@ -35,10 +35,9 @@ extension Engine {
             scheduleSave()
         }
         for id in r.containers {
-            if (try? await rt.guest.call(GuestOp.remove, ["container": .string(id)])) != nil {
-                updatePending(rt) { $0.containers.removeAll { $0 == id } }
-                scheduleSave()
-            }
+            guard (try? await rt.guest.call(GuestOp.remove, ["container": .string(id)])) != nil else { continue }
+            updatePending(rt) { $0.containers.removeAll { $0 == id } }
+            scheduleSave()
         }
         for name in r.volumes {
             try? await withLock("volume:\(name)") { try await removePendingGuestVolume(name, rt) }

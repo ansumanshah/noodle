@@ -10,7 +10,7 @@ import Testing
         let run = Task {
             await response.run { emit in
                 emit("")
-                #expect(clock.count == 0)
+                #expect(clock.isEmpty)
                 emit("first")
                 #expect(response.text == "first")
                 emit(" second")
@@ -25,9 +25,9 @@ import Testing
         #expect(response.text == "first")
         clock.advance(by: 0.001)
         #expect(response.text == "first second")
-        #expect(clock.count == 0)
+        #expect(clock.isEmpty)
         clock.advance(by: 5)
-        #expect(clock.count == 0)
+        #expect(clock.isEmpty)
         gate.finish()
         await run.value
         #expect(response.state == .completed)
@@ -40,7 +40,7 @@ import Testing
         await response.run { emit in deltas.forEach(emit) }
         #expect(response.text.utf8.elementsEqual(deltas.joined().utf8))
         #expect(response.state == .completed)
-        #expect(clock.count == 0)
+        #expect(clock.isEmpty)
         clock.fireCancelled()
         #expect(response.text.utf8.elementsEqual(deltas.joined().utf8))
     }
@@ -63,7 +63,7 @@ import Testing
         response.cancel()
         #expect(response.state == .cancelling)
         #expect(response.text == "first buffered")
-        #expect(clock.count == 0)
+        #expect(clock.isEmpty)
         retained?(" outside cancelled task")
         await run.value
         #expect(response.state == .cancelled)
@@ -83,7 +83,7 @@ import Testing
         #expect(response.text == "partial response\n")
         #expect(response.state == .failed)
         #expect(response.failure == "Connection ended early.")
-        #expect(clock.count == 0)
+        #expect(clock.isEmpty)
         await response.run { emit in emit(" "); emit("\n\t") }
         #expect(response.state == .failed)
         #expect(response.text == " \n\t")
@@ -124,18 +124,18 @@ import Testing
         let clock = PresentationClock()
         let response = ModelPromptResponse(scheduler: clock.scheduler)
         let gate = PresentationGate()
-        #expect(clock.count == 0)
+        #expect(clock.isEmpty)
         let run = Task { await response.run { _ in await gate.pause() } }
         await gate.started()
         #expect(response.state == .waiting)
         clock.advance(by: 10)
-        #expect(clock.count == 0)
+        #expect(clock.isEmpty)
         response.cancel()
         await run.value
         #expect(response.state == .cancelled)
         response.clear()
         #expect(response.state == .idle)
-        #expect(clock.count == 0)
+        #expect(clock.isEmpty)
     }
 
     @Test func scrollFollowsOnlyAtBottomAndNeverDuringSelection() {
@@ -175,6 +175,7 @@ import Testing
     private var time: TimeInterval = 0
     private var entries: [Entry] = []
     var count: Int { entries.filter { !$0.cancelled }.count }
+    var isEmpty: Bool { entries.allSatisfy(\.cancelled) }
     var scheduler: ModelStreamScheduler {
         ModelStreamScheduler(now: { self.time }, schedule: { delay, action in
             let entry = Entry(deadline: self.time + delay, action: action)

@@ -55,12 +55,15 @@ struct RunResult: View {
             HStack {
                 Text("$ " + run.command).font(.callout.monospaced().weight(.semibold))
                 Spacer()
-                if run.running { ProgressView().controlSize(.regular) }
-                else if let code = run.exitCode, code != 0 { Text("exit \(code)").font(.callout).foregroundStyle(Status.error) }
-                else if run.failed == nil, run.exitCode == 0 { Image(systemName: "checkmark.circle.fill").foregroundStyle(Status.running) }
+                if run.running {
+                    ProgressView().controlSize(.regular)
+                } else if let code = run.exitCode, code != 0 {
+                    Text("exit \(code)").font(.callout).foregroundStyle(Status.error)
+                } else if run.failed == nil, run.exitCode == 0 { Image(systemName: "checkmark.circle.fill").foregroundStyle(Status.running) }
             }
-            if let f = run.failed { Text(f).font(.callout).foregroundStyle(Status.error) }
-            else if !run.output.isEmpty {
+            if let f = run.failed {
+                Text(f).font(.callout).foregroundStyle(Status.error)
+            } else if !run.output.isEmpty {
                 Text(run.output.trimmingCharacters(in: .newlines)).font(.callout.monospaced())
                     .textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
             }

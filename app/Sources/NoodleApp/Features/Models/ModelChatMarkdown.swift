@@ -71,20 +71,7 @@ enum ModelChatMarkdown {
                 result.append(NSAttributedString(string: line, attributes: codeAttributes))
             } else if let parsed = try? AttributedString(markdown: line, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)) {
                 for run in parsed.runs {
-                    var runAttributes = attributes
-                    if let intent = run.inlinePresentationIntent {
-                        if intent.contains(.code) {
-                            runAttributes[.font] = NSFont.monospacedSystemFont(ofSize: 12.5, weight: .medium)
-                            runAttributes[.backgroundColor] = NSColor.quaternaryLabelColor.withAlphaComponent(0.16)
-                        } else {
-                            var traits: NSFontTraitMask = []
-                            if intent.contains(.stronglyEmphasized) { traits.insert(.boldFontMask) }
-                            if intent.contains(.emphasized) { traits.insert(.italicFontMask) }
-                            if !traits.isEmpty { runAttributes[.font] = NSFontManager.shared.convert(lineFont, toHaveTrait: traits) }
-                            if intent.contains(.strikethrough) { runAttributes[.strikethroughStyle] = NSUnderlineStyle.single.rawValue }
-                        }
-                    }
-                    if let link = run.link { runAttributes[.link] = link }
+                    let runAttributes = inlineAttributes(for: run, base: attributes, lineFont: lineFont)
                     result.append(NSAttributedString(string: String(parsed[run.range].characters), attributes: runAttributes))
                 }
             } else {
@@ -97,6 +84,25 @@ enum ModelChatMarkdown {
             }
         }
         return result
+    }
+
+    private static func inlineAttributes(for run: AttributedString.Runs.Run, base: [NSAttributedString.Key: Any],
+                                         lineFont: NSFont) -> [NSAttributedString.Key: Any] {
+        var runAttributes = base
+        if let intent = run.inlinePresentationIntent {
+            if intent.contains(.code) {
+                runAttributes[.font] = NSFont.monospacedSystemFont(ofSize: 12.5, weight: .medium)
+                runAttributes[.backgroundColor] = NSColor.quaternaryLabelColor.withAlphaComponent(0.16)
+            } else {
+                var traits: NSFontTraitMask = []
+                if intent.contains(.stronglyEmphasized) { traits.insert(.boldFontMask) }
+                if intent.contains(.emphasized) { traits.insert(.italicFontMask) }
+                if !traits.isEmpty { runAttributes[.font] = NSFontManager.shared.convert(lineFont, toHaveTrait: traits) }
+                if intent.contains(.strikethrough) { runAttributes[.strikethroughStyle] = NSUnderlineStyle.single.rawValue }
+            }
+        }
+        if let link = run.link { runAttributes[.link] = link }
+        return runAttributes
     }
 
     /// Air under a closed fence so the panel does not touch the prose that follows.

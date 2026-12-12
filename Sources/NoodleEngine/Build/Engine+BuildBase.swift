@@ -41,8 +41,9 @@ extension Engine {
         }
         if local == nil {
             guard hostOnly else { return nil }
-            do { try await runPull(ref.description, platform: nil, credential: nil) { _ in } }
-            catch {
+            do {
+                try await runPull(ref.description, platform: nil, credential: nil) { _ in }
+            } catch {
                 throw EngineError.badRequest("cannot pull base image \(reference) on the Mac: \(error). If the registry needs credentials, run docker login for it first")
             }
             local = await imageStore.buildBase(matching: ref)

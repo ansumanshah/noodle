@@ -79,9 +79,11 @@ extension SetupFlow {
     /// The window is going away. Work that can stop cleanly does; applying the choices is left to finish.
     func abandon() {
         abandoned = true
-        if cancellable { stopWork() }
-        else if stage == .done { task?.cancel() }
-        else if stage == .install && !applyingChoices { task?.cancel() }
+        if cancellable {
+            stopWork()
+        } else if stage == .done {
+            task?.cancel()
+        } else if stage == .install && !applyingChoices { task?.cancel() }
         // An atomic setup application or the short container command can finish,
         // but the flow never starts another step after its window has closed.
     }

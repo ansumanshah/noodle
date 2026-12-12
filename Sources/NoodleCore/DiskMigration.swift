@@ -95,21 +95,13 @@ public enum DiskMigration {
             return .alreadyJournaled
         case .legacy: break
         }
-        for tool in [tools.e2fsck, tools.tune2fs] {
-            guard FileManager.default.isExecutableFile(atPath: tool.path) else {
-                throw Failure("migration tool is missing at \(tool.path); reinstall Noodle's resources")
-            }
-        }
+        try requireTools(tools)
 
         // Single owner: the daemon's own lock. A running daemon (or another migration) blocks us.
         let runDir = root.appendingPathComponent("run", isDirectory: true)
         try? FileManager.default.createDirectory(at: runDir, withIntermediateDirectories: true)
         chmod(runDir.path, 0o700)
-        let lockFD = open(runDir.appendingPathComponent("noodled.lock").path, O_CREAT | O_RDWR | O_CLOEXEC, 0o600)
-        guard lockFD >= 0, flock(lockFD, LOCK_EX | LOCK_NB) == 0 else {
-            if lockFD >= 0 { close(lockFD) }
-            throw Failure("The Noodle engine (or another migration) is running for \(root.path). Stop it first with `noodle stop`, then retry")
-        }
+        let lockFD = try acquireLock(runDir, root: root)
         defer { close(lockFD) }
         try requireNoOpener(source)
 
@@ -142,26 +134,11 @@ public enum DiskMigration {
             try checkpoint(.verified)
 
             progress("repairing and adding a journal on the copy")
-            var repaired = false
-            // e2fsck -p may need more than one pass (clearing a stale orphan file leaves its inode bitmap bit for the next run).
-            var clean = false
-            for _ in 0..<4 {
-                let pass = try runTool(tools.e2fsck, ["-f", "-p", staging.path])
-                if pass.status == 0 { clean = true; break }
-                guard pass.status == 1 || pass.status == 2 else {
-                    throw Failure("the old disk has damage that automatic repair would not touch (e2fsck exit \(pass.status)). Your original is untouched. Output:\n\(pass.output)")
-                }
-                repaired = true
-            }
-            guard clean else { throw Failure("the copy still had errors after repeated automatic repair. Your original is untouched") }
-            let tune = try runTool(tools.tune2fs, ["-j", "-J", "size=16", staging.path])
-            guard tune.status == 0 else { throw Failure("could not add a journal to the copy (tune2fs exit \(tune.status)); your original is untouched. Output:\n\(tune.output)") }
+            let repaired = try repairCopy(tools, staging)
             try checkpoint(.converted)
 
             progress("checking the migrated disk")
-            let final = try runTool(tools.e2fsck, ["-f", "-n", staging.path])
-            guard final.status == 0 else { throw Failure("the migrated copy failed its final check (e2fsck exit \(final.status)); your original is untouched. Output:\n\(final.output)") }
-            guard inspect(staging) == .journaled else { throw Failure("the migrated copy still has no journal; your original is untouched") }
+            try checkConverted(tools, staging)
             try syncFile(staging)
             try checkpoint(.checked)
 
@@ -183,5 +160,48 @@ public enum DiskMigration {
             succeeded = true   // simulated crash: leave whatever a dead process would leave
             throw error
         }
+    }
+
+    private static func requireTools(_ tools: Tools) throws {
+        for tool in [tools.e2fsck, tools.tune2fs] {
+            guard FileManager.default.isExecutableFile(atPath: tool.path) else {
+                throw Failure("migration tool is missing at \(tool.path); reinstall Noodle's resources")
+            }
+        }
+    }
+
+    /// Single owner: the daemon's own lock. A running daemon (or another migration) blocks us.
+    private static func acquireLock(_ runDir: URL, root: URL) throws -> Int32 {
+        let lockFD = open(runDir.appendingPathComponent("noodled.lock").path, O_CREAT | O_RDWR | O_CLOEXEC, 0o600)
+        guard lockFD >= 0, flock(lockFD, LOCK_EX | LOCK_NB) == 0 else {
+            if lockFD >= 0 { close(lockFD) }
+            throw Failure("The Noodle engine (or another migration) is running for \(root.path). Stop it first with `noodle stop`, then retry")
+        }
+        return lockFD
+    }
+
+    /// Repairs the staged copy and adds the journal. Returns whether e2fsck had to fix anything.
+    private static func repairCopy(_ tools: Tools, _ staging: URL) throws -> Bool {
+        var repaired = false
+            // e2fsck -p may need more than one pass (clearing a stale orphan file leaves its inode bitmap bit for the next run).
+            var clean = false
+            for _ in 0..<4 {
+                let pass = try runTool(tools.e2fsck, ["-f", "-p", staging.path])
+                if pass.status == 0 { clean = true; break }
+                guard pass.status == 1 || pass.status == 2 else {
+                    throw Failure("the old disk has damage that automatic repair would not touch (e2fsck exit \(pass.status)). Your original is untouched. Output:\n\(pass.output)")
+                }
+                repaired = true
+            }
+            guard clean else { throw Failure("the copy still had errors after repeated automatic repair. Your original is untouched") }
+            let tune = try runTool(tools.tune2fs, ["-j", "-J", "size=16", staging.path])
+            guard tune.status == 0 else { throw Failure("could not add a journal to the copy (tune2fs exit \(tune.status)); your original is untouched. Output:\n\(tune.output)") }
+        return repaired
+    }
+
+    private static func checkConverted(_ tools: Tools, _ staging: URL) throws {
+            let final = try runTool(tools.e2fsck, ["-f", "-n", staging.path])
+            guard final.status == 0 else { throw Failure("the migrated copy failed its final check (e2fsck exit \(final.status)); your original is untouched. Output:\n\(final.output)") }
+            guard inspect(staging) == .journaled else { throw Failure("the migrated copy still has no journal; your original is untouched") }
     }
 }

@@ -39,7 +39,7 @@ import NoodleModels
         let context = ModelToolSession.Context(folders: [folder], alwaysWrite: [folder])
         _ = await session.run(Self.write("a.txt", "new"), context: context)
         let call = try #require(session.live.first)
-        let entry = session.undoFolder!.appendingPathComponent(call.id + ".json")
+        let entry = try #require(session.undoFolder).appendingPathComponent(call.id + ".json")
         let mode = try FileManager.default.attributesOfItem(atPath: entry.path)[.posixPermissions] as? Int
         #expect(mode == 0o600)
 
@@ -55,7 +55,8 @@ import NoodleModels
         let id = history.appendUser("write it", modelID: nil)
         history.appendAssistant("done", state: .completed, conversationID: id, tools: [second])
         history.delete(id)
-        #expect(ModelToolSession().undoable.isEmpty && !FileManager.default.fileExists(atPath: session.undoFolder!.appendingPathComponent(second.id + ".json").path))
+        let secondEntry = try #require(session.undoFolder).appendingPathComponent(second.id + ".json")
+        #expect(ModelToolSession().undoable.isEmpty && !FileManager.default.fileExists(atPath: secondEntry.path))
     }
 
     @Test func allowOnceWritesAndUndoRestores() async throws {

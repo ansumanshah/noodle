@@ -16,7 +16,7 @@ struct ModelMemoryRefusal: LocalizedError {
 
     /// Retries a refused request up to `attempts` times, `delay` apart. `onWait` brackets each wait; cancelling ends it.
     @MainActor static func retrying(attempts: Int = 3, delay: Duration = .seconds(10), onWait: @MainActor (Bool) -> Void,
-                         _ operation: () async throws -> Void) async throws {
+                                    _ operation: () async throws -> Void) async throws {
         for attempt in 0...attempts {
             do { return try await operation() } catch let refusal as ModelMemoryRefusal where refusal.transient && attempt < attempts {
                 onWait(true)

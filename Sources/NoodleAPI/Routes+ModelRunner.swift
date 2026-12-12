@@ -10,8 +10,9 @@ extension Handlers {
         for prefix in ["", "exp/vDD4.40/"] {
             func route(_ method: HTTPMethod, _ path: String, _ handler: @escaping Handler) {
                 table.add(method, prefix + path) { request, writer in
-                    do { try await handler(request, writer) }
-                    catch let error as DockerModelRunnerError {
+                    do {
+                        try await handler(request, writer)
+                    } catch let error as DockerModelRunnerError {
                         if writer.started { throw error }
                         try await writer.text(error.description + "\n", status: .init(statusCode: error.status))
                     }

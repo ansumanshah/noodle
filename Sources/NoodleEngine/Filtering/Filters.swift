@@ -13,8 +13,9 @@ public struct Filters: Sendable, Equatable {
               let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return Filters() }
         var out: [String: [String]] = [:]
         for (k, v) in obj {
-            if let arr = v as? [String] { out[k] = arr }
-            else if let map = v as? [String: Any] { out[k] = map.compactMap { ($0.value as? Bool) == true ? $0.key : nil } }
+            if let arr = v as? [String] {
+                out[k] = arr
+            } else if let map = v as? [String: Any] { out[k] = map.compactMap { ($0.value as? Bool) == true ? $0.key : nil } }
         }
         return Filters(out)
     }

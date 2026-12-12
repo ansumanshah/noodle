@@ -33,7 +33,7 @@ final class FinderServerConnection: @unchecked Sendable {
                         done.resume(throwing: POSIXError(.EBADF)); return
                     }
                     let count = bytes.withUnsafeBytes { raw in
-                        send(writeFD, raw.baseAddress! + offset, raw.count - offset, 0)
+                        raw.baseAddress.map { send(writeFD, $0 + offset, raw.count - offset, 0) } ?? -1
                     }
                     if count > 0 { touch(); offset += count; continue }
                     if count < 0, errno == EAGAIN || errno == EINTR {

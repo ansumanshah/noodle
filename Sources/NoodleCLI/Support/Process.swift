@@ -69,5 +69,6 @@ func blocking<T: Sendable>(_ operation: @escaping @Sendable () async throws -> T
         done.signal()
     }
     done.wait()
-    return try box.value!.get()
+    guard let result = box.value else { throw CancellationError() }
+    return try result.get()
 }

@@ -73,7 +73,11 @@ import Testing
 
     @Test func customDomainLabel() {
         let t = LocalNames.table([c("a", "api", labels: [LocalNames.domainLabel: "Billing, admin.billing.localhost, evil.com, "], pub: [80])])
-        #expect(hosts(t) == ["admin.billing.localhost", "admin.billing.noodle.local", "api.localhost", "api.noodle.local", "billing.localhost", "billing.noodle.local", "evil.com.localhost", "evil.com.noodle.local"])   // stays under .localhost
+        // stays under .localhost
+        #expect(hosts(t) == [
+            "admin.billing.localhost", "admin.billing.noodle.local", "api.localhost", "api.noodle.local",
+            "billing.localhost", "billing.noodle.local", "evil.com.localhost", "evil.com.noodle.local",
+        ])
         #expect(LocalNames.customHost("bad name!") == nil)
         #expect(LocalNames.customHost("a..b") == nil)
         #expect(LocalNames.customHost("-x") == nil)

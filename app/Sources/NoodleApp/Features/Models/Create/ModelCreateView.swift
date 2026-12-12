@@ -39,9 +39,17 @@ struct ModelCreateComposer: View {
     @Bindable var create: ModelCreateStore
     @State private var dropTargeted = false
 
+    private var imagePlaceholder: String {
+        if create.editImage == nil {
+            String(localized: "Describe a picture")
+        } else {
+            String(localized: "Describe the change")
+        }
+    }
+
     private var placeholder: String {
         switch create.kind {
-        case .image: create.editImage == nil ? String(localized: "Describe a picture") : String(localized: "Describe the change")
+        case .image: imagePlaceholder
         case .speech: String(localized: "Type what the voice should say")
         case .video: String(localized: "Describe a short scene")
         }
@@ -151,7 +159,7 @@ struct ModelCreateProgress: View {
     var body: some View {
         HStack(alignment: .top, spacing: Space.m) {
             if let data = progress.preview, let image = NSImage(data: data) {
-                Image(nsImage: image).resizable().aspectRatio(contentMode: .fit)
+                Image(nsImage: image).resizable().scaledToFit()
                     .frame(maxWidth: Control.height * 6, maxHeight: Control.height * 6)
                     .clipShape(RoundedRectangle(cornerRadius: Radius.control, style: .continuous))
                     .accessibilityLabel(Text("Preview"))

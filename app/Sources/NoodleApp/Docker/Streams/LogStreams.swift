@@ -105,8 +105,9 @@ struct LogDemuxer {
             out.append(make(line, stderr: stderr))
         }
         // An endless line must not grow without bound: past the cap it is emitted as its own entry.
-        if text.utf8.count > Self.maxPartialBytes { out.append(make(text, stderr: stderr)) }
-        else if !text.isEmpty { partial[stderr] = text }
+        if text.utf8.count > Self.maxPartialBytes {
+            out.append(make(text, stderr: stderr))
+        } else if !text.isEmpty { partial[stderr] = text }
         return out
     }
 

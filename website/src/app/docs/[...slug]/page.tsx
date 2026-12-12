@@ -16,6 +16,8 @@ export default async function Page(props: PageProps<'/docs/[...slug]'>) {
   if (!page) notFound();
 
   const MDX = page.data.body;
+  // fumadocs-mdx 16 loads compiled pages lazily; the table of contents comes with the load.
+  const { toc } = await page.data.load();
 
   return (
     <Provider>
@@ -36,7 +38,7 @@ export default async function Page(props: PageProps<'/docs/[...slug]'>) {
         { text: 'Releases', url: '/releases/' },
       ]}
     >
-      <DocsPage toc={page.data.toc} full={page.data.full}>
+      <DocsPage toc={toc} full={page.data.full}>
         <DocsTitle>{page.data.title}</DocsTitle>
         <DocsDescription className="mb-0">{page.data.description}</DocsDescription>
         <div className="flex flex-row items-center gap-2 border-b pb-6">

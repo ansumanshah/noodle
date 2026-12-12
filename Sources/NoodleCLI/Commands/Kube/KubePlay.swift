@@ -61,8 +61,11 @@ func kubePlay(_ plans: [KubeWorkload], engine: EngineEndpoint) throws {
             for c in plan.containers {
                 var body = c.body
                 var host = body["HostConfig"] as? [String: Any] ?? [:]
-                if let anchor { host["NetworkMode"] = "container:\(anchor)"; host["PortBindings"] = [String: Any]() }
-                else { host["PortBindings"] = allBindings }
+                if let anchor {
+                    host["NetworkMode"] = "container:\(anchor)"; host["PortBindings"] = [String: Any]()
+                } else {
+                    host["PortBindings"] = allBindings
+                }
                 body["HostConfig"] = host
                 try ensureImage(kubeString(body["Image"]))
                 let reply = try engine.object("POST", "/containers/create?name=\(podEscape(c.name))", json: body)

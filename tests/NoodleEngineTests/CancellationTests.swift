@@ -25,8 +25,12 @@ private actor ReadCompletion {
         let completion = ReadCompletion()
         let read = Task {
             defer { Task { await completion.finish() } }
-            do { _ = try await channel.read(); return false }
-            catch { return error is CancellationError }
+            do {
+                _ = try await channel.read()
+                return false
+            } catch {
+                return error is CancellationError
+            }
         }
         let waiting = await until { channel.lock.withLock { channel.waiter != nil } }
         #expect(waiting)

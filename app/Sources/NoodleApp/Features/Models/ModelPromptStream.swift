@@ -55,11 +55,7 @@ enum ModelPromptStream {
                 let (bytes, response) = try await session.bytes(for: request, delegate: ModelPromptRedirectPolicy())
                 guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
                     let status = (response as? HTTPURLResponse)?.statusCode
-                    var body: [UInt8] = []
-                    if status == 400 || !offered.isEmpty {
-                        for try await byte in bytes { body.append(byte); if body.count >= 4096 { break } }
-                    }
-                    let text = String(decoding: body, as: UTF8.self)
+                    let text = try await errorBody(bytes, wanted: status == 400 || !offered.isEmpty)
                     if status == 400, ModelMemoryRefusal.matches(status: 400, body: text) { throw ModelMemoryRefusal() }
                     // The server may not take tools at all: ask again without them, once, before anything streamed.
                     if !offered.isEmpty, round == 0 { offered = []; continue }
@@ -93,9 +89,7 @@ enum ModelPromptStream {
                 round += 1
                 priorTokens += decoder.outputTokens ?? 0
                 priorSeconds += seconds(roundStart.duration(to: clock.now))
-                extra.append(["role": "assistant", "content": said, "tool_calls": calls.map {
-                    ["id": $0.id, "type": "function", "function": ["name": $0.name, "arguments": $0.arguments]] as [String: Any]
-                }])
+                extra.append(assistantMessage(said: said, calls: calls))
                 for call in calls {
                     let result = await runTool(call)
                     try Task.checkCancellation()
@@ -103,13 +97,35 @@ enum ModelPromptStream {
                 }
                 // Tool messages carry text only; images the tools returned follow as one user message.
                 if let images = takeImages?(), !images.isEmpty {
-                    extra.append(["role": "user", "content": [["type": "text", "text": "Images returned by the tool calls above:"]]
-                        + images.map { ["type": "image_url", "image_url": ["url": $0]] }])
+                    extra.append(imagesMessage(images))
                 }
             }
         } onCancel: {
             session.invalidateAndCancel()
         }
+    }
+
+    /// The first 4 KB of a failed response, enough to recognise a memory refusal.
+    private static func errorBody(_ bytes: URLSession.AsyncBytes, wanted: Bool) async throws -> String {
+        var body: [UInt8] = []
+        if wanted {
+            for try await byte in bytes {
+                body.append(byte)
+                if body.count >= 4096 { break }
+            }
+        }
+        return String(decoding: body, as: UTF8.self)
+    }
+
+    private static func assistantMessage(said: String, calls: [ModelToolRequest]) -> [String: Any] {
+        ["role": "assistant", "content": said, "tool_calls": calls.map {
+            ["id": $0.id, "type": "function", "function": ["name": $0.name, "arguments": $0.arguments]] as [String: Any]
+        }]
+    }
+
+    private static func imagesMessage(_ images: [String]) -> [String: Any] {
+        ["role": "user", "content": [["type": "text", "text": "Images returned by the tool calls above:"]]
+            + images.map { ["type": "image_url", "image_url": ["url": $0]] }]
     }
 
     static func sessionConfiguration() -> URLSessionConfiguration {
@@ -254,14 +270,8 @@ struct ModelPromptDecoder {
     private struct Chunk: Decodable {
         struct Choice: Decodable {
             struct Delta: Decodable {
-                struct Call: Decodable {
-                    struct Function: Decodable { let name: String?; let arguments: String? }
-                    let index: Int?
-                    let id: String?
-                    let function: Function?
-                }
                 let content: String?
-                let tool_calls: [Call]?
+                let tool_calls: [ModelPromptToolCallDelta]?
             }
             let index: Int?
             let delta: Delta?
@@ -282,6 +292,14 @@ struct ModelPromptDecoder {
         /// llama-server reports reused prompt tokens here.
         let timings: Timings?
     }
+}
+
+/// One streamed tool call fragment, in the OpenAI wire shape.
+private struct ModelPromptToolCallDelta: Decodable {
+    struct Function: Decodable { let name: String?; let arguments: String? }
+    let index: Int?
+    let id: String?
+    let function: Function?
 }
 
 struct ModelPromptError: LocalizedError {

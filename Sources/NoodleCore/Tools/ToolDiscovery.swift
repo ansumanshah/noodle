@@ -42,8 +42,9 @@ public struct ToolDiscovery: Sendable {
         }
         let managed = [Tools.directory(paths).path, Tools.pluginDirectory(paths).path]
         let managedSet = Set(managed.map { URL(fileURLWithPath: $0).standardizedFileURL.path })
-        if includeManaged { dirs += managed }
-        else { dirs.removeAll { managedSet.contains(URL(fileURLWithPath: $0).standardizedFileURL.path) } }
+        if includeManaged {
+            dirs += managed
+        } else { dirs.removeAll { managedSet.contains(URL(fileURLWithPath: $0).standardizedFileURL.path) } }
         // Preserve existing preferences, then look for plugins shipped with Docker Desktop.
         if Tools.pluginNames.contains(name) {
             dirs += ["/usr/local/cli-plugins", "/Applications/Docker.app/Contents/Resources/cli-plugins"]

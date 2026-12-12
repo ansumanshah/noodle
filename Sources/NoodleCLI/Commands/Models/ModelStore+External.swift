@@ -50,10 +50,15 @@ extension ModelStore {
             return (raw as NSString).expandingTildeInPath
         }
         let path: String
-        if let hub = value("HF_HUB_CACHE") { path = hub }
-        else if let home = value("HF_HOME") { path = home + "/hub" }
-        else if let xdg = value("XDG_CACHE_HOME") { path = xdg + "/huggingface/hub" }
-        else { path = (env["HOME"] ?? NSHomeDirectory()) + "/.cache/huggingface/hub" }
+        if let hub = value("HF_HUB_CACHE") {
+            path = hub
+        } else if let home = value("HF_HOME") {
+            path = home + "/hub"
+        } else if let xdg = value("XDG_CACHE_HOME") {
+            path = xdg + "/huggingface/hub"
+        } else {
+            path = (env["HOME"] ?? NSHomeDirectory()) + "/.cache/huggingface/hub"
+        }
         return existingDirectory(path)
     }
 

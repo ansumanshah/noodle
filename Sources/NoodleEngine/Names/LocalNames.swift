@@ -41,8 +41,9 @@ public enum LocalNames {
     public static func sanitize(_ s: String) -> String {
         var out = ""
         for ch in s.lowercased() {
-            if ch.isASCII && (ch.isLetter || ch.isNumber) { out.append(ch) }
-            else if !out.isEmpty && out.last != "-" { out.append("-") }
+            if ch.isASCII && (ch.isLetter || ch.isNumber) {
+                out.append(ch)
+            } else if !out.isEmpty && out.last != "-" { out.append("-") }
         }
         while out.last == "-" { out.removeLast() }
         return String(out.prefix(63))

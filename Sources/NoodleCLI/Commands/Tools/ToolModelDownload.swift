@@ -43,7 +43,8 @@ func downloadModelTool(pin: ToolPin, to output: URL, work: URL) throws {
                          "--max-filesize", String(limit), "--output", file.path]
         if authenticated {
             arguments += ["--header", "@" + headerFile.path, "--header",
-                          "Accept: application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json"]
+                          "Accept: application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, " +
+                              "application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json"]
         }
         let result = try downloadTool(arguments + [url])
         if let signal = result.cancelledSignal {
@@ -93,25 +94,32 @@ func downloadModelTool(pin: ToolPin, to output: URL, work: URL) throws {
     for (number, layer) in layers.enumerated() {
         let archive = work.appendingPathComponent("model-layer-\(number).tar")
         try fetchDescriptor(layer, path: "blobs", to: archive, limit: 134_217_728)
-        let listing = try modelToolTar(["-tf", archive.path], limit: 4_194_304)
-        let members = String(decoding: listing, as: UTF8.self).split(separator: "\n").map(String.init)
-            .filter { $0.split(separator: "/").last == "docker-model" }
-        for member in members {
-            let parts = member.split(separator: "/", omittingEmptySubsequences: false)
-            guard !found, !member.hasPrefix("/"), !member.contains("\\"), !member.contains("\r"),
-                  parts.allSatisfy({ !$0.isEmpty && $0 != ".." }) else {
-                throw ModelToolDownloadError(message: "ambiguous or unsafe docker-model archive member")
-            }
-            let attributes = try modelToolTar(["-tvf", archive.path, "--", member], limit: 65_536)
-            guard attributes.first == UInt8(ascii: "-") else {
-                throw ModelToolDownloadError(message: "docker-model archive member is not a regular file")
-            }
-            _ = try modelToolTar(["-xOf", archive.path, "--", member], limit: 134_217_728, output: output)
-            found = true
-        }
+        found = try extractModelBinary(from: archive, to: output, alreadyFound: found)
         try fm.removeItem(at: archive)
     }
     guard found else { throw ModelToolDownloadError(message: "Docker module contains no docker-model binary") }
+}
+
+/// Streams the docker-model binary out of one layer archive. Returns true once it has been written; a second one is an error.
+private func extractModelBinary(from archive: URL, to output: URL, alreadyFound: Bool) throws -> Bool {
+    var found = alreadyFound
+    let listing = try modelToolTar(["-tf", archive.path], limit: 4_194_304)
+    let members = String(decoding: listing, as: UTF8.self).split(separator: "\n").map(String.init)
+        .filter { $0.split(separator: "/").last == "docker-model" }
+    for member in members {
+        let parts = member.split(separator: "/", omittingEmptySubsequences: false)
+        guard !found, !member.hasPrefix("/"), !member.contains("\\"), !member.contains("\r"),
+              parts.allSatisfy({ !$0.isEmpty && $0 != ".." }) else {
+            throw ModelToolDownloadError(message: "ambiguous or unsafe docker-model archive member")
+        }
+        let attributes = try modelToolTar(["-tvf", archive.path, "--", member], limit: 65_536)
+        guard attributes.first == UInt8(ascii: "-") else {
+            throw ModelToolDownloadError(message: "docker-model archive member is not a regular file")
+        }
+        _ = try modelToolTar(["-xOf", archive.path, "--", member], limit: 134_217_728, output: output)
+        found = true
+    }
+    return found
 }
 
 /// Stream one archive member to a bounded file, never extract paths into the filesystem.

@@ -128,7 +128,7 @@ extension ModelStore {
         try data.withUnsafeBytes { raw in
             var offset = 0
             while offset < raw.count {
-                let n = write(fd, raw.baseAddress! + offset, raw.count - offset)
+                let n = raw.baseAddress.map { write(fd, $0 + offset, raw.count - offset) } ?? -1
                 if n < 0 {
                     if errno == EINTR { continue }
                     throw modelPOSIXError()

@@ -13,7 +13,7 @@ app: resources
 site-shots *names: app
     scripts/capture-site-shots.sh {{names}}
 
-# App tests without the render suite (PageRenderTests, about 4 of the 5 minutes): the inner loop for non-visual changes.
+# App tests without the render suite (about 15 s in one process): the inner loop for non-visual changes.
 test-app-fast:
     NOODLE_NO_ACTIVATE=1 swift test --package-path app --force-resolved-versions --skip PageRenderTests
 
@@ -25,10 +25,28 @@ e2e-group name: daemon tools
 gate:
     scripts/release-gate.sh
 
-# Run app Swift tests, including offscreen render tests.
+# CI runs exactly these recipes (docs/ci.md). Each one also runs here on a Mac.
+# Seconds: third-party notices, secret scan, and the source export contracts.
+ci-release-checks:
+    bash scripts/gen-notice.sh --check
+    just test-release-source
+    just test-source-preview
+
+# Engine: stage the pinned e2fsprogs the disk tests run, then Swift, guest and shell checks.
+ci-engine:
+    scripts/build-mke2fs.sh
+    mkdir -p build/resources
+    for f in mke2fs e2fsck tune2fs mke2fs.conf; do cp "build/tools/e2fsprogs-1.47.4/$f" "build/resources/$f"; done
+    just test-unit
+
+# App: every app test, render suite included. Hosted runners cannot read rendered text, so there CI only builds.
+ci-app:
+    just test-app
+
+# Run app Swift tests, including offscreen render tests, in six processes (under a minute).
 # The lockfile decides versions: CI once re-resolved here and failed the notice pins.
 test-app:
-    NOODLE_NO_ACTIVATE=1 swift test --package-path app --force-resolved-versions
+    scripts/test-app-shards.sh
 
 # Real native MLX serving from a repository-owned scratch container. Downloads on first use.
 test-models-mlx-workloads: app tools

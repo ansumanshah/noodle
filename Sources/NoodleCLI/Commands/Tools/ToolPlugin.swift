@@ -40,8 +40,11 @@ func installPluginStubs(cli: URL, only names: Set<String>) throws {
         let stub = try writePluginStub(name, cli: cli)
         let link = directory.appendingPathComponent(name)
         try fm.createSymbolicLink(at: link, withDestinationURL: stub)
-        do { try setupRecordLink(link, target: stub.path) }
-        catch { try? fm.removeItem(at: link); throw error }
+        do {
+            try setupRecordLink(link, target: stub.path)
+        } catch {
+            try? fm.removeItem(at: link); throw error
+        }
         out("\(name): ready to download on first use")
     }
 }

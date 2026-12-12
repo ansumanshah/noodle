@@ -131,8 +131,11 @@ func runnersCache(json: Bool) {
     if let path = report.path {
         out("Location  \(path)" + (RunnerCache.missingRoot(path) != nil ? "  (missing: is its drive connected?)" : ""))
     }
-    if !report.engine { out("The Noodle engine is not running, so cache volumes are not listed. Run `noodle start`.") }
-    else if report.volumes.isEmpty { out("No cache volumes yet.") }
+    if !report.engine {
+        out("The Noodle engine is not running, so cache volumes are not listed. Run `noodle start`.")
+    } else if report.volumes.isEmpty {
+        out("No cache volumes yet.")
+    }
     for v in report.volumes { out("\(v.repo ?? v.volume)  \(size(v.bytes))  \(v.volume)") }
     out("macOS runner install  \(size(report.installBytes))")
     out("Logs  \(size(report.logsBytes))")

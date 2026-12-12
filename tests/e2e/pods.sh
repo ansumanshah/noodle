@@ -163,7 +163,7 @@ PYPOD
 # =================================================================== end pod checks
 
 # Scan helpers run on the host. This is the supplied alpine:3.10.1 arm64 v8
-# manifest. Grype 0.121.3 reports CVE-2019-14697 for it (verified by scan-known-cve-and-fail-on).
+# manifest. Grype 0.122.1 reports CVE-2019-14697 for it (verified by scan-known-cve-and-fail-on).
 E2E_SCAN_IMAGE=${E2E_SCAN_IMAGE:-docker.io/library/alpine@sha256:b206388a8e17c4a9c8e1c0d8f28dde06632dee48ac8409a6e5460280f978f593}
 scan_cli() { timeout -k 5 "${E2E_SCAN_TIMEOUT:-1200}" "${NOODLE_SCAN_CLI:-$ROOT/.build/release/noodle}" "$@"; }
 scan_fixture() {
@@ -260,8 +260,8 @@ t_scan_tampered_archive_refused() {
   ln -s "$NOODLE_HOME/images.json" "$h/images.json"
   ln -s "$NOODLE_HOME/blobs" "$h/blobs"
   msg=$(NOODLE_HOME="$h" NOODLE_SCAN_TOOL_ARCHIVE="$WORK/tampered-grype.tar.gz" scan_cli scan "$E2E_SCAN_IMAGE" --json 2>&1) && return 1
-  has "$msg" 'SHA-256 mismatch for grype_0.121.3_darwin_arm64.tar.gz'
-  [ ! -e "$h/tools/scanners/grype-0.121.3" ]
+  has "$msg" 'SHA-256 mismatch for grype_0.122.1_darwin_arm64.tar.gz'
+  [ ! -e "$h/tools/scanners/grype-0.122.1" ]
   [ ! -e "$h/executed" ]
   [ ! -e "$h/cache/scans" ]
 }

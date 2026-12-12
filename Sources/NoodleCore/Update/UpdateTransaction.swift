@@ -33,8 +33,9 @@ extension UpdateInstaller {
             try persist(state, paths)
         } catch {
             if swapped {
-                do { try swap(target: target, with: sibling) }
-                catch {
+                do {
+                    try swap(target: target, with: sibling)
+                } catch {
                     // Preserve the journal and both bundles for launchCheck or explicit rollback.
                     throw UpdateError.installFailed("could not restore the previous app: \(error.localizedDescription)")
                 }
@@ -62,8 +63,9 @@ extension UpdateInstaller {
         if restored { try swap(target: target, with: partner) }
         state.phase = .staged; state.target = nil; state.previous = nil; state.transactionApp = nil
         state.launchAttempts = 0
-        do { try UpdateStore.save(state, paths) }
-        catch {
+        do {
+            try UpdateStore.save(state, paths)
+        } catch {
             // A completed restoration still needs a relaunch. Retain the journal and partner so a
             // later launch can retry cleanup without swapping the new app back into place.
             if restored { return true }

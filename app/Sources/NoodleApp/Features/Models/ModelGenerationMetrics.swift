@@ -20,8 +20,8 @@ struct ModelGenerationMetrics: Equatable, Sendable {
         return Double(outputTokens) / elapsed
     }
 
-    /// Words per second while writing the reply, after the first word arrived.
     // shortcut: about 0.75 words per token; count the reply's words if exact figures matter.
+    /// Words per second while writing the reply, after the first word arrived.
     var wordsPerSecond: Double? {
         guard let outputTokens, outputTokens > 0 else { return nil }
         let writing = elapsed - (timeToFirstToken ?? 0)

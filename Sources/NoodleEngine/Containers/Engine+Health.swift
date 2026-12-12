@@ -45,8 +45,9 @@ extension Engine {
             do {
                 result = try await Self.healthProbe(guest: runtime(for: current).guest, containerID: id, config: current.config, command: command,
                                                     timeout: Self.healthDuration(config.Timeout, default: 30_000_000_000))
-            } catch is CancellationError { return }
-            catch { result = (-1, String(describing: error)) }
+            } catch is CancellationError {
+                return
+            } catch { result = (-1, String(describing: error)) }
             guard var updated = containers[id], updated.status == .running, healthTasks[id]?.token == token,
                   var health = updated.health else { continue }
             let previous = health.Status

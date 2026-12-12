@@ -11,8 +11,9 @@ extension Engine {
         let token = UUID()
         let deadline = timeout.map { timeout in
             Task { [weak self] in
-                do { try await Task.sleep(for: timeout, tolerance: .milliseconds(200)) }
-                catch { return }
+                do {
+                    try await Task.sleep(for: timeout, tolerance: .milliseconds(200))
+                } catch { return }
                 await self?.timeoutWaiter(id, token)
             }
         }

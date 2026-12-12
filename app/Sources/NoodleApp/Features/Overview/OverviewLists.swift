@@ -86,7 +86,13 @@ private struct OverviewPortRow: View {
         Text(entry.owner).font(.callout).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
     }
 
-    private func primary() { entry.kind == .web ? open() : duplicate() }
+    private func primary() {
+        if entry.kind == .web {
+            open()
+        } else {
+            duplicate()
+        }
+    }
     private func open() { if let url = entry.endpoint.url { NSWorkspace.shared.open(url) } }
     private func duplicate() {
         copyToPasteboard(entry.address)
@@ -113,7 +119,8 @@ struct MemoryCard: View {
                 Text("\(model.tracked - model.uncounted) of \(model.tracked) containers counted").font(.callout).foregroundStyle(.secondary)
             }
             OverviewRows(items: Array(top)) { e in
-                OverviewRow(accessibilityLabel: e.name, value: Fmt.bytes(e.bytes), action: { env.nav.open(container: e.id) }) {
+                let show = { env.nav.open(container: e.id) }
+                OverviewRow(accessibilityLabel: e.name, value: Fmt.bytes(e.bytes), action: show) {
                     HStack {
                         Text(e.name).font(.body).lineLimit(1)
                         Spacer(minLength: 8)

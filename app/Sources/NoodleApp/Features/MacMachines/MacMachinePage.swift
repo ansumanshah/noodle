@@ -125,8 +125,9 @@ private struct MacMachineInstallForm: View {
                         findingDownload = true
                         Task {
                             defer { findingDownload = false }
-                            do { download = try await MacMachineStore.appleRestoreImageURL() }
-                            catch { store.error = error.localizedDescription }
+                            do {
+                                download = try await MacMachineStore.appleRestoreImageURL()
+                            } catch { store.error = error.localizedDescription }
                         }
                     }
                     .disabled(findingDownload)

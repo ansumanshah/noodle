@@ -13,7 +13,7 @@ enum Fixture {
         setenv("NOODLE_NO_ACTIVATE", "1", 1)
         setenv("TZ", "UTC", 1)
         tzset()
-        NSTimeZone.default = TimeZone(identifier: "UTC")!
+        NSTimeZone.default = TimeZone(identifier: "UTC") ?? .gmt
         let home = homePath()
         try? FileManager.default.removeItem(at: home)
         try? FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
@@ -29,7 +29,7 @@ enum Fixture {
     }
 
     static let locale = Locale(identifier: "en_US")
-    static let timeZone = TimeZone(identifier: "UTC")!
+    static let timeZone = TimeZone(identifier: "UTC") ?? .gmt
 
     /// The demo mode this process runs: `NOODLE_DEMO=empty` gives every page nothing to show.
     static var demoMode: DemoDocker.Mode { ProcessInfo.processInfo.environment["NOODLE_DEMO"] == "empty" ? .empty : .normal }

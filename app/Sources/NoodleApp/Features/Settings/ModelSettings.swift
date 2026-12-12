@@ -82,7 +82,10 @@ struct ModelSettings: View {
             } header: {
                 Text("Network")
             } footer: {
-                Text(network ? "Other devices on your network can chat with and use the models on this Mac with this key. Their prompts run on this Mac. Turn this off or make a new key to cut access. A new key restarts a running model."
+                Text(network ? """
+                    Other devices on your network can chat with and use the models on this Mac with this key. Their prompts run on \
+                    this Mac. Turn this off or make a new key to cut access. A new key restarts a running model.
+                    """
                              : "Off: only this Mac can use your models.")
             }
             .disabled(env.demo || busy)

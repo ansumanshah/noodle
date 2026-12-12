@@ -15,8 +15,11 @@ func cmdShare(_ args: [String]) {
         guard args.count == 2 else { usageDie(shareUsage) }
         let path: String
         if args[0] == "add" {
-            do { path = try VMSettings.canonicalDirectory(args[1]) }
-            catch { usageDie("choose an existing absolute directory: \(args[1])") }
+            do {
+                path = try VMSettings.canonicalDirectory(args[1])
+            } catch {
+                usageDie("choose an existing absolute directory: \(args[1])")
+            }
         } else {
             guard args[1].hasPrefix("/") else { usageDie("folder path must be absolute") }
             path = URL(fileURLWithPath: args[1]).standardizedFileURL.resolvingSymlinksInPath().path
@@ -31,7 +34,8 @@ func cmdShare(_ args: [String]) {
         if args[0] == "add" {
             out("Approved \(path). Single-file binds from this folder can now run; containers that bind such a file can read its sibling files. Directory binds never need approval.")
             if kubernetes {
-                out("Privileged containers see this at their next start. Run `noodle kubernetes start` to give the cluster the new folder list (it recreates the node; data is kept).")
+                out("Privileged containers see this at their next start. Run `noodle kubernetes start` to give the cluster the new folder list (it recreates the " +
+                    "node; data is kept).")
             }
             return
         }

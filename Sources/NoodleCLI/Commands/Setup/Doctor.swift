@@ -4,14 +4,35 @@ import Darwin
 // Distribution diagnostics: inspect host integration without starting the daemon or VM.
 func cmdDoctor(_ args: [String]) {
     guard args.allSatisfy({ $0 == "--fix" || $0 == "--json" }) else { usageDie("usage: noodle doctor [--fix] [--json]") }
-    let fix = args.contains("--fix"), json = args.contains("--json")
-    var records: [(message: String, fixed: Bool)] = []
-    func say(_ s: String) { if json { err(s) } else { out(s) } }
+    let run = DoctorRun(fix: args.contains("--fix"), json: args.contains("--json"))
+    run.checkLegacyAgent()
+    run.checkAgent()
+    run.checkContext()
+    run.checkPluginLinks()
+    run.checkCredentialHelpers()
+    run.checkPathCopy()
+    run.checkEngine()
+    run.report()
+}
+
+/// The findings of one `noodle doctor` run, and what was repaired.
+private final class DoctorRun {
+    let fix: Bool
+    let json: Bool
     let fm = FileManager.default
+    var records: [(message: String, fixed: Bool)] = []
     var issues = 0
     var unresolved = 0
     var repairable = 0
-    // `hint` is the next step for an issue Noodle will not repair itself.
+
+    init(fix: Bool, json: Bool) {
+        self.fix = fix
+        self.json = json
+    }
+
+    func say(_ s: String) { if json { err(s) } else { out(s) } }
+
+    /// `hint` is the next step for an issue Noodle will not repair itself.
     func issue(_ message: String, hint: String? = nil, repair: (() throws -> Void)? = nil) {
         issues += 1
         records.append((message, false))
@@ -19,115 +40,145 @@ func cmdDoctor(_ args: [String]) {
         if let hint { note("  fix: \(hint)") }
         if !fix, repair != nil { repairable += 1 }
         guard fix, let repair else { unresolved += 1; return }
-        do { try repair(); records[records.count - 1].fixed = true; say("fixed: \(message)") }
-        catch { unresolved += 1; err("could not repair: \(error.localizedDescription)") }
-    }
-    let canLaunchctl = launchctlAllowed || env["NOODLE_LAUNCHCTL"] != nil
-    let legacy = "dev.noodleapps.noodled"
-    let legacyPlist = URL(fileURLWithPath: home).appendingPathComponent("Library/LaunchAgents/\(legacy).plist")
-    if fm.fileExists(atPath: legacyPlist.path)
-        || (canLaunchctl && setupLaunchctl(["print", "gui/\(uid)/\(legacy)"]).code == 0) {
-        issue("legacy LaunchAgent \(legacy)") { try setupRemoveAgent(label: legacy) }
-    }
-
-    var staleAgent = false
-    if fm.fileExists(atPath: plistURL.path) {
-        let data = try? Data(contentsOf: plistURL)
-        let plist = data.flatMap { try? PropertyListSerialization.propertyList(from: $0, format: nil) as? [String: Any] }
-        let program = (plist?["ProgramArguments"] as? [String])?.first ?? plist?["Program"] as? String
-        staleAgent = program == nil || program != setupDaemonPath() || !fm.isExecutableFile(atPath: program ?? "")
-    }
-    if canLaunchctl {
-        let loaded = setupLaunchctl(["print", launchdTarget])
-        if loaded.code == 0,
-           let line = loaded.out.split(separator: "\n").first(where: { $0.trimmingCharacters(in: .whitespaces).hasPrefix("program = ") }) {
-            let program = String(line.trimmingCharacters(in: .whitespaces).dropFirst("program = ".count)).trimmingCharacters(in: CharacterSet(charactersIn: "\""))
-            staleAgent = staleAgent || program != setupDaemonPath() || !fm.isExecutableFile(atPath: program)
-        }
-    }
-    if staleAgent {
-        issue("LaunchAgent points to a moved or missing Noodle engine") {
-            guard fm.isExecutableFile(atPath: setupDaemonPath()) else {
-                throw DoctorFailure("reinstall Noodle before repairing its LaunchAgent")
-            }
-            let daemon = setupDaemonPath()
-            try setupRemoveAgent(label: agentLabel)
-            try setupWriteAgent(daemon: daemon)
-            say("LaunchAgent rewritten; run `noodle start` when ready")
+        do {
+            try repair(); records[records.count - 1].fixed = true; say("fixed: \(message)")
+        } catch {
+            unresolved += 1; err("could not repair: \(error.localizedDescription)")
         }
     }
 
-    if NSDictionary(contentsOf: plistURL)?["ProcessType"] as? String == "Background" {
-        issue("LaunchAgent runs the engine at background priority") {
-            _ = try setupMigrateAgentPriority()
-            say("LaunchAgent updated; run `noodle start` when ready")
-        }
-    }
-
-    if let context = setupContext() {
-        let endpoint = ((context["Endpoints"] as? [String: Any])?["docker"] as? [String: Any])?["Host"] as? String
-        if !setupOwnsContext(context) {
-            issue("Docker context noodle belongs to another installation; left unchanged", hint: doctorContextHint)
-        } else if endpoint != "unix://\(socketPath)" {
-            issue("Noodle Docker context has a stale socket endpoint") { try setupRepairContext() }
-        }
-    } else if setupContextFileExists() {
-        issue("Docker context noodle metadata is unreadable; preserved", hint: doctorContextHint)
-    } else {
-        issue("Noodle Docker context is missing, so `docker --context noodle` fails") { try setupRepairContext() }
-    }
-
-    let pluginDir = dockerConfigDirectory.appendingPathComponent("cli-plugins", isDirectory: true)
-    for name in (try? fm.contentsOfDirectory(atPath: pluginDir.path)) ?? [] {
-        let link = pluginDir.appendingPathComponent(name)
-        guard (try? fm.destinationOfSymbolicLink(atPath: link.path)) != nil else { continue }
-        guard !fm.fileExists(atPath: link.path) else { continue }
-        if setupOwnedLink(link) {
-            issue("dangling Noodle plugin link \(name)") { try fm.removeItem(at: link) }
+    func report() {
+        if issues == 0 {
+            say("Noodle host integration is healthy")
         } else {
-            issue("dangling foreign plugin link \(name); preserved", hint: "reinstall the tool that owns it, or remove \(link.path)")
+            say("\(issues) issue(s), \(unresolved) unresolved")
+        }
+        if repairable > 0 { say("Run `noodle doctor --fix` to repair what it can.") }
+        if json { jsonOut(doctorJSON(issues: records, unresolved: unresolved, repairable: repairable)) }
+        if unresolved > 0 { exit(1) }
+    }
+
+    private var canLaunchctl: Bool { launchctlAllowed || env["NOODLE_LAUNCHCTL"] != nil }
+
+    func checkLegacyAgent() {
+        let legacy = "dev.noodleapps.noodled"
+        let legacyPlist = URL(fileURLWithPath: home).appendingPathComponent("Library/LaunchAgents/\(legacy).plist")
+        if fm.fileExists(atPath: legacyPlist.path)
+            || (canLaunchctl && setupLaunchctl(["print", "gui/\(uid)/\(legacy)"]).code == 0) {
+            issue("legacy LaunchAgent \(legacy)") { try setupRemoveAgent(label: legacy) }
         }
     }
 
-    let configFile = dockerConfigDirectory.appendingPathComponent("config.json")
-    let config = (try? Data(contentsOf: configFile)).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]
-    for helper in doctorMissingCredentialHelpers(config: config, path: env["PATH"] ?? "") {
-        issue("Docker credential helper docker-credential-\(helper) is not on PATH, so docker pull, push and login fail",
-              hint: "install it, or remove \"\(helper)\" from credsStore and credHelpers in \(configFile.path)")
-    }
-
-    let copies = doctorNoodleCopies(path: env["PATH"] ?? "")
-    if let stale = doctorStaleFirstCopy(copies, running: version) {
-        issue("`noodle` on PATH is \(stale.path) (\(stale.version)), older than Noodle \(stale.newest)",
-              hint: "run `noodle setup --no-use` from the current app, or remove \(stale.path)")
-    }
-
-    if doctorDeadSocket() {
-        issue("dead Noodle engine socket \(socketPath)") {
-            // Recheck immediately before unlinking; a concurrently started daemon wins.
-            if doctorDeadSocket() { try fm.removeItem(atPath: socketPath) }
+    /// Whether the LaunchAgent, on disk or as loaded, starts a Noodle engine that is no longer there.
+    private func agentIsStale() -> Bool {
+        var staleAgent = false
+        if fm.fileExists(atPath: plistURL.path) {
+            let data = try? Data(contentsOf: plistURL)
+            let plist = data.flatMap { try? PropertyListSerialization.propertyList(from: $0, format: nil) as? [String: Any] }
+            let program = (plist?["ProgramArguments"] as? [String])?.first ?? plist?["Program"] as? String
+            staleAgent = program == nil || program != setupDaemonPath() || !fm.isExecutableFile(atPath: program ?? "")
         }
-    }
-    if let response = httpGet("/version"), response.status == 200,
-       let object = try? JSONSerialization.jsonObject(with: response.body) as? [String: Any],
-       let daemonVersion = object["Version"] as? String, daemonVersion != version {
-        issue("engine version \(daemonVersion) differs from CLI \(version); restart required") {
-            let daemon = setupDaemonPath()
-            guard fm.isExecutableFile(atPath: daemon) else { throw DoctorFailure("reinstall Noodle before repairing its LaunchAgent") }
-            try setupRemoveAgent(label: agentLabel)
-            try setupWriteAgent(daemon: daemon)
-            guard waitFor({ !ping() }, seconds: 3) else {
-                throw DoctorFailure("Noodle engine is running outside the Noodle LaunchAgent; stop it before restarting")
+        if canLaunchctl {
+            let loaded = setupLaunchctl(["print", launchdTarget])
+            if loaded.code == 0,
+               let line = loaded.out.split(separator: "\n").first(where: { $0.trimmingCharacters(in: .whitespaces).hasPrefix("program = ") }) {
+                let program = String(line.trimmingCharacters(in: .whitespaces).dropFirst("program = ".count))
+                    .trimmingCharacters(in: CharacterSet(charactersIn: "\""))
+                staleAgent = staleAgent || program != setupDaemonPath() || !fm.isExecutableFile(atPath: program)
             }
-            if doctorDeadSocket() { try fm.removeItem(atPath: socketPath) }
-            say("Old Noodle engine stopped; run `noodle start` when ready")
+        }
+        return staleAgent
+    }
+
+    func checkAgent() {
+        if agentIsStale() {
+            issue("LaunchAgent points to a moved or missing Noodle engine") {
+                guard self.fm.isExecutableFile(atPath: setupDaemonPath()) else {
+                    throw DoctorFailure("reinstall Noodle before repairing its LaunchAgent")
+                }
+                let daemon = setupDaemonPath()
+                try setupRemoveAgent(label: agentLabel)
+                try setupWriteAgent(daemon: daemon)
+                self.say("LaunchAgent rewritten; run `noodle start` when ready")
+            }
+        }
+        if NSDictionary(contentsOf: plistURL)?["ProcessType"] as? String == "Background" {
+            issue("LaunchAgent runs the engine at background priority") {
+                _ = try setupMigrateAgentPriority()
+                self.say("LaunchAgent updated; run `noodle start` when ready")
+            }
         }
     }
-    if issues == 0 { say("Noodle host integration is healthy") }
-    else { say("\(issues) issue(s), \(unresolved) unresolved") }
-    if repairable > 0 { say("Run `noodle doctor --fix` to repair what it can.") }
-    if json { jsonOut(doctorJSON(issues: records, unresolved: unresolved, repairable: repairable)) }
-    if unresolved > 0 { exit(1) }
+
+    func checkContext() {
+        if let context = setupContext() {
+            let endpoint = ((context["Endpoints"] as? [String: Any])?["docker"] as? [String: Any])?["Host"] as? String
+            if !setupOwnsContext(context) {
+                issue("Docker context noodle belongs to another installation; left unchanged", hint: doctorContextHint)
+            } else if endpoint != "unix://\(socketPath)" {
+                issue("Noodle Docker context has a stale socket endpoint") { try setupRepairContext() }
+            }
+        } else if setupContextFileExists() {
+            issue("Docker context noodle metadata is unreadable; preserved", hint: doctorContextHint)
+        } else {
+            issue("Noodle Docker context is missing, so `docker --context noodle` fails") { try setupRepairContext() }
+        }
+    }
+
+    func checkPluginLinks() {
+        let pluginDir = dockerConfigDirectory.appendingPathComponent("cli-plugins", isDirectory: true)
+        for name in (try? fm.contentsOfDirectory(atPath: pluginDir.path)) ?? [] {
+            let link = pluginDir.appendingPathComponent(name)
+            guard (try? fm.destinationOfSymbolicLink(atPath: link.path)) != nil else { continue }
+            guard !fm.fileExists(atPath: link.path) else { continue }
+            if setupOwnedLink(link) {
+                issue("dangling Noodle plugin link \(name)") { try self.fm.removeItem(at: link) }
+            } else {
+                issue("dangling foreign plugin link \(name); preserved", hint: "reinstall the tool that owns it, or remove \(link.path)")
+            }
+        }
+    }
+
+    func checkCredentialHelpers() {
+        let configFile = dockerConfigDirectory.appendingPathComponent("config.json")
+        let config = (try? Data(contentsOf: configFile)).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]
+        for helper in doctorMissingCredentialHelpers(config: config, path: env["PATH"] ?? "") {
+            issue("Docker credential helper docker-credential-\(helper) is not on PATH, so docker pull, push and login fail",
+                  hint: "install it, or remove \"\(helper)\" from credsStore and credHelpers in \(configFile.path)")
+        }
+    }
+
+    func checkPathCopy() {
+        let copies = doctorNoodleCopies(path: env["PATH"] ?? "")
+        if let stale = doctorStaleFirstCopy(copies, running: version) {
+            issue("`noodle` on PATH is \(stale.path) (\(stale.version)), older than Noodle \(stale.newest)",
+                  hint: "run `noodle setup --no-use` from the current app, or remove \(stale.path)")
+        }
+    }
+
+    func checkEngine() {
+        if doctorDeadSocket() {
+            issue("dead Noodle engine socket \(socketPath)") {
+                // Recheck immediately before unlinking; a concurrently started daemon wins.
+                if doctorDeadSocket() { try self.fm.removeItem(atPath: socketPath) }
+            }
+        }
+        if let response = httpGet("/version"), response.status == 200,
+           let object = try? JSONSerialization.jsonObject(with: response.body) as? [String: Any],
+           let daemonVersion = object["Version"] as? String, daemonVersion != version {
+            issue("engine version \(daemonVersion) differs from CLI \(version); restart required") {
+                let daemon = setupDaemonPath()
+                guard self.fm.isExecutableFile(atPath: daemon) else { throw DoctorFailure("reinstall Noodle before repairing its LaunchAgent") }
+                try setupRemoveAgent(label: agentLabel)
+                try setupWriteAgent(daemon: daemon)
+                guard waitFor({ !ping() }, seconds: 3) else {
+                    throw DoctorFailure("Noodle engine is running outside the Noodle LaunchAgent; stop it before restarting")
+                }
+                if doctorDeadSocket() { try self.fm.removeItem(atPath: socketPath) }
+                self.say("Old Noodle engine stopped; run `noodle start` when ready")
+            }
+        }
+    }
 }
 
 private let doctorContextHint = "remove it with `docker context rm -f noodle`, then run `noodle setup`"

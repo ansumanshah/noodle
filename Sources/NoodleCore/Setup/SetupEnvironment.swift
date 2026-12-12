@@ -76,9 +76,9 @@ extension SetupPlan {
     static func sources(_ file: String, in text: String) -> Bool {
         for line in codeLines(text) {
             for path in ["~/" + file, "$HOME/" + file, "${HOME}/" + file, "\"$HOME/" + file + "\"", "\"${HOME}/" + file + "\""] {
-                for command in [". " + path, "source " + path] {
-                    if [command, command + ";", "[ -f " + path + " ] && " + command,
-                        "if [ -f " + path + " ]; then " + command + "; fi"].contains(line) { return true }
+                for command in [". " + path, "source " + path]
+                where [command, command + ";", "[ -f " + path + " ] && " + command, "if [ -f " + path + " ]; then " + command + "; fi"].contains(line) {
+                    return true
                 }
             }
             if uncertainShellLine(line) { return false }

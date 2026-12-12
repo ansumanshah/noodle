@@ -49,7 +49,8 @@ struct DockerSocket: Sendable {
                 throw TransportError.timeout
             }
             defer { group.cancelAll() }
-            return try await group.next()!
+            guard let result = try await group.next() else { throw TransportError.closed }
+            return result
         }
     }
 

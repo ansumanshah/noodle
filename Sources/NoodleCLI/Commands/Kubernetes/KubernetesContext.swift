@@ -58,9 +58,10 @@ func k8sUseContext(_ args: [String]) {
         _ = fm.createFile(atPath: p, contents: d, attributes: [.posixPermissions: 0o600]); files[label] = p
     }
     try? fm.createDirectory(atPath: (target as NSString).deletingLastPathComponent, withIntermediateDirectories: true)
+    guard let caFile = files["ca"], let certFile = files["cert"], let keyFile = files["key"] else { fail("bad certificate data in the Noodle kubeconfig") }
     let steps: [[String]] = [
-        ["config", "set-cluster", name, "--server=" + server, "--certificate-authority=" + files["ca"]!, "--embed-certs=true"],
-        ["config", "set-credentials", name, "--client-certificate=" + files["cert"]!, "--client-key=" + files["key"]!, "--embed-certs=true"],
+        ["config", "set-cluster", name, "--server=" + server, "--certificate-authority=" + caFile, "--embed-certs=true"],
+        ["config", "set-credentials", name, "--client-certificate=" + certFile, "--client-key=" + keyFile, "--embed-certs=true"],
         ["config", "set-context", name, "--cluster=" + name, "--user=" + name],
         ["config", "use-context", name],
     ]

@@ -40,7 +40,7 @@ extras = {'Package.swift', 'Package.resolved', 'app/Package.swift', 'app/Package
           'docs/decisions/0021-awake-memory-reclaim.md', 'docs/decisions/0025-llama-cpp-second-engine.md', 'docs/decisions/0026-disk-space-returns-to-the-mac.md',
           'docs/decisions/0027-unused-images-are-removed-after-a-window.md',
           'docs/decisions/0028-mcp-server.md', 'docs/decisions/0030-single-copy-image-layers.md',
-          'docs/architecture/protocol.md', 'docs/architecture/engine-api.md',
+          'docs/architecture/protocol.md', 'docs/architecture/engine-api.md', 'docs/ci.md',
           'docs/architecture/guest-kernel-networking.md', 'docs/architecture/models.md',
           'docs/provenance/tini-LICENSE', 'docs/provenance/mlx-serve-LICENSE', 'docs/provenance/e2fsprogs.md',
           'docs/provenance/official-image-ports.json', 'docs/provenance/official-image-ports.py',

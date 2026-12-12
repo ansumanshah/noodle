@@ -38,8 +38,9 @@ extension Transport {
         let s = pending[key]?.stream
         var tooBig = false
         if s == nil, var p = pending[key] {
-            if p.body.count + data.count > Self.maxBodyBytes { p.overflow = true; p.body = Data(); tooBig = true }
-            else { p.body.append(data) }
+            if p.body.count + data.count > Self.maxBodyBytes {
+                p.overflow = true; p.body = Data(); tooBig = true
+            } else { p.body.append(data) }
             pending[key] = p
         }
         lock.unlock()
@@ -55,9 +56,11 @@ extension Transport {
             p.cont?.resume(throwing: e); p.uploadCont?.resume(throwing: e); return
         }
         if let s = p.stream, let c = p.streamCont {
-            if let failure = s.failure { c.resume(throwing: failure) }
-            else if let r = s.response, error == nil || s.stopped { c.resume(returning: r) }
-            else { c.resume(throwing: error ?? ImageError.io("no HTTP response")) }
+            if let failure = s.failure {
+                c.resume(throwing: failure)
+            } else if let r = s.response, error == nil || s.stopped {
+                c.resume(returning: r)
+            } else { c.resume(throwing: error ?? ImageError.io("no HTTP response")) }
             return
         }
         if let error {

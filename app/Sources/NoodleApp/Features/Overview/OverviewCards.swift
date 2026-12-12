@@ -59,7 +59,8 @@ struct MachinesCard: View {
     var body: some View {
         OverviewCard(title: String(localized: "Machines"), tone: WorkspaceStyle.containers) {
             OverviewRows(items: Array(store.items.prefix(cap))) { m in
-                OverviewRow(accessibilityLabel: m.name, value: m.state, action: { env.nav.open(.machine(m.name)) }) {
+                let show = { env.nav.open(.machine(m.name)) }
+                OverviewRow(accessibilityLabel: m.name, value: m.state, action: show) {
                     HStack(spacing: 12) {
                         OverviewDot(color: m.isRunning ? Status.running : m.state == "incomplete" ? Status.warning : .gray)
                         Text(m.name).font(.headline).lineLimit(1)

@@ -15,7 +15,8 @@ public enum ModelWebPage {
         if host.contains(":") { return host == "::1" || host == "::" || host.hasPrefix("fc") || host.hasPrefix("fd") || host.hasPrefix("fe80") || host.hasPrefix("::ffff:") }
         let p = host.split(separator: ".").compactMap { Int($0) }
         guard p.count == 4 else { return false }
-        return p[0] == 10 || p[0] == 127 || p[0] == 0 || (p[0] == 169 && p[1] == 254) || (p[0] == 172 && (16...31).contains(p[1])) || (p[0] == 192 && p[1] == 168) || (p[0] == 100 && (64...127).contains(p[1]))
+        return p[0] == 10 || p[0] == 127 || p[0] == 0 || (p[0] == 169 && p[1] == 254) || (p[0] == 172 && (16...31).contains(p[1]))
+            || (p[0] == 192 && p[1] == 168) || (p[0] == 100 && (64...127).contains(p[1]))
     }
 
     /// True when any address the name resolves to is private. Blocking, so it runs off the caller's thread. The connection resolves again, so `refuses` checks the address it actually used.
@@ -29,7 +30,8 @@ public enum ModelWebPage {
                 var next = list
                 while let info = next?.pointee {
                     var name = [CChar](repeating: 0, count: Int(NI_MAXHOST))
-                    if getnameinfo(info.ai_addr, info.ai_addrlen, &name, socklen_t(name.count), nil, 0, NI_NUMERICHOST) == 0, isPrivate(host: String(cBuffer: name)) { return done.resume(returning: true) }
+                    let resolved = getnameinfo(info.ai_addr, info.ai_addrlen, &name, socklen_t(name.count), nil, 0, NI_NUMERICHOST)
+                    if resolved == 0, isPrivate(host: String(cBuffer: name)) { return done.resume(returning: true) }
                     next = info.ai_next
                 }
                 done.resume(returning: false)
@@ -52,8 +54,11 @@ public enum ModelWebPage {
 
         init(maximum: Int, httpsOnly: Bool) { self.maximum = maximum; self.httpsOnly = httpsOnly }
 
-        func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest) async -> URLRequest? {
-            guard let url = request.url, httpsOnly ? url.scheme?.lowercased() == "https" : ["http", "https"].contains(url.scheme?.lowercased()), let host = url.host, !isPrivate(host: host), !(await resolvesToPrivate(host)) else {
+        func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+                        newRequest request: URLRequest) async -> URLRequest? {
+            let scheme = request.url?.scheme?.lowercased()
+            guard let url = request.url, httpsOnly ? scheme == "https" : ["http", "https"].contains(scheme),
+                  let host = url.host, !isPrivate(host: host), !(await resolvesToPrivate(host)) else {
                 blocked = true
                 return nil
             }
@@ -131,8 +136,9 @@ public enum ModelWebPage {
         }
         var region = largest(page, "article") ?? largest(page, "main")
         if region == nil {
-            region = firstMatch(page, "<body[^>]*>(.*)</body>", raw: true) ?? page
-            for tag in ["header", "footer"] { region = replace(region!, "<\(tag)\\b[^>]*>.*?</\(tag)>", "") }
+            var body = firstMatch(page, "<body[^>]*>(.*)</body>", raw: true) ?? page
+            for tag in ["header", "footer"] { body = replace(body, "<\(tag)\\b[^>]*>.*?</\(tag)>", "") }
+            region = body
         }
         return (title, markdown(region ?? page))
     }
@@ -164,7 +170,10 @@ public enum ModelWebPage {
     private static func strip(_ s: String) -> String { replace(s, "<[^>]*>", "") }
     private static func clean(_ s: String) -> String { replace(decode(strip(s)), "\\s+", " ").trimmingCharacters(in: .whitespaces) }
 
-    private static let entities = ["amp": "&", "lt": "<", "gt": ">", "quot": "\"", "apos": "'", "nbsp": " ", "mdash": "—", "ndash": "–", "hellip": "…", "rsquo": "’", "lsquo": "‘", "ldquo": "“", "rdquo": "”", "copy": "©"]
+    private static let entities = [
+        "amp": "&", "lt": "<", "gt": ">", "quot": "\"", "apos": "'", "nbsp": " ", "mdash": "—", "ndash": "–",
+        "hellip": "…", "rsquo": "’", "lsquo": "‘", "ldquo": "“", "rdquo": "”", "copy": "©",
+    ]
 
     public static func decode(_ s: String) -> String {
         transform(s, "&(#x[0-9a-fA-F]+|#[0-9]+|[a-zA-Z]+);") { m in
@@ -176,8 +185,11 @@ public enum ModelWebPage {
     }
 
     private static func regex(_ pattern: String) -> NSRegularExpression {
-        // swiftlint:disable:next force_try
-        try! NSRegularExpression(pattern: pattern, options: [.caseInsensitive, .dotMatchesLineSeparators])
+        do {
+            return try NSRegularExpression(pattern: pattern, options: [.caseInsensitive, .dotMatchesLineSeparators])
+        } catch {
+            preconditionFailure("invalid web page pattern \(pattern)")
+        }
     }
 
     private static func replace(_ s: String, _ pattern: String, _ template: String) -> String {

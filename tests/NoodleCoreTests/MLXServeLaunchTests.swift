@@ -7,7 +7,7 @@ import Testing
     private let model = URL(fileURLWithPath: "/models/mlx-home/models")
 
     private func arguments(host: String = "127.0.0.1", idle: UInt32? = 300, memory: UInt64 = 16 << 30) -> [String] {
-        MLXServeLaunch.arguments(executable: "/runtime/mlx-serve", modelDirectories: [model], host: host, port: 11434,
+        MLXServeLaunch.arguments(executable: "/runtime/mlx-serve", modelDirectories: [model], endpoint: (host: host, port: 11434),
                                  idleEvictSeconds: idle, physicalMemory: memory)
     }
 
@@ -47,7 +47,7 @@ import Testing
         #expect(list.first == "/runtime/mlx-serve")
         #expect(value(after: "--model-dir", in: list) == model.path)
         #expect(value(after: "--ctx-size", in: list) == "32768")
-        let mlx = MLXServeLaunch.arguments(executable: "/r/mlx-serve", modelDirectories: [], host: "127.0.0.1", port: 1,
+        let mlx = MLXServeLaunch.arguments(executable: "/r/mlx-serve", modelDirectories: [], endpoint: (host: "127.0.0.1", port: 1),
                                            idleEvictSeconds: nil, physicalMemory: 16 << 30, backend: .mlx)
         #expect(value(after: "--ctx-size", in: mlx) == "32768")
         #expect(!list.contains("--model"))
@@ -68,7 +68,7 @@ import Testing
     @Test(arguments: zip([5, 100, 200, 1000].map { UInt64($0) << 30 }, [2, 10, 20, 32]))
     func diskCacheIsATenthOfFreeSpaceClamped(free: UInt64, gigabytes: Int) {
         #expect(MLXServeLaunch.diskCacheGB(freeBytes: free) == gigabytes)
-        let list = MLXServeLaunch.arguments(executable: "/r", modelDirectories: [], host: "127.0.0.1", port: 1,
+        let list = MLXServeLaunch.arguments(executable: "/r", modelDirectories: [], endpoint: (host: "127.0.0.1", port: 1),
                                             idleEvictSeconds: nil, physicalMemory: 16 << 30, freeDiskBytes: free)
         #expect(value(after: "--prefix-cache-disk", in: list) == "\(gigabytes)GB")
     }
@@ -156,17 +156,17 @@ import Testing
 @Suite struct ModelNetworkTests {
     private func models() -> URL { FileManager.default.temporaryDirectory.appendingPathComponent("net-\(UUID().uuidString)/models") }
     private func argv(network: Bool, host: String = "127.0.0.1") -> [String] {
-        MLXServeLaunch.arguments(executable: "/r/mlx-serve", modelDirectories: [], host: host, port: 11345,
+        MLXServeLaunch.arguments(executable: "/r/mlx-serve", modelDirectories: [], endpoint: (host: host, port: 11345),
                                  idleEvictSeconds: nil, physicalMemory: 16 << 30, network: network)
     }
 
     @Test func networkBindsAllInterfacesAndKeepsKeyFlags() {
         for network in [true, false] {
             let list = argv(network: network, host: "192.168.64.1")
-            #expect(list[list.firstIndex(of: "--host")! + 1] == (network ? "0.0.0.0" : "192.168.64.1"))
+            #expect(list.argument(after: "--host") == (network ? "0.0.0.0" : "192.168.64.1"))
             #expect(list.contains("--api-key-strict") && list.contains("--api-key-env"))
         }
-        #expect(argv(network: false)[argv(network: false).firstIndex(of: "--host")! + 1] == "127.0.0.1")
+        #expect(argv(network: false).argument(after: "--host") == "127.0.0.1")
     }
 
     @Test func settingDefaultsOffAndPersists() throws {

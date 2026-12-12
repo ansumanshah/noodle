@@ -7,7 +7,8 @@ extension Engine {
         v.Version = Self.serverVersion; v.ApiVersion = Self.apiVersion; v.MinAPIVersion = Self.minAPIVersion
         v.GitCommit = "noodle"; v.GoVersion = "swift"; v.KernelVersion = "linux-guest"
         v.BuildTime = "2026-11-04T00:00:00Z"
-        v.Components = [.init(Name: "Engine", Version: Self.serverVersion, Details: ["ApiVersion": Self.apiVersion, "MinAPIVersion": Self.minAPIVersion, "Os": "linux", "Arch": "arm64"])]
+        let details = ["ApiVersion": Self.apiVersion, "MinAPIVersion": Self.minAPIVersion, "Os": "linux", "Arch": "arm64"]
+        v.Components = [.init(Name: "Engine", Version: Self.serverVersion, Details: details)]
         return v
     }
 
@@ -16,8 +17,9 @@ extension Engine {
         var i = SystemInfo()
         let all = Array(containers.values)
         i.ID = String(IDs.random64().prefix(8))
-        if let data = try? Data(contentsOf: paths.root.appendingPathComponent("engine-id")), let s = String(data: data, encoding: .utf8) { i.ID = s }
-        else { try? Data(i.ID.utf8).write(to: paths.root.appendingPathComponent("engine-id")) }
+        if let data = try? Data(contentsOf: paths.root.appendingPathComponent("engine-id")), let s = String(data: data, encoding: .utf8) {
+            i.ID = s
+        } else { try? Data(i.ID.utf8).write(to: paths.root.appendingPathComponent("engine-id")) }
         i.Containers = all.count
         i.ContainersRunning = all.filter { $0.status == .running }.count
         i.ContainersPaused = all.filter { $0.status == .paused }.count
@@ -116,7 +118,10 @@ extension Engine {
     public func sleepVMsIfIdle() async -> Bool {
         guard !containers.values.contains(where: { $0.status == .running }) else { return false }
         var slept = false
-        for rt in runtimes { if await rt.vm.sleepIfIdle() { slept = true } }
+        for rt in runtimes {
+            let didSleep = await rt.vm.sleepIfIdle()
+            slept = slept || didSleep
+        }
         return slept
     }
 
@@ -133,8 +138,9 @@ extension Engine {
 
     /// Bytes one guest trimmed. An older guest without the op (ENOSYS) trimmed nothing; other errors propagate.
     nonisolated static func trimmed(_ call: @Sendable () async throws -> [String: JSONValue]) async throws -> UInt64 {
-        do { return (try await call())["bytes"]?.int.flatMap { UInt64(exactly: $0) } ?? 0 }
-        catch let e as GuestError where e.reported && e.errno == 38 { return 0 }
+        do {
+            return (try await call())["bytes"]?.int.flatMap { UInt64(exactly: $0) } ?? 0
+        } catch let e as GuestError where e.reported && e.errno == 38 { return 0 }
     }
 
     /// A removal just freed blocks in a guest: trim 2 seconds after the last one, so a prune or a `run --rm` loop

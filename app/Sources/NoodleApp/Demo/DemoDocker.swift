@@ -15,8 +15,9 @@ actor DemoDocker: DockerService {
     init(mode: Mode) {
         self.mode = mode
         let now = Int(Date().timeIntervalSince1970)
-        func c(_ id: String, _ name: String, _ image: String, _ state: String, _ status: String, age: Int,
+        func c(_ id: String, _ name: String, _ image: String, _ status: String, age: Int,
                project: String? = nil, service: String? = nil, ports: [(Int, Int)] = []) -> ContainerSummary {
+            let state = status.hasPrefix("Up") ? "running" : "exited"
             var labels: [String: String] = [:]
             if let project {
                 labels["com.docker.compose.project"] = project
@@ -30,19 +31,19 @@ actor DemoDocker: DockerService {
                                     created: now - age, ports: ports.map { PortMapping(ip: "0.0.0.0", privatePort: $0.1, publicPort: $0.0, type: "tcp") }, labels: labels)
         }
         items = mode == .normal ? [
-            c("3f1e9c", "shop-web-1", "shop/web:latest", "running", "Up 2 hours", age: 7_400, project: "shop", service: "web", ports: [(3000, 3000)]),
-            c("77ab02", "shop-api-1", "shop/api:latest", "running", "Up 2 hours", age: 7_400, project: "shop", service: "api", ports: [(8080, 8080)]),
-            c("9d4410", "shop-db-1", "postgres:17-alpine", "running", "Up 2 hours (healthy)", age: 7_450, project: "shop", service: "db", ports: [(5432, 5432)]),
-            c("c1c1d2", "shop-redis-1", "redis:7-alpine", "running", "Up 2 hours", age: 7_450, project: "shop", service: "redis"),
+            c("3f1e9c", "shop-web-1", "shop/web:latest", "Up 2 hours", age: 7_400, project: "shop", service: "web", ports: [(3000, 3000)]),
+            c("77ab02", "shop-api-1", "shop/api:latest", "Up 2 hours", age: 7_400, project: "shop", service: "api", ports: [(8080, 8080)]),
+            c("9d4410", "shop-db-1", "postgres:17-alpine", "Up 2 hours (healthy)", age: 7_450, project: "shop", service: "db", ports: [(5432, 5432)]),
+            c("c1c1d2", "shop-redis-1", "redis:7-alpine", "Up 2 hours", age: 7_450, project: "shop", service: "redis"),
             DemoFlags.healthy
-                ? c("a41f07", "shop-worker-1", "shop/worker:latest", "running", "Up 2 hours", age: 7_400, project: "shop", service: "worker")
-                : c("a41f07", "shop-worker-1", "shop/worker:latest", "exited", "Exited (1) 4 minutes ago", age: 7_400, project: "shop", service: "worker"),
-            c("48e0b7", "blog-ghost-1", "ghost:5-alpine", "exited", "Exited (0) 3 days ago", age: 260_000, project: "blog", service: "ghost", ports: [(2368, 2368)]),
-            c("5a91ce", "blog-mysql-1", "mysql:8.4", "exited", "Exited (0) 3 days ago", age: 260_000, project: "blog", service: "mysql"),
-            c("e2d7f8", "minio", "minio/minio:latest", "running", "Up 41 minutes", age: 2_500, ports: [(9000, 9000), (9001, 9001)]),
-            c("d7c2e1", "noodle-app-open-webui-app-1", "ghcr.io/open-webui/open-webui:v0.13.4", "running", "Up 3 hours", age: 11_000,
+                ? c("a41f07", "shop-worker-1", "shop/worker:latest", "Up 2 hours", age: 7_400, project: "shop", service: "worker")
+                : c("a41f07", "shop-worker-1", "shop/worker:latest", "Exited (1) 4 minutes ago", age: 7_400, project: "shop", service: "worker"),
+            c("48e0b7", "blog-ghost-1", "ghost:5-alpine", "Exited (0) 3 days ago", age: 260_000, project: "blog", service: "ghost", ports: [(2368, 2368)]),
+            c("5a91ce", "blog-mysql-1", "mysql:8.4", "Exited (0) 3 days ago", age: 260_000, project: "blog", service: "mysql"),
+            c("e2d7f8", "minio", "minio/minio:latest", "Up 41 minutes", age: 2_500, ports: [(9000, 9000), (9001, 9001)]),
+            c("d7c2e1", "noodle-app-open-webui-app-1", "ghcr.io/open-webui/open-webui:v0.13.4", "Up 3 hours", age: 11_000,
               project: "noodle-app-open-webui", service: "app", ports: [(3000, 8080)]),
-            c("b09a41", "scratch-alpine", "alpine:3.22", "exited", "Exited (0) 5 minutes ago", age: 900),
+            c("b09a41", "scratch-alpine", "alpine:3.22", "Exited (0) 5 minutes ago", age: 900),
         ] : []
         imageItems = mode == .normal ? [
             ImageSummary(id: "sha256:1a2b3c4d5e6f", repoTags: ["shop/web:latest"], size: 214_000_000, created: now - 9_000, containers: 1),

@@ -80,7 +80,7 @@ extension Engine {
                     if let builder = try? await imageStore.resolve(ref) { imageLastUsed[builder.id] = Date() }
                     let bases = try await prepareBuildBases(source: source, options: options, work: work)
                     return try await imageStore.withBuildProvider(ref) { builder in
-                        try await self.runBuild(builder, source: source, size: size, work: work, options: options, bases: bases, progress: progress)
+                        try await self.runBuild(builder, input: (source, size, work), options: options, bases: bases, progress: progress)
                     }
                 }
             }
@@ -94,8 +94,9 @@ extension Engine {
         guard size <= BuildOptions.maximumContextBytes else { throw EngineError.badRequest(BuildOptions.contextLimitMessage) }
         if Gzip.isGzip(context) {
             source = work.appendingPathComponent("context.tar")
-            do { size = try Gzip.decompress(context, to: source, maximumSize: BuildOptions.maximumContextBytes).size }
-            catch Gzip.GzipError.tooLarge { throw EngineError.badRequest(BuildOptions.contextLimitMessage) }
+            do {
+                size = try Gzip.decompress(context, to: source, maximumSize: BuildOptions.maximumContextBytes).size
+            } catch Gzip.GzipError.tooLarge { throw EngineError.badRequest(BuildOptions.contextLimitMessage) }
         }
         guard size >= 512 else { throw EngineError.badRequest("empty or truncated build context") }
         return (source, size)
@@ -116,9 +117,10 @@ extension Engine {
         try await ensureGuestNet(network)
     }
 
-    private func runBuild(_ builder: LocalImage, source: URL, size: Int64, work: URL, options: BuildOptions,
+    private func runBuild(_ builder: LocalImage, input: (source: URL, size: Int64, work: URL), options: BuildOptions,
                           bases: (options: [String], layout: URL?, size: Int64),
                           progress: @escaping @Sendable (String) async throws -> Void) async throws -> String {
+        let (source, size, work) = input
         try await verifyBuildProvider(builder)
         let s = try await guest.openStream("build_image", [
             "layers": .strings(builder.layers.reversed().map(\.digest)), "size": .int(size),

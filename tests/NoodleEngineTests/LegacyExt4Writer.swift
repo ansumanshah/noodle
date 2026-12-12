@@ -104,43 +104,8 @@ extension Ext4Formatter {
         let totalFreeBlocks = freeBlocks.reduce(0, +)
         let totalFreeInodes = freeInodes.reduce(0, +)
 
-        // ---- superblock
-        func superblock(group: Int) -> [UInt8] {
-            var sb = [UInt8](repeating: 0, count: 1024)
-            func u32(_ off: Int, _ v: UInt32) { for i in 0..<4 { sb[off + i] = UInt8((v >> (8 * UInt32(i))) & 0xff) } }
-            func u16(_ off: Int, _ v: UInt16) { sb[off] = UInt8(v & 0xff); sb[off + 1] = UInt8(v >> 8) }
-            u32(0, UInt32(geo.inodesPerGroup * geo.groupCount))
-            u32(4, UInt32(truncatingIfNeeded: geo.blocksCount))
-            u32(8, UInt32(truncatingIfNeeded: geo.blocksCount / 100))
-            u32(12, UInt32(totalFreeBlocks))
-            u32(16, UInt32(totalFreeInodes))
-            u32(20, 0)                                   // first data block (4K blocks)
-            u32(24, 2); u32(28, 2)                       // log block size / cluster size
-            u32(32, UInt32(geo.blocksPerGroup)); u32(36, UInt32(geo.blocksPerGroup))
-            u32(40, UInt32(geo.inodesPerGroup))
-            u32(44, 0); u32(48, ts)                      // mtime, wtime
-            u16(52, 0); u16(54, 0xFFFF)                  // mnt count, max mnt count (-1)
-            u16(56, magic); u16(58, 1); u16(60, 1)       // magic, state clean, errors=continue
-            u32(64, ts); u32(68, 0); u32(72, 0)          // lastcheck, interval, creator os linux
-            u32(76, 1)                                   // rev level 1 (dynamic)
-            u32(84, 11); u16(88, UInt16(geo.inodeSize)); u16(90, UInt16(group))
-            u32(92, 0x8 | 0x20)                          // compat: ext_attr, dir_index
-            u32(96, 0x2 | 0x40)                          // incompat: filetype, extents
-            u32(100, 0x1 | 0x2 | 0x20 | 0x40)            // ro_compat: sparse_super, large_file, dir_nlink, extra_isize
-            let u = uuid.uuid
-            let ub = [u.0, u.1, u.2, u.3, u.4, u.5, u.6, u.7, u.8, u.9, u.10, u.11, u.12, u.13, u.14, u.15]
-            for i in 0..<16 { sb[104 + i] = ub[i] }
-            for (i, c) in label.utf8.prefix(16).enumerated() { sb[120 + i] = c }
-            u16(206, 0)                                  // reserved gdt blocks
-            for i in 0..<16 { sb[236 + i] = ub[(i * 7 + 3) % 16] }   // hash seed
-            sb[252] = 1                                  // def_hash_version: half_md4
-            u16(254, 0)                                  // desc size (32-byte descriptors, no 64bit)
-            u32(256, 0x0C)                               // default mount opts: user_xattr|acl
-            u32(264, ts)                                 // mkfs time
-            u16(348, 32); u16(350, 32)                   // min/want extra isize
-            u32(352, 0x1)                                // flags: signed dirhash
-            return sb
-        }
+        let superblockInputs = SuperblockInputs(geo: geo, ts: ts, uuid: uuid, label: label,
+                                                freeBlocks: totalFreeBlocks, freeInodes: totalFreeInodes)
 
         // ---- group descriptor table
         var gdt = [UInt8](repeating: 0, count: geo.gdtBlocks * bs)
@@ -155,7 +120,7 @@ extension Ext4Formatter {
         // ---- write superblocks and GDTs (primary + backups)
         for g in 0..<geo.groupCount where geo.hasSuperBackup(g) {
             let start = geo.groupStart(g) * UInt64(bs)
-            let sb = superblock(group: g)
+            let sb = legacySuperblock(superblockInputs, group: g)
             try put(sb, at: g == 0 ? start + 1024 : start)
             try put(gdt, at: start + UInt64(bs))
         }
@@ -177,35 +142,15 @@ extension Ext4Formatter {
         }
 
         // ---- inodes 2 (root) and 11 (lost+found), block-mapped directories
-        func inode(mode: UInt16, links: UInt16, size: UInt32, blocks: [UInt64]) -> [UInt8] {
-            var ino = [UInt8](repeating: 0, count: geo.inodeSize)
-            func u32(_ off: Int, _ v: UInt32) { for i in 0..<4 { ino[off + i] = UInt8((v >> (8 * UInt32(i))) & 0xff) } }
-            func u16(_ off: Int, _ v: UInt16) { ino[off] = UInt8(v & 0xff); ino[off + 1] = UInt8(v >> 8) }
-            u16(0, mode); u32(4, size)
-            u32(8, ts); u32(12, ts); u32(16, ts)
-            u16(26, links)
-            u32(28, UInt32(blocks.count * (bs / 512)))
-            u32(32, 0)                                   // flags: no EXTENTS_FL -> block map
-            for (i, b) in blocks.prefix(12).enumerated() { u32(40 + i * 4, UInt32(b)) }
-            u16(128, 32)                                 // extra isize
-            u32(144, ts)                                 // crtime (offset 144 in the extra area)
-            return ino
-        }
         let inodeBase = geo.inodeTable(0) * UInt64(bs)
-        try put(inode(mode: 0o040755, links: 3, size: UInt32(bs), blocks: [rootBlock]), at: inodeBase + UInt64(Int(rootIno) - 1) * UInt64(geo.inodeSize))
+        func inodeOffset(_ ino: UInt32) -> UInt64 { inodeBase + UInt64(Int(ino) - 1) * UInt64(geo.inodeSize) }
+        let rootSpec = InodeSpec(mode: 0o040755, links: 3, size: UInt32(bs), blocks: [rootBlock])
+        try put(legacyInode(geo: geo, ts: ts, rootSpec), at: inodeOffset(rootIno))
         let lfBlocks = (0..<lostFoundBlocks).map { lfBlock + UInt64($0) }
-        try put(inode(mode: 0o040700, links: 2, size: UInt32(bs * lostFoundBlocks), blocks: lfBlocks), at: inodeBase + UInt64(Int(lfIno) - 1) * UInt64(geo.inodeSize))
+        let lfSpec = InodeSpec(mode: 0o040700, links: 2, size: UInt32(bs * lostFoundBlocks), blocks: lfBlocks)
+        try put(legacyInode(geo: geo, ts: ts, lfSpec), at: inodeOffset(lfIno))
 
         // ---- directory blocks
-        func dirent(_ ino: UInt32, _ name: String, type: UInt8, recLen: Int) -> [UInt8] {
-            var e = [UInt8](repeating: 0, count: recLen)
-            for i in 0..<4 { e[i] = UInt8((ino >> (8 * UInt32(i))) & 0xff) }
-            e[4] = UInt8(recLen & 0xff); e[5] = UInt8(recLen >> 8)
-            let nb = Array(name.utf8)
-            e[6] = UInt8(nb.count); e[7] = type
-            for (i, c) in nb.enumerated() { e[8 + i] = c }
-            return e
-        }
         var root = dirent(rootIno, ".", type: 2, recLen: 12)
         root += dirent(rootIno, "..", type: 2, recLen: 12)
         root += dirent(lfIno, "lost+found", type: 2, recLen: bs - 24)
@@ -219,6 +164,89 @@ extension Ext4Formatter {
 
         guard fsync(fd) == 0 else { throw Ext4Error.io("fsync") }
         return geo
+    }
+
+    private struct SuperblockInputs {
+        let geo: Geometry
+        let ts: UInt32
+        let uuid: UUID
+        let label: String
+        let freeBlocks: Int
+        let freeInodes: Int
+    }
+
+    private struct InodeSpec {
+        let mode: UInt16
+        let links: UInt16
+        let size: UInt32
+        let blocks: [UInt64]
+    }
+
+    private static func legacySuperblock(_ fs: SuperblockInputs, group: Int) -> [UInt8] {
+        let geo = fs.geo, ts = fs.ts, uuid = fs.uuid, label = fs.label
+        let totalFreeBlocks = fs.freeBlocks, totalFreeInodes = fs.freeInodes
+        var sb = [UInt8](repeating: 0, count: 1024)
+        func u32(_ off: Int, _ v: UInt32) { for i in 0..<4 { sb[off + i] = UInt8((v >> (8 * UInt32(i))) & 0xff) } }
+        func u16(_ off: Int, _ v: UInt16) { sb[off] = UInt8(v & 0xff); sb[off + 1] = UInt8(v >> 8) }
+        u32(0, UInt32(geo.inodesPerGroup * geo.groupCount))
+        u32(4, UInt32(truncatingIfNeeded: geo.blocksCount))
+        u32(8, UInt32(truncatingIfNeeded: geo.blocksCount / 100))
+        u32(12, UInt32(totalFreeBlocks))
+        u32(16, UInt32(totalFreeInodes))
+        u32(20, 0)                                   // first data block (4K blocks)
+        u32(24, 2); u32(28, 2)                       // log block size / cluster size
+        u32(32, UInt32(geo.blocksPerGroup)); u32(36, UInt32(geo.blocksPerGroup))
+        u32(40, UInt32(geo.inodesPerGroup))
+        u32(44, 0); u32(48, ts)                      // mtime, wtime
+        u16(52, 0); u16(54, 0xFFFF)                  // mnt count, max mnt count (-1)
+        u16(56, magic); u16(58, 1); u16(60, 1)       // magic, state clean, errors=continue
+        u32(64, ts); u32(68, 0); u32(72, 0)          // lastcheck, interval, creator os linux
+        u32(76, 1)                                   // rev level 1 (dynamic)
+        u32(84, 11); u16(88, UInt16(geo.inodeSize)); u16(90, UInt16(group))
+        u32(92, 0x8 | 0x20)                          // compat: ext_attr, dir_index
+        u32(96, 0x2 | 0x40)                          // incompat: filetype, extents
+        u32(100, 0x1 | 0x2 | 0x20 | 0x40)            // ro_compat: sparse_super, large_file, dir_nlink, extra_isize
+        let u = uuid.uuid
+        let ub = [u.0, u.1, u.2, u.3, u.4, u.5, u.6, u.7, u.8, u.9, u.10, u.11, u.12, u.13, u.14, u.15]
+        for i in 0..<16 { sb[104 + i] = ub[i] }
+        for (i, c) in label.utf8.prefix(16).enumerated() { sb[120 + i] = c }
+        u16(206, 0)                                  // reserved gdt blocks
+        for i in 0..<16 { sb[236 + i] = ub[(i * 7 + 3) % 16] }   // hash seed
+        sb[252] = 1                                  // def_hash_version: half_md4
+        u16(254, 0)                                  // desc size (32-byte descriptors, no 64bit)
+        u32(256, 0x0C)                               // default mount opts: user_xattr|acl
+        u32(264, ts)                                 // mkfs time
+        u16(348, 32); u16(350, 32)                   // min/want extra isize
+        u32(352, 0x1)                                // flags: signed dirhash
+        return sb
+    
+    }
+
+    private static func legacyInode(geo: Geometry, ts: UInt32, _ spec: InodeSpec) -> [UInt8] {
+        let mode = spec.mode, links = spec.links, size = spec.size, blocks = spec.blocks
+        let bs = 4096
+        var ino = [UInt8](repeating: 0, count: geo.inodeSize)
+        func u32(_ off: Int, _ v: UInt32) { for i in 0..<4 { ino[off + i] = UInt8((v >> (8 * UInt32(i))) & 0xff) } }
+        func u16(_ off: Int, _ v: UInt16) { ino[off] = UInt8(v & 0xff); ino[off + 1] = UInt8(v >> 8) }
+        u16(0, mode); u32(4, size)
+        u32(8, ts); u32(12, ts); u32(16, ts)
+        u16(26, links)
+        u32(28, UInt32(blocks.count * (bs / 512)))
+        u32(32, 0)                                   // flags: no EXTENTS_FL -> block map
+        for (i, b) in blocks.prefix(12).enumerated() { u32(40 + i * 4, UInt32(b)) }
+        u16(128, 32)                                 // extra isize
+        u32(144, ts)                                 // crtime (offset 144 in the extra area)
+        return ino
+    }
+
+    private static func dirent(_ ino: UInt32, _ name: String, type: UInt8, recLen: Int) -> [UInt8] {
+        var e = [UInt8](repeating: 0, count: recLen)
+        for i in 0..<4 { e[i] = UInt8((ino >> (8 * UInt32(i))) & 0xff) }
+        e[4] = UInt8(recLen & 0xff); e[5] = UInt8(recLen >> 8)
+        let nb = Array(name.utf8)
+        e[6] = UInt8(nb.count); e[7] = type
+        for (i, c) in nb.enumerated() { e[8 + i] = c }
+        return e
     }
 
     public struct GroupDescriptor: Sendable, Equatable {

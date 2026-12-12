@@ -17,7 +17,10 @@ enum TerminalChecks {
             try discoveredDocker()
             try tabsAndSplits()
             try processCleanup()
-            print("PASS terminal-launch-arguments terminal-missing-docker terminal-discovered-docker terminal-tabs-splits terminal-scrollback terminal-process-cleanup terminal-window-close")
+            print("""
+                PASS terminal-launch-arguments terminal-missing-docker terminal-discovered-docker terminal-tabs-splits \
+                terminal-scrollback terminal-process-cleanup terminal-window-close
+                """)
             return 0
         } catch {
             FileHandle.standardError.write(Data("FAIL terminal-self-test: \(error)\n".utf8))
@@ -42,7 +45,10 @@ enum TerminalChecks {
         guard let cleanup = launch.guestCleanup else { throw Failure(description: "Container launch must describe how to hang up its shell") }
         try expect(launch.arguments.last == cleanup.token && cleanup.arguments.last == cleanup.token, "Shell and cleanup must share the session token")
         try expect(Array(cleanup.arguments.prefix(4)) == ["--host", "unix://" + socket, "exec", id], "Cleanup must keep the container ID as one argument")
-        try expect(!launch.environment.contains { $0.hasPrefix("DOCKER_CONTEXT=") || $0.hasPrefix("DOCKER_TLS_VERIFY=") || $0.hasPrefix("DOCKER_CERT_PATH=") }, "Inherited Docker overrides leaked")
+        let leaked = launch.environment.contains {
+            $0.hasPrefix("DOCKER_CONTEXT=") || $0.hasPrefix("DOCKER_TLS_VERIFY=") || $0.hasPrefix("DOCKER_CERT_PATH=")
+        }
+        try expect(!leaked, "Inherited Docker overrides leaked")
         let shell = TerminalLaunch.make(socketPath: socket, docker: docker, inherited: inherited)
         try expect(shell.executable == "/bin/sh" && shell.arguments == ["-l"], "Plain tab must run the login shell")
         try expect(shell.environment.contains("PATH=/tmp/Noodle tools:/usr/bin:/bin"), "Managed Docker must be on the shell PATH")
@@ -115,7 +121,9 @@ enum TerminalChecks {
     }
 
     private static func processCleanup() throws {
-        let launch = TerminalLaunch(executable: "/bin/sh", arguments: ["-c", "i=0; while [ $i -lt 20 ]; do sleep 120 & i=$((i+1)); done; wait"], environment: ["PATH=/usr/bin:/bin", "TERM=xterm-256color"], managedDocker: nil)
+        let launch = TerminalLaunch(
+            executable: "/bin/sh", arguments: ["-c", "i=0; while [ $i -lt 20 ]; do sleep 120 & i=$((i+1)); done; wait"],
+            environment: ["PATH=/usr/bin:/bin", "TERM=xterm-256color"], managedDocker: nil)
         let session = TerminalSession(launch: launch, demo: false)
         defer { session.stop() }
         let terminal = session.makeTerminal(onFocus: {})

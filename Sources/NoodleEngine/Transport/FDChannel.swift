@@ -44,7 +44,7 @@ final class FDChannel: @unchecked Sendable {
     }
 
     private func onReadable() {
-        let buf = scratch ?? malloc(Self.scratchSize)!
+        guard let buf = scratch ?? malloc(Self.scratchSize) else { finish(POSIXError(.ENOMEM)); return }
         scratch = buf
         let n = Darwin.read(fd, buf, Self.scratchSize)
         if n > 0 {

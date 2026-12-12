@@ -29,8 +29,9 @@ final class StatsModel {
                 guard !Task.isCancelled else { return }
                 failure = error.localizedDescription
             }
-            do { try await Task.sleep(for: .seconds(1)) }
-            catch { return }
+            do {
+                try await Task.sleep(for: .seconds(1))
+            } catch { return }
         }
     }
 

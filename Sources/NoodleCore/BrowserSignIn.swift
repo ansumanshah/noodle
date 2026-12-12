@@ -37,14 +37,20 @@ public enum BrowserSignIn {
         public var explanation: String {
             switch self {
             case .github: "Opens GitHub with permission to read packages already ticked. Create the token, copy it, and paste it here."
-            case .huggingFace: "Opens Hugging Face with a read-only token ready to create. Create it, copy it, and paste it here. Needed for models that ask you to accept terms first."
+            case .huggingFace:
+                "Opens Hugging Face with a read-only token ready to create. Create it, copy it, and paste it here. "
+                    + "Needed for models that ask you to accept terms first."
             case .ecr: "Amazon does not offer a token page. Run this once in Terminal, with the AWS command line installed and signed in:"
             }
         }
 
         /// GitHub's token page. `git` adds the `repo` scope so the same token can clone private repositories.
         public static func githubTokenPage(git: Bool) -> URL {
-            URL(string: "https://github.com/settings/tokens/new?scopes=read:packages\(git ? ",repo" : "")&description=Noodle")!
+            // Only the fixed `repo` suffix varies, so this literal always parses.
+            guard let url = URL(string: "https://github.com/settings/tokens/new?scopes=read:packages\(git ? ",repo" : "")&description=Noodle") else {
+                preconditionFailure("GitHub token page literal is not a URL")
+            }
+            return url
         }
 
         /// What `git credential approve` reads on stdin to store a github.com sign-in in the user's own helper.
@@ -74,12 +80,14 @@ public enum BrowserSignIn {
         case .huggingFace: (url, field) = ("https://huggingface.co/api/whoami-v2", "name")
         case .ecr: throw Failure("Amazon ECR signs in from Terminal.")
         }
-        var request = URLRequest(url: URL(string: url)!, timeoutInterval: 15)
+        guard let endpoint = URL(string: url) else { throw Failure("Could not build the sign-in request.") }
+        var request = URLRequest(url: endpoint, timeoutInterval: 15)
         request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
         request.setValue("Noodle", forHTTPHeaderField: "User-Agent")
         let (data, response): (Data, URLResponse)
-        do { (data, response) = try await session.data(for: request) }
-        catch { throw Failure("Could not reach \(provider.title). Check your internet connection and try again.") }
+        do {
+            (data, response) = try await session.data(for: request)
+        } catch { throw Failure("Could not reach \(provider.title). Check your internet connection and try again.") }
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard status == 200, data.count <= 1_048_576,
               let name = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?[field] as? String, !name.isEmpty else {

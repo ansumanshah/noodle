@@ -59,7 +59,9 @@ import Testing
     }
 
     @Test func splitModelsCountEveryShard() throws {
-        for (name, bytes) in [("q-00001-of-00002.gguf", 3), ("q-00002-of-00002.gguf", 5), ("other-00001-of-00002.gguf", 7), ("q-extra-00002-of-00002.gguf", 13), ("q-00002-of-00009.gguf", 17), ("single.gguf", 11)] {
+        let shards = [("q-00001-of-00002.gguf", 3), ("q-00002-of-00002.gguf", 5), ("other-00001-of-00002.gguf", 7),
+                      ("q-extra-00002-of-00002.gguf", 13), ("q-00002-of-00009.gguf", 17), ("single.gguf", 11)]
+        for (name, bytes) in shards {
             try Data(count: bytes).write(to: root.appendingPathComponent(name))
         }
         #expect(LlamaServer.gpuBytes(ofGGUF: root.appendingPathComponent("q-00001-of-00002.gguf")) == 8)
@@ -101,8 +103,9 @@ import Testing
 
     @Test func argvIsTheMeasuredSixteenGigabyteSet() throws {
         let key = URL(fileURLWithPath: "/models/key")
-        let args = LlamaServer.arguments(executable: "/rt/llama-server", model: URL(fileURLWithPath: "/w/a-00001-of-00002.gguf"),
-                                         alias: "unsloth/Qwen4-35B-A3B-GGUF:UD-IQ1_S", host: "127.0.0.1", port: 11434,
+        let args = LlamaServer.arguments(executable: "/rt/llama-server", model: (url: URL(fileURLWithPath: "/w/a-00001-of-00002.gguf"),
+                                                 alias: "unsloth/Qwen4-35B-A3B-GGUF:UD-IQ1_S"),
+                                         endpoint: (host: "127.0.0.1", port: 11434),
                                          keyFile: key, cpuMoELayers: try #require(LlamaServer.cpuMoELayers(physicalMemory: 16 << 30)))
         #expect(args == ["/rt/llama-server", "-m", "/w/a-00001-of-00002.gguf", "--alias", "unsloth/Qwen4-35B-A3B-GGUF:UD-IQ1_S",
                          "--host", "127.0.0.1", "--port", "11434", "--api-key-file", "/models/key",
@@ -110,9 +113,9 @@ import Testing
                          "--load-mode", "mmap", "--cache-type-k", "q8_0", "--cache-type-v", "q8_0", "--cache-ram", "1024", "--n-cpu-moe", "99"])
         // Never the settings that swapped at 16 GB, and the key never in argv.
         #expect(!args.contains("--spec-type") && !args.contains("--api-key"))
-        let network = LlamaServer.arguments(executable: "x", model: key, alias: "a", host: "127.0.0.1", port: 1,
+        let network = LlamaServer.arguments(executable: "x", model: (url: key, alias: "a"), endpoint: (host: "127.0.0.1", port: 1),
                                             keyFile: key, cpuMoELayers: 4, network: true)
-        #expect(network[network.firstIndex(of: "--host")! + 1] == "0.0.0.0")
+        #expect(network.argument(after: "--host") == "0.0.0.0")
         #expect(network.last == "4")
     }
 
@@ -123,17 +126,17 @@ import Testing
         #expect(LlamaServer.contextTokens(physicalMemory: 48 << 30, architecture: "qwen4exp") == 131_072)
         // Architectures with a cache in every layer stay at 32K.
         #expect(LlamaServer.contextTokens(physicalMemory: 128 << 30, architecture: "inkling2_loop") == 32768)
-        let args = LlamaServer.arguments(executable: "x", model: URL(fileURLWithPath: "/m.gguf"), alias: "a", host: "127.0.0.1", port: 1,
+        let args = LlamaServer.arguments(executable: "x", model: (url: URL(fileURLWithPath: "/m.gguf"), alias: "a"), endpoint: (host: "127.0.0.1", port: 1),
                                          keyFile: URL(fileURLWithPath: "/k"), cpuMoELayers: 0, physicalMemory: 64 << 30,
                                          architecture: "qwen4exp")
-        #expect(args[args.firstIndex(of: "-c")! + 1] == "131072")
-        #expect(args[args.firstIndex(of: "--top-k")! + 1] == "20" && args[args.firstIndex(of: "--temp")! + 1] == "1.0")
+        #expect(args.argument(after: "-c") == "131072")
+        #expect(args.argument(after: "--top-k") == "20" && args.argument(after: "--temp") == "1.0")
         #expect(LlamaServer.sampling(architecture: "inkling2_loop").isEmpty)
     }
 
     @Test func multiTokenPredictionOnlyFromTwentyFourGigabytes() throws {
         func args(_ memory: UInt64) throws -> [String] {
-            LlamaServer.arguments(executable: "x", model: URL(fileURLWithPath: "/m.gguf"), alias: "a", host: "127.0.0.1", port: 1,
+            LlamaServer.arguments(executable: "x", model: (url: URL(fileURLWithPath: "/m.gguf"), alias: "a"), endpoint: (host: "127.0.0.1", port: 1),
                                   keyFile: URL(fileURLWithPath: "/k"), cpuMoELayers: try #require(LlamaServer.cpuMoELayers(physicalMemory: memory)),
                                   multiTokenPrediction: LlamaServer.multiTokenPrediction(physicalMemory: memory))
         }
@@ -147,7 +150,7 @@ import Testing
 
     @Test func keepAliveBecomesTheIdleSleep() throws {
         func args(_ keepAlive: String) throws -> [String] {
-            LlamaServer.arguments(executable: "x", model: URL(fileURLWithPath: "/m.gguf"), alias: "a", host: "127.0.0.1", port: 1,
+            LlamaServer.arguments(executable: "x", model: (url: URL(fileURLWithPath: "/m.gguf"), alias: "a"), endpoint: (host: "127.0.0.1", port: 1),
                                   keyFile: URL(fileURLWithPath: "/k"), cpuMoELayers: 10,
                                   idleSeconds: try LocalModelKeepAlive(keepAlive).idleEvictSeconds())
         }

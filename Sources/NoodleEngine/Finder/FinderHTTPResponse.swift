@@ -34,8 +34,9 @@ extension FinderHTTP {
         }
         guard let start = integer(halves[0]), start < size else { throw FinderFailure(416, "invalid range") }
         let last: Int64
-        if halves[1].isEmpty { last = size - 1 }
-        else {
+        if halves[1].isEmpty {
+            last = size - 1
+        } else {
             guard let requested = integer(halves[1]), requested >= start else { throw FinderFailure(416, "invalid range") }
             last = min(requested, size - 1)
         }

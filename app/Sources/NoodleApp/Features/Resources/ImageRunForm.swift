@@ -51,8 +51,9 @@ struct ImageRunForm: View {
             guard !Task.isCancelled else { return }
             running = false
             if result.code == 0 {
-                do { try await env.containers.refresh() }
-                catch { env.containers.actionError = error.localizedDescription }
+                do {
+                    try await env.containers.refresh()
+                } catch { env.containers.actionError = error.localizedDescription }
                 if !Task.isCancelled { close() }
             } else {
                 let message = result.output.trimmingCharacters(in: .whitespacesAndNewlines)

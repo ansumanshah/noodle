@@ -27,11 +27,12 @@ func machineList(_ args: [String]) {
         return
     }
     if all.isEmpty { out("No machines. Create one with `noodle machine create NAME`."); return }
-    out("NAME".padding(toLength: 16, withPad: " ", startingAt: 0) + "STATE".padding(toLength: 12, withPad: " ", startingAt: 0) + "DISTRIBUTION".padding(toLength: 9, withPad: " ", startingAt: 0) + "CPUS  MEMORY     DISK")
+    func pad(_ text: String, _ width: Int) -> String { text.padding(toLength: width, withPad: " ", startingAt: 0) }
+    out(pad("NAME", 16) + pad("STATE", 12) + pad("DISTRIBUTION", 9) + "CPUS  MEMORY     DISK")
     for m in all {
         let disk = fmtBytes(allocated(machineDir(m.name).appendingPathComponent("disk.img")))
-        out(m.name.padding(toLength: 16, withPad: " ", startingAt: 0) + state(m).padding(toLength: 12, withPad: " ", startingAt: 0) + m.distro.padding(toLength: 9, withPad: " ", startingAt: 0)
-            + String(m.cpus).padding(toLength: 6, withPad: " ", startingAt: 0) + fmtBytes(UInt64(m.memoryMiB) << 20).padding(toLength: 11, withPad: " ", startingAt: 0) + disk)
+        out(pad(m.name, 16) + pad(state(m), 12) + pad(m.distro, 9)
+            + pad(String(m.cpus), 6) + pad(fmtBytes(UInt64(m.memoryMiB) << 20), 11) + disk)
     }
 }
 

@@ -135,7 +135,8 @@ private func feed(build: Int = 2, arch: String = UpdateFeed.currentArch, sha: St
             _ = try await UpdateClient.download(remote, feedURL: URL(string: "https://updates.example/appcast.json")!, into: sb.base)
         }
         for address in ["http://localhost.evil.example/x", "http://127.0.0.1.evil.example/x", "http://localhost@evil.example/x", "http://192.168.1.1/x"] {
-            #expect(!UpdateClient.isAllowedTransport(URL(string: address)!))
+            let target = try #require(URL(string: address))
+            #expect(!UpdateClient.isAllowedTransport(target))
         }
     }
 

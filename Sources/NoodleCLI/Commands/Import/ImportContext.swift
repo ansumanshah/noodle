@@ -128,21 +128,21 @@ final class ImportContext {
             if case .replace = decision {
                 // Verify the copy under a temporary name first; the original goes only after that succeeds.
                 let staged = target.prefix(200) + "-noodle-import-" + UUID().uuidString.prefix(8).lowercased()
-                try copyVolume(source: name, target: staged, helperImage: helper, labels: labels, from: src, to: dst, tmp: tmp, attempts: attempts)
+                try copyVolume(VolumeCopy(source: name, target: staged, helperImage: helper, labels: labels), from: src, to: dst, tmp: tmp, attempts: attempts)
                 do { try dst.call("DELETE", "/volumes/\(urlEscape(target))?force=1", ok: [404]) } catch {
                     // The original is untouched (for example still in use), so the staging copy is not needed.
                     _ = try? dst.cleanup { try dst.call("DELETE", "/volumes/\(urlEscape(staged))?force=1", ok: [404]) }
                     throw error
                 }
                 do {
-                    try copyVolume(source: staged, target: target, helperImage: helper, labels: labels, from: dst, to: dst, tmp: tmp, attempts: attempts)
+                    try copyVolume(VolumeCopy(source: staged, target: target, helperImage: helper, labels: labels), from: dst, to: dst, tmp: tmp, attempts: attempts)
                 } catch {
                     throw ImportError.fatal("could not rebuild volume \(target); the verified copy is kept as \(staged): \(error)")
                 }
                 _ = try dst.cleanup { try dst.call("DELETE", "/volumes/\(urlEscape(staged))?force=1", ok: [404]) }
                 return "copied to \(target), contents, owners and modes verified"
             }
-            try copyVolume(source: name, target: target, helperImage: helper, labels: labels, from: src, to: dst, tmp: tmp, attempts: attempts)
+            try copyVolume(VolumeCopy(source: name, target: target, helperImage: helper, labels: labels), from: src, to: dst, tmp: tmp, attempts: attempts)
             return "copied to \(target), contents, owners and modes verified"
         }
     }
@@ -157,26 +157,49 @@ final class ImportContext {
         let decision = ImportNaming.decide(name, exists: { taken.contains($0) }, policy: policy)
         guard decision != .skip else { return "skipped (a container with this name exists; use --on-conflict)" }
         var notes: [String] = []
+        if let id = try prepareImage(image, notes: &notes) { config["Image"] = id }
+        let missing = try remapVolumes(info: info, host: &host)
+        if !missing.isEmpty { notes.append("volumes not imported, target starts them empty: \(missing.sorted().joined(separator: ", "))") }
+        config["NetworkingConfig"] = try networking(info: info, host: host)
+        config["HostConfig"] = host
+        let target: String
+        switch decision {
+        case .create(let n): target = n
+        case .replace(let n): target = n; if !dryRun { removeContainer(dst, n) }
+        case .skip: return ""
+        }
+        let suffix = notes.isEmpty ? "" : " (" + notes.joined(separator: "; ") + ")"
+        if dryRun { return "would create \(target)" + suffix }
+        _ = try dst.call("POST", "/containers/create?name=\(urlEscape(target))", json: config)
+        return "created \(target), not started; writable-layer changes are not copied" + suffix
+    }
+
+    /// Makes sure the image is on Noodle. Returns the image ID a digest-pinned reference must use instead, when the container is created.
+    private func prepareImage(_ image: String, notes: inout [String]) throws -> String? {
         if image.contains("@sha256:") {
             // A digest reference is not a tag name: move the image by ID and let the container use the ID.
             let id = try src.imageIdentity(image).id
-            if try !dst.exists("/images/\(urlEscape(id))/json") {
-                if dryRun { notes.append("would copy image \(image)") } else {
-                    try copyImage(names: [id], from: src, to: dst, tmp: tmp, attempts: attempts)
-                    notes.append("copied image \(image)")
-                }
-            }
-            if !dryRun { config["Image"] = id }
-        } else if try dst.exists("/images/\(urlEscape(image))/json") {
+            if try !dst.exists("/images/\(urlEscape(id))/json") { try copyImageNoted(names: [id], label: image, notes: &notes) }
+            return dryRun ? nil : id
+        }
+        if try dst.exists("/images/\(urlEscape(image))/json") {
             guard try dst.matchesImage(src.imageIdentity(image), as: image) else {
                 throw ImportError.fatal("the target image \(image) differs from the source. Import its image first with the intended conflict policy")
             }
-        } else {
-            if dryRun { notes.append("would copy image \(image)") } else {
-                try copyImage(names: [image], from: src, to: dst, tmp: tmp, attempts: attempts)
-                notes.append("copied image \(image)")
-            }
+            return nil
         }
+        try copyImageNoted(names: [image], label: image, notes: &notes)
+        return nil
+    }
+
+    private func copyImageNoted(names: [String], label: String, notes: inout [String]) throws {
+        if dryRun { notes.append("would copy image \(label)"); return }
+        try copyImage(names: names, from: src, to: dst, tmp: tmp, attempts: attempts)
+        notes.append("copied image \(label)")
+    }
+
+    /// Points the binds and mounts at the volume names used on Noodle. Returns the volumes that were not imported.
+    private func remapVolumes(info: JSON, host: inout JSON) throws -> Set<String> {
         var missing = Set<String>()
         let known = Set(try dst.volumes().compactMap { $0["Name"] as? String })
         func mapped(_ volume: String) -> String {
@@ -212,24 +235,14 @@ final class ImportContext {
                            "ReadOnly": !readWrite, "VolumeOptions": ["NoCopy": true]])
         }
         host["Mounts"] = mounts
-        if !missing.isEmpty { notes.append("volumes not imported, target starts them empty: \(missing.sorted().joined(separator: ", "))") }
-        var networking: JSON = [:]
+        return missing
+    }
+
+    private func networking(info: JSON, host: JSON) throws -> JSON {
         let networks = (info["NetworkSettings"] as? JSON)?["Networks"] as? JSON ?? [:]
-        if let net = ImportPlan.network(hostConfig: host, networks: networks) {
-            // Containers sharing a network find it already there after the first one.
-            if !dryRun, try !dst.exists("/networks/\(urlEscape(net.name))") { try dst.call("POST", "/networks/create", json: ["Name": net.name, "Driver": "bridge"]) }
-            networking = ["EndpointsConfig": [net.name: ["Aliases": net.aliases]]]
-        }
-        config["HostConfig"] = host
-        config["NetworkingConfig"] = networking
-        let target: String
-        switch decision {
-        case .create(let n): target = n
-        case .replace(let n): target = n; if !dryRun { removeContainer(dst, n) }
-        case .skip: return ""
-        }
-        if dryRun { return "would create \(target)" + (notes.isEmpty ? "" : " (" + notes.joined(separator: "; ") + ")") }
-        _ = try dst.call("POST", "/containers/create?name=\(urlEscape(target))", json: config)
-        return "created \(target), not started; writable-layer changes are not copied" + (notes.isEmpty ? "" : " (" + notes.joined(separator: "; ") + ")")
+        guard let net = ImportPlan.network(hostConfig: host, networks: networks) else { return [:] }
+        // Containers sharing a network find it already there after the first one.
+        if !dryRun, try !dst.exists("/networks/\(urlEscape(net.name))") { try dst.call("POST", "/networks/create", json: ["Name": net.name, "Driver": "bridge"]) }
+        return ["EndpointsConfig": [net.name: ["Aliases": net.aliases]]]
     }
 }

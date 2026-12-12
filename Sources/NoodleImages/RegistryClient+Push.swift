@@ -14,7 +14,7 @@ extension RegistryClient {
             q.setValue("0", forHTTPHeaderField: "Content-Length")
             if let auth { q.setValue(auth, forHTTPHeaderField: "Authorization") }
             return q
-        }, scheme: scheme, host: host, scope: scope, credential: credential, send: { try await self.transport.data($0) })
+        }, scheme: scheme, host: host, scope: scope, credential: credential)
         guard resp.statusCode == 202, let loc = resp.value(forHTTPHeaderField: "Location"),
               let uploadURL = URL(string: loc, relativeTo: startURL)?.absoluteURL,
               uploadURL.scheme == startURL.scheme, uploadURL.host == startURL.host, uploadURL.port == startURL.port,
@@ -25,7 +25,8 @@ extension RegistryClient {
         items.append(URLQueryItem(name: "digest", value: digest))
         comps.queryItems = items
         let auth = try await authorization(scheme: scheme, host: host, scope: scope, credential: credential)
-        var put = URLRequest(url: comps.url!, timeoutInterval: 3600)
+        guard let putURL = comps.url else { throw fail(resp, data, what: "start upload") }
+        var put = URLRequest(url: putURL, timeoutInterval: 3600)
         put.httpMethod = "PUT"
         put.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
         if let auth { put.setValue(auth, forHTTPHeaderField: "Authorization") }
@@ -45,8 +46,7 @@ extension RegistryClient {
             q.setValue("0", forHTTPHeaderField: "Content-Length")
             if let auth { q.setValue(auth, forHTTPHeaderField: "Authorization") }
             return q
-        }, scheme: scheme, host: host, scope: "repository:\(ref.path):pull,push repository:\(from):pull", credential: credential,
-           send: { try await self.transport.data($0) })
+        }, scheme: scheme, host: host, scope: "repository:\(ref.path):pull,push repository:\(from):pull", credential: credential)
         // 202 opened an upload session instead; it expires unused.
         return resp.statusCode == 201
     }
@@ -60,7 +60,7 @@ extension RegistryClient {
             q.httpBody = data
             if let auth { q.setValue(auth, forHTTPHeaderField: "Authorization") }
             return q
-        }, scheme: scheme, host: host, scope: "repository:\(ref.path):pull,push", credential: credential, send: { try await self.transport.data($0) })
+        }, scheme: scheme, host: host, scope: "repository:\(ref.path):pull,push", credential: credential)
         guard resp.statusCode == 201 || resp.statusCode == 200 else { throw fail(resp, body, what: "push manifest") }
         return resp.value(forHTTPHeaderField: "Docker-Content-Digest") ?? Digest.sha256(data)
     }

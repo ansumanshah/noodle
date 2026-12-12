@@ -114,8 +114,9 @@ public actor GuestClient {
             pending[id] = cont
             if ch.writeNow(frame) { return }
             Task {
-                do { try await ch.write(frame) }
-                catch {
+                do {
+                    try await ch.write(frame)
+                } catch {
                     if let c = self.takePending(id) { c.resume(throwing: GuestError("write failed: \(error)")) }
                 }
             }
@@ -168,11 +169,13 @@ public actor GuestClient {
         let spare = relay ? spareRelays.popLast() : nil
         if relay { refillRelays() }
         if let spare {
-            do { return try await handshake(spare, op, args, pipelined) }
-            catch is DeadStream {}   // left over from a stopped VM; nothing reached a guest, so a fresh one is safe
+            do {
+                return try await handshake(spare, op, args, pipelined)
+            } catch is DeadStream {}   // left over from a stopped VM; nothing reached a guest, so a fresh one is safe
         }
-        do { return try await handshake(try await connectStream(), op, args, pipelined) }
-        catch is DeadStream { throw GuestError("stream closed during handshake") }
+        do {
+            return try await handshake(try await connectStream(), op, args, pipelined)
+        } catch is DeadStream { throw GuestError("stream closed during handshake") }
     }
 
     private func refillRelays() {
@@ -207,7 +210,8 @@ public actor GuestClient {
                     decoder.append(d)
                     ack = try decoder.next()
                 }
-                let v = try JSONDecoder().decode(JSONValue.self, from: ack!)
+                guard let ackFrame = ack else { throw DeadStream() }
+                let v = try JSONDecoder().decode(JSONValue.self, from: ackFrame)
                 if v["ok"]?.bool != true {
                     throw GuestError(v["error"]?.string ?? "stream refused", errno: Int32(truncatingIfNeeded: v["errno"]?.int ?? 0))
                 }

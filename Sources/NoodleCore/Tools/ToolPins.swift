@@ -25,17 +25,17 @@ public enum Tools {
     }
 
     public static let pins: [ToolPin] = [
-        ToolPin(name: "docker", version: "29.9.3",
-                sha256: "79145e169bca0b9571d02de8e1cd311a36e0e8fdb4599b6661a87b1bb3afbe13",
-                file: "docker-29.9.3.tgz", upstream: "https://download.docker.com/mac/static/stable/aarch64",
+        ToolPin(name: "docker", version: "29.10.2",
+                sha256: "d014808f55a299eb8f61c8c13c47fc673bf8092a92ff87c48b33dc975fe895f6",
+                file: "docker-29.10.2.tgz", upstream: "https://download.docker.com/mac/static/stable/aarch64",
                 kind: .tarball(member: "docker/docker")),
-        ToolPin(name: "docker-compose", version: "5.7.1",
-                sha256: "5a9aa8b5fb5b1e3cd83f39c80e570ae30aafd74cd9b47264fbe4ff7e6e6251ca",
-                file: "docker-compose-darwin-aarch64", upstream: "https://github.com/docker/compose/releases/download/v5.7.1",
+        ToolPin(name: "docker-compose", version: "5.8.1",
+                sha256: "775ddf9cfad37b21a29dd83707481d3806c2a83ed2139bc5f19543857d341d81",
+                file: "docker-compose-darwin-aarch64", upstream: "https://github.com/docker/compose/releases/download/v5.8.1",
                 kind: .plugin),
-        ToolPin(name: "docker-buildx", version: "0.39.0",
-                sha256: "0190e4b9c85510974290f9a597e86c4d8200be782aeaa3df7d756ab4423d6b2d",
-                file: "buildx-v0.39.0.darwin-arm64", upstream: "https://github.com/docker/buildx/releases/download/v0.39.0",
+        ToolPin(name: "docker-buildx", version: "0.39.1",
+                sha256: "7a7f10602f0826d36b046e8db012b4cbfaa4ba56f9d2a5d374fe5bb7ae864fc4",
+                file: "buildx-v0.39.1.darwin-arm64", upstream: "https://github.com/docker/buildx/releases/download/v0.39.1",
                 kind: .plugin),
         // Official Docker Desktop 4.99.0 arm64 CLI, signed by Docker (Team 9BNSXJN65R).
         // OCI module byte equivalence has not been exercised; every extracted binary must match.
@@ -49,14 +49,14 @@ public enum Tools {
     /// Optional tools, fetched only when named (`noodle tools install act`) and linked into
     /// ~/.local/bin when that name is free. Never part of a bare `noodle tools install`; setup names kubectl only.
     public static let extras: [ToolPin] = [
-        ToolPin(name: "act", version: "0.2.98",
-                sha256: "14477d7e076b12a885c54301beff2b524a905e4238a2b3ec9b3d1fd0efdc100f",
-                file: "act_Darwin_arm64.tar.gz", upstream: "https://github.com/nektos/act/releases/download/v0.2.98",
+        ToolPin(name: "act", version: "0.2.99",
+                sha256: "53e650238211e6af86458c252e896dac30497eb16fecf08dd7fef4d9ce6eec5b",
+                file: "act_Darwin_arm64.tar.gz", upstream: "https://github.com/nektos/act/releases/download/v0.2.99",
                 kind: .tarball(member: "act")),
         // Setup fetches this one when no kubectl is on PATH. Hash is the upstream kubectl.sha256 asset.
-        ToolPin(name: "kubectl", version: "1.37.2",
-                sha256: "55701af0d51815ee335f240e48acf0959c3c23017ed3fa816e880c4a92bae581",
-                file: "kubectl", upstream: "https://dl.k8s.io/release/v1.37.2/bin/darwin/arm64",
+        ToolPin(name: "kubectl", version: "1.37.4",
+                sha256: "8d1fa50cc2f7d4bce004a0fd91c3e4d25cb4f8af4ba72c0ca2f6087c594b4e70",
+                file: "kubectl", upstream: "https://dl.k8s.io/release/v1.37.4/bin/darwin/arm64",
                 kind: .binary),
     ]
 

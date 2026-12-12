@@ -130,7 +130,7 @@ final class DockerHTTP {
             var off = 0
             while off < raw.count {
                 try cancellation?.check()
-                let n = write(fd, raw.baseAddress! + off, raw.count - off)
+                let n = raw.baseAddress.map { write(fd, $0 + off, raw.count - off) } ?? -1
                 if n <= 0 { throw ioError("write to") }
                 off += n
             }
@@ -186,8 +186,8 @@ final class DockerHTTP {
         let streaming = sink != nil && (200..<300).contains(code)
         var delivered = 0
         let deliver: (Data) throws -> Void = { d in
-            if streaming {
-                try sink!(d)
+            if streaming, let sink {
+                try sink(d)
                 delivered += d.count
                 if let cut = importFaultBytes, delivered >= cut {
                     importFaultBytes = nil

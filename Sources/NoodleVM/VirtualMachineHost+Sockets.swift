@@ -31,13 +31,13 @@ extension VirtualMachineHost {
     func listenForAnnounce() {
         guard let dev = socketDevice else { return }
         announced = false
-        readyDelegate.handler = { [weak self] fd in
+        readyListenerHandler.handler = { [weak self] fd in
             close(fd)
             guard let self else { return }
             self.queue.async { self.finishAnnounce() }
         }
         let l = VZVirtioSocketListener()
-        l.delegate = readyDelegate
+        l.delegate = readyListenerHandler
         readyListener = l
         dev.setSocketListener(l, forPort: NoodleWire.readyPort)
     }
@@ -74,8 +74,9 @@ extension VirtualMachineHost {
                     case .success(let conn):
                         let fd = dup(conn.fileDescriptor)
                         conn.close()
-                        if fd < 0 { cont.resume(throwing: VMError.connectFailed("dup: \(String(cString: strerror(errno)))")) }
-                        else { cont.resume(returning: fd) }
+                        if fd < 0 {
+                            cont.resume(throwing: VMError.connectFailed("dup: \(String(cString: strerror(errno)))"))
+                        } else { cont.resume(returning: fd) }
                     case .failure(let e):
                         cont.resume(throwing: VMError.connectFailed("\(e)"))
                     }

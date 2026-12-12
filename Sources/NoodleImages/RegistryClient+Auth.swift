@@ -107,13 +107,16 @@ extension RegistryClient {
         guard ch.scheme == "bearer", let realm = ch.realm else { return nil }
         guard var comps = URLComponents(string: realm), comps.scheme?.lowercased() == "https",
               let realmHost = comps.host?.lowercased(), comps.user == nil, comps.password == nil, comps.fragment == nil,
-              let registryURL = URL(string: "https://\(host)"),
-              (realmHost == registryURL.host?.lowercased() && (comps.port ?? 443) == (registryURL.port ?? 443) ||
-               host == ImageReference.hubRegistryHost && realmHost == "auth.docker.io" && (comps.port ?? 443) == 443 ||
-               // Registries backed by Docker Hub (docker.n8n.io) point at Hub's own realm. Anonymous pulls only: no credential
-               // is ever sent to a realm the registry chose, so this cannot leak one.
-               cred == nil && realmHost == "auth.docker.io" && (comps.port ?? 443) == 443 ||
-               (comps.port ?? 443) == 443 && Self.sharesRegistryDomain(realmHost, registryURL.host?.lowercased() ?? "")) else {
+              let registryURL = URL(string: "https://\(host)") else {
+            throw ImageError.unauthorized("untrusted token realm")
+        }
+        let realmPort = comps.port ?? 443
+        guard realmHost == registryURL.host?.lowercased() && realmPort == (registryURL.port ?? 443) ||
+                host == ImageReference.hubRegistryHost && realmHost == "auth.docker.io" && realmPort == 443 ||
+                // Registries backed by Docker Hub (docker.n8n.io) point at Hub's own realm. Anonymous pulls only: no credential
+                // is ever sent to a realm the registry chose, so this cannot leak one.
+                cred == nil && realmHost == "auth.docker.io" && realmPort == 443 ||
+                realmPort == 443 && Self.sharesRegistryDomain(realmHost, registryURL.host?.lowercased() ?? "") else {
             throw ImageError.unauthorized("untrusted token realm")
         }
         let tokenKey = [host, scope, cred?.username ?? "", cred?.password ?? "", cred?.identityToken ?? ""].joined(separator: "\u{1}")
@@ -161,8 +164,9 @@ extension RegistryClient {
         tokens = tokens.filter { !$0.key.hasPrefix(host + "\u{1}") }
     }
 
-    func authorized(_ build: (String?) -> URLRequest, scheme: String, host: String, scope: String, credential: RegistryCredential?,
-                            send: (URLRequest) async throws -> (Data, HTTPURLResponse)) async throws -> (Data, HTTPURLResponse) {
+    func authorized(_ build: (String?) -> URLRequest, scheme: String, host: String, scope: String,
+                    credential: RegistryCredential?) async throws -> (Data, HTTPURLResponse) {
+        let send: (URLRequest) async throws -> (Data, HTTPURLResponse) = { try await self.transport.data($0) }
         var auth = try await authorization(scheme: scheme, host: host, scope: scope, credential: credential)
         var (data, resp) = try await send(build(auth))
         if resp.statusCode == 401 {

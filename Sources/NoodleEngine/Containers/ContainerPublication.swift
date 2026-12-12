@@ -45,7 +45,7 @@ extension Engine {
             } else { throw invalid() }
             address = String(decoding: normalized.prefix(while: { $0 != 0 }).map { UInt8(bitPattern: $0) }, as: UTF8.self)
         }
-        let binding = removing && fields.count == 1 ? nil : PortBinding(HostIp: address, HostPort: host.isEmpty ? "" : String(Int(host)!))
+        let binding = removing && fields.count == 1 ? nil : PortBinding(HostIp: address, HostPort: host.isEmpty ? "" : Int(host).map(String.init) ?? "")
         return Publication(key: "\(port)/\(proto)", binding: binding)
     }
 }

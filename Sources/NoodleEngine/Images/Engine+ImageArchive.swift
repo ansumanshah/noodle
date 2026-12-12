@@ -22,7 +22,8 @@ extension Engine {
     }
 
     /// `docker import`: a rootfs tarball becomes a one-layer image.
-    public func importImage(from tar: URL, repo: String? = nil, tag: String? = nil, message: String = "", changes: [String] = [], platform: String? = nil) async throws -> LocalImage {
+    public func importImage(from tar: URL, repo: String? = nil, tag: String? = nil, message: String = "", changes: [String] = [],
+                            platform: String? = nil) async throws -> LocalImage {
         let tags = try repo.flatMap { $0.isEmpty ? nil : [try Self.imageTag(repo: $0, tag: tag)] } ?? []
         let blobs = imageStore.blobs
         let source = blobs.tempURL()
@@ -51,8 +52,9 @@ extension Engine {
     /// Gunzip or copy the upload and hash it off the actor: a 32 GiB import must not stall other engine calls.
     @concurrent static func prepareImport(_ tar: URL, to source: URL) async throws -> (digest: String, size: Int64) {
         if Gzip.isGzip(tar) {
-            do { _ = try Gzip.decompress(tar, to: source, maximumSize: UploadLimits.maximumBytes) }
-            catch Gzip.GzipError.tooLarge { throw EngineError.badRequest(UploadLimits.exceededMessage) }
+            do {
+                _ = try Gzip.decompress(tar, to: source, maximumSize: UploadLimits.maximumBytes)
+            } catch Gzip.GzipError.tooLarge { throw EngineError.badRequest(UploadLimits.exceededMessage) }
         } else {
             try FileManager.default.copyItem(at: tar, to: source)
         }

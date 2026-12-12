@@ -8,8 +8,8 @@ import Testing
         #expect(Fmt.count(2, "job") == "2 jobs")
     }
 
-    @MainActor @Test func appsShowTheirCatalogNameNotTheProject() {
-        let app = AICatalog.shared.apps.first!
+    @MainActor @Test func appsShowTheirCatalogNameNotTheProject() throws {
+        let app = try #require(AICatalog.shared.apps.first)
         #expect(AIAppsStore.title(forProject: app.project) == app.name)
         #expect(AIAppsStore.title(forProject: "my-stack") == "my-stack")
     }

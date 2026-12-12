@@ -74,8 +74,9 @@ extension TLSSession {
             guard !stopped else { return }
             if !pending.isEmpty {
                 let count = pending.withUnsafeBytes { Darwin.write(fd, $0.baseAddress, $0.count) }
-                if count > 0 { pending.removeFirst(count) }
-                else if count < 0, errno != EAGAIN, errno != EINTR { connection.cancel(); return }
+                if count > 0 {
+                    pending.removeFirst(count)
+                } else if count < 0, errno != EAGAIN, errno != EINTR { connection.cancel(); return }
             }
             if !pending.isEmpty {
                 if writerSuspended { writerSuspended = false; writer.resume() }

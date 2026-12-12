@@ -41,15 +41,15 @@ public enum Gzip {
         func emit(_ d: Data) throws { try outH.write(contentsOf: d); outHash.update(d); outSize += Int64(d.count) }
         try emit(Data([0x1f, 0x8b, 8, 0, 0, 0, 0, 0, 0, 3]))
 
-        var stream = compression_stream(dst_ptr: UnsafeMutablePointer<UInt8>(bitPattern: 1)!, dst_size: 0,
-                                        src_ptr: UnsafePointer<UInt8>(bitPattern: 1)!, src_size: 0, state: nil)
+        let dstCap = 1 << 16
+        let dst = UnsafeMutablePointer<UInt8>.allocate(capacity: dstCap)
+        defer { dst.deallocate() }
+
+        var stream = compression_stream(dst_ptr: dst, dst_size: 0, src_ptr: UnsafePointer(dst), src_size: 0, state: nil)
         guard compression_stream_init(&stream, COMPRESSION_STREAM_ENCODE, COMPRESSION_ZLIB) == COMPRESSION_STATUS_OK else {
             throw GzipError.codec("init")
         }
         defer { compression_stream_destroy(&stream) }
-        let dstCap = 1 << 16
-        let dst = UnsafeMutablePointer<UInt8>.allocate(capacity: dstCap)
-        defer { dst.deallocate() }
 
         var finished = false
         while !finished {
@@ -58,7 +58,7 @@ public enum Gzip {
             inHash.update(chunk); inSize += Int64(chunk.count)
             chunk.withUnsafeBytes { crc.update($0) }
             try chunk.withUnsafeBytes { (raw: UnsafeRawBufferPointer) in
-                let base = raw.bindMemory(to: UInt8.self).baseAddress ?? UnsafePointer(bitPattern: 1)!
+                let base = raw.bindMemory(to: UInt8.self).baseAddress ?? UnsafePointer(dst)
                 stream.src_ptr = base
                 stream.src_size = chunk.count
                 repeat {

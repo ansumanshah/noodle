@@ -45,7 +45,7 @@ struct MLXServeRealBinaryTests {
 
     private func request(_ path: String, port: Int, key: String?, anthropic: Bool = false, body: [String: Any]? = nil) async throws
         -> (status: Int, data: Data, seconds: Double) {
-        var request = URLRequest(url: URL(string: "http://127.0.0.1:\(port)\(path)")!)
+        var request = URLRequest(url: try #require(URL(string: "http://127.0.0.1:\(port)\(path)")))
         request.timeoutInterval = 120
         if let body {
             request.httpMethod = "POST"
@@ -65,6 +65,35 @@ struct MLXServeRealBinaryTests {
         let start = Date()
         let (data, response) = try await URLSession(configuration: configuration).data(for: request)
         return ((response as? HTTPURLResponse)?.statusCode ?? 0, data, Date().timeIntervalSince(start))
+    }
+
+    /// Streams one OpenAI chat completion and returns the status plus the count of data events and whether `[DONE]` arrived.
+    private func streamChat(port: Int, key: String) async throws -> (status: Int?, events: Int, done: Bool) {
+        var streaming = URLRequest(url: try #require(URL(string: "http://127.0.0.1:\(port)/v1/chat/completions")))
+        streaming.httpMethod = "POST"
+        streaming.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
+        streaming.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        streaming.httpBody = try JSONSerialization.data(withJSONObject: [
+            "model": id, "stream": true, "max_tokens": 16, "temperature": 0,
+            "messages": [["role": "user", "content": "Say hello."]], "chat_template_kwargs": ["enable_thinking": false]])
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.connectionProxyDictionary = [:]
+        let (bytes, response) = try await URLSession(configuration: configuration).bytes(for: streaming)
+        var events = 0, done = false
+        for try await line in bytes.lines where line.hasPrefix("data:") {
+            if line.contains("[DONE]") { done = true } else { events += 1 }
+        }
+        return ((response as? HTTPURLResponse)?.statusCode, events, done)
+    }
+
+    /// Polls for up to 30 seconds until the SSD tier has written at least one file under `cache`.
+    private func cacheFileCount(in cache: URL) async throws -> Int {
+        var files = 0
+        for _ in 0..<60 where files == 0 {
+            files = FileManager.default.enumerator(atPath: cache.path)?.allObjects.count ?? 0
+            if files == 0 { try await Task.sleep(for: .milliseconds(500)) }
+        }
+        return files
     }
 
     @Test func installsServesAndCachesUnderTheNoodleHome() async throws {
@@ -87,7 +116,8 @@ struct MLXServeRealBinaryTests {
         }
         let process = Process()
         process.executableURL = binary
-        process.arguments = Array(MLXServeLaunch.arguments(executable: binary.path, modelDirectories: MLXServeLaunch.modelDirectories(in: models), host: "127.0.0.1", port: port,
+        process.arguments = Array(MLXServeLaunch.arguments(executable: binary.path, modelDirectories: MLXServeLaunch.modelDirectories(in: models),
+                                                           endpoint: (host: "127.0.0.1", port: port),
                                                            idleEvictSeconds: 300, physicalMemory: ProcessInfo.processInfo.physicalMemory).dropFirst())
         let variables = try MLXServeLaunch.environment(models: models, key: key)
         process.environment = environment.filter { !$0.key.hasPrefix("MLX_SERVE_") }.merging(variables.set) { $1 }
@@ -115,21 +145,8 @@ struct MLXServeRealBinaryTests {
         #expect(try await request("/v1/models", port: port, key: "wrong").status == 401)
 
         // OpenAI chat, streamed.
-        var streaming = URLRequest(url: URL(string: "http://127.0.0.1:\(port)/v1/chat/completions")!)
-        streaming.httpMethod = "POST"
-        streaming.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
-        streaming.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        streaming.httpBody = try JSONSerialization.data(withJSONObject: [
-            "model": id, "stream": true, "max_tokens": 16, "temperature": 0,
-            "messages": [["role": "user", "content": "Say hello."]], "chat_template_kwargs": ["enable_thinking": false]])
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.connectionProxyDictionary = [:]
-        let (bytes, response) = try await URLSession(configuration: configuration).bytes(for: streaming)
-        #expect((response as? HTTPURLResponse)?.statusCode == 200)
-        var events = 0, done = false
-        for try await line in bytes.lines where line.hasPrefix("data:") {
-            if line.contains("[DONE]") { done = true } else { events += 1 }
-        }
+        let (streamStatus, events, done) = try await streamChat(port: port, key: key)
+        #expect(streamStatus == 200)
         #expect(events > 0 && done)
 
         // Anthropic messages on the same endpoint, key in x-api-key.
@@ -158,11 +175,7 @@ struct MLXServeRealBinaryTests {
 
         // The SSD tier writes under the Noodle home, and nothing lands in the user's own home folder.
         let cache = MLXServeLaunch.cacheDirectory(in: models)
-        var files = 0
-        for _ in 0..<60 where files == 0 {
-            files = FileManager.default.enumerator(atPath: cache.path)?.allObjects.count ?? 0
-            if files == 0 { try await Task.sleep(for: .milliseconds(500)) }
-        }
+        let files = try await cacheFileCount(in: cache)
         #expect(files > 0, "no kv-cache files under \(cache.path)")
 
         // The same authenticated process serves the embedded GGUF engine as well.

@@ -57,8 +57,10 @@ final class UnixConnection: @unchecked Sendable {
                     if isComplete { eof = true }
                     c.resume(returning: data)
                 } else if let error {
-                    if case .posix(let code) = error, code == .ECONNRESET || code == .ENOTCONN { eof = true; c.resume(returning: nil) }
-                    else { c.resume(throwing: error) }
+                    if case .posix(let code) = error, code == .ECONNRESET || code == .ENOTCONN {
+                        eof = true
+                        c.resume(returning: nil)
+                    } else { c.resume(throwing: error) }
                 } else {
                     eof = true
                     c.resume(returning: nil)

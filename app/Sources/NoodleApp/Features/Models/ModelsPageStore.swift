@@ -34,19 +34,19 @@ final class ModelsPageStore {
     /// Renders and tests only: swaps in a catalog on a demo store.
     func showDemoCatalog(_ list: [LocalModel]) { if demo { models = list } }
     private(set) var status = LocalModelStatus(phase: .stopped)
-    private(set) var activity: Activity?
-    private(set) var downloadProgress: LocalModelPullProgress?
-    private(set) var cancellingDownload = false
-    private(set) var problem: Problem?
+    var activity: Activity?
+    var downloadProgress: LocalModelPullProgress?
+    var cancellingDownload = false
+    var problem: Problem?
     let response = ModelPromptResponse()
     /// Tool calls of the reply in progress, the pending write approval and undo.
     let tools = ModelToolSession()
     let chat: ModelChatHistory
     let assistants: ModelAssistantStore
-    private(set) var generationMetrics: ModelGenerationMetrics?
-    private(set) var waitingForMemory = false
+    var generationMetrics: ModelGenerationMetrics?
+    var waitingForMemory = false
     /// The last send was refused for memory; the prompt panel shows a note with Try Again.
-    private(set) var memoryRefused = false
+    var memoryRefused = false
     @ObservationIgnored var memoryRetryDelay: Duration = .seconds(10)
     /// The model the picker has chosen. It lives here so the sidebar card's Start acts on the same choice.
     var selectedModelID: String? { didSet { dropProfileForSelection() } }
@@ -65,8 +65,8 @@ final class ModelsPageStore {
     var reply: String { response.text }
     let demo: Bool
     /// Only the streaming demo answers prompts; other demo states stay still for captures.
-    private let demoChat: Bool
-    @ObservationIgnored private var downloadTask: Task<CLI.Result, Error>?
+    let demoChat: Bool
+    @ObservationIgnored var downloadTask: Task<CLI.Result, Error>?
     /// The `noodle model …` boundary. Tests replace it to drive failures and retries without a runner.
     @ObservationIgnored var runCommand: @Sendable ([String], TimeInterval) async -> CLI.Result = { arguments, timeout in
         await CLI.run(arguments, timeout: timeout)
@@ -199,7 +199,7 @@ final class ModelsPageStore {
         }
     }
 
-    private func load() async throws {
+    func load() async throws {
         let run = runCommand
         async let catalog = run(["model", "catalog", "--json"], 10)
         async let service = run(["model", "status", "--json"], 10)
@@ -208,116 +208,6 @@ final class ModelsPageStore {
         models = try JSONDecoder().decode([LocalModel].self, from: Data(catalogResult.utf8))
         status = try JSONDecoder().decode(LocalModelStatus.self, from: Data(statusResult.utf8))
         hasLoaded = true
-    }
-
-    func perform(_ command: Command) async {
-        guard !demo, !busy else { return }
-        if case .download(let id) = command {
-            if let short = noRoomProblem(for: id) { problem = short; return }
-            await runDownload(id, operation: { [self] onProgress in
-                try await download(command, onProgress: onProgress)
-            }, reload: { [self] in try await load() })
-            return
-        }
-        followSelection(command)
-        activity = .command(command)
-        problem = nil
-        response.clear()
-        generationMetrics = nil
-        defer {
-            downloadProgress = nil
-            activity = nil
-        }
-        do {
-            let result = await runCommand(["model"] + command.arguments, command.timeout)
-            try Task.checkCancellation()
-            _ = try checked(result)
-        } catch is CancellationError {
-            return
-        } catch {
-            problem = Problem(title: command.failureTitle, detail: error.localizedDescription, retry: command.retry)
-        }
-        do {
-            try await load()
-        } catch is CancellationError {
-        } catch {
-            if problem == nil {
-                problem = Problem(title: String(localized: "Couldn’t refresh Models"), detail: error.localizedDescription)
-            }
-        }
-    }
-
-    /// Reserves the activity before spawning, and keeps ownership until cancellation and refresh finish.
-    func runDownload(_ id: String,
-                     operation: @escaping @MainActor (@escaping @MainActor (LocalModelPullProgress) -> Void) async throws -> CLI.Result,
-                     reload: @escaping @MainActor () async throws -> Void) async {
-        guard !busy else { return }
-        let command = Command.download(id)
-        activity = .command(command)
-        problem = nil
-        response.clear()
-        generationMetrics = nil
-        cancellingDownload = false
-        let task = Task {
-            try Task.checkCancellation()
-            return try await operation { [self] progress in
-                if !cancellingDownload, downloadProgress != progress { downloadProgress = progress }
-            }
-        }
-        downloadTask = task
-        defer {
-            downloadTask = nil
-            downloadProgress = nil
-            cancellingDownload = false
-            activity = nil
-        }
-        do {
-            let result = try await withTaskCancellationHandler {
-                try await task.value
-            } onCancel: { task.cancel() }
-            guard !task.isCancelled else { throw CancellationError() }
-            _ = try checked(result)
-        } catch {
-            if Task.isCancelled { return }
-            if !task.isCancelled {
-                problem = Problem(title: command.failureTitle, detail: Self.plain(error), retry: command.retry)
-            }
-        }
-        downloadTask = nil
-        downloadProgress = nil
-        do {
-            try await reload()
-        } catch is CancellationError {
-        } catch {
-            if problem == nil { problem = Problem(title: String(localized: "Couldn’t refresh Models"), detail: error.localizedDescription) }
-        }
-    }
-
-    func cancelDownload() {
-        guard case .command(.download) = activity, let downloadTask, !cancellingDownload else { return }
-        cancellingDownload = true
-        downloadTask.cancel()
-    }
-
-    private func download(_ command: Command,
-                          onProgress: @MainActor (LocalModelPullProgress) -> Void) async throws -> CLI.Result {
-        guard let executable = CLI.locate() else {
-            throw ModelPageError(message: String(localized: "The noodle command line tool was not found."))
-        }
-        let (events, continuation) = AsyncStream<LocalModelPullProgress>.makeStream(bufferingPolicy: .bufferingNewest(1))
-        let arguments = ["model"] + command.arguments
-        let environment = ProcessInfo.processInfo.environment
-        let timeout = command.timeout
-        async let result: CLI.Result = {
-            defer { continuation.finish() }
-            return await CLI.stream(executable: executable.path, arguments, environment: environment, timeout: timeout) { line in
-                if let progress = try? JSONDecoder().decode(LocalModelPullProgress.self, from: Data(line.utf8)) {
-                    continuation.yield(progress)
-                }
-            }
-        }()
-        for await progress in events { onProgress(progress) }
-        return await result
     }
 
     func connectionKey() async -> String? {
@@ -349,99 +239,17 @@ final class ModelsPageStore {
         inputSupport = data.map { ModelChatMedia.support(modelsJSON: $0, model: target.model) } ?? .init()
     }
 
-    /// `attachments` are already reduced by the composer: JPEG images, sampled video frames, 16 kHz WAV audio.
-    func test(_ prompt: String, attachments: ModelAttachmentSet = .init()) async {
-        if demoChat {
-            await runPrompt(prompt, modelID: status.model, attachments: attachments, operation: Self.demoStream(Self.demoReply, endless: false))
-            return
-        }
-        guard !demo, !busy, status.phase == .ready,
-              !prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !attachments.isEmpty else { return }
-        // A model that can't hear gets the transcript instead.
-        let transcribe: ((ModelAudioClip) async throws -> String)? = inputSupport.audio ? nil : { [self] clip in
-            guard let model = transcriptionModel else { throw ModelPromptError(audioUnavailableReason) }
-            return try await ModelChatMedia.transcribe(clip, model: model, endpoint: try await endpoint())
-        }
-        await runPrompt(prompt, modelID: status.model, refreshOnFailure: true, attachments: attachments, transcribe: transcribe) { [self] messages, onText, onMetrics in
-            let target = try await endpoint()
-            try Task.checkCancellation()
-            guard target.model == status.model else { throw ModelPromptError("The running model changed. Refresh Models and try again.") }
-            defer { waitingForMemory = false }
-            let (settings, definitions, runTool) = toolRunner()
-            try await ModelMemoryRefusal.retrying(delay: memoryRetryDelay, onWait: { [self] in waitingForMemory = $0 }) {
-                try await ModelPromptStream.send(messages: messages, to: target, settings: settings, tools: definitions,
-                                                 runTool: runTool, takeImages: { [tools] in tools.takeImages() }, onText: onText, onMetrics: onMetrics)
-            }
-        }
-    }
-
-    /// The request boundary is injectable so context and terminal history can be checked without a runner.
-    func runPrompt(_ prompt: String, modelID: String?, refreshOnFailure: Bool = false,
-                   attachments: ModelAttachmentSet = .init(),
-                   transcribe: ((ModelAudioClip) async throws -> String)? = nil,
-                   operation: @escaping @MainActor ([LocalModelChat.Message],
-                                                   @escaping @MainActor (String) -> Void,
-                                                   @escaping @MainActor (ModelGenerationMetrics) -> Void) async throws -> Void) async {
-        guard !busy, !prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !attachments.isEmpty else { return }
-        guard prompt.utf8.count <= ModelChatHistory.maximumConversationBytes / 2 else {
-            problem = Problem(title: String(localized: "Message is too long"), detail: String(localized: "Shorten this message before sending it."))
-            return
-        }
-        activity = .prompt
-        problem = nil
-        memoryRefused = false
-        generationMetrics = nil
-        defer { activity = nil }
-        if chat.current?.modelID != nil && chat.current?.modelID != modelID { chat.beginNewConversation() }
-        let (system, budget) = systemPromptAndBudget()
-        var attachments = attachments
-        attachments.images = Array(attachments.images.prefix(ModelChatAttachments.maximumPerMessage))
-        // Documents only shrink to the budget when the chat sets one; otherwise each file's own cap applies.
-        attachments.documents = ModelDocumentText.fit(Array(attachments.documents.prefix(ModelDocumentText.maximumPerMessage)),
-                                                      promptBytes: prompt.utf8.count,
-                                                      budget: chat.current?.settings?.contextBudgetBytes == nil ? nil : budget)
-        let text = ModelDocumentText.layout(prompt: prompt, documents: attachments.documents)
-        let context = chat.current?.requestMessages(fitting: text, budget: budget) ?? []
-        let conversationID = chat.appendUser(prompt, modelID: modelID, attachments: chat.saveAttachments(attachments),
-                                             documents: attachments.documents)
-        // Earlier turns go as text only; media rides on the message it was attached to.
-        let earlier = (system.isEmpty ? [] : [LocalModelChat.Message(role: .system, content: system)]) + context
-        let user = LocalModelChat.Message(role: .user, content: text, imageURLs: attachments.images.map(ModelChatAttachments.dataURL),
-                                          videos: attachments.video.map { [$0.message] } ?? [],
-                                          audios: attachments.audio.map { [$0.message] } ?? [])
-        let audio = attachments.audio
-        await response.run { [self] onText in
-            var user = user
-            if let audio, let transcribe { user = user.replacingAudio(with: try await transcript(of: audio, using: transcribe, in: conversationID), source: audio.name) }
-            try await operation(earlier + [user], onText) { [self] metrics in generationMetrics = metrics }
-        }
-        let state: ModelChatMessage.State = switch response.state {
-        case .completed: .completed
-        case .cancelled: .cancelled
-        default: .failed
-        }
-        chat.appendAssistant(response.text, state: state, conversationID: conversationID, tools: tools.live)
-        if state == .completed, !demo { NotificationCenter.default.post(name: StarAsk.chatReplied, object: nil) }
-        if let failure = response.failure {
-            if response.memoryRefusal { memoryRefused = true } else {
-                problem = Problem(title: String(localized: "Couldn’t send message"), detail: failure)
-            }
-        }
-        activity = nil
-        if response.failure != nil, refreshOnFailure { try? await load() }
-    }
-
     /// The server key without the busy state `connectionKey` shows, for work that follows a model switch.
     func serverKey() async -> String? {
         demo ? nil : try? await endpoint().apiKey
     }
 
-    private func endpoint() async throws -> LocalModelEndpoint {
+    func endpoint() async throws -> LocalModelEndpoint {
         let output = try checked(await runCommand(["model", "endpoint", "--json"], 10))
         return try JSONDecoder().decode(LocalModelEndpoint.self, from: Data(output.utf8))
     }
 
-    private func checked(_ result: CLI.Result) throws -> String {
+    func checked(_ result: CLI.Result) throws -> String {
         let output = result.output.trimmingCharacters(in: .whitespacesAndNewlines)
         guard result.code == 0 else {
             // BoundedInvocation reports a cancelled task as 130; that is a stop, not a failure to show.
@@ -526,7 +334,7 @@ extension ModelsPageStore {
     }
 }
 
-private struct ModelPageError: LocalizedError {
+struct ModelPageError: LocalizedError {
     let message: String
     var errorDescription: String? { message }
 }

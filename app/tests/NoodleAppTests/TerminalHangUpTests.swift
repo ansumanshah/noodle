@@ -64,7 +64,11 @@ import Testing
 
         var recorded = false
         for _ in 0..<100 {
-            if let text = try? String(contentsOfFile: record, encoding: .utf8), Int32(text.trimmingCharacters(in: .whitespacesAndNewlines)) == shell.processIdentifier { recorded = true; break }
+            if let text = try? String(contentsOfFile: record, encoding: .utf8),
+               Int32(text.trimmingCharacters(in: .whitespacesAndNewlines)) == shell.processIdentifier {
+                recorded = true
+                break
+            }
             try await Task.sleep(for: .milliseconds(50))
         }
         #expect(recorded, "the shell must write its pid to the per-session file")

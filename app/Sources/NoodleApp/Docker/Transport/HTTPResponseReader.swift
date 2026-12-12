@@ -24,7 +24,7 @@ final class HTTPResponseReader: @unchecked Sendable {
             buffer.append(d)
             if buffer.count > 256 * 1024 { throw TransportError.malformed("head too large") }
         }
-        let r = buffer.range(of: sep)!
+        guard let r = buffer.range(of: sep) else { throw TransportError.closed }
         let text = String(decoding: buffer[buffer.startIndex..<r.lowerBound], as: UTF8.self)
         buffer.removeSubrange(buffer.startIndex..<r.upperBound)
         var lines = text.split(separator: "\r\n", omittingEmptySubsequences: false).makeIterator()

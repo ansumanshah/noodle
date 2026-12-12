@@ -4,12 +4,12 @@ import NoodleCore
 @testable import NoodleImages
 
 private final class RegistryProtocol: URLProtocol, @unchecked Sendable {
-    nonisolated(unsafe) static var handler: (@Sendable (URLRequest) -> (Int, [String: String], Data))!
-    override class func canInit(with request: URLRequest) -> Bool { true }
-    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    nonisolated(unsafe) static var handler: @Sendable (URLRequest) -> (Int, [String: String], Data) = { _ in (500, [:], Data()) }
+    override static func canInit(with request: URLRequest) -> Bool { true }
+    override static func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func startLoading() {
         let (status, headers, body) = Self.handler(request)
-        client?.urlProtocol(self, didReceive: HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: headers)!, cacheStoragePolicy: .notAllowed)
+        guard sendResponse(status: status, headers: headers) else { return }
         client?.urlProtocol(self, didLoad: body)
         client?.urlProtocolDidFinishLoading(self)
     }
@@ -26,7 +26,7 @@ private final class RegistryProtocol: URLProtocol, @unchecked Sendable {
 
     @Test func concurrentCredentialsStayWithTheirRequests() async throws {
         RegistryProtocol.handler = { req in
-            let url = req.url!
+            guard let url = req.url else { return (400, [:], Data()) }
             if url.path == "/v2" { return (401, ["WWW-Authenticate": "Bearer realm=\"https://registry.example/token\""], Data()) }
             if url.path == "/token" {
                 let auth = req.value(forHTTPHeaderField: "Authorization") ?? ""
@@ -54,12 +54,12 @@ private final class RegistryProtocol: URLProtocol, @unchecked Sendable {
         let session = URLSession(configuration: .ephemeral)
         defer { session.invalidateAndCancel() }
         let origin = URL(string: "https://registry.example/token")!
-        let response = HTTPURLResponse(url: origin, statusCode: 307, httpVersion: nil, headerFields: nil)!
+        let response = try #require(HTTPURLResponse(url: origin, statusCode: 307, httpVersion: nil, headerFields: nil))
         func redirected(_ original: URLRequest, to destination: String) -> URLRequest? {
             let task = session.dataTask(with: original)
             var result: URLRequest?
             var next = original
-            next.url = URL(string: destination)!
+            next.url = URL(string: destination)
             transport.urlSession(session, task: task, willPerformHTTPRedirection: response,
                                  newRequest: next) { result = $0 }
             return result
@@ -94,8 +94,8 @@ private final class RegistryProtocol: URLProtocol, @unchecked Sendable {
     @Test func rejectsHostileOrInsecureRealms() async throws {
         for realm in ["https://evil.example/token", "http://registry.example/token", "not a url"] {
             RegistryProtocol.handler = { req in
-                if req.url!.path == "/v2" { return (401, ["WWW-Authenticate": "Bearer realm=\"\(realm)\""], Data()) }
-                Issue.record("unexpected request: \(req.url!.absoluteString)")
+                if req.urlPath == "/v2" { return (401, ["WWW-Authenticate": "Bearer realm=\"\(realm)\""], Data()) }
+                Issue.record("unexpected request: \(req.urlString)")
                 return (500, [:], Data())
             }
             let ref = try ImageReference.parse("registry.example/alice/image:latest")
@@ -110,7 +110,7 @@ private final class RegistryProtocol: URLProtocol, @unchecked Sendable {
         for credential in [nil, RegistryCredential(username: "alice", password: "secret")] {
             nonisolated(unsafe) var asked = false
             RegistryProtocol.handler = { req in
-                switch req.url!.path {
+                switch req.urlPath {
                 case "/v2": return (401, ["WWW-Authenticate": challenge], Data())
                 case "/token": asked = true; return (200, [:], Data(#"{"token":"t"}"#.utf8))
                 default: return (404, [:], Data())
@@ -135,16 +135,16 @@ private final class RegistryProtocol: URLProtocol, @unchecked Sendable {
 
     @Test func acceptsSiblingRealmAndStillRejectsHttp() async throws {
         RegistryProtocol.handler = { req in
-            switch req.url!.path {
+            switch req.urlPath {
             case "/v2": return (200, [:], Data())
             default: return (200, [:], Data("{}".utf8))
             }
         }
         RegistryProtocol.handler = { req in
-            if req.url!.host == "registry.gitlab.com", req.url!.path == "/v2" {
+            if req.url?.host == "registry.gitlab.com", req.urlPath == "/v2" {
                 return (401, ["WWW-Authenticate": "Bearer realm=\"https://gitlab.com/jwt/auth\""], Data())
             }
-            if req.url!.host == "gitlab.com" { return (200, [:], Data("{\"token\":\"t\"}".utf8)) }
+            if req.url?.host == "gitlab.com" { return (200, [:], Data("{\"token\":\"t\"}".utf8)) }
             return (200, [:], Data("{}".utf8))
         }
         let ref = try ImageReference.parse("registry.gitlab.com/g/p:latest")
@@ -166,7 +166,7 @@ private final class RegistryProtocol: URLProtocol, @unchecked Sendable {
     @Test func rejectsManifestForWrongPinnedDigest() async throws {
         let wanted = Digest.sha256(Data("expected".utf8))
         RegistryProtocol.handler = { req in
-            if req.url!.path == "/v2" { return (200, [:], Data()) }
+            if req.urlPath == "/v2" { return (200, [:], Data()) }
             return (200, ["Content-Type": MediaType.dockerManifest], Data("{}".utf8))
         }
         let ref = try ImageReference.parse("registry.example/repo@\(wanted)")
@@ -178,14 +178,14 @@ private final class RegistryProtocol: URLProtocol, @unchecked Sendable {
         let good = Digest.sha256(body)
         let bad = Digest.sha256(Data("different".utf8))
         RegistryProtocol.handler = { req in
-            if req.url!.path == "/v2" { return (200, [:], Data()) }
+            if req.urlPath == "/v2" { return (200, [:], Data()) }
             return (200, ["Docker-Content-Digest": bad], body)
         }
         let registry = client()
         let tag = try ImageReference.parse("registry.example/repo:latest")
         await #expect(throws: ImageError.self) { _ = try await registry.manifest(tag) }
         RegistryProtocol.handler = { req in
-            if req.url!.path == "/v2" { return (200, [:], Data()) }
+            if req.urlPath == "/v2" { return (200, [:], Data()) }
             return (200, ["Docker-Content-Digest": good], body)
         }
         let pinned = try ImageReference.parse("registry.example/repo@\(good)")
@@ -201,8 +201,8 @@ private final class RegistryProtocol: URLProtocol, @unchecked Sendable {
         ]]]
         let indexData = try JSONSerialization.data(withJSONObject: index)
         RegistryProtocol.handler = { req in
-            if req.url!.path == "/v2" { return (200, [:], Data()) }
-            if req.url!.path.hasSuffix("/latest") {
+            if req.urlPath == "/v2" { return (200, [:], Data()) }
+            if req.urlPath.hasSuffix("/latest") {
                 return (200, ["Content-Type": MediaType.dockerManifestList], indexData)
             }
             return (200, ["Content-Type": MediaType.dockerManifest], Data("{}".utf8))
@@ -211,8 +211,8 @@ private final class RegistryProtocol: URLProtocol, @unchecked Sendable {
         let registry = client()
         await #expect(throws: ImageError.self) { _ = try await registry.resolve(ref, platform: .arm64) }
         RegistryProtocol.handler = { req in
-            if req.url!.path == "/v2" { return (200, [:], Data()) }
-            if req.url!.path.hasSuffix("/latest") {
+            if req.urlPath == "/v2" { return (200, [:], Data()) }
+            if req.urlPath.hasSuffix("/latest") {
                 return (200, ["Content-Type": MediaType.dockerManifestList], indexData)
             }
             return (200, ["Content-Type": MediaType.dockerManifest], goodChild)

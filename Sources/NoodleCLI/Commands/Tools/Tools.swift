@@ -46,28 +46,60 @@ func toolsClearStaleDownloads() {
 /// Every download is checked before any tool is installed. An interrupted commit can retain
 /// complete verified tools, never a partially copied executable.
 func toolsInstall(names: Set<String>? = nil, link: Bool = true, lazy: Bool = false, lazyLink: URL? = nil, handoff: (() -> Void)? = nil) {
-    let fm = FileManager.default
     let installLock: ToolInstallLock
-    do { installLock = try ToolInstallLock(paths: paths) }
-    catch { die("cannot lock tools installation: \(error.localizedDescription)") }
+    do {
+        installLock = try ToolInstallLock(paths: paths)
+    } catch {
+        die("cannot lock tools installation: \(error.localizedDescription)")
+    }
     defer { withExtendedLifetime(installLock) {} }
+    let installer = ToolInstaller(names: names, lazy: lazy)
+    defer { try? FileManager.default.removeItem(at: installer.work) }
+    let ready = (Tools.pins + Tools.extras).compactMap { installer.fetch($0) }
+    for item in ready { installer.commit(item) }
+    if link { linkPlugins(only: names) }
+    if link { for item in ready where Tools.extras.contains(item.pin) { linkExtra(item.pin.name) } }
+    installer.replaceStub(lazyLink)
+    installer.installBuildKit()
+    if !lazy && names == nil { note("tools in \(toolsDirectory.path)") }
+    // CLOEXEC releases the lock only once the upstream executable has been opened successfully.
+    handoff?()
+}
+
+/// One run of `toolsInstall`: downloads and checks each pin into a work folder, then moves the checked tools into place.
+private struct ToolInstaller {
+    typealias Ready = (pin: ToolPin, staged: URL, final: URL, marker: URL)
+
+    let names: Set<String>?
+    let lazy: Bool
+    let mirror: String?
+    let plugins: URL
+    let work: URL
+    private let fm = FileManager.default
+
+    init(names: Set<String>?, lazy: Bool) {
+        self.names = names
+        self.lazy = lazy
+        mirror = env["NOODLE_TOOLS_MIRROR"].flatMap { $0.isEmpty ? nil : $0 }
+        plugins = Tools.pluginDirectory(paths)
+        do { try fm.createDirectory(at: plugins, withIntermediateDirectories: true) } catch { die("cannot create \(plugins.path): \(error.localizedDescription)") }
+        toolsClearStaleDownloads()
+        work = toolsDirectory.appendingPathComponent(".download-\(getpid())")
+        try? fm.createDirectory(at: work, withIntermediateDirectories: true)
+    }
+
     func progress(_ message: String) { if lazy { err(message) } else { note(message) } }
-    let mirror = env["NOODLE_TOOLS_MIRROR"].flatMap { $0.isEmpty ? nil : $0 }
-    let plugins = Tools.pluginDirectory(paths)
-    do { try fm.createDirectory(at: plugins, withIntermediateDirectories: true) } catch { die("cannot create \(plugins.path): \(error.localizedDescription)") }
-    toolsClearStaleDownloads()
-    let work = toolsDirectory.appendingPathComponent(".download-\(getpid())")
-    try? fm.createDirectory(at: work, withIntermediateDirectories: true)
-    defer { try? fm.removeItem(at: work) }
+
     func bail(_ m: String) -> Never {
         try? fm.removeItem(at: work)
         let hint = names?.sorted().joined(separator: " ") ?? ""
         die(m + (lazy ? ". Check the connection or run `noodle tools install \(hint)` before retrying." : ""))
     }
-    var ready: [(pin: ToolPin, staged: URL, final: URL, marker: URL)] = []
-    for pin in Tools.pins + Tools.extras {
+
+    /// Downloads and checks one pin. Nil when it is not asked for or already present.
+    func fetch(_ pin: ToolPin) -> Ready? {
         let extra = Tools.extras.contains(pin)
-        if extra ? !(names?.contains(pin.name) ?? false) : !(names?.contains(pin.name) ?? true) { continue }
+        if extra ? !(names?.contains(pin.name) ?? false) : !(names?.contains(pin.name) ?? true) { return nil }
         let final: URL
         switch pin.kind {
         case .tarball, .binary: final = toolsDirectory.appendingPathComponent(pin.name)
@@ -76,27 +108,13 @@ func toolsInstall(names: Set<String>? = nil, link: Bool = true, lazy: Bool = fal
         let marker = toolsDirectory.appendingPathComponent(".\(pin.name)-\(pin.version)")
         let present: Bool
         switch pin.kind {
-        case .tarball, .binary: present = (names == nil || extra) && FileManager.default.isExecutableFile(atPath: final.path) && fm.fileExists(atPath: marker.path)
+        case .tarball, .binary: present = (names == nil || extra) && fm.isExecutableFile(atPath: final.path) && fm.fileExists(atPath: marker.path)
         case .plugin: present = toolFileOK(final, sha: pin.sha256)
         }
-        if present { if !lazy { progress("\(pin.name) \(pin.version): present") }; continue }
+        if present { if !lazy { progress("\(pin.name) \(pin.version): present") }; return nil }
         progress("\(pin.name) \(pin.version): downloading")
         let download = work.appendingPathComponent(pin.file)
-        if pin.name == Tools.modelPlugin, mirror == nil {
-            do { try downloadModelTool(pin: pin, to: download, work: work) }
-            catch { bail("download failed for \(pin.name): \(error.localizedDescription)") }
-        } else {
-            let r: ToolDownloadProcess.Result
-            do {
-                r = try downloadTool(["--fail", lazy ? "--progress-bar" : "--silent", "--show-error", "--location",
-                                     "--connect-timeout", "15", "--max-time", "180", "--retry", "3", "--output", download.path, pin.url(mirror: mirror)])
-            } catch { bail("download failed for \(pin.name): \(error.localizedDescription)") }
-            if let signal = r.cancelledSignal {
-                try? fm.removeItem(at: work)
-                exit(128 + signal)
-            }
-            guard r.code == 0 else { bail("download failed for \(pin.name): curl exited \(r.code)") }
-        }
+        fetchFile(pin, to: download)
         guard (try? Digest.sha256(file: download)) == "sha256:" + pin.sha256 else {
             bail("SHA-256 mismatch for \(pin.file); discarded. Nothing from this download was installed. Earlier setup changes remain.")
         }
@@ -106,9 +124,31 @@ func toolsInstall(names: Set<String>? = nil, link: Bool = true, lazy: Bool = fal
             guard x.code == 0 else { bail("cannot unpack \(pin.file): \(x.out)") }
             staged = work.appendingPathComponent(member)
         }
-        ready.append((pin, staged, final, marker))
+        return (pin, staged, final, marker)
     }
-    for item in ready {
+
+    private func fetchFile(_ pin: ToolPin, to download: URL) {
+        if pin.name == Tools.modelPlugin, mirror == nil {
+            do {
+                try downloadModelTool(pin: pin, to: download, work: work)
+            } catch {
+                bail("download failed for \(pin.name): \(error.localizedDescription)")
+            }
+            return
+        }
+        let r: ToolDownloadProcess.Result
+        do {
+            r = try downloadTool(["--fail", lazy ? "--progress-bar" : "--silent", "--show-error", "--location",
+                                  "--connect-timeout", "15", "--max-time", "180", "--retry", "3", "--output", download.path, pin.url(mirror: mirror)])
+        } catch { bail("download failed for \(pin.name): \(error.localizedDescription)") }
+        if let signal = r.cancelledSignal {
+            try? fm.removeItem(at: work)
+            exit(128 + signal)
+        }
+        guard r.code == 0 else { bail("download failed for \(pin.name): curl exited \(r.code)") }
+    }
+
+    func commit(_ item: Ready) {
         do {
             try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: item.staged.path)
             // One atomic replacement: cancellation can retain only a complete, verified executable.
@@ -121,25 +161,25 @@ func toolsInstall(names: Set<String>? = nil, link: Bool = true, lazy: Bool = fal
             _ = fm.createFile(atPath: item.marker.path, contents: nil)
         } catch { bail("cannot install \(item.pin.name): \(error.localizedDescription)") }
     }
-    if link { linkPlugins(only: names) }
-    if link { for item in ready where Tools.extras.contains(item.pin) { linkExtra(item.pin.name) } }
-    if let lazyLink, let name = names?.first, !LazyToolPlugin.retainsStub(name),
-       LazyToolPlugin.ownsStub(lazyLink, name: name, paths: paths, receipt: setupReceipt()) {
+
+    /// Swaps a lazy stub this install owns for the real plugin.
+    func replaceStub(_ lazyLink: URL?) {
+        guard let lazyLink, let name = names?.first, !LazyToolPlugin.retainsStub(name),
+              LazyToolPlugin.ownsStub(lazyLink, name: name, paths: paths, receipt: setupReceipt()) else { return }
         let target = plugins.appendingPathComponent(name)
         do {
             try LazyToolPlugin.replaceOwned(lazyLink, with: target, receipt: setupReceipt(), record: setupRecord)
         } catch { bail("cannot replace \(name) stub: \(error.localizedDescription)") }
     }
-    let adapter = BuildKitAdapter(paths: paths)
-    if !lazy && (names?.contains(BuildKitAdapter.toolName) ?? (names == nil && adapter.configured)) {
+
+    func installBuildKit() {
+        let adapter = BuildKitAdapter(paths: paths)
+        guard !lazy, names?.contains(BuildKitAdapter.toolName) ?? (names == nil && adapter.configured) else { return }
         do {
             _ = try adapter.install(progress: { note($0.trimmingCharacters(in: .newlines)) })
             note("\(BuildKitAdapter.toolName): installed")
         } catch { bail(error.localizedDescription) }
     }
-    if !lazy && names == nil { note("tools in \(toolsDirectory.path)") }
-    // CLOEXEC releases the lock only once the upstream executable has been opened successfully.
-    handoff?()
 }
 
 /// Managed copies in <NOODLE_HOME>/tools that no longer match this build's pins. Tools the user
@@ -207,8 +247,11 @@ func linkPlugins(only: Set<String>? = nil) {
                 target = try writePluginStub(name, cli: cli).path
             } else { target = Tools.pluginDirectory(paths).appendingPathComponent(name).path }
             try fm.createSymbolicLink(atPath: link.path, withDestinationPath: target)
-            do { try setupRecordLink(link, target: target) }
-            catch { try? fm.removeItem(at: link); throw error }
+            do {
+                try setupRecordLink(link, target: target)
+            } catch {
+                try? fm.removeItem(at: link); throw error
+            }
             note("linked \(name) into \(dir.path)")
         } catch { err("warning: cannot link \(name): \(error.localizedDescription)") }
     }
@@ -224,8 +267,11 @@ func unlinkPlugins() {
     for name in (try? fm.contentsOfDirectory(atPath: dir.path)) ?? [] {
         let link = dir.appendingPathComponent(name)
         if setupOwnedLink(link) {
-            do { try fm.removeItem(at: link); out("unlinked \(name)") }
-            catch { err("warning: cannot unlink \(name): \(error.localizedDescription)") }
+            do {
+                try fm.removeItem(at: link); out("unlinked \(name)")
+            } catch {
+                err("warning: cannot unlink \(name): \(error.localizedDescription)")
+            }
         }
     }
 }
@@ -241,8 +287,11 @@ func linkExtra(_ name: String) {
     do {
         try FileManager.default.createDirectory(at: setupBin, withIntermediateDirectories: true)
         try FileManager.default.createSymbolicLink(atPath: link.path, withDestinationPath: target)
-        do { try setupRecordLink(link, target: target) }
-        catch { try? FileManager.default.removeItem(at: link); throw error }
+        do {
+            try setupRecordLink(link, target: target)
+        } catch {
+            try? FileManager.default.removeItem(at: link); throw error
+        }
         note("linked \(name) into \(setupBin.path)")
     } catch { err("warning: cannot link \(name): \(error.localizedDescription)") }
 }
@@ -271,8 +320,11 @@ func toolsStatus(json: Bool = false) {
 
 func toolsRemove() {
     let installLock: ToolInstallLock
-    do { installLock = try ToolInstallLock(paths: paths) }
-    catch { die("cannot lock tools removal: \(error.localizedDescription)") }
+    do {
+        installLock = try ToolInstallLock(paths: paths)
+    } catch {
+        die("cannot lock tools removal: \(error.localizedDescription)")
+    }
     defer { withExtendedLifetime(installLock) {} }
     unlinkPlugins()
     for name in Tools.extras.map(\.name) {
@@ -280,8 +332,11 @@ func toolsRemove() {
         if setupOwnedLink(link) { try? FileManager.default.removeItem(at: link); out("unlinked \(name)") }
     }
     if FileManager.default.fileExists(atPath: toolsDirectory.path) {
-        do { try FileManager.default.removeItem(at: toolsDirectory) }
-        catch { die("cannot remove tools: \(error.localizedDescription)") }
+        do {
+            try FileManager.default.removeItem(at: toolsDirectory)
+        } catch {
+            die("cannot remove tools: \(error.localizedDescription)")
+        }
         out("Removed \(toolsDirectory.path)")
     } else { out("No tools installed") }
 }

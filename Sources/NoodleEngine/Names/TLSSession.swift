@@ -70,18 +70,8 @@ final class TLSSession: @unchecked Sendable {
         guard local >= 0 else { return }
         defer { Darwin.close(local) }
         Self.configure(local)
-        // Reserve the source port before listening. No other socket can connect with this reserved TCP tuple.
         var address = sockaddr_in()
-        address.sin_len = UInt8(MemoryLayout<sockaddr_in>.size); address.sin_family = sa_family_t(AF_INET)
-        address.sin_addr.s_addr = inet_addr("127.0.0.1")
-        guard withUnsafePointer(to: &address, { p in p.withMemoryRebound(to: sockaddr.self, capacity: 1) {
-            Darwin.bind(local, $0, socklen_t(MemoryLayout<sockaddr_in>.size))
-        } }) == 0 else { return }
-        var addressLength = socklen_t(MemoryLayout<sockaddr_in>.size)
-        guard withUnsafeMutablePointer(to: &address, { p in p.withMemoryRebound(to: sockaddr.self, capacity: 1) {
-            getsockname(local, $0, &addressLength)
-        } }) == 0 else { return }
-        let sourcePort = UInt16(bigEndian: address.sin_port)
+        guard let sourcePort = Self.reserveSourcePort(local, &address) else { return }
         var wake: [Int32] = [-1, -1]
         guard socketpair(AF_UNIX, SOCK_STREAM, 0, &wake) == 0 else { return }
         wake.forEach(Self.configure)
@@ -96,17 +86,8 @@ final class TLSSession: @unchecked Sendable {
             }
             Darwin.close(wake[0]); Darwin.close(wake[1])
         }
-        let options = NWProtocolTLS.Options()
-        sec_protocol_options_set_min_tls_protocol_version(options.securityProtocolOptions, .TLSv12)
-        sec_protocol_options_set_max_tls_protocol_version(options.securityProtocolOptions, .TLSv13)
-        sec_protocol_options_set_local_identity(options.securityProtocolOptions, secIdentity)
-        sec_protocol_options_set_peer_authentication_required(options.securityProtocolOptions, false)
-        // NameRouter parses HTTP/1.1; h2 cannot be advertised until it can route HTTP/2 frames.
-        sec_protocol_options_add_tls_application_protocol(options.securityProtocolOptions, "http/1.1")
-        let parameters = NWParameters(tls: options, tcp: NWProtocolTCP.Options())
-        parameters.requiredLocalEndpoint = .hostPort(host: .ipv4(.loopback), port: .any)
         let server: NWListener
-        do { server = try NWListener(using: parameters) } catch { return }
+        do { server = try NWListener(using: Self.listenerParameters(secIdentity)) } catch { return }
         let listening = DispatchSemaphore(value: 0)
         queue.sync {
             listener = server
@@ -150,6 +131,34 @@ final class TLSSession: @unchecked Sendable {
             guard getsockopt(local, SOL_SOCKET, SO_ERROR, &error, &size) == 0, error == 0 else { return }
         }
         pump(local: local, wake: wake[0], prefix: hello.wire, deadline: deadline)
+    }
+
+    /// Reserve the source port before listening. No other socket can connect with this reserved TCP tuple.
+    /// Leaves the loopback address and the reserved port in `address` and returns the port.
+    private static func reserveSourcePort(_ local: Int32, _ address: inout sockaddr_in) -> UInt16? {
+        address.sin_len = UInt8(MemoryLayout<sockaddr_in>.size); address.sin_family = sa_family_t(AF_INET)
+        address.sin_addr.s_addr = inet_addr("127.0.0.1")
+        guard withUnsafePointer(to: &address, { p in p.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+            Darwin.bind(local, $0, socklen_t(MemoryLayout<sockaddr_in>.size))
+        } }) == 0 else { return nil }
+        var addressLength = socklen_t(MemoryLayout<sockaddr_in>.size)
+        guard withUnsafeMutablePointer(to: &address, { p in p.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+            getsockname(local, $0, &addressLength)
+        } }) == 0 else { return nil }
+        return UInt16(bigEndian: address.sin_port)
+    }
+
+    private static func listenerParameters(_ secIdentity: sec_identity_t) -> NWParameters {
+        let options = NWProtocolTLS.Options()
+        sec_protocol_options_set_min_tls_protocol_version(options.securityProtocolOptions, .TLSv12)
+        sec_protocol_options_set_max_tls_protocol_version(options.securityProtocolOptions, .TLSv13)
+        sec_protocol_options_set_local_identity(options.securityProtocolOptions, secIdentity)
+        sec_protocol_options_set_peer_authentication_required(options.securityProtocolOptions, false)
+        // NameRouter parses HTTP/1.1; h2 cannot be advertised until it can route HTTP/2 frames.
+        sec_protocol_options_add_tls_application_protocol(options.securityProtocolOptions, "http/1.1")
+        let parameters = NWParameters(tls: options, tcp: NWProtocolTCP.Options())
+        parameters.requiredLocalEndpoint = .hostPort(host: .ipv4(.loopback), port: .any)
+        return parameters
     }
 
     private func signal() {

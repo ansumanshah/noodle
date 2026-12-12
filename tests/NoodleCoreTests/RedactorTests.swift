@@ -140,7 +140,8 @@ import Testing
         p.arguments = ["-xzf", archive.path, "-C", extract.path]
         try p.run(); p.waitUntilExit()
         #expect(p.terminationStatus == 0)
-        let files = FileManager.default.enumerator(at: extract, includingPropertiesForKeys: [.isRegularFileKey])!.compactMap { $0 as? URL }.filter { !$0.hasDirectoryPath }
+        let enumerator = try #require(FileManager.default.enumerator(at: extract, includingPropertiesForKeys: [.isRegularFileKey]))
+        let files = enumerator.compactMap { $0 as? URL }.filter { !$0.hasDirectoryPath }
         #expect(files.count == 5)   // info, settings, three logs
         #expect(Set(files.map(\.lastPathComponent)) == ["info.txt", "settings.json", "engine.log", "linux.log", "privileged.log"])
         for f in files {

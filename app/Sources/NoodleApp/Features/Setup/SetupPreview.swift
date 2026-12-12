@@ -16,11 +16,11 @@ enum SetupPreview {
 
     static func tools(missing: Set<String>) -> [SetupTool] {
         [SetupTool(name: "docker", path: missing.contains("docker") ? nil : "/opt/homebrew/bin/docker",
-                   version: missing.contains("docker") ? nil : "29.9.3"),
+                   version: missing.contains("docker") ? nil : "29.10.2"),
          SetupTool(name: "docker-compose", path: missing.contains("docker-compose") ? nil : "~/.docker/cli-plugins/docker-compose",
-                   version: missing.contains("docker-compose") ? nil : "5.7.1"),
+                   version: missing.contains("docker-compose") ? nil : "5.8.1"),
          SetupTool(name: "docker-buildx", path: missing.contains("docker-buildx") ? nil : "~/.docker/cli-plugins/docker-buildx",
-                   version: missing.contains("docker-buildx") ? nil : "0.39.0")]
+                   version: missing.contains("docker-buildx") ? nil : "0.39.1")]
     }
 
     static func flow(named name: String) -> SetupFlow? {
@@ -30,9 +30,10 @@ enum SetupPreview {
         let missing: Set<String> = name == "tools-all-missing" || name == "tools-downloading" || name == "fail-docker-missing" || name == "fail-declined"
             ? ["docker", "docker-compose", "docker-buildx"] : ["docker-buildx"]
         let withEngine = ["engine-other", "import", "first", "done", "fail-import"].contains(name)
-        flow.detection = SetupDetection(tools: tools(missing: name.hasPrefix("engine") || withEngine ? [] : missing),
+        let detection = SetupDetection(tools: tools(missing: name.hasPrefix("engine") || withEngine ? [] : missing),
                                         engines: withEngine ? [other] : [], shell: "/bin/zsh", pathNeeded: true)
-        flow.plan = .make(flow.detection!, sizes: ["docker": 19_641_900])
+        flow.detection = detection
+        flow.plan = .make(detection, sizes: ["docker": 19_641_900])
         flow.useDefault = false   // the real flow never preselects "Make Noodle my default"
         flow.terminalPath = backend.terminalPath
         flow.stage = .plan

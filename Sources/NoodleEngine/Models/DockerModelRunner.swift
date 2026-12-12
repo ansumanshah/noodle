@@ -88,8 +88,9 @@ public actor DockerModelRunner {
 
     public func openAIModels(_ reference: String? = nil) async throws -> DockerModelRunnerContract.OpenAIList {
         let models: [Model]
-        if let reference { models = [try await inspect(reference)] }
-        else { models = try await list() }
+        if let reference {
+            models = [try await inspect(reference)]
+        } else { models = try await list() }
         return .init(data: models.map { .init(id: $0.tags.first ?? $0.id, created: $0.created) })
     }
 
@@ -100,16 +101,18 @@ public actor DockerModelRunner {
         let reference = Self.huggingFaceSpelling(reference)
         if reference.hasPrefix("hf.co/") {
             let id: String
-            do { id = try LocalModelHuggingFace.Reference(reference).id }
-            catch { throw DockerModelRunnerError(400, "Invalid Hugging Face model reference") }
+            do {
+                id = try LocalModelHuggingFace.Reference(reference).id
+            } catch { throw DockerModelRunnerError(400, "Invalid Hugging Face model reference") }
             _ = try await command(["pull", id])
         } else if !reference.contains("/") && !reference.contains(":") {
             guard reference.range(of: #"^[a-z0-9][a-z0-9.-]{0,62}$"#, options: .regularExpression) != nil else {
                 throw DockerModelRunnerError(400, "Invalid local model ID")
             }
             let catalog = try JSONDecoder().decode([LocalModel].self, from: await command(["catalog", "--json"]))
-            if catalog.contains(where: { $0.id == reference }) { _ = try await command(["pull", reference]) }
-            else { try await pullOCI(reference) }
+            if catalog.contains(where: {
+                $0.id == reference }) { _ = try await command(["pull", reference])
+            } else { try await pullOCI(reference) }
         } else { try await pullOCI(reference) }
     }
 
@@ -171,8 +174,9 @@ public actor DockerModelRunner {
             let local = installed.first { Self.engineModelID($0.id) == record.id }?.id ?? record.id
             if all { selected.append(local); continue }
             for model in models {
-                do { if try await resolve(model).localID == local { selected.append(local); break } }
-                catch let error as DockerModelRunnerError where error.status == 404 { continue }
+                do {
+                    if try await resolve(model).localID == local { selected.append(local); break }
+                } catch let error as DockerModelRunnerError where error.status == 404 { continue }
             }
         }
         for model in selected {

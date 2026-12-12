@@ -130,22 +130,25 @@ extension Engine {
         for attempt in 0...1 {
             try Task.checkCancellation()
             let starting: Task<NativeBuilder, Error>
-            if let shared = nativeBuilder { starting = shared }
-            else {
+            if let shared = nativeBuilder {
+                starting = shared
+            } else {
                 let generation = UUID()
                 nativeGeneration = generation
                 starting = Task { try await launchNativeBuilder(generation) }
                 nativeBuilder = starting
             }
             let builder: NativeBuilder
-            do { builder = try await starting.value }
-            catch {
+            do {
+                builder = try await starting.value
+            } catch {
                 if nativeBuilder == starting { nativeBuilder = nil }
                 throw error
             }
             try Task.checkCancellation()
-            do { return try await builder.connect() }
-            catch {
+            do {
+                return try await builder.connect()
+            } catch {
                 await retire(builder)
                 if attempt == 1 { throw error }
             }

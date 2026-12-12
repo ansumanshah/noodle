@@ -29,7 +29,8 @@ struct VolumesPage: View {
     private var visibleRows: [VolumeSummary] { env.volumes.items.filter { ListFilter.matches(env.nav.search, $0.name) } }
     private func confirm(_ all: [String]) {
         env.confirmDelete(all, visible: visibleRows.map(\.id), selection: $selection,
-                          title: { $0.count == 1 ? String(localized: "Delete volume “\($0[0])”?") : String(localized: "Delete \($0.count) volumes?") },
-                          message: String(localized: "The data inside is permanently removed.")) { await env.volumes.remove($0) }
+                          prompt: (title: { $0.count == 1 ? String(localized: "Delete volume “\($0[0])”?") : String(localized: "Delete \($0.count) volumes?") },
+                                    message: String(localized: "The data inside is permanently removed.")),
+                          remove: { await env.volumes.remove($0) })
     }
 }

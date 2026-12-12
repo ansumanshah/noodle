@@ -38,8 +38,9 @@ struct FilesTab: View {
                         }
                         .contextMenu(forSelectionType: String.self) { _ in } primaryAction: { ids in
                             if let id = ids.first, let e = model.entries.first(where: { $0.id == id }) {
-                                if e.isDirectory { Task { await model.go(e.path) } }
-                                else { showingPreview = true }
+                                if e.isDirectory {
+                                    Task { await model.go(e.path) }
+                                } else { showingPreview = true }
                             }
                         }
                         .overlay { if model.loading && model.entries.isEmpty { ProgressView() } }
@@ -135,7 +136,9 @@ struct PreviewPane: View {
                     content
                 }
             } else {
-                EmptyState(symbol: "doc.viewfinder", title: String(localized: "No file selected"), message: String(localized: "Select a file to preview it.\nDouble-click a folder to open it."), compact: true)
+                EmptyState(symbol: "doc.viewfinder", title: String(localized: "No file selected"), message: String(localized: """
+                    Select a file to preview it.\nDouble-click a folder to open it.
+                    """), compact: true)
             }
         }
         .motion(Motion.standard, value: model.preview)
@@ -144,7 +147,9 @@ struct PreviewPane: View {
     @ViewBuilder private var content: some View {
         switch model.preview {
         case .none, .loading: LoadingState(label: String(localized: "Reading…"))
-        case .directory: EmptyState(symbol: "folder", title: String(localized: "Folder"), message: String(localized: "Double-click to open. Save to Downloads exports it as a .tar."), compact: true)
+        case .directory: EmptyState(symbol: "folder", title: String(localized: "Folder"), message: String(localized: """
+            Double-click to open. Save to Downloads exports it as a .tar.
+            """), compact: true)
         case .binary(let n): EmptyState(symbol: "doc.zipper", title: String(localized: "No preview"), message: String(localized: "Binary file, \(Fmt.bytes(n)). Save it to Downloads to open it."), compact: true)
         case .failed(let s): EmptyState(symbol: "exclamationmark.triangle.fill", title: String(localized: "Couldn’t read file"), message: s, compact: true)
         case .text(let s, let truncated):

@@ -14,10 +14,18 @@ enum ModelCreateKind: String, CaseIterable, Identifiable, Codable, Sendable {
         }
     }
     var modelKind: LocalModelKind {
-        switch self { case .image: .imageGeneration; case .speech: .textToSpeech; case .video: .videoGeneration }
+        switch self {
+        case .image: .imageGeneration
+        case .speech: .textToSpeech
+        case .video: .videoGeneration
+        }
     }
     var path: String {
-        switch self { case .image: "images/generations"; case .speech: "audio/speech"; case .video: "video/generations" }
+        switch self {
+        case .image: "images/generations"
+        case .speech: "audio/speech"
+        case .video: "video/generations"
+        }
     }
     init?(_ kind: LocalModelKind) {
         guard let match = Self.allCases.first(where: { $0.modelKind == kind }) else { return nil }

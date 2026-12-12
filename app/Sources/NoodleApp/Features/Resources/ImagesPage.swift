@@ -78,7 +78,8 @@ struct ImagesPage: View {
 
     private func confirm(_ all: [String]) {
         env.confirmDelete(all, visible: visibleRows.map(\.id), selection: $selection,
-                          title: { $0.count == 1 ? String(localized: "Delete this image?") : String(localized: "Delete \($0.count) images?") },
-                          message: String(localized: "Images used by a container can’t be deleted until the container is removed.")) { await env.images.remove($0) }
+                          prompt: (title: { $0.count == 1 ? String(localized: "Delete this image?") : String(localized: "Delete \($0.count) images?") },
+                                    message: String(localized: "Images used by a container can’t be deleted until the container is removed.")),
+                          remove: { await env.images.remove($0) })
     }
 }

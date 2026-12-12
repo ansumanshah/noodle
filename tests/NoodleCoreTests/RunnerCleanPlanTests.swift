@@ -81,7 +81,7 @@ private func plan(_ root: URL, _ items: [RunnerCleanItem], busy: Set<String> = [
     @Test func workFolderBusyRules() {
         let t0 = now
         func busy(touched: Date?, running: Set<String> = [], cwds: [String]? = []) -> Bool {
-            RunnerCleanRules.folderBusy(path: "/r/work/job1", running: running, touched: touched, now: t0, grace: 600, processDirectories: cwds)
+            RunnerCleanRules.folderBusy(path: "/r/work/job1", running: running, recency: (touched: touched, now: t0, grace: 600), processDirectories: cwds)
         }
         #expect(!busy(touched: t0.addingTimeInterval(-3600)))
         #expect(busy(touched: t0.addingTimeInterval(-60)))          // recent, even with the helper off
@@ -97,7 +97,7 @@ private func plan(_ root: URL, _ items: [RunnerCleanItem], busy: Set<String> = [
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: dir.deletingLastPathComponent()) }
         let lsofPath = "/private" + dir.path + "/_work"  // lsof prints the resolved /private/tmp
-        #expect(RunnerCleanRules.folderBusy(path: dir.path, running: [], touched: now.addingTimeInterval(-3600), now: now, grace: 600,
+        #expect(RunnerCleanRules.folderBusy(path: dir.path, running: [], recency: (touched: now.addingTimeInterval(-3600), now: now, grace: 600),
                                             processDirectories: [lsofPath]))
     }
 

@@ -151,9 +151,9 @@ struct MCPServer: Sendable {
         }
     }
 
+    // shortcut: a linear scan with file, byte and match caps; upgrade to an index if agents search big trees.
     /// Matching lines as `path:line: text`. Every file goes through `ModelToolFiles.read`, so links that leave the
     /// approved folders, binary files and files over 1 MB are skipped.
-    // shortcut: a linear scan with file, byte and match caps; upgrade to an index if agents search big trees.
     static func search(_ query: String, in path: String, folders: [String],
                        maximumFiles: Int = 5_000, maximumBytes: Int = 200_000_000, maximumHits: Int = 200) throws -> String {
         let root = try ModelToolFiles.resolve(path, in: folders).path

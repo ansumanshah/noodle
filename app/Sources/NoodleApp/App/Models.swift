@@ -71,8 +71,8 @@ final class ContainersModel {
         var byProject: [String: [ContainerSummary]] = [:]
         var loose: [ContainerSummary] = []
         for c in items { if let p = c.project { byProject[p, default: []].append(c) } else { loose.append(c) } }
-        var out = byProject.keys.sorted { $0.localizedStandardCompare($1) == .orderedAscending }
-            .map { ContainerGroup(project: $0, containers: byProject[$0]!) }
+        var out = byProject.sorted { $0.key.localizedStandardCompare($1.key) == .orderedAscending }
+            .map { ContainerGroup(project: $0.key, containers: $0.value) }
         if !loose.isEmpty { out.append(ContainerGroup(project: nil, containers: loose)) }
         return out
     }
@@ -111,8 +111,9 @@ final class ContainersModel {
                 }
             }
             for await (id, err) in group {
-                if let err { actionError = err }
-                else if action == .start, let name = container(id)?.name { didStart?(name) }
+                if let err {
+                    actionError = err
+                } else if action == .start, let name = container(id)?.name { didStart?(name) }
             }
         }
         try? await refresh()
@@ -123,8 +124,9 @@ final class ContainersModel {
         let members = items.filter { $0.project == project }
         guard !members.isEmpty, members.allSatisfy({ pending[$0.id] == nil }) else { return }
         let ordered: [ContainerSummary]
-        do { ordered = try ComposeProject.startOrder(members) }
-        catch { actionError = error.localizedDescription; return }
+        do {
+            ordered = try ComposeProject.startOrder(members)
+        } catch { actionError = error.localizedDescription; return }
 
         // Reserve the entire project before suspending, including already-running dependencies.
         // Row, menu bar and other project actions must not race this operation.
@@ -151,8 +153,9 @@ final class ContainersModel {
         } catch {
             actionError = "\(action.rawValue) project “\(project)”: \(error.localizedDescription)"
         }
-        do { try await refresh() }
-        catch { actionError = actionError ?? "Could not refresh project “\(project)”: \(error.localizedDescription)" }
+        do {
+            try await refresh()
+        } catch { actionError = actionError ?? "Could not refresh project “\(project)”: \(error.localizedDescription)" }
         Motion.animate { for container in members { pending[container.id] = nil } }
     }
 }
@@ -203,17 +206,37 @@ enum Route: String, CaseIterable, Identifiable, Hashable {
             }
         }
         var symbol: String {
-            switch self { case .models: "sparkles"; case .containers: "shippingbox"; case .runners: "play.circle" }
+            switch self {
+            case .models: "sparkles"
+            case .containers: "shippingbox"
+            case .runners: "play.circle"
+            }
         }
         var tone: WorkspaceStyle.Tone {
-            switch self { case .models: WorkspaceStyle.models; case .containers: WorkspaceStyle.containers; case .runners: WorkspaceStyle.runners }
+            switch self {
+            case .models: WorkspaceStyle.models
+            case .containers: WorkspaceStyle.containers
+            case .runners: WorkspaceStyle.runners
+            }
         }
         /// The pages this mode's sidebar lists, in order.
         var routes: [Route] { Route.allCases.filter { $0.mode == self } }
         /// Where a mode opens the first time.
-        var home: Route { switch self { case .models: .chat; case .containers: .overview; case .runners: .runners } }
+        var home: Route {
+            switch self {
+            case .models: .chat
+            case .containers: .overview
+            case .runners: .runners
+            }
+        }
         /// Command-1 to Command-3.
-        var shortcutKey: KeyEquivalent { switch self { case .models: "1"; case .containers: "2"; case .runners: "3" } }
+        var shortcutKey: KeyEquivalent {
+            switch self {
+            case .models: "1"
+            case .containers: "2"
+            case .runners: "3"
+            }
+        }
     }
 
     var isModels: Bool { mode == .models }
@@ -261,8 +284,13 @@ enum Route: String, CaseIterable, Identifiable, Hashable {
     var symbol: String {
         switch self {
         case .overview: "square.grid.2x2"
-        case .containers: "shippingbox"; case .compose: "square.stack.3d.down.right"; case .images: "square.3.layers.3d"; case .volumes: "externaldrive"
-        case .networks: "network"; case .machines: "server.rack"; case .kubernetes: "helm"
+        case .containers: "shippingbox"
+        case .compose: "square.stack.3d.down.right"
+        case .images: "square.3.layers.3d"
+        case .volumes: "externaldrive"
+        case .networks: "network"
+        case .machines: "server.rack"
+        case .kubernetes: "helm"
         case .builds: "hammer"
         case .runners: "play.circle"
         case .runnerRepos: "arrow.triangle.branch"
@@ -306,7 +334,13 @@ enum ContainerTab: String, CaseIterable, Identifiable {
         }
     }
     var symbol: String {
-        switch self { case .info: "info.circle"; case .logs: "text.alignleft"; case .run: "terminal"; case .files: "folder"; case .stats: "chart.xyaxis.line" }
+        switch self {
+        case .info: "info.circle"
+        case .logs: "text.alignleft"
+        case .run: "terminal"
+        case .files: "folder"
+        case .stats: "chart.xyaxis.line"
+        }
     }
 }
 

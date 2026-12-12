@@ -9,14 +9,15 @@ import NoodleRunners
                         kind: .linux, seconds: 0, log: "")
     }
 
-    @Test func jobsKeepHistoryOrderAndFilterBySearch() {
+    @Test func jobsKeepHistoryOrderAndFilterBySearch() throws {
         var state = RunnerState()
         #expect(RunnerRows.jobs(state, search: "").isEmpty)
         state.history = [job("acme/web", "test", ago: 1), job("acme/ios", "build", ago: 2), job("acme/web", "lint", ago: 3)]
         #expect(RunnerRows.jobs(state, search: "").map(\.name) == ["test", "build", "lint"])
         #expect(RunnerRows.jobs(state, search: "web").map(\.name) == ["test", "lint"])
         #expect(RunnerRows.jobs(state, search: "build").map(\.repo) == ["acme/ios"])
-        #expect(Set(state.history!.map(RunnerRows.jobID)).count == 3)
+        let history = try #require(state.history)
+        #expect(Set(history.map(RunnerRows.jobID)).count == 3)
     }
 
     @Test func durationAndLogCap() {

@@ -6,7 +6,11 @@ struct RegistrySettingsTests {
     @Test func configUsesChosenDirectoryAndOnlyStoredInlineCredentials() async throws {
         let root = try scratchDir()
         defer { try? FileManager.default.removeItem(at: root) }
-        let config = #"{"auths":{"https://index.docker.io/v1/":{"auth":"fixture"},"registry.example.com":{"identitytoken":"fixture"},"empty.example.com":{},"helper.example.com":{"auth":"fixture"}},"credHelpers":{"helper.example.com":"missing"}}"#
+        let config = #"""
+            {"auths":{"https://index.docker.io/v1/":{"auth":"fixture"},"registry.example.com":{"identitytoken":"\#
+            fixture"},"empty.example.com":{},"helper.example.com":{"auth":"fixture"}},"credHelpers":{"helper.exa\#
+            mple.com":"missing"}}
+            """#
         try Data(config.utf8).write(to: root.appendingPathComponent("config.json"))
         let result = await RegistrySnapshot.read(environment: ["HOME": "/does-not-exist", "DOCKER_CONFIG": root.path,
                                                                 "DOCKER_HOST": "unix:///other", "DOCKER_CONTEXT": "other"],

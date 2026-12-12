@@ -15,6 +15,27 @@ let fixtureModel = "hf.co/example/text-GGUF:Q4_K_M"
 /// The channel is in memory. No VM, listener, weights download or native runtime is used.
 @Suite("DockerModelRunnerRoute")
 struct DockerModelRunnerRouteTests {
+    private func openAIRoutes(_ harness: ModelRunnerRouteHarness, prefix: String) async throws {
+        for base in ["/engines", "/engines/mlx"] {
+            let models = try await harness.call(.GET, prefix + base + "/v1/models")
+            let object = try #require(JSONSerialization.jsonObject(with: models.body) as? [String: Any])
+            #expect(object["object"] as? String == "list")
+            #expect((object["data"] as? [[String: Any]])?.first?["id"] as? String == fixtureModel)
+            let model = try await harness.call(.GET, prefix + base + "/v1/models/" + fixtureModel)
+            #expect(model.status == 200)
+            #expect((try JSONSerialization.jsonObject(with: model.body) as? [String: Any])?["object"] as? String == "model")
+            #expect(try await harness.call(.GET, prefix + base + "/v1/models/missing").status == 404)
+            for path in ["chat/completions", "completions", "embeddings", "audio/speech"] {
+                #expect(try await harness.call(.POST, prefix + base + "/v1/" + path, body: #"{"model":"missing"}"#).status == 404)
+                #expect(try await harness.call(.POST, prefix + base + "/v1/" + path, body: "{").status == 400)
+                #expect(try await harness.call(.POST, prefix + base + "/v1/" + path, body: "{}").status == 400)
+            }
+            // Multipart names its model in a form field, so the JSON guard must never see it: the route does not exist.
+            let form = "--b\r\nContent-Disposition: form-data; name=\"model\"\r\n\r\nm\r\n--b--\r\n"
+            #expect(try await harness.call(.POST, prefix + base + "/v1/audio/transcriptions", body: form).status == 404)
+        }
+    }
+
     @Test(arguments: ["", "/exp/vDD4.40"])
     func managementContract(prefix: String) async throws {
         let cli = ModelRunnerCLIStub()
@@ -49,23 +70,7 @@ struct DockerModelRunnerRouteTests {
         let idleUnload = try await harness.call(.POST, prefix + "/engines/unload", body: #"{"all":true,"backend":"","models":[]}"#)
         #expect(try JSONDecoder().decode([String: Int].self, from: idleUnload.body)["unloaded_runners"] == 0)
 
-        for base in ["/engines", "/engines/mlx"] {
-            let models = try await harness.call(.GET, prefix + base + "/v1/models")
-            let object = try #require(JSONSerialization.jsonObject(with: models.body) as? [String: Any])
-            #expect(object["object"] as? String == "list")
-            #expect((object["data"] as? [[String: Any]])?.first?["id"] as? String == fixtureModel)
-            let model = try await harness.call(.GET, prefix + base + "/v1/models/" + fixtureModel)
-            #expect(model.status == 200)
-            #expect((try JSONSerialization.jsonObject(with: model.body) as? [String: Any])?["object"] as? String == "model")
-            #expect(try await harness.call(.GET, prefix + base + "/v1/models/missing").status == 404)
-            for path in ["chat/completions", "completions", "embeddings", "audio/speech"] {
-                #expect(try await harness.call(.POST, prefix + base + "/v1/" + path, body: #"{"model":"missing"}"#).status == 404)
-                #expect(try await harness.call(.POST, prefix + base + "/v1/" + path, body: "{").status == 400)
-                #expect(try await harness.call(.POST, prefix + base + "/v1/" + path, body: "{}").status == 400)
-            }
-            // Multipart names its model in a form field, so the JSON guard must never see it: the route does not exist.
-            #expect(try await harness.call(.POST, prefix + base + "/v1/audio/transcriptions", body: "--b\r\nContent-Disposition: form-data; name=\"model\"\r\n\r\nm\r\n--b--\r\n").status == 404)
-        }
+        try await openAIRoutes(harness, prefix: prefix)
 
         let pull = try await harness.call(.POST, prefix + "/models/create", body: #"{"from":"hf.co/example/text-GGUF:q4_k_m"}"#)
         #expect(pull.status == 200)
@@ -134,7 +139,7 @@ struct DockerModelRunnerRouteTests {
     @Test(arguments: ["https://127.0.0.1:11345/v1", "http://192.168.64.1:11345/v1", "http://127.0.0.1:11345/admin",
                       "http://127.0.0.1:11345/v1?key=x", "http://user@127.0.0.1:11345/v1", "http://127.0.0.1:11345/v1#fragment"])
     func rejectsAnEndpointOutsideThePrivateRunnerContract(url: String) async throws {
-        let cli = ModelRunnerCLIStub(endpoint: URL(string: url)!)
+        let cli = ModelRunnerCLIStub(endpoint: try #require(URL(string: url)))
         let home = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let runner = DockerModelRunner(home: home, command: { try await cli.run($0) }, snapshot: { await cli.snapshot() })
         do {
@@ -222,11 +227,13 @@ actor ModelRunnerCLIStub {
         case ["status", "--json"]:
             return try JSONEncoder().encode(LocalModelStatus(phase: served == nil ? .stopped : .ready, model: served, backend: .llamaCPP))
         case ["endpoint", "--json"]:
-            return try JSONEncoder().encode(LocalModelEndpoint(model: (served ?? id).hasPrefix("hf.co/") ? String((served ?? id).dropFirst(6)) : (served ?? id), baseURL: endpoint, apiKey: "fixture-private-key", backend: .llamaCPP))
+            let name = served ?? id
+            let model = name.hasPrefix("hf.co/") ? String(name.dropFirst(6)) : name
+            return try JSONEncoder().encode(LocalModelEndpoint(model: model, baseURL: endpoint, apiKey: "fixture-private-key", backend: .llamaCPP))
         case ["logs"]: return Data("engine log\n".utf8)
         case ["stop"]:
             if let served { activeModels.remove(served) }
-            served = activeModels.sorted().first
+            served = activeModels.min()
             return Data()
         case let args where args.count == 2 && args[0] == "serve": served = args[1]; activeModels.insert(args[1]); return Data()
         case let args where args.count == 2 && args[0] == "rm": installed = false; return Data()
@@ -239,7 +246,7 @@ actor ModelRunnerCLIStub {
 struct ModelRunnerRouteHarness {
     let home: URL
     let runner: DockerModelRunner
-    var sessionConfiguration: URLSessionConfiguration? = nil
+    var sessionConfiguration: URLSessionConfiguration?
     struct Reply { var status: Int; var body: Data; var contentType: String? }
     func call(_ method: HTTPMethod, _ uri: String, body: String = "") async throws -> Reply {
         let channel = NIOAsyncTestingChannel()

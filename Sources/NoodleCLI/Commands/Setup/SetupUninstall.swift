@@ -28,11 +28,9 @@ func setupUninstall(_ args: [String]) {
         unlinkPlugins()
         let stubs = LazyToolPlugin.directory(paths)
         if setupFM.fileExists(atPath: stubs.path) { try setupFM.removeItem(at: stubs) }
-        for (key, _) in receipt {
-            if key.hasPrefix("link:") {
-                let link = URL(fileURLWithPath: String(key.dropFirst(5)))
-                if setupOwnedLink(link) { try setupFM.removeItem(at: link) }
-            }
+        for (key, _) in receipt where key.hasPrefix("link:") {
+            let link = URL(fileURLWithPath: String(key.dropFirst(5)))
+            if setupOwnedLink(link) { try setupFM.removeItem(at: link) }
         }
         let cli = setupBin.appendingPathComponent("noodle")
         if let hash = receipt["cli-sha256"], (try? Digest.sha256(file: cli)) == hash { try setupFM.removeItem(at: cli) }
@@ -45,8 +43,7 @@ func setupUninstall(_ args: [String]) {
         if deleteData {
             if setupFM.fileExists(atPath: paths.root.path) { try setupFM.removeItem(at: paths.root) }
             out("Deleted data in \(paths.root.path)")
-        }
-        else {
+        } else {
             if setupFM.fileExists(atPath: setupReceiptURL.path) { try setupFM.removeItem(at: setupReceiptURL) }
             out("Kept data in \(paths.root.path). Delete only with `noodle uninstall --delete-data --yes`.")
         }

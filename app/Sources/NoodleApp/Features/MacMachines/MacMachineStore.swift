@@ -33,12 +33,16 @@ final class MacMachineStore: NSObject, @preconcurrency VZVirtualMachineDelegate 
         case .installing: String(localized: "Installing")
         case .starting: String(localized: "Starting")
         case .forceStopping: String(localized: "Stopping")
-        case nil:
-            if machine != nil { shutdownRequested ? String(localized: "Shutdown requested") : String(localized: "Running") }
-            else if profile != nil { String(localized: "Off") }
-            else if files != nil { error == nil ? String(localized: "Saved") : String(localized: "Unavailable") }
-            else { String(localized: "Set up") }
+        case nil: idleStatusText
         }
+    }
+    private var idleStatusText: String {
+        if machine != nil {
+            return shutdownRequested ? String(localized: "Shutdown requested") : String(localized: "Running")
+        }
+        if profile != nil { return String(localized: "Off") }
+        if files != nil { return error == nil ? String(localized: "Saved") : String(localized: "Unavailable") }
+        return String(localized: "Set up")
     }
 
     func setWindowVisible(_ visible: Bool) {
@@ -90,8 +94,9 @@ final class MacMachineStore: NSObject, @preconcurrency VZVirtualMachineDelegate 
     func openExisting(_ directory: URL) {
         guard !isActive else { return }
         error = nil
-        do { try select(MacMachineFiles(directory: directory)) }
-        catch { self.error = error.localizedDescription }
+        do {
+            try select(MacMachineFiles(directory: directory))
+        } catch { self.error = error.localizedDescription }
     }
 
     private func select(_ files: MacMachineFiles) throws {
@@ -143,8 +148,9 @@ final class MacMachineStore: NSObject, @preconcurrency VZVirtualMachineDelegate 
             try staging.save(profile)
             try staging.publish(to: destination)
             published = true
-            do { try select(destination) }
-            catch {
+            do {
+                try select(destination)
+            } catch {
                 self.files = destination
                 self.profile = profile
                 self.error = "Installed macOS. Noodle couldn’t save its location. To reopen it later, choose \(destination.directory.path)."
@@ -190,16 +196,17 @@ final class MacMachineStore: NSObject, @preconcurrency VZVirtualMachineDelegate 
             try machine.requestStop()
             shutdownRequested = self.machine === machine
             error = nil
-        }
-        catch { self.error = error.localizedDescription }
+        } catch { self.error = error.localizedDescription }
     }
 
     func forceStop() async {
         guard operation == nil, let vm = machine else { return }
         operation = .forceStopping
         defer { operation = nil }
-        do { try await vm.stop(); didStop(vm) }
-        catch { self.error = error.localizedDescription }
+        do {
+            try await vm.stop()
+            didStop(vm)
+        } catch { self.error = error.localizedDescription }
     }
 
     func guestDidStop(_ virtualMachine: VZVirtualMachine) { didStop(virtualMachine) }

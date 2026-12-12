@@ -69,8 +69,12 @@ import Testing
         for hostConfig in [#""Privileged":true"#, #""SecurityOpt":["seccomp=unconfined"]"#] {
             let body = #"{"Image":"tiny","HostConfig":{"Binds":["/var/run/docker.sock:/var/run/docker.sock"],"# + hostConfig + "}}"
             let request = try JSONDecoder().decode(ContainerCreateRequest.self, from: Data(body.utf8))
-            do { _ = try await engine.createContainer(name: nil, request: request); Issue.record("created") }
-            catch { #expect("\(error)".contains("Docker socket")) }
+            do {
+                _ = try await engine.createContainer(name: nil, request: request)
+                Issue.record("created")
+            } catch {
+                #expect("\(error)".contains("Docker socket"))
+            }
         }
         await engine.shutdown()
     }

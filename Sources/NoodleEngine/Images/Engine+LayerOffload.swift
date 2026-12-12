@@ -41,21 +41,30 @@ extension Engine {
 
     @concurrent static func hashFile(_ url: URL) async throws -> String { try Digest.sha256(file: url) }
 
+    /// What an unpack sends. A tar rebuilt from the main VM is a temporary file the caller removes afterwards.
+    struct UnpackSource {
+        var file: URL
+        var media: String
+        var size: Int64
+        var fromTar: Bool
+        var temporary: Bool { fromTar }
+    }
+
     /// The stream an unpack sends for `layer` into `rt`: the Mac blob when there is one; for a VM-only layer, the blob
     /// pulled again for the main VM, or the exact tar from the main VM for the workload VM.
-    func unpackSource(_ layer: LayerRef, for rt: GuestRuntime) async throws -> (file: URL, media: String, size: Int64, fromTar: Bool, temporary: Bool) {
+    func unpackSource(_ layer: LayerRef, for rt: GuestRuntime) async throws -> UnpackSource {
         let blobs = imageStore.blobs
-        if blobs.has(layer.digest) { return (blobs.url(layer.digest), layer.guestMedia, layer.size, false, false) }
+        if blobs.has(layer.digest) { return UnpackSource(file: blobs.url(layer.digest), media: layer.guestMedia, size: layer.size, fromTar: false) }
         let vmOnly = layer.isVMOnly ? true : await imageStore.isVMOnly(layer.digest)
         guard vmOnly else {
             throw EngineError.notFound("blob \(layer.digest)")
         }
         if rt === main {
             try await imageStore.refetch(layer)
-            return (blobs.url(layer.digest), layer.guestMedia, layer.size, false, false)
+            return UnpackSource(file: blobs.url(layer.digest), media: layer.guestMedia, size: layer.size, fromTar: false)
         }
         let tar = try await vmLayerTar(layer)
         let size = (try FileManager.default.attributesOfItem(atPath: tar.path)[.size] as? NSNumber)?.int64Value ?? 0
-        return (tar, "tar", size, true, true)
+        return UnpackSource(file: tar, media: "tar", size: size, fromTar: true)
     }
 }

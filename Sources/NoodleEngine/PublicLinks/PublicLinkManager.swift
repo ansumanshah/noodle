@@ -44,7 +44,10 @@ final class PublicLinkManager: @unchecked Sendable {
         lock.lock(); defer { lock.unlock() }
         // History would grow forever: a stopped link whose container is gone is dropped on the next save.
         // A stopped link keeps its entry until `exited` has reaped its helper and listener.
-        entries = entries.filter { $0.value.status.state != "stopped" || $0.value.process != nil || $0.value.listener != nil || liveContainers.contains($0.value.status.containerID) }
+        entries = entries.filter {
+            $0.value.status.state != "stopped" || $0.value.process != nil || $0.value.listener != nil
+                || liveContainers.contains($0.value.status.containerID)
+        }
         let id = UUID().uuidString.lowercased()
         let status = PublicLinkStatus(id: id, containerID: target.containerID, containerName: target.containerName,
                                       containerIP: target.containerIP, containerPort: target.containerPort,
@@ -62,7 +65,10 @@ final class PublicLinkManager: @unchecked Sendable {
         entries[id]?.directory = directory
         let process = Process(), control = Pipe(), output = Pipe()
         // A small CLI supervisor watches stdin EOF. The kernel closes the writer even if noodled crashes.
-        guard let cli = Engine.linkSupervisorURL() else { try? FileManager.default.removeItem(at: directory); throw EngineError.unavailable("noodle must be installed beside noodled to supervise public links") }
+        guard let cli = Engine.linkSupervisorURL() else {
+            try? FileManager.default.removeItem(at: directory)
+            throw EngineError.unavailable("noodle must be installed beside noodled to supervise public links")
+        }
         process.executableURL = cli
         process.arguments = ["link", "_supervise", binary.path, entry.status.target, directory.path, binary.sha256]
         var environment = ["PATH": "/usr/bin:/bin", "HOME": directory.path, "NOODLE_LINK_SUPERVISOR": "1"]

@@ -24,7 +24,7 @@ struct MachineConfig: Codable {
     var user: String
     var uid: UInt32
     var share: String?
-    var systemd: Bool? = nil // absent in machines created before systemd support
+    var systemd: Bool? // absent in machines created before systemd support
     var ready: Bool   // false until the rootfs is extracted and sudo is installed
 }
 

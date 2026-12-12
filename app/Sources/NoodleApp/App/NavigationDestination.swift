@@ -30,13 +30,18 @@ enum Destination: Equatable {
         func value(_ prefix: String) -> String? {
             arguments.first { $0.hasPrefix(prefix) }.map { String($0.dropFirst(prefix.count)) }.flatMap { $0.isEmpty ? nil : $0 }
         }
-        if let name = value("--open-project=") { self = .project(name) }
-        else if let name = value("--open-machine=") { self = .machine(name) }
-        else if let raw = value("--open-route="),
-                let route = Route(argument: raw, modelsTab: value("--demo-models-tab=")) { self = .route(route) }
-        else if arguments.contains("--open-macos-machine") { self = .macMachine }
-        else if let id = value("--open-container=") { self = .container(id) }
-        else { return nil }
+        if let name = value("--open-project=") {
+            self = .project(name)
+        } else if let name = value("--open-machine=") {
+            self = .machine(name)
+        } else if let raw = value("--open-route="),
+                let route = Route(argument: raw, modelsTab: value("--demo-models-tab=")) {
+                    self = .route(route)
+                } else if arguments.contains("--open-macos-machine") {
+            self = .macMachine
+        } else if let id = value("--open-container=") {
+            self = .container(id)
+        } else { return nil }
     }
 }
 

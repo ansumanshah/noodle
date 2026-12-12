@@ -1,15 +1,14 @@
-# CI for the open-source tree, except the site (website.yml). Runs on pushes to main and pull requests.
+# CI for the open-source tree, except the site (website.yml). How it is laid out and how to rerun a job: docs/ci.md.
 #
-# Not covered here: the app tests (see the app step) and the VM suites (`just test-vm`, tests/e2e.sh, tests/machines.sh). They boot Linux guests
-# through Virtualization.framework, which hosted macOS runners cannot do (no nested virtualization).
-# Run them on a Mac with `just test` before sending changes that touch the daemon, the VM or NoodleGuest.
+# Three jobs, each one `just` recipe you can also run on a Mac:
+#   Release checks   just ci-release-checks   seconds; runs first and decides which other jobs this change needs
+#   Engine           just ci-engine           Swift engine, guest and shell tests
+#   App              just ci-app              app tests (hosted runners only build the app)
 #
-# Swift tests: DiskMigrationTests run the real e2fsprogs tools (mke2fs, e2fsck, tune2fs), so this job
-# builds the pinned e2fsprogs with scripts/build-mke2fs.sh and copies them into build/resources, where the
-# tests look. Nothing is skipped.
+# Not here: the VM suites (`just test-vm`, tests/e2e.sh). They boot Linux guests through Virtualization.framework,
+# which hosted runners cannot do. Run them on a Mac before changing the daemon, the VM or NoodleGuest.
 name: ci
 
-# Pushes to main and pull requests only: a tag push would run the same commit a second time.
 on:
   push:
     branches: [main]
@@ -17,8 +16,7 @@ on:
   pull_request:
     paths-ignore: ['website/**']
 
-# A newer push to the same branch or pull request replaces the run in progress.
-# Pushes to main always finish, so main never goes untested.
+# A newer push to the same pull request replaces the run in progress. Pushes to main always finish.
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -26,106 +24,63 @@ concurrency:
 permissions:
   contents: read
 
-# Runners: GitHub's hosted ones by default. Set the repository variable NOODLE_RUNNER to "on" and the jobs
-# move to a Mac running Noodle's own runners (noodle runners add <owner>/<repo> --macos). Pull requests from
-# forks always stay on hosted runners, so a stranger's code never runs on that Mac.
+# Runners: GitHub's hosted ones by default. With the repository variable NOODLE_RUNNER set to "on", jobs run on a
+# Mac with Noodle's own runners (noodle runners add <owner>/<repo> --macos). Pull requests from forks always stay on
+# hosted runners, so a stranger's code never runs on that Mac.
+env:
+  MISE_TRUSTED_CONFIG_PATHS: ${{ github.workspace }}
 
 jobs:
-  unit:
-    # Apple silicon, macOS 26: Package.swift requires macOS 26 and Swift 6.2.
+  release-checks:
+    name: Release checks
     runs-on: ${{ (vars.NOODLE_RUNNER == 'on' && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)) && fromJSON('["self-hosted","noodle-macos"]') || 'macos-26' }}
-    env:
-      # A job gets a fresh folder, so mise has not seen this mise.toml before.
-      MISE_TRUSTED_CONFIG_PATHS: ${{ github.workspace }}
+    timeout-minutes: 15
+    outputs:
+      engine: ${{ steps.changes.outputs.engine }}
+      app: ${{ steps.changes.outputs.app }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/setup
+      - name: Which jobs this change needs
+        id: changes
+        run: scripts/ci-changes.sh "${{ github.event.pull_request.base.sha || github.event.before }}" | tee -a "$GITHUB_OUTPUT"
+      - name: Notices, secret scan and source export
+        run: just ci-release-checks
+
+  engine:
+    name: "Engine: build and tests"
+    needs: release-checks
+    if: needs.release-checks.outputs.engine == 'true'
+    runs-on: ${{ (vars.NOODLE_RUNNER == 'on' && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)) && fromJSON('["self-hosted","noodle-macos"]') || 'macos-26' }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      # On a Noodle macOS runner the job runs as the Mac's user: use the tools already there, install nothing.
-      # HOME is a scratch folder there, so point mise at the user's real home for its shims and global tools.
-      - name: Use this Mac's tools
-        if: runner.environment != 'github-hosted'
-        run: |
-          real=$(dscl . -read "/Users/$USER" NFSHomeDirectory | awk '{print $2}')
-          echo "$real/.local/share/mise/shims" >> "$GITHUB_PATH"
-          # This Mac also runs builds, VM suites and other repos' work. The timing tests miss their deadlines when
-          # they share it, so tests wait for the VM lock E2E holds and then run alone under build-queue, when present.
-          queue="$real/.local/bin/build-queue"
-          {
-            if [ -x "$queue" ]; then
-              echo "QUEUE_BUILD=$queue --timeout 3000"
-              echo "QUEUE_TEST=/usr/bin/lockf -k /tmp/noodle-vm.lock $queue --solo --timeout 3000"
-            else
-              echo "QUEUE_TEST=/usr/bin/lockf -k /tmp/noodle-vm.lock"
-            fi
-          } >> "$GITHUB_ENV"
-          {
-            echo "MISE_DATA_DIR=$real/.local/share/mise"
-            echo "MISE_CONFIG_DIR=$real/.config/mise"
-            echo "MISE_STATE_DIR=$real/.local/state/mise"
-            echo "MISE_CACHE_DIR=$real/Library/Caches/mise"
-          } >> "$GITHUB_ENV"
-
-      - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b # v5.2.7
-        if: runner.environment == 'github-hosted'
+      - uses: ./.github/actions/setup
         with:
-          # Zig builds NoodleGuest. Go is only needed for the BuildKit adapter, which CI does not build.
-          install_args: zig
-
-      # just is not in mise.toml, so it needs a default version before its shim resolves.
-      - name: Install just
-        if: runner.environment == 'github-hosted'
-        run: mise use -g just
-
-      - name: Install shellcheck
-        if: runner.environment == 'github-hosted'
-        run: command -v shellcheck >/dev/null || brew install shellcheck
-
-      - name: Cache e2fsprogs
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: build/tools
-          key: e2fsprogs-${{ hashFiles('scripts/build-mke2fs.sh') }}
-
-      - name: Cache SwiftPM builds
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            .build
-            app/.build
-          key: swiftpm-${{ runner.os }}-${{ hashFiles('Package.swift', 'Package.resolved', 'app/Package.swift', 'app/Package.resolved') }}
-          restore-keys: swiftpm-${{ runner.os }}-
-
-      - name: Stage e2fsprogs for the Swift tests
-        run: |
-          scripts/build-mke2fs.sh
-          mkdir -p build/resources
-          for f in mke2fs e2fsck tune2fs mke2fs.conf; do
-            cp "build/tools/e2fsprogs-1.47.4/$f" "build/resources/$f"
-          done
-
-      - name: Build
-        run: $QUEUE_BUILD swift build
-
-      # Same three checks as the test-unit recipe in the justfile.
-      # Hosted runners have three cores; the timing tests miss their deadlines when 760 tests share them.
-      - name: Unit tests, guest tests and shellcheck
-        run: $QUEUE_TEST just test-unit
+          build-cache: engine
+      - name: Engine, guest and shell tests
+        run: $QUEUE_TEST just ci-engine
         env:
+          # Hosted runners have three cores; the timing tests miss their deadlines when every test shares them.
           SWIFT_TEST_FLAGS: ${{ runner.environment == 'github-hosted' && '--no-parallel' || '' }}
 
-      # The app tests render pages and read them back with text recognition, which returns nothing on a
-      # hosted runner. There the app only has to compile; on a Noodle runner the tests run.
+  app:
+    name: "App: tests"
+    needs: release-checks
+    if: needs.release-checks.outputs.app == 'true'
+    runs-on: ${{ (vars.NOODLE_RUNNER == 'on' && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)) && fromJSON('["self-hosted","noodle-macos"]') || 'macos-26' }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+        with:
+          build-cache: app
+      # The app tests read rendered pages back with text recognition, which returns nothing on a hosted runner.
       - name: Build the app
         if: runner.environment == 'github-hosted'
-        run: swift build --package-path app
-
-      - name: App tests without window activation
+        run: swift build --package-path app --force-resolved-versions
+      - name: App tests
         if: runner.environment != 'github-hosted'
-        run: $QUEUE_TEST just test-app
-
-      - name: Notices and source packaging contracts
-        run: |
-          bash scripts/gen-notice.sh --check
-          just test-release-source
-          just test-source-preview
+        run: $QUEUE_TEST just ci-app

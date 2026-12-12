@@ -70,7 +70,9 @@ struct KubeYAMLTests {
     }
 
     @Test func rejectsUnsupportedOrMalformedInput() {
-        for input in ["a: x\na: y", "a: &anchor x", "a: *anchor", "a: !!str x", "a: [x", "a: {x: a, x: b}", "a:\n\tb: x", "a: 'unclosed", "a: x\n  unexpected: y", "- scalar", "a: {<<: x}"] {
+        let inputs = ["a: x\na: y", "a: &anchor x", "a: *anchor", "a: !!str x", "a: [x", "a: {x: a, x: b}",
+                      "a:\n\tb: x", "a: 'unclosed", "a: x\n  unexpected: y", "- scalar", "a: {<<: x}"]
+        for input in inputs {
             #expect(throws: KubeYAML.ParseError.self) { try KubeYAML.parse(input) }
         }
     }

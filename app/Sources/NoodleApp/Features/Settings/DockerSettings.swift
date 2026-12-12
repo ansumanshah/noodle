@@ -155,7 +155,9 @@ enum DockerSettingsCommands {
             if let host = config.endpoints.first(where: { $0.name == name })?.host {
                 let expected = URL(fileURLWithPath: socket).resolvingSymlinksInPath()
                 let configured = (try? ImportNaming.socketPath(host: host)).map { URL(fileURLWithPath: $0).resolvingSymlinksInPath() }
-                guard configured == expected else { return .init(code: 2, output: "The noodle context points to a different socket. Run noodle doctor --fix in a terminal to repair it.") }
+                guard configured == expected else { return .init(code: 2, output: """
+                    The noodle context points to a different socket. Run noodle doctor --fix in a terminal to repair it.
+                    """) }
             } else {
                 // With the description `noodle setup` writes, so doctor and uninstall recognise the context as Noodle's.
                 let created = await addContext(docker: docker, socket: socket)

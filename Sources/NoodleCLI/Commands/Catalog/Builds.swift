@@ -1,6 +1,10 @@
 import Foundation
 import NoodleCore
 
+private let buildsUsage = "usage: noodle builds list [--json] | inspect ID | logs ID | rm ID|--all"
+
+private typealias BuildRecord = (file: URL, fields: [String: Any])
+
 // Local catalog clients. These commands never connect to the socket or start the daemon.
 func cmdBuildCatalog(_ args: [String], paths: NoodlePaths) {
     if args.first == "image" {
@@ -10,15 +14,14 @@ func cmdBuildCatalog(_ args: [String], paths: NoodlePaths) {
         cmdImageLayers(Array(args.dropFirst(2)), paths: paths)
         return
     }
-    let usage = "usage: noodle builds list [--json] | inspect ID | logs ID | rm ID|--all"
     let command = Array(args.dropFirst())
     do {
-        guard let action = command.first else { usageDie(usage) }
+        guard let action = command.first else { usageDie(buildsUsage) }
         switch action {
-        case "list": guard command.count == 1 || command == ["list", "--json"] else { usageDie(usage) }
+        case "list": guard command.count == 1 || command == ["list", "--json"] else { usageDie(buildsUsage) }
         case "inspect", "logs", "rm":
-            guard command.count == 2, !command[1].hasPrefix("-") || (action == "rm" && command[1] == "--all") else { usageDie(usage) }
-        default: usageDie(usage)
+            guard command.count == 2, !command[1].hasPrefix("-") || (action == "rm" && command[1] == "--all") else { usageDie(buildsUsage) }
+        default: usageDie(buildsUsage)
         }
         let directory = paths.root.appendingPathComponent("builds", isDirectory: true)
         // Lock only an existing store. Reading a fresh home creates nothing.
@@ -30,46 +33,60 @@ func cmdBuildCatalog(_ args: [String], paths: NoodlePaths) {
         } else if FileManager.default.fileExists(atPath: directory.path) {
             throw POSIXError(.EIO)
         }
-        let files = FileManager.default.fileExists(atPath: directory.path)
-            ? try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil).filter { $0.pathExtension == "json" }
-            : []
-        let records: [(URL, [String: Any])] = try files.map { file in
-            guard var record = try JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any],
-                  record["id"] as? String == file.deletingPathExtension().lastPathComponent else {
-                throw CocoaError(.fileReadCorruptFile)
-            }
-            if !["inspect", "logs"].contains(action) || command.last != record["id"] as? String {
-                record.removeValue(forKey: "log")
-            }
-            return (file, record)
-        }.sorted {
-            let a = $0.1["startedAt"] as? String ?? "", b = $1.1["startedAt"] as? String ?? ""
-            return a == b ? $0.0.lastPathComponent > $1.0.lastPathComponent : a > b
-        }
-        switch action {
-        case "list":
-            if command.contains("--json") {
-                try printBuildJSON(records.map { var r = $0.1; r.removeValue(forKey: "log"); return r })
-            } else {
-                out("ID\tSTATUS\tSECONDS\tCACHED/TOTAL\tTAGS")
-                for (_, r) in records {
-                    out("\(r["id"] ?? "")\t\(r["status"] ?? "")\t\(r["duration"] ?? 0)\t\(r["cachedSteps"] ?? 0)/\(r["totalSteps"] ?? 0)\t\((r["tags"] as? [String] ?? []).joined(separator: ", "))")
-                }
-            }
-        case "inspect", "logs", "rm":
-            let id = command[1]
-            if action == "rm", id == "--all" {
-                for (file, _) in records { try FileManager.default.removeItem(at: file) }
-                return
-            }
-            // Match exact record identifiers. User input never becomes a filesystem path.
-            guard let (file, r) = records.first(where: { $0.1["id"] as? String == id }) else { die("build not found: \(id)") }
-            if action == "inspect" { try printBuildJSON(r) }
-            else if action == "logs" { FileHandle.standardOutput.write(Data((r["log"] as? String ?? "").utf8)) }
-            else { try FileManager.default.removeItem(at: file) }
-        default: usageDie(usage)
-        }
+        let records = try loadBuildRecords(directory, action: action, command: command)
+        try runBuildAction(action, command: command, records: records)
     } catch { die("build history: \(error.localizedDescription)") }
+}
+
+/// Every stored build, newest first. The log is kept only for the one record `inspect` or `logs` names.
+private func loadBuildRecords(_ directory: URL, action: String, command: [String]) throws -> [BuildRecord] {
+    let files = FileManager.default.fileExists(atPath: directory.path)
+        ? try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil).filter { $0.pathExtension == "json" }
+        : []
+    let records: [BuildRecord] = try files.map { file in
+        guard var record = try JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any],
+              record["id"] as? String == file.deletingPathExtension().lastPathComponent else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        if !["inspect", "logs"].contains(action) || command.last != record["id"] as? String {
+            record.removeValue(forKey: "log")
+        }
+        return (file, record)
+    }
+    return records.sorted {
+        let a = $0.fields["startedAt"] as? String ?? "", b = $1.fields["startedAt"] as? String ?? ""
+        return a == b ? $0.file.lastPathComponent > $1.file.lastPathComponent : a > b
+    }
+}
+
+private func runBuildAction(_ action: String, command: [String], records: [BuildRecord]) throws {
+    switch action {
+    case "list":
+        if command.contains("--json") {
+            try printBuildJSON(records.map { var r = $0.fields; r.removeValue(forKey: "log"); return r })
+        } else {
+            out("ID\tSTATUS\tSECONDS\tCACHED/TOTAL\tTAGS")
+            for (_, r) in records {
+                out("\(r["id"] ?? "")\t\(r["status"] ?? "")\t\(r["duration"] ?? 0)\t\(r["cachedSteps"] ?? 0)/\(r["totalSteps"] ?? 0)\t\((r["tags"] as? [String] ?? []).joined(separator: ", "))")
+            }
+        }
+    case "inspect", "logs", "rm":
+        let id = command[1]
+        if action == "rm", id == "--all" {
+            for (file, _) in records { try FileManager.default.removeItem(at: file) }
+            return
+        }
+        // Match exact record identifiers. User input never becomes a filesystem path.
+        guard let (file, r) = records.first(where: { $0.fields["id"] as? String == id }) else { die("build not found: \(id)") }
+        if action == "inspect" {
+            try printBuildJSON(r)
+        } else if action == "logs" {
+            FileHandle.standardOutput.write(Data((r["log"] as? String ?? "").utf8))
+        } else {
+            try FileManager.default.removeItem(at: file)
+        }
+    default: usageDie(buildsUsage)
+    }
 }
 
 private func printBuildJSON(_ value: Any) throws {
@@ -134,8 +151,9 @@ private func cmdImageLayers(_ args: [String], paths: NoodlePaths) {
             ["digest": layer.digest, "size": layer.bytes, "instruction": instructions[i],
              "share": total > 0 ? Double(layer.bytes) / Double(total) * 100 : 0]
         }
-        if args.contains("--json") { try printBuildJSON(rows) }
-        else {
+        if args.contains("--json") {
+            try printBuildJSON(rows)
+        } else {
             out("DIGEST\tBYTES\tPERCENT\tINSTRUCTION")
             for row in rows {
                 out("\(row["digest"] ?? "")\t\(row["size"] ?? 0)\t\(String(format: "%.2f", row["share"] as? Double ?? 0))\t\(row["instruction"] ?? "")")

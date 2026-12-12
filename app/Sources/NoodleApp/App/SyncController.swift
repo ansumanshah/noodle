@@ -121,8 +121,9 @@ final class SyncController {
         guard usageTask == nil else { return }
         usageTask = Task {
             while !Task.isCancelled {
-                do { try await ContinuousClock().sleep(for: .seconds(2), tolerance: .milliseconds(400)) }
-                catch { return }
+                do {
+                    try await ContinuousClock().sleep(for: .seconds(2), tolerance: .milliseconds(400))
+                } catch { return }
                 await refreshVMReadiness()
             }
         }

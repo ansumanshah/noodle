@@ -151,7 +151,7 @@ t_link_digest_mismatch_refuses_helper() {
 t_link_cached_executable_tampering_is_refused() {
   link_up cached
   link_serve e2e-link-cached-tamper
-  local binary=$LINK_HOME/tools/cloudflared-2026.11.0 response
+  local binary=$LINK_HOME/tools/cloudflared-2026.12.0 response
   mkdir -p "$LINK_HOME/tools"
   cp "$LINK_HOME/cloudflared" "$binary"
   printf 'sha256:%s' "$LINK_DIGEST" >"$binary.sha256"
@@ -165,7 +165,7 @@ t_link_cached_executable_tampering_is_refused() {
 t_link_cached_executable_requires_recorded_hash() {
   link_up cached
   link_serve e2e-link-cached-nohash
-  local binary=$LINK_HOME/tools/cloudflared-2026.11.0 response
+  local binary=$LINK_HOME/tools/cloudflared-2026.12.0 response
   mkdir -p "$LINK_HOME/tools"
   cp "$LINK_HOME/cloudflared" "$binary"
   if response=$(lc link e2e-link-cached-nohash:80 --yes --json 2>&1); then
@@ -398,7 +398,7 @@ t_link_download_archive_mismatch_is_refused() {
 }
 t_link_download_archive_installs_verified_executable() {
   link_up archive-ok; link_serve e2e-link-arch-ok; link_create e2e-link-arch-ok:80
-  local binary=$LINK_HOME/tools/cloudflared-2026.11.0
+  local binary=$LINK_HOME/tools/cloudflared-2026.12.0
   [ -x "$binary" ]
   eq "$(cat "$binary.sha256")" "sha256:$LINK_DIGEST"
   wait_for 20 link_state_is "$LINK_ID" running
@@ -406,7 +406,7 @@ t_link_download_archive_installs_verified_executable() {
 }
 t_link_cached_executable_with_recorded_hash_runs() {
   link_up cached; link_serve e2e-link-cached-ok
-  local binary=$LINK_HOME/tools/cloudflared-2026.11.0
+  local binary=$LINK_HOME/tools/cloudflared-2026.12.0
   mkdir -p "$LINK_HOME/tools"; cp "$LINK_HOME/cloudflared" "$binary"; printf 'sha256:%s' "$LINK_DIGEST" >"$binary.sha256"
   local json; json=$(lc link e2e-link-cached-ok:80 --yes --json)
   eq "$(printf '%s' "$json" | link_field state)" running

@@ -33,8 +33,8 @@ private func mcpFolders(_ args: [String], _ folders: MCPFolders) {
     } catch { die(error.localizedDescription) }
 }
 
-/// Reads one JSON-RPC message per line until the client closes stdin. Stdout carries only replies.
 // shortcut: one request at a time, so a slow web read delays the next call; upgrade if clients send in parallel.
+/// Reads one JSON-RPC message per line until the client closes stdin. Stdout carries only replies.
 private func serveMCP(_ folders: MCPFolders) -> Never {
     let server = MCPServer(version: version, folders: { folders.usable })
     while let line = readLine(strippingNewline: true) {

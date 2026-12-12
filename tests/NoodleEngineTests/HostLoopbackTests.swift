@@ -4,7 +4,7 @@ import Testing
 @testable import NoodleEngine
 
 /// Mac loopback relay. The header is guest data and the deny decision guards Noodle's own listeners.
-// Serialized: these tests block a cooperative thread in poll() while the relay under test needs one; run in parallel they can starve it.
+/// Serialized: these tests block a cooperative thread in poll() while the relay under test needs one; run in parallel they can starve it.
 @Suite(.serialized) struct HostLoopbackTests {
     private let gw: [UInt8] = [192, 168, 64, 1]
 

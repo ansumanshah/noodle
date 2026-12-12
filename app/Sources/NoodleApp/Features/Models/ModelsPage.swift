@@ -81,10 +81,11 @@ struct ModelsPage: View {
                 switch section {
                 case .library:
                     ModelLibraryView(store: store, initialFilter: libraryFilter,
-                                     importModel: { importing = true }, removeModel: { removal = $0 }) { model in
+                                     importModel: { importing = true }, removeModel: { removal = $0 },
+                                     selectModel: { model in
                         store.selectedModelID = model.id
                         open(.chat)
-                    }
+                    })
                 case .connections:
                     ModelConnections(store: store)
                 case .create:

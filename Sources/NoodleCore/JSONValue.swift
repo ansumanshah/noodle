@@ -12,14 +12,21 @@ public enum JSONValue: Codable, Sendable, Hashable {
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.singleValueContainer()
-        if c.decodeNil() { self = .null }
-        else if let b = try? c.decode(Bool.self) { self = .bool(b) }
-        else if let i = try? c.decode(Int64.self) { self = .int(i) }
-        else if let d = try? c.decode(Double.self) { self = .double(d) }
-        else if let s = try? c.decode(String.self) { self = .string(s) }
-        else if let a = try? c.decode([JSONValue].self) { self = .array(a) }
-        else if let o = try? c.decode([String: JSONValue].self) { self = .object(o) }
-        else { throw DecodingError.dataCorruptedError(in: c, debugDescription: "unsupported JSON") }
+        if c.decodeNil() {
+            self = .null
+        } else if let b = try? c.decode(Bool.self) {
+            self = .bool(b)
+        } else if let i = try? c.decode(Int64.self) {
+            self = .int(i)
+        } else if let d = try? c.decode(Double.self) {
+            self = .double(d)
+        } else if let s = try? c.decode(String.self) {
+            self = .string(s)
+        } else if let a = try? c.decode([JSONValue].self) {
+            self = .array(a)
+        } else if let o = try? c.decode([String: JSONValue].self) {
+            self = .object(o)
+        } else { throw DecodingError.dataCorruptedError(in: c, debugDescription: "unsupported JSON") }
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -94,9 +101,11 @@ public extension JSONValue {
         switch any {
         case is NSNull: self = .null
         case let n as NSNumber:
-            if CFGetTypeID(n) == CFBooleanGetTypeID() { self = .bool(n.boolValue) }
-            else if CFNumberIsFloatType(n) || n is NSDecimalNumber { self = .double(n.doubleValue) }
-            else { self = .int(n.int64Value) }
+            if CFGetTypeID(n) == CFBooleanGetTypeID() {
+                self = .bool(n.boolValue)
+            } else if CFNumberIsFloatType(n) || n is NSDecimalNumber {
+                self = .double(n.doubleValue)
+            } else { self = .int(n.int64Value) }
         case let s as String: self = .string(s)
         case let a as [Any]: self = .array(try a.map(Self.init(any:)))
         case let o as [String: Any]: self = .object(try o.mapValues(Self.init(any:)))

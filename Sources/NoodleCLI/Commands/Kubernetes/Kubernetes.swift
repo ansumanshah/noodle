@@ -21,6 +21,7 @@ func cmdKubernetes(_ args: [String]) {
     case "use-context": k8sUseContext(rest)
     case "shared-folders": k8sSharedFoldersCommand(rest)
     default:
-        die("usage: noodle kubernetes start [--api-port N] [--ports LIST] [--timeout SECONDS] [--json] | stop | status [--json] | delete [--yes] | kubeconfig | use-context [--remove] [--kubeconfig PATH] | shared-folders [on|off]", code: 2)
+        die("usage: noodle kubernetes start [--api-port N] [--ports LIST] [--timeout SECONDS] [--json] | stop | status [--json] | delete [--yes] | kubeconfig | " +
+            "use-context [--remove] [--kubeconfig PATH] | shared-folders [on|off]", code: 2)
     }
 }

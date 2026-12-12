@@ -94,7 +94,7 @@ extension PortListener {
                                     peer.withUnsafeBytes { p in
                                         pkt.withUnsafeBytes { b in
                                             _ = sendto(listenFD, b.baseAddress, b.count, 0,
-                                                       p.baseAddress!.assumingMemoryBound(to: sockaddr.self), socklen_t(p.count))
+                                                       p.baseAddress?.assumingMemoryBound(to: sockaddr.self), socklen_t(p.count))
                                         }
                                     }
                                 }

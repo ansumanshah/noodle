@@ -29,8 +29,9 @@ func setupTerminal(docker: String?, addPath: Bool) throws -> URL {
         owned = (try? Digest.sha256(file: destination)) == receipt["fallback-cli-sha256"] && receipt["fallback-cli-sha256"] != nil
     }
     if executable.path != destination.path {
-        if occupied && !owned { throw CLIError("cannot retain the CLI at \(destination.path); existing file preserved") }
-        else {
+        if occupied && !owned {
+            throw CLIError("cannot retain the CLI at \(destination.path); existing file preserved")
+        } else {
             // Stage next to the destination so replacement stays on one filesystem.
             let staged = destination.deletingLastPathComponent().appendingPathComponent(".noodle-\(getpid())")
             defer { try? setupFM.removeItem(at: staged) }
@@ -50,8 +51,11 @@ func setupTerminal(docker: String?, addPath: Bool) throws -> URL {
         let exists = ((try? setupFM.contentsOfDirectory(atPath: setupBin.path)) ?? []).contains("docker")
         if !exists && docker != link.path {
             try setupFM.createSymbolicLink(at: link, withDestinationURL: URL(fileURLWithPath: docker))
-            do { try setupRecordLink(link, target: docker) }
-            catch { try? setupFM.removeItem(at: link); throw error }
+            do {
+                try setupRecordLink(link, target: docker)
+            } catch {
+                try? setupFM.removeItem(at: link); throw error
+            }
         }
     }
     let line = "export PATH=\"$HOME/.local/bin:$PATH\""

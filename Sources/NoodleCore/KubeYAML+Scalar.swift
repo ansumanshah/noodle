@@ -23,17 +23,23 @@ extension KubeYAML.Parser {
         while i < text.endIndex {
             let c = text[i]
             if let q = quote {
-                if escaped { escaped = false }
-                else if c == "\\" && q == "\"" { escaped = true }
-                else if c == q {
+                if escaped {
+                    escaped = false
+                } else if c == "\\" && q == "\"" {
+                    escaped = true
+                } else if c == q {
                     let next = text.index(after: i)
-                    if q == "'", next < text.endIndex, text[next] == "'" { i = next }
-                    else { quote = nil }
+                    if q == "'", next < text.endIndex, text[next] == "'" {
+                        i = next
+                    } else { quote = nil }
                 }
-            } else if (c == "\"" || c == "'") && opensQuote(text, at: i) { quote = c }
-            else if c == "[" || c == "{" { depth += 1; if depth > Self.maxNesting { throw failure("nesting is deeper than \(Self.maxNesting) levels") } }
-            else if c == "]" || c == "}" { depth -= 1; if depth < 0 { throw failure("unbalanced flow collection") } }
-            else if c == separator && depth == 0 { positions.append(i) }
+            } else if (c == "\"" || c == "'") && opensQuote(text, at: i) {
+                quote = c
+            } else if c == "[" || c == "{" {
+                depth += 1; if depth > Self.maxNesting { throw failure("nesting is deeper than \(Self.maxNesting) levels") }
+            } else if c == "]" || c == "}" {
+                depth -= 1; if depth < 0 { throw failure("unbalanced flow collection") }
+            } else if c == separator && depth == 0 { positions.append(i) }
             i = text.index(after: i)
         }
         guard quote == nil && depth == 0 else { throw failure("unterminated quote or flow collection") }
@@ -52,13 +58,15 @@ extension KubeYAML.Parser {
             let c = line[i]
             if skipNext { skipNext = false; previous = c; continue }
             if let q = quote {
-                if escaped { escaped = false }
-                else if c == "\\" && q == "\"" { escaped = true }
-                else if c == q {
+                if escaped {
+                    escaped = false
+                } else if c == "\\" && q == "\"" {
+                    escaped = true
+                } else if c == q {
                     let next = line.index(after: i)
                     if q == "'", next < line.endIndex, line[next] == "'" { skipNext = true } else { quote = nil }
                 }
-            } else if c == "#" && (previous == nil || previous!.isWhitespace) {
+            } else if c == "#" && (previous?.isWhitespace ?? true) {
                 return String(line[..<i]).trimmingCharacters(in: .whitespaces)
             } else if (c == "'" || c == "\"") && opensQuote(line, at: i) { quote = c }
             previous = c

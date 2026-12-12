@@ -52,7 +52,11 @@ import Testing
     }
 
     @Test func severitySortPutsTheWorstFirst() async throws {
-        let json = #"{"matches":[{"artifact":{"name":"a"},"vulnerability":{"id":"B","severity":"Low"}},{"artifact":{"name":"b"},"vulnerability":{"id":"A","severity":"critical"}},{"artifact":{"name":"c"},"vulnerability":{"id":"C","severity":"Odd"}}]}"#
+        let json = #"""
+            {"matches":[{"artifact":{"name":"a"},"vulnerability":{"id":"B","severity":"Low"}},{"artifact":{"name\#
+            ":"b"},"vulnerability":{"id":"A","severity":"critical"}},{"artifact":{"name":"c"},"vulnerability":{"\#
+            id":"C","severity":"Odd"}}]}
+            """#
         let report = try JSONDecoder().decode(ScanReport.self, from: Data(json.utf8))
         #expect(report.sorted.map(\.vulnerability.id) == ["A", "B", "C"])
     }

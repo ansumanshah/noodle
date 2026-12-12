@@ -59,8 +59,9 @@ struct ImageInspector: View {
         async let catalog = CatalogImageLayer.load(image.id, demo: env.demo)
         var history: [ImageHistory] = []
         var failure: String?
-        do { history = try await env.service.imageHistory(image.id) }
-        catch { failure = error.localizedDescription }
+        do {
+            history = try await env.service.imageHistory(image.id)
+        } catch { failure = error.localizedDescription }
         let rows = await ImageLayerRow.merge(history: history, catalog: catalog)
         guard !Task.isCancelled else { return }
         layers = rows

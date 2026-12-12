@@ -8,7 +8,7 @@ struct ModelStore {
     let files = FileManager.default
     let externalCache = ExternalScan()
     /// A folder the user chose for weights (`ModelLocation`); nil keeps them in `<directory>/weights`.
-    var customWeights: URL? = nil
+    var customWeights: URL?
     var weights: URL { customWeights ?? directory.appendingPathComponent("weights", isDirectory: true) }
     /// Staging and partial downloads sit on the same volume as the weights so installs stay a rename.
     var scratch: URL { customWeights ?? directory }
@@ -161,8 +161,9 @@ struct ModelStore {
     }
 
     func install(_ source: URL, at target: URL, receipt: LocalModelHuggingFace.Receipt? = nil) throws {
-        if source.pathExtension == "mlx" { try checkMLX(source) }
-        else if let receipt {
+        if source.pathExtension == "mlx" {
+            try checkMLX(source)
+        } else if let receipt {
             for name in receipt.storedNames { try checkGGUF(source.deletingLastPathComponent().appendingPathComponent(name)) }
         } else { try checkGGUF(source) }
         if let receipt {

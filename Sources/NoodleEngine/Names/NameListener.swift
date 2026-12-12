@@ -82,8 +82,9 @@ final class NameListener: @unchecked Sendable {
         if scope == .wildcard {
             var lo0 = Int32(bitPattern: if_nametoindex("lo0"))
             guard lo0 != 0 else { Darwin.close(s); throw EngineError.internalError("lo0 interface not found") }
-            if v6 { try option(IPPROTO_IPV6, IPV6_BOUND_IF, &lo0, "IPV6_BOUND_IF") }
-            else { try option(IPPROTO_IP, IP_BOUND_IF, &lo0, "IP_BOUND_IF") }
+            if v6 {
+                try option(IPPROTO_IPV6, IPV6_BOUND_IF, &lo0, "IPV6_BOUND_IF")
+            } else { try option(IPPROTO_IP, IP_BOUND_IF, &lo0, "IP_BOUND_IF") }
         }
         let rc: Int32
         if v6 {
@@ -195,8 +196,9 @@ final class NameListener: @unchecked Sendable {
     static func parseLsof(_ text: String, excluding: Int32 = getpid()) -> (name: String, pid: String)? {
         var pid: Substring?
         for line in text.split(separator: "\n") {
-            if line.hasPrefix("p") { pid = line.dropFirst() }
-            else if line.hasPrefix("c"), let p = pid, Int32(p) != excluding { return (String(line.dropFirst()), String(p)) }
+            if line.hasPrefix("p") {
+                pid = line.dropFirst()
+            } else if line.hasPrefix("c"), let p = pid, Int32(p) != excluding { return (String(line.dropFirst()), String(p)) }
         }
         return nil
     }

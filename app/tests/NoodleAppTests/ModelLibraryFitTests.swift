@@ -46,8 +46,8 @@ import NoodleModels
         #expect(t[.big] == ["gemma4-26b-a4b"])   // 15.37 * 1.15 + 0.5 = 18.2 GB, over 11 GB usable
     }
 
-    @Test func modelThatDoesNotFitSaysWhyInPlainWords() {
-        let big = Self.catalog.first { $0.id == "gemma4-26b-a4b" }!
+    @Test func modelThatDoesNotFitSaysWhyInPlainWords() throws {
+        let big = try #require(Self.catalog.first { $0.id == "gemma4-26b-a4b" })
         let fit = ModelLibraryPolicy.libraryFit(big, totalMemory: 16 << 30)
         #expect(ModelLibraryPolicy.fitReason(fit, totalMemory: 16 << 30) == "Needs 18.2 GB of memory; this Mac can give models about 11 GB")
         let small = ModelLibraryPolicy.libraryFit(Self.catalog[0], totalMemory: 16 << 30)

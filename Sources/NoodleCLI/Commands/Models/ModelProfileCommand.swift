@@ -45,6 +45,7 @@ func cmdModelProfile(_ args: [String], store: ModelStore) throws {
         try ModelProfiles.add(profile, reserved: reserved, root: root)
         out("Saved profile \(profile.name) for \(profile.model)")
     default:
-        throw CLIError.usage("noodle model profile add <name> --model <id> [--temperature N] [--top-p N] [--top-k N] [--min-p N] [--thinking on|off] [--system TEXT] | list [--json] | rm <name>")
+        throw CLIError.usage("noodle model profile add <name> --model <id> [--temperature N] [--top-p N] [--top-k N] [--min-p N] [--thinking on|off] [--system TEXT] " +
+            "| list [--json] | rm <name>")
     }
 }

@@ -67,8 +67,8 @@ extension Engine {
         // Docker drops finished execs from ExecIDs; keep the 50 newest finished records per container for inspect,
         // plus any finished within the grace window: a client inspects the exit code after draining the output.
         containers[e.containerID]?.execIDs.removeAll { $0 == id }
-        let done = execs.values.filter { $0.containerID == e.containerID && $0.finished != nil }.sorted { $0.finished! > $1.finished! }
-        for old in done.dropFirst(50) where Date().timeIntervalSince(old.finished!) > Self.execGrace { execs[old.id] = nil }
+        let done = execs.values.filter { $0.containerID == e.containerID }.compactMap { r in r.finished.map { (id: r.id, finished: $0) } }.sorted { $0.finished > $1.finished }
+        for old in done.dropFirst(50) where Date().timeIntervalSince(old.finished) > Self.execGrace { execs[old.id] = nil }
         if let c = containers[e.containerID] {
             emit("container", "exec_die", id: c.id, attributes: containerAttributes(c, extra: ["execID": id, "exitCode": String(code)]))
         }

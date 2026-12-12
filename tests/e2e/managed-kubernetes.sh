@@ -7,8 +7,8 @@
 # k8s-start-ready creates it, k8s-delete-leaves-nothing removes it. Select them together: tests/e2e.sh k8s
 # Real kubectl (pinned, SHA-256 checked, cached in build/tools) and a temp HOME with a sentinel ~/.kube/config.
 # Env: NOODLE_BIN (the noodle CLI), K8S_KUBECTL (skip the download), E2E_K8S_TIMEOUT (default 900, per check).
-K8S_KUBECTL_VERSION=v1.37.2
-K8S_KUBECTL_SHA256=55701af0d51815ee335f240e48acf0959c3c23017ed3fa816e880c4a92bae581
+K8S_KUBECTL_VERSION=v1.37.4
+K8S_KUBECTL_SHA256=8d1fa50cc2f7d4bce004a0fd91c3e4d25cb4f8af4ba72c0ca2f6087c594b4e70
 K8S_API_PORT=$(port 70)
 K8S_LB_PORT=$(port 71)
 K8S_PF_PORT=$(port 76)

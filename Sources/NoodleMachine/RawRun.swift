@@ -19,8 +19,11 @@ func rawRun(_ arguments: [String]) -> Never {
     remaining.removeFirst()
     for key in ["home", "resources", "kernel", "initramfs"] where options[key] == nil { fail("raw-run: missing --\(key)") }
     let temporary = FileManager.default.temporaryDirectory.appendingPathComponent("noodle-raw-\(UUID().uuidString)")
-    do { try FileManager.default.createDirectory(at: temporary, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700]) }
-    catch { fail("raw-run: \(error)") }
+    do {
+        try FileManager.default.createDirectory(at: temporary, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+    } catch {
+        fail("raw-run: \(error)")
+    }
     let session = RawSession(directory: temporary)
     signal(SIGPIPE, SIG_IGN)
     signal(SIGINT, SIG_IGN); signal(SIGTERM, SIG_IGN)
@@ -31,8 +34,11 @@ func rawRun(_ arguments: [String]) -> Never {
     let capturedOptions = options
     let capturedCommand = remaining
     Thread.detachNewThread {
-        do { try session.prepare(options: capturedOptions, source: source, command: capturedCommand) }
-        catch { FileHandle.standardError.write(Data("noodle-machine: raw-run: \(error)\n".utf8)); session.finish(1) }
+        do {
+            try session.prepare(options: capturedOptions, source: source, command: capturedCommand)
+        } catch {
+            FileHandle.standardError.write(Data("noodle-machine: raw-run: \(error)\n".utf8)); session.finish(1)
+        }
     }
     withExtendedLifetime(signals) { dispatchMain() }
 }
@@ -73,8 +79,11 @@ final class RawSession: @unchecked Sendable {
         // Publish only a successfully launched child, atomically with cancellation.
         finishLock.lock()
         guard !finished else { finishLock.unlock(); throw rawError("raw-run cancelled") }
-        do { try p.run(); activeProcess = p; finishLock.unlock() }
-        catch { finishLock.unlock(); throw error }
+        do {
+            try p.run(); activeProcess = p; finishLock.unlock()
+        } catch {
+            finishLock.unlock(); throw error
+        }
         defer {
             finishLock.lock()
             if activeProcess === p { activeProcess = nil }

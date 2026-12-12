@@ -124,8 +124,9 @@ public enum KubeYAML {
             if raw.hasPrefix("|") || raw.hasPrefix(">") {
                 guard ["|", "|-", "|+", ">", ">-", ">+"].contains(raw) else { throw failure("unsupported block scalar header") }
                 result[key] = try block(raw, parent: level)
-            } else if !raw.isEmpty { result[key] = try scalar(raw) }
-            else {
+            } else if !raw.isEmpty {
+                result[key] = try scalar(raw)
+            } else {
                 try skip()
                 if index < lines.count {
                     let depth = try indent(lines[index])
@@ -146,8 +147,9 @@ public enum KubeYAML {
                 let spaces = try indent(line)
                 if !line.trimmingCharacters(in: .whitespaces).isEmpty {
                     if spaces <= parent { break }
-                    if depth == nil { depth = spaces }
-                    guard spaces >= depth! else { throw failure("inconsistent block indentation") }
+                    let blockDepth = depth ?? spaces
+                    depth = blockDepth
+                    guard spaces >= blockDepth else { throw failure("inconsistent block indentation") }
                 }
                 content.append(line.isEmpty ? "" : String(line.dropFirst(min(depth ?? spaces, line.count))))
                 index += 1
@@ -164,9 +166,11 @@ public enum KubeYAML {
                     value += intoBlankRun ? "" : (fold ? " " : "\n")
                 }
             }
-            if header.hasSuffix("-") { while value.hasSuffix("\n") { value.removeLast() } }
-            else if header.hasSuffix("+") { if !content.isEmpty { value += "\n" } }
-            else { while value.hasSuffix("\n") { value.removeLast() }; if !content.isEmpty { value += "\n" } }
+            if header.hasSuffix("-") {
+                while value.hasSuffix("\n") { value.removeLast() }
+            } else if header.hasSuffix("+") {
+                if !content.isEmpty { value += "\n" }
+            } else { while value.hasSuffix("\n") { value.removeLast() }; if !content.isEmpty { value += "\n" } }
             return value
         }
     }

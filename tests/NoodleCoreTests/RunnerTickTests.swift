@@ -46,7 +46,7 @@ import Testing
                 planner.started(key: key)
             }
             for r in runners where r.age >= Self.up && !busy.contains(r.name) && (queued[r.repo] ?? 0) > 0 {
-                busy.insert(r.name); queued[r.repo]! -= 1; lag[r.repo, default: 0] += 1
+                busy.insert(r.name); queued[r.repo, default: 0] -= 1; lag[r.repo, default: 0] += 1
             }
             for i in runners.indices { runners[i].age += 10 }
             return (evicted, plan.starts)

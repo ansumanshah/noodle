@@ -16,23 +16,32 @@ struct KubernetesWindowVisibility: NSViewRepresentable {
             super.init(frame: .zero)
         }
         required init?(coder: NSCoder) { return nil }
+        private var observers: [any NSObjectProtocol] = []
+        private func removeObservers() {
+            observers.forEach { NotificationCenter.default.removeObserver($0) }
+            observers = []
+        }
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
-            NotificationCenter.default.removeObserver(self)
+            removeObservers()
             if let window {
-                NotificationCenter.default.addObserver(self, selector: #selector(updateVisibility),
-                                                       name: NSWindow.didChangeOcclusionStateNotification, object: window)
-                NotificationCenter.default.addObserver(self, selector: #selector(stop),
-                                                       name: NSWindow.willCloseNotification, object: window)
+                observers.append(NotificationCenter.default.addObserver(
+                    forName: NSWindow.didChangeOcclusionStateNotification, object: window, queue: .main) { [weak self] _ in
+                    MainActor.assumeIsolated { self?.updateVisibility() }
+                })
+                observers.append(NotificationCenter.default.addObserver(
+                    forName: NSWindow.willCloseNotification, object: window, queue: .main) { [weak self] _ in
+                    MainActor.assumeIsolated { self?.stop() }
+                })
             }
             updateVisibility()
         }
-        @objc private func updateVisibility() {
+        private func updateVisibility() {
             let visible = window.map { $0.isVisible && !$0.isMiniaturized && $0.occlusionState.contains(.visible) } ?? false
             Task { @MainActor in changed(visible) }
         }
-        @objc func stop() {
-            NotificationCenter.default.removeObserver(self)
+        func stop() {
+            removeObservers()
             Task { @MainActor in changed(false) }
         }
     }

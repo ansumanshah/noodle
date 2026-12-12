@@ -36,8 +36,9 @@ extension VMController {
             // Containers are running. Reclaim guest memory once the VM has been quiet, then look once more after two
             // minutes if that found cache. With nothing changed no timer is armed at all.
             let now = ContinuousClock.now
-            if let wait = Self.busyWait(now: now, reclaimDue: reclaimDue, lastActivity: lastActivity, notBefore: reclaimNotBefore,
-                                        secondLookAt: secondLookAt, inflated: balloonInflated, quietChecks: quietChecks) {
+            let reclaim = ReclaimWindow(due: reclaimDue, lastActivity: lastActivity, notBefore: reclaimNotBefore)
+            if let wait = Self.busyWait(now: now, reclaim: reclaim, secondLookAt: secondLookAt,
+                                        balloon: BalloonState(inflated: balloonInflated, quietChecks: quietChecks)) {
                 timer.arm(after: max(.seconds(1), wait), leeway: .seconds(5))
             } else {
                 timer.disarm()
@@ -97,15 +98,27 @@ extension VMController {
         return (b.busy - a.busy) * busyCPUShare >= b.total - a.total
     }
 
+    /// Whether a reclaim is owed, when the VM was last active and the earliest it may run.
+    struct ReclaimWindow: Sendable {
+        var due: Bool
+        var lastActivity: ContinuousClock.Instant
+        var notBefore: ContinuousClock.Instant
+    }
+
+    /// Whether the balloon is inflated and how many busy checks have passed quietly since.
+    struct BalloonState: Sendable {
+        var inflated: Bool
+        var quietChecks: Int
+    }
+
     /// When the busy timer fires next, or nil for no timer. A reclaim owed waits for the quiet window and any
     /// postponement; an inflated balloon is re-checked at 30 s, then every 60 s, so a job that starts without an API call thrashes at most a minute.
-    nonisolated static func busyWait(now: ContinuousClock.Instant, reclaimDue: Bool, lastActivity: ContinuousClock.Instant,
-                                     notBefore: ContinuousClock.Instant, secondLookAt: ContinuousClock.Instant?,
-                                     inflated: Bool, quietChecks: Int) -> Duration? {
-        if reclaimDue { return max(reclaimQuiet - (now - lastActivity), notBefore - now) }
+    nonisolated static func busyWait(now: ContinuousClock.Instant, reclaim: ReclaimWindow,
+                                     secondLookAt: ContinuousClock.Instant?, balloon: BalloonState) -> Duration? {
+        if reclaim.due { return max(reclaimQuiet - (now - reclaim.lastActivity), reclaim.notBefore - now) }
         var wait = secondLookAt.map { $0 - now }
-        if inflated {
-            let check = quietChecks == 0 ? busyRecheck : inflatedCheckMax
+        if balloon.inflated {
+            let check = balloon.quietChecks == 0 ? busyRecheck : inflatedCheckMax
             wait = min(wait ?? check, check)
         }
         return wait

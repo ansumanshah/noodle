@@ -19,8 +19,11 @@ public final class AwakeGuard: @unchecked Sendable {
 
     public func update(activeJobs: Int) {
         lock.withLock {
-            if activeJobs > 0, held == nil { held = api.create() }
-            else if activeJobs == 0, let id = held { api.release(id); held = nil }
+            if activeJobs > 0, held == nil {
+                held = api.create()
+            } else if activeJobs == 0, let id = held {
+                api.release(id); held = nil
+            }
         }
     }
 

@@ -27,9 +27,11 @@ public struct DockerConfig: Sendable {
 
     public init(configDir: URL? = nil, environment: [String: String] = ProcessInfo.processInfo.environment) {
         let dir: URL
-        if let configDir { dir = configDir }
-        else if let d = environment["DOCKER_CONFIG"], !d.isEmpty { dir = URL(fileURLWithPath: d) }
-        else { dir = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".docker") }
+        if let configDir {
+            dir = configDir
+        } else if let d = environment["DOCKER_CONFIG"], !d.isEmpty {
+            dir = URL(fileURLWithPath: d)
+        } else { dir = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".docker") }
         configFile = dir.appendingPathComponent("config.json")
         var paths = (environment["PATH"] ?? "").split(separator: ":").map(String.init)
         for extra in ["/usr/local/bin", "/opt/homebrew/bin", "/Applications/Docker.app/Contents/Resources/bin",
@@ -99,9 +101,11 @@ public struct DockerConfig: Sendable {
                       let obj = try? JSONSerialization.jsonObject(with: out) as? [String: Any] else { cont.resume(returning: nil); return }
                 let user = obj["Username"] as? String ?? ""
                 let secret = obj["Secret"] as? String ?? ""
-                if user == "<token>" { cont.resume(returning: RegistryCredential(identityToken: secret)) }
-                else if secret.isEmpty { cont.resume(returning: nil) }
-                else { cont.resume(returning: RegistryCredential(username: user, password: secret)) }
+                if user == "<token>" {
+                    cont.resume(returning: RegistryCredential(identityToken: secret))
+                } else if secret.isEmpty {
+                    cont.resume(returning: nil)
+                } else { cont.resume(returning: RegistryCredential(username: user, password: secret)) }
             }
         }
     }

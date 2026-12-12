@@ -84,7 +84,7 @@ struct ModelCreationCard: View {
         switch creation.kind {
         case .image:
             if let image = NSImage(contentsOf: url) {
-                Image(nsImage: image).resizable().aspectRatio(contentMode: .fit).accessibilityLabel(Text(creation.prompt))
+                Image(nsImage: image).resizable().scaledToFit().accessibilityLabel(Text(creation.prompt))
             }
         case .speech:
             let playing = player.playing == creation.id

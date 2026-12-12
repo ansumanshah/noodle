@@ -90,11 +90,11 @@ extension RenderTests.PageRenderTests {
 
     private func save(_ host: NSView, _ size: CGSize, _ url: URL) throws {
         host.layoutSubtreeIfNeeded(); host.displayIfNeeded()
-        let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(size.width) * 2, pixelsHigh: Int(size.height) * 2,
-                                   bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
-                                   colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+        let rep = try #require(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(size.width) * 2, pixelsHigh: Int(size.height) * 2,
+                                                bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                                                colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
         rep.size = size
-        let cg = NSGraphicsContext(bitmapImageRep: rep)!.cgContext
+        let cg = try #require(NSGraphicsContext(bitmapImageRep: rep)).cgContext
         cg.setFillColor(NSColor(white: 0.985, alpha: 1).cgColor)
         cg.fill(CGRect(x: 0, y: 0, width: rep.pixelsWide, height: rep.pixelsHigh))
         cg.translateBy(x: 0, y: size.height); cg.scaleBy(x: 1, y: -1)

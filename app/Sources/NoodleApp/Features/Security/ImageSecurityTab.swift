@@ -49,7 +49,10 @@ struct ImageSecurityTab: View {
             Button("Continue", action: scan)
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("The first scan downloads a scanner and a vulnerability database that uses about 3.2 GB on disk. This can take several minutes. Clear Scan Database removes it again.")
+            Text("""
+                The first scan downloads a scanner and a vulnerability database that uses about 3.2 GB on disk. This can take \
+                several minutes. Clear Scan Database removes it again.
+                """)
         }
         .alert("Download the package lister?", isPresented: $confirmSBOM) {
             Button("Continue", action: listPackages)

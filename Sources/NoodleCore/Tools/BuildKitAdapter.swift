@@ -204,7 +204,7 @@ public struct BuildKitAdapter: Sendable {
 }
 
 /// All state and subprocess launch/termination are protected by the condition.
-fileprivate final class AdapterCancellation: @unchecked Sendable {
+private final class AdapterCancellation: @unchecked Sendable {
     private let condition = NSCondition()
     private var cancelled = false
     private var process: Process?

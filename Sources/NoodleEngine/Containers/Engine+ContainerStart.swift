@@ -74,7 +74,7 @@ extension Engine {
     }
 
     func performStart(_ id: String) async throws {
-        var c = containers[id]!
+        var c = try record(id)
         await awaitNetworkOwner(c)
         c = containers[id] ?? c
         // A removed network stays on a stopped container; Docker refuses to start it rather than drop the network.
@@ -102,7 +102,7 @@ extension Engine {
             let e = try allocateEndpoint(containerID: id, on: n)
             if name == c.primaryNetwork { primaryEndpoint = e; primaryNet = n } else { secondary.append((n, e)) }
         }
-        c = containers[id]!
+        c = try record(id)
 
         // published ports: bind before starting so conflicts fail fast
         try bindPorts(&c, endpoint: primaryEndpoint, in: rt)
@@ -126,7 +126,7 @@ extension Engine {
         }
         let r: [String: JSONValue]
         if let started { r = started } else { r = try await rt.guest.call(GuestOp.start, ["container": .string(id)]) }
-        c = containers[id]!
+        c = try record(id)
         c.status = .running; c.pid = Int(r["pid"]?.int ?? 0); c.startedAt = Date(); c.error = ""
         c.oomKilled = false; c.exitCode = 0
         containers[id] = c

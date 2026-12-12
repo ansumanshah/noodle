@@ -68,7 +68,10 @@ struct SettingsNetworkSections: View {
         } header: {
             Text("Public links")
         } footer: {
-            Text("Anyone with the link can connect, and Noodle adds no sign-in. Traffic passes through Cloudflare, which can read it, passwords included. The app behind a link keeps its mounted folders and network access.")
+            Text("""
+                Anyone with the link can connect, and Noodle adds no sign-in. Traffic passes through Cloudflare, which can \
+                read it, passwords included. The app behind a link keeps its mounted folders and network access.
+                """)
         }
     }
 
@@ -129,7 +132,12 @@ struct SettingsNetworkSections: View {
         } header: {
             Text("Proxy")
         } footer: {
-            Text("Used for image pulls and pushes. Custom takes one http:// proxy for both HTTP and HTTPS. The skip list takes hosts, domain suffixes and IPv4 ranges. Passing the proxy to containers affects new containers only, and is refused for a proxy with a password or one on loopback. Test Connection asks Docker Hub about one small image with the saved settings and downloads nothing.")
+            Text("""
+                Used for image pulls and pushes. Custom takes one http:// proxy for both HTTP and HTTPS. The skip list takes \
+                hosts, domain suffixes and IPv4 ranges. Passing the proxy to containers affects new containers only, and is \
+                refused for a proxy with a password or one on loopback. Test Connection asks Docker Hub about one small image \
+                with the saved settings and downloads nothing.
+                """)
         }
         .disabled(!store.loaded)
     }

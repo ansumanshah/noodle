@@ -67,8 +67,11 @@ private func replaceWithEngine(target: URL, replace: () throws -> Void) {
         die("The app was replaced, but it has no noodle tool to start it. Run `noodle start`.", code: UpdateCommandOutcome.restartFailedExitCode)
     }
     let r = run(new, ["start"], capture: true)
-    if r.code == 0 { out("engine restarted with the new version") }
-    else { die("The app was replaced, but the engine did not restart: \(r.out). Run `noodle start`.", code: UpdateCommandOutcome.restartFailedExitCode) }
+    if r.code == 0 {
+        out("engine restarted with the new version")
+    } else {
+        die("The app was replaced, but the engine did not restart: \(r.out). Run `noodle start`.", code: UpdateCommandOutcome.restartFailedExitCode)
+    }
 }
 
 /// After confirming, refresh tools with the installed app's own helper, because this binary may be an

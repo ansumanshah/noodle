@@ -10,7 +10,7 @@ final class LogsModel {
     private(set) var streaming = false
     private(set) var failure: String?
     var query = "" { didSet { scheduleRefilter() } }
-    var minLevel: LogLevel? = nil { didSet { refilter() } }
+    var minLevel: LogLevel? { didSet { refilter() } }
     var follow = true
     private var merged = false
 

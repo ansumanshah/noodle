@@ -113,7 +113,8 @@ enum CommandTable {
             let commands: [Command]
         }
         let doc = Doc(version: version,
-                      exitCodes: ["0": "success", "1": "the operation failed", "2": "usage error, a confirmation needed with no terminal and no --yes, or (scan --fail-on) a finding at or above the threshold",
+                      exitCodes: ["0": "success", "1": "the operation failed",
+                                  "2": "usage error, a confirmation needed with no terminal and no --yes, or (scan --fail-on) a finding at or above the threshold",
                                   "3": "the engine is not running or not reachable"],
                       groups: commandGroups.map { .init(name: $0.name, summary: $0.summary) },
                       commands: commandList.map { .init(group: $0.group, subcommand: $0.sub, summary: $0.summary, args: $0.args,

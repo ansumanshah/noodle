@@ -23,7 +23,7 @@ extension Engine {
     }
 
     public func createVolume(_ req: VolumeCreateRequest) throws -> Volume {
-        let name = (req.Name?.isEmpty == false) ? req.Name! : IDs.random64()
+        let name = req.Name.flatMap { $0.isEmpty ? nil : $0 } ?? IDs.random64()
         try checkVolumeAvailable(name)
         if let existing = volumes[name] { return volumeResource(existing) }
         try Self.validateVolumeName(name)
@@ -82,8 +82,11 @@ extension Engine {
             let pending = pendingRemovals
             volumes[name] = nil
             for rt in targets {
-                if online.contains(where: { $0 === rt }) { updatePending(rt) { $0.volumes.removeAll { $0 == name } } }
-                else if !pendingLists(rt).volumes.contains(name) { updatePending(rt) { $0.volumes.append(name) } }
+                if online.contains(where: { $0 === rt }) {
+                    updatePending(rt) { $0.volumes.removeAll { $0 == name } }
+                } else if !pendingLists(rt).volumes.contains(name) {
+                    updatePending(rt) { $0.volumes.append(name) }
+                }
             }
             do { try persistState() } catch {
                 volumes[name] = record

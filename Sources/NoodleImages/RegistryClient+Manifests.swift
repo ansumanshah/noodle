@@ -15,7 +15,7 @@ extension RegistryClient {
             q.setValue(MediaType.acceptManifests, forHTTPHeaderField: "Accept")
             if let auth { q.setValue(auth, forHTTPHeaderField: "Authorization") }
             return q
-        }, scheme: scheme, host: host, scope: scope, credential: credential, send: { try await self.transport.data($0) })
+        }, scheme: scheme, host: host, scope: scope, credential: credential)
         guard resp.statusCode == 200 else { throw fail(resp, data, what: "manifest for \(ref.familiar)") }
         let mt = (resp.value(forHTTPHeaderField: "Content-Type") ?? MediaType.dockerManifest).split(separator: ";").first.map(String.init) ?? MediaType.dockerManifest
         let digest = Digest.sha256(data)
@@ -37,7 +37,7 @@ extension RegistryClient {
             q.setValue(MediaType.acceptManifests, forHTTPHeaderField: "Accept")
             if let auth { q.setValue(auth, forHTTPHeaderField: "Authorization") }
             return q
-        }, scheme: scheme, host: host, scope: "repository:\(ref.path):pull", credential: credential, send: { try await self.transport.data($0) }),
+        }, scheme: scheme, host: host, scope: "repository:\(ref.path):pull", credential: credential),
               resp.statusCode == 200, let d = resp.value(forHTTPHeaderField: "Docker-Content-Digest"), Digest.isValid(d) else { return nil }
         return d
     }

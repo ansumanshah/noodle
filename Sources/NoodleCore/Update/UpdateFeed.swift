@@ -76,8 +76,9 @@ public enum UpdateVerifier {
 
     public static func decode(_ data: Data) throws -> UpdateFeed {
         guard data.count <= maxFeedBytes else { throw UpdateError.badFeed("feed too large") }
-        do { return try JSONDecoder().decode(UpdateFeed.self, from: data) }
-        catch { throw UpdateError.badFeed("cannot decode") }
+        do {
+            return try JSONDecoder().decode(UpdateFeed.self, from: data)
+        } catch { throw UpdateError.badFeed("cannot decode") }
     }
 
     public static func verifySignature(_ feed: UpdateFeed, publicKeyBase64: String) throws {

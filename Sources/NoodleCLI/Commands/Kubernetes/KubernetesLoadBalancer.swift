@@ -106,6 +106,28 @@ func k8sPrepareLoadBalancersForStart() {
     }
 }
 
+/// The `port/protocol` keys the LoadBalancer services ask for, and a report line for each one that cannot be published.
+private func lbWantedPorts(_ items: [[String: Any]], apiPort: Int) -> (wanted: Set<String>, report: [String]) {
+    var wanted = Set<String>()
+    var report: [String] = []
+    for service in items {
+        guard let spec = service["spec"] as? [String: Any], spec["type"] as? String == "LoadBalancer" else { continue }
+        for port in spec["ports"] as? [[String: Any]] ?? [] {
+            guard let number = port["port"] as? Int, (1...65535).contains(number) else { continue }
+            let proto = (port["protocol"] as? String ?? "TCP").lowercased()
+            let key = "\(number)/\(proto)"
+            guard proto == "tcp" || proto == "udp" else {
+                report.append("\(key): blocked (unsupported protocol)"); continue
+            }
+            guard proto != "tcp" || (number != apiPort && number != 6443) else {
+                report.append("\(key): blocked (reserved for the Kubernetes API)"); continue
+            }
+            wanted.insert(key)
+        }
+    }
+    return (wanted, report)
+}
+
 /// Only the CLI helper polls; no daemon code, timer or dependency is added. A
 /// stopped/missing node or disconnected daemon ends the helper, releasing its lock.
 func k8sWatchLoadBalancers() {
@@ -136,23 +158,7 @@ func k8sWatchLoadBalancers() {
         if services.code == 0, let data = services.out.data(using: .utf8),
            let list = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
            let items = list["items"] as? [[String: Any]] {
-            var wanted = Set<String>()
-            var report: [String] = []
-            for service in items {
-                guard let spec = service["spec"] as? [String: Any], spec["type"] as? String == "LoadBalancer" else { continue }
-                for port in spec["ports"] as? [[String: Any]] ?? [] {
-                    guard let number = port["port"] as? Int, (1...65535).contains(number) else { continue }
-                    let proto = (port["protocol"] as? String ?? "TCP").lowercased()
-                    let key = "\(number)/\(proto)"
-                    guard proto == "tcp" || proto == "udp" else {
-                        report.append("\(key): blocked (unsupported protocol)"); continue
-                    }
-                    guard proto != "tcp" || (number != apiPort && number != 6443) else {
-                        report.append("\(key): blocked (reserved for the Kubernetes API)"); continue
-                    }
-                    wanted.insert(key)
-                }
-            }
+            var (wanted, report) = lbWantedPorts(items, apiPort: apiPort)
             // Inspect is the durable record of publications this helper owns.
             let published = lbPublished(node)
             for key in published.subtracting(wanted).subtracting(pinned).subtracting(["6443/tcp"]).sorted() {

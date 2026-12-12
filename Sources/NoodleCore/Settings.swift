@@ -109,8 +109,8 @@ public struct VMSettings: Codable, Sendable, Equatable {
         }
     }
 
-    /// Approved folders the k3s node bind-mounts at the same path. Folders that moved or no longer exist are skipped.
     // shortcut: a path with ':' cannot be spelled in `-v`, so it is skipped; upgrade when the node is created with --mount.
+    /// Approved folders the k3s node bind-mounts at the same path. Folders that moved or no longer exist are skipped.
     public var kubernetesNodeFolders: [String] {
         approvedDirectories.filter { (try? Self.canonicalDirectory($0)) == $0 && !$0.contains(":") }
     }

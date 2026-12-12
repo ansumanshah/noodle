@@ -108,7 +108,7 @@ public enum TarManifest {
     static func parsePax(_ data: Data) -> [String: String] {
         var result: [String: String] = [:]
         for line in String(decoding: data, as: UTF8.self).split(separator: "\n") {
-            guard let space = line.firstIndex(of: " "), let eq = line.firstIndex(of: "=") , space < eq else { continue }
+            guard let space = line.firstIndex(of: " "), let eq = line.firstIndex(of: "="), space < eq else { continue }
             result[String(line[line.index(after: space)..<eq])] = String(line[line.index(after: eq)...])
         }
         return result

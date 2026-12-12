@@ -6,7 +6,7 @@ import NoodleModels
 @MainActor @Suite struct ModelWebPageTests {
     private func page(_ name: String) throws -> ModelChatDocument {
         let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Fixtures/\(name).html")
-        return try ModelWebPage.document(html: Data(contentsOf: file), url: URL(string: "https://example.com/\(name)")!)
+        return try ModelWebPage.document(html: Data(contentsOf: file), url: try #require(URL(string: "https://example.com/\(name)")))
     }
 
     @Test func newsArticleKeepsTheStoryOnly() throws {
@@ -38,7 +38,8 @@ import NoodleModels
     @Test func linksAndPrivateHosts() {
         #expect(ModelWebPage.link(from: " https://a.dev/x ") != nil)
         #expect(ModelWebPage.link(from: "ftp://a.dev") == nil && ModelWebPage.link(from: "see https://a.dev") == nil && ModelWebPage.link(from: "file:///etc/passwd") == nil)
-        for host in ["localhost", "127.0.0.1", "10.1.2.3", "192.168.0.9", "172.20.0.1", "169.254.1.1", "[::1]", "nas.local", "100.64.0.1", "::ffff:127.0.0.1"] { #expect(ModelWebPage.isPrivate(host: host)) }
+        let hosts = ["localhost", "127.0.0.1", "10.1.2.3", "192.168.0.9", "172.20.0.1", "169.254.1.1", "[::1]", "nas.local", "100.64.0.1", "::ffff:127.0.0.1"]
+        for host in hosts { #expect(ModelWebPage.isPrivate(host: host)) }
         for host in ["example.com", "8.8.8.8", "172.32.0.1"] { #expect(!ModelWebPage.isPrivate(host: host)) }
     }
 

@@ -92,7 +92,9 @@ extension CLI {
     enum CommandError: LocalizedError {
         case failed(String)
         var errorDescription: String? {
-            switch self { case .failed(let message): message }
+            switch self {
+            case .failed(let message): message
+            }
         }
 
         /// The tool's own message, trimmed of its prefix and capped, or the exit status, plus where to see the rest.

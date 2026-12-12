@@ -1,9 +1,9 @@
 import SwiftUI
 
+// shortcut: a drawn sheen, not `glassEffect`; that painted over the content of cards in headless renders. Swap when it can be verified.
 /// The one glass sheen for controls and cards: a mostly opaque base with a faint tinted highlight from the top edge, so
 /// it reads as glass without showing what is behind. Reduce Transparency keeps a solid base. Not for list rows, tables
 /// or the terminal.
-// shortcut: a drawn sheen, not `glassEffect`; that painted over the content of cards in headless renders. Swap when it can be verified.
 private struct GlassSurface: ViewModifier {
     let radius: CGFloat
     let tint: Color

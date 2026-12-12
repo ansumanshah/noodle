@@ -6,8 +6,11 @@ extension DevCommand {
     private static func label(_ raw: String) -> String {
         var value = ""
         for character in raw.lowercased() {
-            if character.isASCII && (character.isLetter || character.isNumber) { value.append(character) }
-            else if !value.isEmpty && value.last != "-" { value.append("-") }
+            if character.isASCII && (character.isLetter || character.isNumber) {
+                value.append(character)
+            } else if !value.isEmpty && value.last != "-" {
+                value.append("-")
+            }
         }
         return String(value.prefix(63)).trimmingCharacters(in: CharacterSet(charactersIn: "-"))
     }

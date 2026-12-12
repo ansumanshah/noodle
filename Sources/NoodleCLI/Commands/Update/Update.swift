@@ -34,12 +34,10 @@ private func updateConfig(_ args: [String]) -> UpdateConfig {
     return c
 }
 
-func cmdUpdate(_ args: [String]) {
-    let usage = "usage: noodle update check [--json] | stage | install [--yes] | confirm | rollback [--yes] | status [--json]"
-    guard let action = args.first, ["check", "stage", "install", "confirm", "rollback", "status"].contains(action) else {
-        die(usage, code: 2)
-    }
-    // Feed, key, build, architecture and app overrides are development/test inputs.
+private let updateUsage = "usage: noodle update check [--json] | stage | install [--yes] | confirm | rollback [--yes] | status [--json]"
+
+/// Feed, key, build, architecture and app overrides are development/test inputs.
+private func validateUpdateFlags(_ args: [String], action: String) {
     let valueFlags: Set<String> = ["--feed-base", "--public-key", "--current-build", "--arch", "--app"]
     var i = 1
     while i < args.count {
@@ -47,46 +45,63 @@ func cmdUpdate(_ args: [String]) {
         if yesFlags.contains(flag), ["install", "rollback"].contains(action) { i += 1; continue }
         if flag == "--json", ["check", "status"].contains(action) { i += 1; continue }
         guard valueFlags.contains(flag), i + 1 < args.count, !args[i + 1].isEmpty, !args[i + 1].hasPrefix("-") else {
-            die(usage, code: 2)
+            die(updateUsage, code: 2)
         }
         if flag == "--current-build" {
             guard let build = Int(args[i + 1]), build >= 0 else { die("--current-build requires a nonnegative integer", code: 2) }
         }
         i += 2
     }
+}
+
+private func updateCheck(_ args: [String]) {
+    let config = updateConfig(args)
+    do {
+        let found = try blocking({ try await UpdateClient.check(config) })
+        if args.contains("--json") {
+            jsonOut(updateCheckJSON(currentBuild: config.currentBuild, version: found?.0.version, build: found?.0.build)); return
+        }
+        guard let (feed, _) = found else { out("up to date (build \(config.currentBuild))"); return }
+        out("update available: \(feed.version) (build \(feed.build))")
+    } catch { die(error.localizedDescription) }
+}
+
+private func updateStage(_ args: [String], target: URL) {
+    let config = updateConfig(args)
+    do {
+        guard let (feed, url) = try blocking({ try await UpdateClient.check(config) }) else { out("up to date"); return }
+        let zip = try blocking { try await UpdateClient.download(feed, feedURL: url, into: UpdateStore.downloads(paths)) }
+        let state = try UpdateInstaller.stage(zip: zip, feed: feed, current: target, paths: paths)
+        out("staged \(state.version) (build \(state.build)); run `noodle update install`")
+    } catch { die(error.localizedDescription) }
+}
+
+private func updateStatus(_ args: [String]) {
+    if args.contains("--json") {
+        let s = UpdateStore.load(paths)
+        jsonOut(updateStatusJSON(phase: s?.phase.rawValue, version: s?.version, build: s?.build, launchAttempts: s?.launchAttempts))
+    } else if let s = UpdateStore.load(paths) {
+        out("\(s.phase.rawValue) \(s.version) (build \(s.build)), unconfirmed launches \(s.launchAttempts)")
+    } else {
+        out("no update staged")
+    }
+}
+
+func cmdUpdate(_ args: [String]) {
+    guard let action = args.first, ["check", "stage", "install", "confirm", "rollback", "status"].contains(action) else {
+        die(updateUsage, code: 2)
+    }
+    validateUpdateFlags(args, action: action)
     let target = flag("--app", args).map { URL(fileURLWithPath: $0) } ?? installedUpdateApp() ?? bundleRoot()
-    switch args.first {
-    case "check":
-        let config = updateConfig(args)
-        do {
-            let found = try blocking({ try await UpdateClient.check(config) })
-            if args.contains("--json") {
-                jsonOut(updateCheckJSON(currentBuild: config.currentBuild, version: found?.0.version, build: found?.0.build)); return
-            }
-            guard let (feed, _) = found else { out("up to date (build \(config.currentBuild))"); return }
-            out("update available: \(feed.version) (build \(feed.build))")
-        } catch { die(error.localizedDescription) }
-    case "stage":
-        let config = updateConfig(args)
-        do {
-            guard let (feed, url) = try blocking({ try await UpdateClient.check(config) }) else { out("up to date"); return }
-            let zip = try blocking { try await UpdateClient.download(feed, feedURL: url, into: UpdateStore.downloads(paths)) }
-            let state = try UpdateInstaller.stage(zip: zip, feed: feed, current: target, paths: paths)
-            out("staged \(state.version) (build \(state.build)); run `noodle update install`")
-        } catch { die(error.localizedDescription) }
+    switch action {
+    case "check": updateCheck(args)
+    case "stage": updateStage(args, target: target)
     case "install":
         do { try UpdateInstaller.preflightInstall(target: target, paths: paths) } catch { die(error.localizedDescription) }
         confirmInstall(yes: hasYes(args))
         installWithEngine(target: target)
-    case "confirm":
-        confirmUpdate(target: target)
-    case "rollback":
-        rollbackWithEngine(yes: hasYes(args))
-    case "status":
-        if args.contains("--json") {
-            let s = UpdateStore.load(paths)
-            jsonOut(updateStatusJSON(phase: s?.phase.rawValue, version: s?.version, build: s?.build, launchAttempts: s?.launchAttempts))
-        } else if let s = UpdateStore.load(paths) { out("\(s.phase.rawValue) \(s.version) (build \(s.build)), unconfirmed launches \(s.launchAttempts)") } else { out("no update staged") }
-    default: die("usage: noodle update check [--json] | stage | install [--yes] | confirm | rollback [--yes] | status [--json]", code: 2)
+    case "confirm": confirmUpdate(target: target)
+    case "rollback": rollbackWithEngine(yes: hasYes(args))
+    default: updateStatus(args)
     }
 }

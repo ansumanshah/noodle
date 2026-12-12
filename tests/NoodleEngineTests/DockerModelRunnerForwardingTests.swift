@@ -57,8 +57,8 @@ private final class ModelRunnerHTTPFixture: URLProtocol, @unchecked Sendable {
     static let completion = Data(#"{"id":"cmpl-fixture","choices":[{"text":"hi"}]}"#.utf8)
     static let unsupportedEmbedding = Data(#"{"error":{"message":"Model does not support embeddings","type":"invalid_request_error"}}"#.utf8)
 
-    override class func canInit(with request: URLRequest) -> Bool { true }
-    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override static func canInit(with request: URLRequest) -> Bool { true }
+    override static func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func startLoading() {
         var captured = request
         if captured.httpBody == nil, let stream = captured.httpBodyStream {
@@ -74,12 +74,11 @@ private final class ModelRunnerHTTPFixture: URLProtocol, @unchecked Sendable {
             captured.httpBody = data
         }
         Self.requests.withLock { $0.append(captured) }
-        let path = request.url!.path
+        let path = request.urlPath
         let embedding = path.hasSuffix("/embeddings")
         let streaming = path.hasSuffix("/chat/completions")
-        let response = HTTPURLResponse(url: request.url!, statusCode: embedding ? 422 : 200, httpVersion: "HTTP/1.1",
-                                       headerFields: ["Content-Type": streaming ? "text/event-stream" : "application/json"])!
-        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        let headers = ["Content-Type": streaming ? "text/event-stream" : "application/json"]
+        guard sendResponse(status: embedding ? 422 : 200, httpVersion: "HTTP/1.1", headers: headers) else { return }
         let data = streaming ? Self.sse : embedding ? Self.unsupportedEmbedding : Self.completion
         // Fragment the response mid-field to verify forwarding preserves the byte stream.
         client?.urlProtocol(self, didLoad: Data(data.prefix(7)))

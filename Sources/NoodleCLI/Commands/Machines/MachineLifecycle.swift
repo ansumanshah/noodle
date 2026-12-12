@@ -22,7 +22,8 @@ func machineStart(name: String) {
     func boot(_ file: String) -> String? {
         [paths.bootDir, paths.resourcesDirectory, bundledResources].compactMap { $0?.appendingPathComponent(file).path }.first { FileManager.default.fileExists(atPath: $0) }
     }
-    guard let kernel = boot("vmlinux"), let initramfs = boot("machine-initramfs.cpio.gz") else { die("machine boot files are missing (vmlinux, machine-initramfs.cpio.gz). Run `just resources`.") }
+    guard let kernel = boot("vmlinux"), let initramfs = boot("machine-initramfs.cpio.gz") else { die("machine boot files are missing (vmlinux, " +
+        "machine-initramfs.cpio.gz). Run `just resources`.") }
     var argv = [helper, "run", "--dir", dir.path, "--kernel", kernel, "--initramfs", initramfs, "--cpus", String(cfg.cpus), "--memory", String(cfg.memoryMiB),
                 "--user", cfg.user, "--uid", String(cfg.uid), "--host", cfg.name]
     if let share = cfg.share { argv += ["--share", share] }

@@ -53,8 +53,9 @@ extension Engine {
                         try await Task.sleep(for: .seconds(1), tolerance: .milliseconds(100))
                     }
                     cont.finish()
-                } catch is CancellationError { cont.finish() }
-                catch { cont.finish(throwing: error) }
+                } catch is CancellationError {
+                    cont.finish()
+                } catch { cont.finish(throwing: error) }
             }
             cont.onTermination = { _ in task.cancel() }
         }

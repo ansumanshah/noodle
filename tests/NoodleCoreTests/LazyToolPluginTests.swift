@@ -15,7 +15,8 @@ import Testing
             let fields = try #require(JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: String])
             #expect(fields["SchemaVersion"] == "0.1.0")
             #expect(fields["Vendor"] == "Docker Inc.")
-            #expect(fields["Version"] == "v" + Tools.pins.first { $0.name == name }!.version)
+            let pin = try #require(Tools.pins.first { $0.name == name })
+            #expect(fields["Version"] == "v" + pin.version)
             #expect(fields["ShortDescription"] == (name == "docker-compose" ? "Docker Compose" : "Docker Buildx"))
         }
         #expect(LazyToolPlugin.metadata("docker") == nil)

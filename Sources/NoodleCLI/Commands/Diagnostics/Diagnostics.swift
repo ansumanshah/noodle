@@ -6,7 +6,8 @@ import NoodleCore
 
 func cmdLogs(_ args: [String], paths: NoodlePaths) {
     guard LogsRouting.route(args) == .component else {
-        die("usage: noodle logs [engine|linux|privileged] [-n N|--tail N] [--grep text] [-f|--follow] [--raw]\nFor container logs, use docker --context noodle logs CONTAINER.", code: 2)
+        die("usage: noodle logs [engine|linux|privileged] [-n N|--tail N] [--grep text] [-f|--follow] [--raw]\nFor container logs, use docker --context noodle logs " +
+            "CONTAINER.", code: 2)
     }
     var component: LogComponent?
     var count = 100, filter: String?, follow = false, raw = false
@@ -16,7 +17,8 @@ func cmdLogs(_ args: [String], paths: NoodlePaths) {
         switch a {
         case "-n", "--tail":
             i += 1
-            guard i < args.count, let n = Int(args[i]), n >= 0 else { usageDie("usage: noodle logs [engine|linux|privileged] [-n lines|--tail lines] [--grep text] [-f|--follow] [--raw]") }
+            guard i < args.count, let n = Int(args[i]), n >= 0 else { usageDie("usage: noodle logs [engine|linux|privileged] [-n lines|--tail lines] [--grep text] " +
+                "[-f|--follow] [--raw]") }
             count = n
         case "--grep":
             i += 1
@@ -40,8 +42,11 @@ func cmdLogs(_ args: [String], paths: NoodlePaths) {
         if components.count > 1 || lines.isEmpty { out("==> \(c.rawValue) (\(show(url.path))) <==") }
         for l in lines { out(show(l)) }
     }
-    guard follow else { return }
-    guard let c = component else { return }
+    guard follow, let c = component else { return }
+    followLog(c, paths: paths, filter: filter, show: show)
+}
+
+private func followLog(_ c: LogComponent, paths: NoodlePaths, filter: String?, show: (String) -> String) -> Never {
     var offset = (try? FileManager.default.attributesOfItem(atPath: c.file(in: paths).path)[.size] as? UInt64) ?? 0
     while true {
         Thread.sleep(forTimeInterval: 0.5)
@@ -65,10 +70,13 @@ func cmdDiagnostics(_ args: [String], paths: NoodlePaths, version: String) {
         if args[i] == "-o" || args[i] == "--output" {
             guard i + 1 < args.count, !args[i + 1].hasPrefix("-") else { usageDie("usage: noodle diagnostics [--list] [-o|--output file.tar.gz] [--json]") }
             dest = URL(fileURLWithPath: (args[i + 1] as NSString).expandingTildeInPath); i += 2
+        } else if args[i] == "--list" {
+            list = true; i += 1
+        } else if args[i] == "--json" {
+            json = true; i += 1
+        } else {
+            usageDie("usage: noodle diagnostics [--list] [-o|--output file.tar.gz] [--json]")
         }
-        else if args[i] == "--list" { list = true; i += 1 }
-        else if args[i] == "--json" { json = true; i += 1 }
-        else { usageDie("usage: noodle diagnostics [--list] [-o|--output file.tar.gz] [--json]") }
     }
     let entries = DiagnosticsBundle.inventory(paths: paths)
     if list && json { jsonOut(diagnosticsListJSON(entries.map { ($0.name, $0.source?.path) })); return }
@@ -81,6 +89,7 @@ func cmdDiagnostics(_ args: [String], paths: NoodlePaths, version: String) {
     do {
         try DiagnosticsBundle.write(paths: paths, to: target, version: version, entries: entries)
         if json { jsonOut(diagnosticsJSON(path: target.path, entries: entries.map(\.name))) } else { out("wrote \(target.path)") }
-        (json ? err : out)("Scrubbed on this Mac: secrets and personal paths are removed; image, container, project and host identities are anonymized. Nothing was sent. Read it before you share it.")
+        (json ? err : out)("Scrubbed on this Mac: secrets and personal paths are removed; image, container, project and host identities are anonymized. Nothing was " +
+            "sent. Read it before you share it.")
     } catch { die("could not write diagnostics: \(error)") }
 }

@@ -33,8 +33,9 @@ extension Handlers {
             let quiet = req.bool("q")
             let id = try await engine.buildImage(context: context.url, options: options) { message in
                 if !quiet {
-                    do { try await w.writeJSON(["stream": message]) }
-                    catch is ConnectionClosed { throw CancellationError() }
+                    do {
+                        try await w.writeJSON(["stream": message])
+                    } catch is ConnectionClosed { throw CancellationError() }
                 }
             }
             try await w.writeJSON(["aux": ["ID": id]])
@@ -82,8 +83,9 @@ extension Handlers {
             if let peerEOF = raw.peerEOF { group.addTask { for await _ in peerEOF {} } }
             group.addTask {
                 if mode == "grpc" {
-                    do { _ = try await self.engine.prepareNativeBuildAdapter(using: adapter) }
-                    catch {
+                    do {
+                        _ = try await self.engine.prepareNativeBuildAdapter(using: adapter)
+                    } catch {
                         if error is CancellationError || error is ConnectionClosed { throw error }
                         // JSON would corrupt an upgraded connection, so answer in HTTP/2.
                         try await Self.nativeBuildStartupFailure(ErrorMap.describe(error).1, raw: raw, first: first, settingsSent: ackFilter.active)

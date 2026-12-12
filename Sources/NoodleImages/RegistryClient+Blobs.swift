@@ -34,27 +34,16 @@ extension RegistryClient {
             let stream = BlobStream(partial: partial, expectedSize: expectedSize, progress: progress)
             let before = partial.size
             let resp: HTTPURLResponse
-            do { resp = try await transport.stream(req, into: stream) }
-            catch {
-                if Task.isCancelled || (error as? URLError)?.code == .cancelled { throw error }
-                // Connection lost: keep the bytes and try again from there while the transfer is making headway.
-                // A drop before any byte arrived gets two quick tries; one that made headway gets up to five.
-                let dropped = (error as? URLError)?.code == .networkConnectionLost
-                if transientRetries < (partial.size > before ? 5 : dropped ? 2 : 0) { transientRetries += 1; continue }
-                throw error
+            do {
+                resp = try await transport.stream(req, into: stream)
+            } catch {
+                try countTransferRetry(error, partial: partial, before: before, retries: &transientRetries)
+                continue
             }
             switch resp.statusCode {
             case 200, 206:
-                if stream.restartNeeded {
-                    restarts += 1; try partial.reset()
-                    guard restarts < 3 else { partial.discard(); throw ImageError.io("registry sent ranges that do not match the request for \(digest)") }
-                    continue
-                }
-                let actual = partial.currentDigest()
-                if actual == digest { try partial.promote(into: store, as: digest); return }
-                if stream.resumed, restarts < 3 { restarts += 1; try partial.reset(); continue }   // corrupt partial: refetch the whole blob
-                partial.discard()
-                throw ImageError.digestMismatch(expected: digest, actual: actual)
+                if try finishTransfer(stream, partial: partial, store: store, digest: digest, restarts: &restarts) { return }
+                continue
             case 416:
                 // The partial is past the end or the server cannot serve that range: discard it and refetch.
                 guard before > 0, restarts < 3 else { partial.discard(); throw fail(resp, stream.errorBody, what: "blob \(digest)") }
@@ -66,6 +55,30 @@ extension RegistryClient {
                 throw fail(resp, stream.errorBody, what: "blob \(digest)")
             }
         }
+    }
+
+    /// A failed transfer keeps its bytes and is tried again while it is making headway. Throws once the retries are spent,
+    /// otherwise counts the retry. A drop before any byte arrived gets two quick tries; one that made
+    /// headway gets up to five.
+    private func countTransferRetry(_ error: Error, partial: PartialBlob, before: Int64, retries: inout Int) throws {
+        if Task.isCancelled || (error as? URLError)?.code == .cancelled { throw error }
+        let dropped = (error as? URLError)?.code == .networkConnectionLost
+        guard retries < (partial.size > before ? 5 : dropped ? 2 : 0) else { throw error }
+        retries += 1
+    }
+
+    /// A 200 or 206 finished the transfer. Returns true when the blob is installed, false when it must be fetched again.
+    private func finishTransfer(_ stream: BlobStream, partial: PartialBlob, store: BlobStore, digest: String, restarts: inout Int) throws -> Bool {
+        if stream.restartNeeded {
+            restarts += 1; try partial.reset()
+            guard restarts < 3 else { partial.discard(); throw ImageError.io("registry sent ranges that do not match the request for \(digest)") }
+            return false
+        }
+        let actual = partial.currentDigest()
+        if actual == digest { try partial.promote(into: store, as: digest); return true }
+        if stream.resumed, restarts < 3 { restarts += 1; try partial.reset(); return false }   // corrupt partial: refetch the whole blob
+        partial.discard()
+        throw ImageError.digestMismatch(expected: digest, actual: actual)
     }
 
     /// The shared partial for `digest`. While another puller holds it, wait for it to finish (nil: the blob landed) or to
@@ -92,7 +105,7 @@ extension RegistryClient {
             var q = URLRequest(url: url, timeoutInterval: 30); q.httpMethod = "HEAD"
             if let auth { q.setValue(auth, forHTTPHeaderField: "Authorization") }
             return q
-        }, scheme: scheme, host: host, scope: "repository:\(ref.path):pull,push", credential: credential, send: { try await self.transport.data($0) })
+        }, scheme: scheme, host: host, scope: "repository:\(ref.path):pull,push", credential: credential)
         return resp.statusCode == 200
     }
 }

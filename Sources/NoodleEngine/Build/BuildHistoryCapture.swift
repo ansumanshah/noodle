@@ -63,8 +63,9 @@ actor BuildHistoryCapture {
     }
 
     func finish(error: String?, cancelled: Bool) async throws {
-        record.endedAt = Date()
-        record.duration = max(0, record.endedAt!.timeIntervalSince(record.startedAt))
+        let now = Date()
+        record.endedAt = now
+        record.duration = max(0, now.timeIntervalSince(record.startedAt))
         record.status = cancelled ? "cancelled" : (error == nil ? "success" : "failed")
         // Drop a potentially partial secret at the capture boundary before redaction.
         if truncated { text = String(text.dropLast(secrets.map(\.count).max() ?? 0)) }

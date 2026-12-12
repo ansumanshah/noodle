@@ -38,15 +38,23 @@ extension Handlers {
             }
             defer { stream.close() }
             let conn = try await w.hijack()
-            await Bridge.run(stream: stream, conn: conn, tty: tty, stdin: info.OpenStdin, stdout: true, stderr: true)
+            await Bridge.run(stream: stream, conn: conn, tty: tty, channels: .init(stdin: info.OpenStdin, stdout: true, stderr: true))
         }
     }
 }
 
 /// Copies between a guest multiplexed stream and a hijacked client connection.
 enum Bridge {
-    static func run(stream: GuestStream, conn: RawConnection, tty: Bool, stdin: Bool, stdout: Bool, stderr: Bool) async {
-        let input: Task<Void, Never>? = stdin ? Task {
+    /// Which of the container's standard streams the client asked for.
+    struct Channels {
+        var stdin: Bool
+        var stdout: Bool
+        var stderr: Bool
+    }
+
+    static func run(stream: GuestStream, conn: RawConnection, tty: Bool, channels: Channels) async {
+        let (stdout, stderr) = (channels.stdout, channels.stderr)
+        let input: Task<Void, Never>? = channels.stdin ? Task {
             do {
                 while let chunk = try await conn.inbox.next() { try await stream.writeStdin(Data(chunk.readableBytesView)) }
                 try await stream.closeStdin()   // client half-closed: stdin EOF, output keeps flowing
@@ -56,8 +64,9 @@ enum Bridge {
             while let frame = try await stream.nextFrame() {
                 switch frame.kind {
                 case .stdout where stdout, .stderr where stderr:
-                    if tty { try await conn.write(frame.payload) }
-                    else { try await conn.writeMux(stream: frame.kind == .stdout ? 1 : 2, frame.payload) }
+                    if tty {
+                        try await conn.write(frame.payload)
+                    } else { try await conn.writeMux(stream: frame.kind == .stdout ? 1 : 2, frame.payload) }
                 case .exit: break
                 default: continue
                 }

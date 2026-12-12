@@ -71,7 +71,7 @@ noodle link stop --all
 - With no `:PORT` the container must declare exactly one TCP port. UDP and Docker API ports (2375, 2376) are refused. Host networking, no networking, `container:` network mode, and mounts of the Docker socket or the Noodle home are refused. A privileged container, or one with `seccomp=unconfined`, needs `--allow-privileged`.
 - `--json` prints one status object. `link list` shows state and URL. `link stop ID` or `--all` closes the tunnel.
 - A link ends when the container stops, is removed, paused, restarted or leaves its network. No link survives a daemon restart or a reboot.
-- The first use downloads cloudflared 2026.11.0 from GitHub and checks its SHA-256 before extraction. A Cloudflare account is not required.
+- The first use downloads cloudflared 2026.12.0 from GitHub and checks its SHA-256 before extraction. A Cloudflare account is not required.
 
 **Checked:** these end-to-end cases passed: `link-requires-explicit-confirmation`, `link-json-and-helper-arguments-pin-one-service`, `link-invalid-targets-fail-without-starting-helper`, `link-docker-api-port-and-host-network-are-refused`, `link-privileged-container-requires-separate-consent`, `link-stop-reaps-helper-and-closes-relay`, `link-container-stop-reaps-helper`, `link-daemon-restart-does-not-restore-public-access`, `link-download-archive-mismatch-is-refused`. Those cases run against a stand-in for cloudflared.
 

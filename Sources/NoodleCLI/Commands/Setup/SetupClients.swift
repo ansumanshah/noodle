@@ -30,8 +30,11 @@ private func preparePlugin(_ name: String, docker: String?) -> PluginState {
         do {
             try fm.createDirectory(at: pluginDir, withIntermediateDirectories: true)
             try fm.createSymbolicLink(at: destination, withDestinationURL: URL(fileURLWithPath: candidate))
-            do { try setupRecordLink(destination, target: candidate) }
-            catch { try? fm.removeItem(at: destination); throw error }
+            do {
+                try setupRecordLink(destination, target: candidate)
+            } catch {
+                try? fm.removeItem(at: destination); throw error
+            }
         } catch {
             err("warning: cannot link \(name): \(error.localizedDescription)")
             return .missing
@@ -53,8 +56,11 @@ func setupClients(prefetch: Bool) -> Set<String> {
     var deferredPlugins = Set<String>()
     var missing: [String] = []
     let docker = discoveredDocker()
-    if let found = docker { out("docker: using \(found)") }
-    else { missing.append("docker"); toDownload.insert("docker") }
+    if let found = docker {
+        out("docker: using \(found)")
+    } else {
+        missing.append("docker"); toDownload.insert("docker")
+    }
     for name in Tools.pluginNames {
         switch preparePlugin(name, docker: docker) {
         case .ready: break
@@ -71,8 +77,11 @@ func setupClients(prefetch: Bool) -> Set<String> {
         out("Missing client tools: \(missing.joined(separator: ", ")). To download the pinned clients, run `noodle setup --tools`.")
     }
     // kubectl: only when none is on PATH, linked into ~/.local/bin like docker (never over a foreign file).
-    if let found = which("kubectl") { out("kubectl: using \(found)") }
-    else { toolsInstall(names: ["kubectl"]) }
+    if let found = which("kubectl") {
+        out("kubectl: using \(found)")
+    } else {
+        toolsInstall(names: ["kubectl"])
+    }
     out("Build local Dockerfiles with `docker --context noodle build .` or `docker --context noodle buildx build .`.")
     if let builder = env["BUILDX_BUILDER"], !builder.isEmpty {
         out("BUILDX_BUILDER=\(builder) overrides the context builder; unset it to use Noodle's native builder.")

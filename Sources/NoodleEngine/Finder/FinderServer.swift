@@ -2,6 +2,8 @@ import Foundation
 import NoodleCore
 import Security
 
+private typealias MountTable = [statfs]
+
 /// Lifetime belongs to the private API route table. Construction starts no tasks or sockets.
 public actor FinderServer {
     public struct Status: Encodable, Sendable {
@@ -100,7 +102,7 @@ public actor FinderServer {
         let count = getfsstat(nil, 0, MNT_NOWAIT)
         guard count > 0, count <= 4096 else { return false }
         let capacity = Int(count)
-        let mounts = Array<statfs>(unsafeUninitializedCapacity: capacity) { buffer, initialized in
+        let mounts = MountTable(unsafeUninitializedCapacity: capacity) { buffer, initialized in
             let actual = getfsstat(buffer.baseAddress, Int32(capacity * MemoryLayout.size(ofValue: statfs())), MNT_NOWAIT)
             initialized = actual > 0 ? min(Int(actual), capacity) : 0
         }

@@ -27,9 +27,9 @@ extension NameRouter {
 
     func accept(_ c: Int32, tls: Bool) {
         if tls {
-            TLSSession.start(fd: c, identities: identities, allowed: { [weak self] in self?.hasName($0) ?? false }) { [weak self] plain in
+            TLSSession.start(fd: c, identities: identities, allowed: { [weak self] in self?.hasName($0) ?? false }, onPlain: { [weak self] plain in
                 if let self { self.route(plain) } else { Darwin.close(plain) }
-            }
+            })
         } else {
             route(c)
         }

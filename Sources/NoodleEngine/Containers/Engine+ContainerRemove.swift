@@ -7,7 +7,7 @@ extension Engine {
 
     public func waitContainer(_ ref: String, condition: String = "not-running") async throws -> WaitResult {
         let id = try resolveContainerID(ref)
-        let c = containers[id]!
+        let c = try record(id)
         if condition != "next-exit" && condition != "removed" && !c.isRunningLike {
             return WaitResult(StatusCode: c.exitCode, Error: nil)
         }
@@ -37,13 +37,14 @@ extension Engine {
                 } else {
                     containers[id]?.status = .exited
                 }
-                c = containers[id]!
+                c = try record(id)
             }
             stopHealth(id)
             releaseRuntime(id)
             let rt = runtime(for: c)
-            if await rt.vm.isRunning { _ = try? await rt.guest.call(GuestOp.remove, ["container": .string(id)], boot: false) }
-            else if !pendingLists(rt).containers.contains(id) { updatePending(rt) { $0.containers.append(id) } }
+            if await rt.vm.isRunning {
+                _ = try? await rt.guest.call(GuestOp.remove, ["container": .string(id)], boot: false)
+            } else if !pendingLists(rt).containers.contains(id) { updatePending(rt) { $0.containers.append(id) } }
             rt.containers.remove(id); rt.createdSpecs[id] = nil
             hostEvents.remove(containerID: id); await rt.vm.removeHostShares(containerID: id)
             for (eid, e) in execs where e.containerID == id { e.stream?.close(); execs[eid] = nil }

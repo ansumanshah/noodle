@@ -52,7 +52,7 @@ struct TerminalLaunch: Equatable {
              "echo $$ > /tmp/.noodle-term-$1 2>/dev/null; if command -v bash >/dev/null 2>&1; then exec bash; else exec sh; fi", "sh", token]
         } ?? ["-l"]
         var launch = Self(executable: containerID == nil ? shell : docker.path, arguments: args,
-                          environment: env.keys.sorted().map { "\($0)=\(env[$0]!)" }, managedDocker: docker.path)
+                          environment: env.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }, managedDocker: docker.path)
         if let containerID { launch.guestCleanup = GuestCleanup(docker: docker.path, socketPath: socketPath, containerID: containerID, token: token) }
         return launch
     }

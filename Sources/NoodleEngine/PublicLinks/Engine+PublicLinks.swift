@@ -94,9 +94,11 @@ extension Engine {
     }
     func revokePublicLinks(type: String, action: String, id: String, attributes: [String: String]) {
         let containerID: String
-        if type == "network", action == "disconnect", let affected = attributes["container"] { containerID = affected }
-        else if type == "container", ["die", "stop", "destroy", "kill", "pause"].contains(action) { containerID = id }
-        else if type == "container", ["start", "unpause", "restart"].contains(action) {
+        if type == "network", action == "disconnect", let affected = attributes["container"] {
+            containerID = affected
+        } else if type == "container", ["die", "stop", "destroy", "kill", "pause"].contains(action) {
+            containerID = id
+        } else if type == "container", ["start", "unpause", "restart"].contains(action) {
             // A sibling that joins a published container's namespace later would be exposed by the link.
             guard let joined = containers[id], joined.hostConfig.NetworkMode.hasPrefix("container:") else { return }
             let target = String(joined.hostConfig.NetworkMode.dropFirst("container:".count))
@@ -104,8 +106,7 @@ extension Engine {
                 PublicLinkRegistry.shared.manager(self, create: false)?.stopContainer(owner.id)
             }
             return
-        }
-        else { return }
+        } else { return }
         PublicLinkRegistry.shared.manager(self, create: false)?.stopContainer(containerID)
     }
 }

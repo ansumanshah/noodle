@@ -82,7 +82,7 @@ enum DockerfileRefs {
                 let value = vars[name]
                 let set = value?.isEmpty == false
                 switch op {
-                case ":-": out += set ? value! : expand(word, vars)
+                case ":-": out += (set ? value : nil) ?? expand(word, vars)
                 case "-": out += value ?? expand(word, vars)
                 case ":+": out += set ? expand(word, vars) : ""
                 case "+": out += value != nil ? expand(word, vars) : ""

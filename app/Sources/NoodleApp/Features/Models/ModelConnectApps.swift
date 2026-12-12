@@ -67,7 +67,11 @@ struct ModelConnectApps: View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Use Noodle from other apps").font(.headline)
             ForEach(ModelAgentSetup.allCases) { agent in agentRow(agent) }
-            Text("Set Up writes a file that Noodle owns. Claude Code and Codex keep your own settings untouched; Continue’s config.yaml is backed up first, and Undo puts it back. Inside containers, use host.docker.internal instead of 127.0.0.1.")
+            Text("""
+                Set Up writes a file that Noodle owns. Claude Code and Codex keep your own settings untouched; Continue’s \
+                config.yaml is backed up first, and Undo puts it back. Inside containers, use host.docker.internal instead of \
+                127.0.0.1.
+                """)
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             Divider()
             HStack(spacing: Space.s) {

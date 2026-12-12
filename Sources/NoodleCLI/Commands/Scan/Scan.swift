@@ -23,8 +23,9 @@ private struct ScanOptions {
             case "--fail-on" where !sbom, "--output" where sbom:
                 i += 1
                 guard i < args.count, !args[i].hasPrefix("--") else { throw CLIError(scanUsage, exitCode: ExitCode.usage) }
-                if arg == "--output" { output = args[i] }
-                else {
+                if arg == "--output" {
+                    output = args[i]
+                } else {
                     let severity = args[i].lowercased()
                     guard scanSeverities.contains(severity) else { throw CLIError("invalid severity: \(args[i]); use \(scanSeverities.joined(separator: ", "))", exitCode: ExitCode.usage) }
                     failOn = severity
@@ -99,15 +100,19 @@ private func performScan(_ options: ScanOptions, sbom: Bool) throws -> Int32 {
         guard result["bomFormat"] as? String == "CycloneDX", result["components"] is [[String: Any]] else {
             throw CLIError("Syft did not produce a CycloneDX SBOM")
         }
-        if let name = options.output { try data.write(to: URL(fileURLWithPath: name), options: .atomic) }
-        else { FileHandle.standardOutput.write(data); out("") }
+        if let name = options.output {
+            try data.write(to: URL(fileURLWithPath: name), options: .atomic)
+        } else {
+            FileHandle.standardOutput.write(data); out("")
+        }
         return 0
     }
     guard let matches = result["matches"] as? [[String: Any]] else { throw CLIError("Grype result has no matches") }
     try saveScanHistory(["image": image, "imageID": imageID, "created": ISO8601DateFormatter().string(from: Date()),
                          "scanner": pin.name, "version": pin.version, "result": result], in: history)
-    if options.json { FileHandle.standardOutput.write(data); out("") }
-    else {
+    if options.json {
+        FileHandle.standardOutput.write(data); out("")
+    } else {
         out("IMAGE \(image) (\(imageID))")
         out("PACKAGE\tVERSION\tVULNERABILITY\tSEVERITY\tFIX")
         for match in matches {

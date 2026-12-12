@@ -16,7 +16,8 @@ extension Engine {
     /// Ask a freshly booted main VM to install its redirect. Best effort: a failure leaves today's NAT-only reach.
     func enableHostLoopback(in rt: GuestRuntime) async {
         guard rt === main, settings.hostLoopback else { return }
-        do { _ = try await rt.guest.call(HostLoopback.guestOp, [:]) }
-        catch { log.error("Mac loopback relay not started in the guest: \(String(describing: error), privacy: .public)") }
+        do {
+            _ = try await rt.guest.call(HostLoopback.guestOp, [:])
+        } catch { log.error("Mac loopback relay not started in the guest: \(String(describing: error), privacy: .public)") }
     }
 }

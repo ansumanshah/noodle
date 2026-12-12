@@ -57,8 +57,9 @@ final class EngineEndpoint {
         try checkCancellation()
         let r: HTTPReply
         do {
-            if case .file = rb { r = try http.request(method, path, headers: h, body: rb, sink: sink) }
-            else if sink == nil, let cancellation = http.cancellation {
+            if case .file = rb {
+                r = try http.request(method, path, headers: h, body: rb, sink: sink)
+            } else if sink == nil, let cancellation = http.cancellation {
                 r = try cancellation.finish { try http.request(method, path, headers: h, body: rb, sink: sink) }
             } else { r = try http.request(method, path, headers: h, body: rb, sink: sink) }
         } catch { try checkCancellation(); throw error }
@@ -77,7 +78,10 @@ final class EngineEndpoint {
 
     func images(all: Bool = false) throws -> [ImageInfo] {
         let list = try object("GET", all ? "/images/json?all=1" : "/images/json").value as? [JSON] ?? []
-        return list.map { ImageInfo(id: $0["Id"] as? String ?? "", tags: ($0["RepoTags"] as? [String] ?? []).filter { $0 != "<none>:<none>" }, size: $0["Size"] as? Int ?? 0, digests: $0["RepoDigests"] as? [String] ?? []) }
+        return list.map {
+            ImageInfo(id: $0["Id"] as? String ?? "", tags: ($0["RepoTags"] as? [String] ?? []).filter { $0 != "<none>:<none>" },
+                      size: $0["Size"] as? Int ?? 0, digests: $0["RepoDigests"] as? [String] ?? [])
+        }
     }
 
     func volumes() throws -> [JSON] { ((try object("GET", "/volumes").value as? JSON)?["Volumes"] as? [JSON]) ?? [] }

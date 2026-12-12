@@ -66,10 +66,10 @@ public enum MLXServeLaunch {
         try files.createSymbolicLink(at: link, withDestinationURL: weights)
     }
 
-    /// Coding agents send 15,000 to 25,000 tokens before the first word, so every model gets room for them.
-    /// GGUF reserves four full windows at load, so below 16 GB it gets half the window.
     // shortcut: the process keeps the window it started with, so a GGUF model loaded into an MLX session
     // reserves the larger one; pass a per-model window when the runtime takes one.
+    /// Coding agents send 15,000 to 25,000 tokens before the first word, so every model gets room for them.
+    /// GGUF reserves four full windows at load, so below 16 GB it gets half the window.
     public static func contextTokens(for backend: LocalModelBackend, physicalMemory: UInt64 = 16 << 30) -> Int {
         backend == .mlx || physicalMemory >= 16 << 30 ? 32768 : 16384
     }
@@ -90,14 +90,14 @@ public enum MLXServeLaunch {
     }
 
     /// `idleEvictSeconds` is the keep-alive in whole seconds; nil keeps models loaded.
-    public static func arguments(executable: String, modelDirectories: [URL], host: String, port: Int,
+    public static func arguments(executable: String, modelDirectories: [URL], endpoint: (host: String, port: Int),
                                  idleEvictSeconds: UInt32?, physicalMemory: UInt64, network: Bool = false,
                                  backend: LocalModelBackend = .llamaCPP, freeDiskBytes: UInt64 = 20 << 30,
                                  parallel: Int? = nil) -> [String] {
         var arguments = [executable] + modelDirectories.flatMap { ["--model-dir", $0.path] } + ["--serve",
                          // The runtime binds all interfaces unless told otherwise. Network access is the only wildcard bind;
                          // the key flags below stay on either way, so a non-loopback peer always needs the key.
-                         "--host", network ? "0.0.0.0" : host, "--port", String(port),
+                         "--host", network ? "0.0.0.0" : endpoint.host, "--port", String(endpoint.port),
                          "--api-key-env", keyVariable, "--api-key-strict",
                          "--prefix-cache-mem", "\(prefixCacheMB(physicalMemory: physicalMemory))MB",
                          "--prefix-cache-disk", "\(diskCacheGB(freeBytes: freeDiskBytes))GB",

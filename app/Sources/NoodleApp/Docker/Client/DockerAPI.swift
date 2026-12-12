@@ -39,8 +39,8 @@ struct DockerAPI: Sendable {
     }
     func imageHistory(_ id: String) async throws -> [ImageHistory] { try await json([ImageHistory].self, "/images/\(enc(id))/history") }
     func volumes() async throws -> [VolumeSummary] {
-        struct R: Decodable { var Volumes: [VolumeSummary]? }
-        return try await json(R.self, "/volumes").Volumes ?? []
+        struct Listing: Decodable { var Volumes: [VolumeSummary]? }
+        return try await json(Listing.self, "/volumes").Volumes ?? []
     }
     func networks() async throws -> [NetworkSummary] { try await json([NetworkSummary].self, "/networks") }
 

@@ -17,17 +17,17 @@ import Testing
     }
 
     @Test func reachesBothEngines() throws {
-        let llama = LlamaServer.arguments(executable: "x", model: URL(fileURLWithPath: "/m.gguf"), alias: "a", host: "127.0.0.1",
-                                          port: 1, keyFile: URL(fileURLWithPath: "/k"), cpuMoELayers: 0, parallel: 6)
+        let llama = LlamaServer.arguments(executable: "x", model: (url: URL(fileURLWithPath: "/m.gguf"), alias: "a"),
+                                          endpoint: (host: "127.0.0.1", port: 1), keyFile: URL(fileURLWithPath: "/k"), cpuMoELayers: 0, parallel: 6)
         #expect(llama.firstIndex(of: "-np").map { llama[$0 + 1] } == "6")
         #expect(llama.contains("--kv-unified"))
-        let none = LlamaServer.arguments(executable: "x", model: URL(fileURLWithPath: "/m.gguf"), alias: "a", host: "127.0.0.1",
-                                         port: 1, keyFile: URL(fileURLWithPath: "/k"), cpuMoELayers: 0)
+        let none = LlamaServer.arguments(executable: "x", model: (url: URL(fileURLWithPath: "/m.gguf"), alias: "a"),
+                                          endpoint: (host: "127.0.0.1", port: 1), keyFile: URL(fileURLWithPath: "/k"), cpuMoELayers: 0)
         #expect(!none.contains("-np") && !none.contains("--kv-unified"))
-        let mlx = MLXServeLaunch.arguments(executable: "x", modelDirectories: [], host: "127.0.0.1", port: 1,
+        let mlx = MLXServeLaunch.arguments(executable: "x", modelDirectories: [], endpoint: (host: "127.0.0.1", port: 1),
                                            idleEvictSeconds: nil, physicalMemory: 16 << 30, parallel: 6)
         #expect(mlx.firstIndex(of: "--max-concurrent").map { mlx[$0 + 1] } == "6")
-        let unset = MLXServeLaunch.arguments(executable: "x", modelDirectories: [], host: "127.0.0.1", port: 1,
+        let unset = MLXServeLaunch.arguments(executable: "x", modelDirectories: [], endpoint: (host: "127.0.0.1", port: 1),
                                              idleEvictSeconds: nil, physicalMemory: 16 << 30)
         #expect(!unset.contains("--max-concurrent"))
     }

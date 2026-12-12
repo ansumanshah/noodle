@@ -18,7 +18,7 @@ extension Engine {
         case "host", "none": return mode
         default:
             if mode.hasPrefix("container:") { return mode }
-            return networks[try networkID(mode)]!.name
+            return try networkRecord(try networkID(mode)).name
         }
     }
 }

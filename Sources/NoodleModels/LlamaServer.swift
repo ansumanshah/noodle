@@ -22,10 +22,10 @@ public enum LlamaServer {
         weights.pathExtension == "gguf" && architecture(ofGGUF: weights).map(architectures.contains) == true
     }
 
+    // shortcut: 24 GB and up keep 4 on the CPU, unmeasured; lower it after a bench on that tier.
     /// MoE expert layers kept on the CPU, by installed memory; nil below 16 GB, where the model is not offered.
     /// 16 GB: every expert layer (99 covers all 40), the only setting that loaded with normal apps and a VM open
     /// (10-11 tok/s); 10 layers reached 14-20 tok/s on a quieter Mac but swapped under load; all on GPU swapped.
-    // shortcut: 24 GB and up keep 4 on the CPU, unmeasured; lower it after a bench on that tier.
     public static func cpuMoELayers(physicalMemory: UInt64) -> Int? {
         switch physicalMemory {
         case ..<(16 << 30): nil
@@ -59,9 +59,9 @@ public enum LlamaServer {
             .map { folder.appendingPathComponent($0) }.filter { !holdsOnlyDiskTable($0) }.reduce(0) { $0 + size($1) }
     }
 
-    /// Whether a GGUF shard's tensors are all `per_layer_token_embd`, the table llama.cpp leaves on disk.
     // shortcut: a shard with array metadata (the first, with the tokenizer) counts as GPU; unsloth puts the table alone
     // in the last shard. Parse arrays if a pack mixes the table with other tensors in a metadata shard.
+    /// Whether a GGUF shard's tensors are all `per_layer_token_embd`, the table llama.cpp leaves on disk.
     static func holdsOnlyDiskTable(_ url: URL) -> Bool {
         guard let handle = try? FileHandle(forReadingFrom: url) else { return false }
         defer { try? handle.close() }
@@ -81,15 +81,15 @@ public enum LlamaServer {
         return true
     }
 
-    /// MTP speculative decoding pushed a 16 GB Mac into a memory warning with growing swap, so it starts at 24 GB.
     // shortcut: 24 GB and up is unmeasured; drop it there too if a bench shows swap.
+    /// MTP speculative decoding pushed a 16 GB Mac into a memory warning with growing swap, so it starts at 24 GB.
     public static func multiTokenPrediction(physicalMemory: UInt64) -> Bool { physicalMemory >= 24 << 30 }
 
+    // shortcut: 24-47 GB and 128K are unmeasured here; change after a bench on that tier.
     /// Context window per conversation (each of llama-server's slots gets all of it from one shared cache). Qwen 4
     /// keeps its cache in 10 of its 40 layers: 32K at 16 GB (a 26K prompt all-GPU, no swap growth, 16gb-big-models.md)
     /// so a coding agent's system prompt and tools fit, 128K from 48 GB (about 2 GB at q8_0). Other architectures pay
     /// for every layer: the measured 8K at 16 GB, 32K from 24 GB.
-    // shortcut: 24-47 GB and 128K are unmeasured here; change after a bench on that tier.
     public static func contextTokens(physicalMemory: UInt64, architecture: String? = nil) -> Int {
         if architecture == "qwen4exp" { return physicalMemory >= 48 << 30 ? 131_072 : 32768 }
         return physicalMemory >= 24 << 30 ? 32768 : 8192
@@ -107,13 +107,13 @@ public enum LlamaServer {
     /// next request, as mlx-serve evicts. No `--cache-reuse`: qwen4exp's memory cannot shift, so b13007 disables it;
     /// a repeated prefix still skips its read-in through the prompt cache, held in RAM up to `--cache-ram` MiB (default
     /// 8192, half a 16 GB Mac; 1024 keeps a few chats warm without competing with the weights).
-    public static func arguments(executable: String, model: URL, alias: String, host: String, port: Int,
+    public static func arguments(executable: String, model: (url: URL, alias: String), endpoint: (host: String, port: Int),
                                  keyFile: URL, cpuMoELayers: Int, idleSeconds: UInt32? = nil,
                                  multiTokenPrediction: Bool = false, network: Bool = false,
                                  physicalMemory: UInt64 = 16 << 30, architecture: String? = nil,
                                  parallel: Int? = nil) -> [String] {
-        [executable, "-m", model.path, "--alias", alias,
-         "--host", network ? "0.0.0.0" : host, "--port", String(port), "--api-key-file", keyFile.path,
+        [executable, "-m", model.url.path, "--alias", model.alias,
+         "--host", network ? "0.0.0.0" : endpoint.host, "--port", String(endpoint.port), "--api-key-file", keyFile.path,
          "-c", String(contextTokens(physicalMemory: physicalMemory, architecture: architecture)), "-ngl", "999", "-fa", "on", "--jinja", "-ot", "per_layer_token_embd=CPU",
          "--load-mode", "mmap", "--cache-type-k", "q8_0", "--cache-type-v", "q8_0", "--cache-ram", "1024"]
             + (idleSeconds.map { ["--sleep-idle-seconds", String($0)] } ?? [])
@@ -123,8 +123,8 @@ public enum LlamaServer {
             + ["--n-cpu-moe", String(cpuMoELayers)]
     }
 
-    /// Reads `general.architecture` from a GGUF header.
     // shortcut: stops at the first array value; writers put general.architecture first, so it is found before any.
+    /// Reads `general.architecture` from a GGUF header.
     public static func architecture(ofGGUF url: URL) -> String? {
         guard let handle = try? FileHandle(forReadingFrom: url) else { return nil }
         defer { try? handle.close() }

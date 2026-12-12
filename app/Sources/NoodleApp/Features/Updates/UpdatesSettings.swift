@@ -47,7 +47,10 @@ struct UpdatesSettings: View {
                     updater.automatic = $0
                 }))
                     .disabled(env.demo || updater.status == .unavailable)
-            } footer: { Text("Checks every six hours while the Noodle window is open and downloads a verified update in the background. When off, only Check Now contacts the update server.") }
+            } footer: { Text("""
+                Checks every six hours while the Noodle window is open and downloads a verified update in the background. When \
+                off, only Check Now contacts the update server.
+                """) }
         }
         .formStyle(.grouped)
         .confirmationDialog("Restart to update?", isPresented: $confirmingRestart, titleVisibility: .visible) {
@@ -77,7 +80,10 @@ struct UpdatesSettings: View {
     }
 
     private var busy: Bool {
-        switch updater.status { case .checking, .downloading, .installing: true; default: false }
+        switch updater.status {
+        case .checking, .downloading, .installing: true
+        default: false
+        }
     }
     private var failed: Bool { if case .failed = updater.status { true } else { false } }
     private var statusText: String {

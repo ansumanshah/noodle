@@ -45,7 +45,7 @@ public final class PartialBlob: @unchecked Sendable {
         try data.withUnsafeBytes { raw in
             var done = 0
             while done < raw.count {
-                let n = pwrite(fd, raw.baseAddress! + done, raw.count - done, off_t(size) + off_t(done))
+                let n = raw.baseAddress.map { pwrite(fd, $0 + done, raw.count - done, off_t(size) + off_t(done)) } ?? -1
                 if n < 0, errno == EINTR { continue }
                 if n <= 0 { throw ImageError.io("write partial blob: \(String(cString: strerror(errno)))") }
                 done += n

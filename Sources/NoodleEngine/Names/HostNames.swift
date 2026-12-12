@@ -28,7 +28,7 @@ extension NameRouter {
             guard let type = fields.first, !type.isEmpty else { continue }
             let q = fields.dropFirst().compactMap { $0.hasPrefix("q=") ? Double($0.dropFirst(2)) : nil }.first ?? 1
             guard q > 0 else { continue }
-            if best == nil || q > best!.q { best = (q, type == "text/html" || type == "application/xhtml+xml") }
+            if q > (best?.q ?? 0) { best = (q, type == "text/html" || type == "application/xhtml+xml") }
         }
         return best?.html ?? false
     }

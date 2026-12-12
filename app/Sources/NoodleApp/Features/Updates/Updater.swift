@@ -34,8 +34,9 @@ import NoodleCore
         let paths = NoodlePaths.resolve()
         self.paths = paths
         settings = UpdateSettings.load(paths)
-        if config == nil { status = .unavailable }
-        else if let s = UpdateStore.load(paths), s.phase == .staged, FileManager.default.fileExists(atPath: s.stagedApp) { status = .ready(s.version) }
+        if config == nil {
+            status = .unavailable
+        } else if let s = UpdateStore.load(paths), s.phase == .staged, FileManager.default.fileExists(atPath: s.stagedApp) { status = .ready(s.version) }
     }
 
     var currentVersion: String { config?.currentVersion ?? (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "") }
@@ -124,8 +125,9 @@ import NoodleCore
                 try UpdateInstaller.stage(zip: zip, feed: feed, current: current, paths: paths)
             }.value
             status = .ready(state.version)
-        } catch is CancellationError { status = .idle }
-        catch { status = .failed(error.localizedDescription) }
+        } catch is CancellationError {
+            status = .idle
+        } catch { status = .failed(error.localizedDescription) }
     }
 
     /// Query at the moment Restart is chosen. Any failure is unknown and requires confirmation.

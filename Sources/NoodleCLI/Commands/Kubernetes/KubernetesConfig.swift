@@ -27,8 +27,7 @@ enum K8s {
         var out: [Int] = []
         for part in spec.split(separator: ",", omittingEmptySubsequences: true) {
             let ends = part.split(separator: "-", omittingEmptySubsequences: false).map { Int($0.trimmingCharacters(in: .whitespaces)) }
-            guard ends.count <= 2, ends.allSatisfy({ $0 != nil }) else { return nil }
-            let lo = ends[0]!, hi = ends.last!!
+            guard ends.count <= 2, let lo = ends.first ?? nil, let hi = ends.last ?? nil else { return nil }
             guard lo >= 1, hi <= 65535, lo <= hi else { return nil }
             out += Array(lo...hi)
         }

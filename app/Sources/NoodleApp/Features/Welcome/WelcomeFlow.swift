@@ -7,7 +7,11 @@ enum WelcomeProduct: String, CaseIterable, Identifiable, Hashable {
     case models, containers, runners
     var id: String { rawValue }
     var mode: Route.Mode {
-        switch self { case .models: .models; case .containers: .containers; case .runners: .runners }
+        switch self {
+        case .models: .models
+        case .containers: .containers
+        case .runners: .runners
+        }
     }
     var line: String {
         switch self {

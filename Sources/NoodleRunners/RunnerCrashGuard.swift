@@ -48,21 +48,22 @@ public struct RunnerCrashGuard: Sendable {
     public mutating func ended(_ e: RunnerExit, now: Date = Date(), uptime: TimeInterval = RunnerClock.now()) {
         if e.isSuccess { count[e.kind] = 0; retryAt[e.kind] = nil; failures[e.kind] = nil; return }
         guard e.isFailure else { return }
-        failed(e.kind, repo: e.repo, reason: e.lastLine.flatMap(RunnerStartFailure.reason(fromLogLine:)), log: e.name + ".log", now: now, uptime: uptime)
+        let reason = e.lastLine.flatMap(RunnerStartFailure.reason(fromLogLine:))
+        failed(RunnerStartFailure(kind: e.kind, repo: e.repo, at: now, reason: reason, log: e.name + ".log"), uptime: uptime)
     }
 
     /// A runner that could not be started at all (no docker CLI, no runner download, no work folder). There is no log.
     public mutating func failedToStart(_ kind: RunnerKind, repo: String, reason: String, now: Date = Date(),
                                        uptime: TimeInterval = RunnerClock.now()) {
-        failed(kind, repo: repo, reason: RunnerStartFailure.reason(fromLogLine: reason), log: nil, now: now, uptime: uptime)
+        failed(RunnerStartFailure(kind: kind, repo: repo, at: now, reason: RunnerStartFailure.reason(fromLogLine: reason), log: nil), uptime: uptime)
     }
 
-    private mutating func failed(_ kind: RunnerKind, repo: String, reason: String?, log: String?, now: Date, uptime: TimeInterval) {
-        expire(now: now)
-        let n = count[kind, default: 0] + 1
-        count[kind] = n
-        retryAt[kind] = uptime + Self.delay(afterFailures: n)
-        failures[kind] = RunnerStartFailure(kind: kind, repo: repo, at: now, reason: reason, log: log)
+    private mutating func failed(_ failure: RunnerStartFailure, uptime: TimeInterval) {
+        expire(now: failure.at)
+        let n = count[failure.kind, default: 0] + 1
+        count[failure.kind] = n
+        retryAt[failure.kind] = uptime + Self.delay(afterFailures: n)
+        failures[failure.kind] = failure
     }
 
     /// Forgets failures older than `RunnerStartFailure.lifetime`, so the next one waits 30 s again and the state file drops them.

@@ -6,7 +6,9 @@ import NoodleRunners
 // The CLI starts a detached helper that polls GitHub only while it is on. noodled has no part in this.
 
 let runnerStore = RunnerStore(paths: paths)
-let runnersUsage = "usage: noodle runners add [owner/repo] [--macos] [--allow-public] | remove <owner/repo> | list [--json] | pause <owner/repo> | resume <owner/repo> | cache [--json] | cache clear <owner/repo> | cache path [<folder> | --reset] | clean [--dry-run] [--older-than DAYS] [--json] | repos [--json] | check <owner/repo> [--json] | doctor [--json] | toolchains [--json] | start | stop | status [--json]"
+let runnersUsage = "usage: noodle runners add [owner/repo] [--macos] [--allow-public] | remove <owner/repo> | list [--json] | pause <owner/repo> | resume " +
+    "<owner/repo> | cache [--json] | cache clear <owner/repo> | cache path [<folder> | --reset] | clean [--dry-run] [--older-than DAYS] [--json] | repos [--json] | " +
+    "check <owner/repo> [--json] | doctor [--json] | toolchains [--json] | start | stop | status [--json]"
 
 /// No arguments, or only `--json`; anything else is a usage error.
 private func onlyJSONFlag(_ rest: [String]) -> Bool {
@@ -14,76 +16,79 @@ private func onlyJSONFlag(_ rest: [String]) -> Bool {
     return !rest.isEmpty
 }
 
+private func runnersAddCommand(_ rest: [String]) {
+    // No repo named: the GitHub repo of the current folder.
+    let positional = rest.filter { !$0.hasPrefix("-") }
+    let named = positional.first
+    let flags = Set(rest.filter { $0.hasPrefix("--") })
+    guard positional.count <= 1, flags.isSubset(of: ["--macos", "--allow-public"]), flags.count == rest.count - positional.count else {
+        die(runnersUsage, code: 2)
+    }
+    guard let repo = named ?? currentRepo() else { die("this folder has no GitHub remote. Run `noodle runners add <owner/repo>`.", code: 2) }
+    guard RunnerStore.validRepo(repo) else { die(runnersUsage, code: 2) }
+    runnersAdd(repo, macos: flags.contains("--macos"), allowPublic: flags.contains("--allow-public"))
+}
+
+private func runnersRemoveCommand(_ rest: [String]) {
+    guard rest.count == 1, RunnerStore.validRepo(rest[0]) else { die(runnersUsage, code: 2) }
+    let removed: RunnerRepo?
+    do {
+        removed = try runnerStore.updateRepos { repos in
+            repos.firstIndex { $0.repo.lowercased() == rest[0].lowercased() }.map { repos.remove(at: $0) }
+        }
+    } catch { die(error is RunnerStoreError ? error.localizedDescription : "cannot save: " + error.localizedDescription) }
+    guard let removed else { die("\(rest[0]) is not in the list") }
+    // The volume is named after the stored spelling, and a running job of this repo may be using it.
+    if RunnerCache.clearRefusal(repo: removed.repo, state: runnerStore.state(), helperActive: runnerStore.helperActive()) != nil {
+        out("Removed \(removed.repo). Its cache stays because a job of this repo is running; "
+            + "run `noodle runners cache clear \(removed.repo)` after the job ends.")
+        return
+    }
+    _ = runnersRemoveCache(removed.repo)
+    out("Removed \(removed.repo)")
+}
+
+private func runnersCacheCommand(_ rest: [String]) {
+    if rest.first == "clear" {
+        guard rest.count == 2, RunnerStore.validRepo(rest[1]) else { die(runnersUsage, code: 2) }
+        runnersCacheClear(rest[1])
+    } else if rest.first == "path" {
+        runnersCachePath(Array(rest.dropFirst()))
+    } else {
+        runnersCache(json: onlyJSONFlag(rest))
+    }
+}
+
+private func requireNoArguments(_ rest: [String]) {
+    guard rest.isEmpty else { die(runnersUsage, code: 2) }
+}
+
+/// The one `owner/repo` the command takes.
+private func singleRepo(_ rest: [String]) -> String {
+    guard rest.count == 1, RunnerStore.validRepo(rest[0]) else { die(runnersUsage, code: 2) }
+    return rest[0]
+}
+
 func cmdRunners(_ args: [String]) {
     var rest = Array(args.dropFirst())
     let json = ["list", "repos", "check", "status"].contains(args.first ?? "") && rest.contains("--json")
     if json { rest.removeAll { $0 == "--json" } }
     switch args.first {
-    case "add":
-        // No repo named: the GitHub repo of the current folder.
-        let positional = rest.filter { !$0.hasPrefix("-") }
-        let named = positional.first
-        let flags = Set(rest.filter { $0.hasPrefix("--") })
-        guard positional.count <= 1, flags.isSubset(of: ["--macos", "--allow-public"]), flags.count == rest.count - positional.count else {
-            die(runnersUsage, code: 2)
-        }
-        guard let repo = named ?? currentRepo() else { die("this folder has no GitHub remote. Run `noodle runners add <owner/repo>`.", code: 2) }
-        guard RunnerStore.validRepo(repo) else { die(runnersUsage, code: 2) }
-        runnersAdd(repo, macos: flags.contains("--macos"), allowPublic: flags.contains("--allow-public"))
-    case "remove":
-        guard rest.count == 1, RunnerStore.validRepo(rest[0]) else { die(runnersUsage, code: 2) }
-        let removed: RunnerRepo?
-        do {
-            removed = try runnerStore.updateRepos { repos in
-                repos.firstIndex { $0.repo.lowercased() == rest[0].lowercased() }.map { repos.remove(at: $0) }
-            }
-        } catch { die(error is RunnerStoreError ? error.localizedDescription : "cannot save: " + error.localizedDescription) }
-        guard let removed else { die("\(rest[0]) is not in the list") }
-        // The volume is named after the stored spelling, and a running job of this repo may be using it.
-        if RunnerCache.clearRefusal(repo: removed.repo, state: runnerStore.state(), helperActive: runnerStore.helperActive()) != nil {
-            out("Removed \(removed.repo). Its cache stays because a job of this repo is running; "
-                + "run `noodle runners cache clear \(removed.repo)` after the job ends.")
-            return
-        }
-        _ = runnersRemoveCache(removed.repo)
-        out("Removed \(removed.repo)")
-    case "list":
-        guard rest.isEmpty else { die(runnersUsage, code: 2) }
-        runnersList(json: json)
-    case "pause", "resume":
-        guard rest.count == 1, RunnerStore.validRepo(rest[0]) else { die(runnersUsage, code: 2) }
-        runnersSetEnabled(rest[0], args[0] == "resume")
-    case "cache":
-        if rest.first == "clear" {
-            guard rest.count == 2, RunnerStore.validRepo(rest[1]) else { die(runnersUsage, code: 2) }
-            runnersCacheClear(rest[1])
-        } else if rest.first == "path" {
-            runnersCachePath(Array(rest.dropFirst()))
-        } else {
-            runnersCache(json: onlyJSONFlag(rest))
-        }
+    case "add": runnersAddCommand(rest)
+    case "remove": runnersRemoveCommand(rest)
+    case "list": requireNoArguments(rest); runnersList(json: json)
+    case "pause", "resume": runnersSetEnabled(singleRepo(rest), args[0] == "resume")
+    case "cache": runnersCacheCommand(rest)
     case "clean":
         let o = runnersCleanArgs(rest)
         runnersClean(dryRun: o.dryRun, json: o.json, days: o.days)
-    case "repos":
-        guard rest.isEmpty else { die(runnersUsage, code: 2) }
-        runnersRepos(json: json)
-    case "check":
-        guard rest.count == 1, RunnerStore.validRepo(rest[0]) else { die(runnersUsage, code: 2) }
-        runnersCheck(rest[0], json: json)
-    case "doctor":
-        runnersDoctor(json: onlyJSONFlag(rest))
-    case "start":
-        guard rest.isEmpty else { die(runnersUsage, code: 2) }
-        runnersStart()
-    case "stop":
-        guard rest.isEmpty else { die(runnersUsage, code: 2) }
-        runnersStop()
-    case "status":
-        guard rest.isEmpty else { die(runnersUsage, code: 2) }
-        runnersStatus(json: json)
-    case "toolchains":
-        runnersToolchains(json: onlyJSONFlag(rest))
+    case "repos": requireNoArguments(rest); runnersRepos(json: json)
+    case "check": runnersCheck(singleRepo(rest), json: json)
+    case "doctor": runnersDoctor(json: onlyJSONFlag(rest))
+    case "start": requireNoArguments(rest); runnersStart()
+    case "stop": requireNoArguments(rest); runnersStop()
+    case "status": requireNoArguments(rest); runnersStatus(json: json)
+    case "toolchains": runnersToolchains(json: onlyJSONFlag(rest))
     case "_watch": runnersWatch()
     default: die(runnersUsage, code: 2)
     }
@@ -117,7 +122,8 @@ private func runnersAdd(_ repo: String, macos: Bool, allowPublic: Bool) {
     } catch { die(error is RunnerStoreError ? error.localizedDescription : "cannot save: " + error.localizedDescription) }
     out("Added \(repo). Use runs-on: [self-hosted, noodle] for Linux jobs." + (macos ? " Use [self-hosted, noodle-macos] for macOS jobs." : ""))
     if macos {
-        note("Warning: a macOS job runs directly on this Mac as you, in a fresh folder that is deleted afterwards. It is not a sandbox. A workflow can read your files, so enable this only for repos you trust.")
+        note("Warning: a macOS job runs directly on this Mac as you, in a fresh folder that is deleted afterwards. It is not a sandbox. A workflow can read your " +
+            "files, so enable this only for repos you trust.")
     }
     if runnerStore.helperActive() { return }
     if token != nil { runnersStart(signedIn: true) } else { out("Runners are off. Sign in to GitHub, then run `noodle runners start`.") }

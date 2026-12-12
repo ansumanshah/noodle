@@ -31,12 +31,12 @@ public actor RegistryClient {
         if let s = schemeForHost[host] { return (s, host) }
         if localHTTP {
             // try https first, fall back to plain http for local dev registries
+            var scheme = "http"
             if let url = URL(string: "https://\(host)/v2/"), (try? await transport.data(URLRequest(url: url, timeoutInterval: 3))) != nil {
-                schemeForHost[host] = "https"
-            } else {
-                schemeForHost[host] = "http"
+                scheme = "https"
             }
-            return (schemeForHost[host]!, host)
+            schemeForHost[host] = scheme
+            return (scheme, host)
         }
         schemeForHost[host] = "https"
         return ("https", host)

@@ -54,7 +54,7 @@ private func bridge(_ a: Int32, _ b: Int32) {
                 if n <= 0 { break }
                 var off = 0
                 while off < n {
-                    let w = buf.withUnsafeBytes { write(to, $0.baseAddress! + off, n - off) }
+                    let w = buf.withUnsafeBytes { raw in raw.baseAddress.map { write(to, $0 + off, n - off) } ?? -1 }
                     if w <= 0 { break loop }
                     off += w
                 }

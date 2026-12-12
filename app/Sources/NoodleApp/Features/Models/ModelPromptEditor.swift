@@ -133,7 +133,7 @@ struct ModelPromptEditor: NSViewRepresentable {
         }
 
         func handleCancel() -> Bool {
-            guard let tv = textView, !tv.hasMarkedText(), (parent.state.canStop || parent.cancelsEdit) else { return false }
+            guard let tv = textView, !tv.hasMarkedText(), parent.state.canStop || parent.cancelsEdit else { return false }
             parent.onCancel()
             return true
         }

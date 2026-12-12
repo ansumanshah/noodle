@@ -34,7 +34,7 @@ enum ModelChatPersistence {
         try data.withUnsafeBytes { buffer in
             var offset = 0
             while offset < buffer.count {
-                let written = Darwin.write(descriptor, buffer.baseAddress! + offset, buffer.count - offset)
+                let written = buffer.baseAddress.map { Darwin.write(descriptor, $0 + offset, buffer.count - offset) } ?? -1
                 if written < 0, errno == EINTR { continue }
                 guard written > 0 else { throw CocoaError(.fileWriteUnknown) }
                 offset += written

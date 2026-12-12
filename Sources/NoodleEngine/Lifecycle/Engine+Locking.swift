@@ -25,6 +25,12 @@ extension Engine {
         return a
     }
 
+    /// The record for an id that may have gone while a guest call was awaited.
+    func record(_ id: String) throws -> ContainerRecord {
+        guard let c = containers[id] else { throw EngineError.notFound("No such container: \(id)") }
+        return c
+    }
+
     func resolveContainerID(_ ref: String) throws -> String {
         let r = ref.hasPrefix("/") ? String(ref.dropFirst()) : ref
         if containers[r] != nil { return r }

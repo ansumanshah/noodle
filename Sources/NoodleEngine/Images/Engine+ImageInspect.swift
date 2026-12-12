@@ -32,7 +32,12 @@ extension Engine {
         cfg.User = c.user ?? ""; cfg.Env = c.env; cfg.Cmd = c.cmd; cfg.Entrypoint = c.entrypoint; cfg.WorkingDir = c.workingDir ?? ""
         cfg.Labels = c.labels; cfg.ExposedPorts = c.exposedPorts?.mapValues { _ in EmptyStruct() }
         cfg.Volumes = c.volumes?.mapValues { _ in EmptyStruct() }; cfg.StopSignal = c.stopSignal; cfg.Shell = c.shell
-        if let h = c.healthcheck { var hc = HealthConfig(); hc.Test = h.test; hc.Interval = h.interval; hc.Timeout = h.timeout; hc.StartPeriod = h.startPeriod; hc.StartInterval = h.startInterval; hc.Retries = h.retries; cfg.Healthcheck = hc }
+        if let h = c.healthcheck {
+            var hc = HealthConfig()
+            hc.Test = h.test; hc.Interval = h.interval; hc.Timeout = h.timeout
+            hc.StartPeriod = h.startPeriod; hc.StartInterval = h.startInterval; hc.Retries = h.retries
+            cfg.Healthcheck = hc
+        }
         return cfg
     }
 

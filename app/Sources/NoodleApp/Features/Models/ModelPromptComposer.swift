@@ -23,7 +23,7 @@ struct ModelPromptComposer: View {
     let state: ModelComposerState
     let send: () -> Void
     let stop: () -> Void
-    var modelName: String? = nil
+    var modelName: String?
     var modelReady = false
     /// Installed chat models; with more than one, the model chip is a menu that switches between them.
     var modelChoices: [PickerOption] = []
@@ -158,30 +158,11 @@ struct ModelPromptComposer: View {
             for url in urls {
                 do {
                     let document = try await ModelWebPage.document(from: url)
-                    if documents.count < ModelDocumentText.maximumPerMessage { documents.append(ModelDraftDocument(document: document)) }
-                    else { attachProblem = String(localized: "A message can hold up to \(ModelDocumentText.maximumPerMessage) documents.") }
+                    if documents.count < ModelDocumentText.maximumPerMessage {
+                        documents.append(ModelDraftDocument(document: document))
+                    } else { attachProblem = String(localized: "A message can hold up to \(ModelDocumentText.maximumPerMessage) documents.") }
                 } catch { attachProblem = error.localizedDescription }
             }
-        }
-    }
-
-    /// Movie and audio decoding reads the file lazily, so the security scope is held until it finishes.
-    private func loadMedia(_ url: URL, _ attach: @escaping @MainActor (URL) async throws -> Void) {
-        let scoped = url.startAccessingSecurityScopedResource()
-        attachProblem = nil
-        Task {
-            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-            do { try await attach(url) } catch { attachProblem = error.localizedDescription }
-        }
-    }
-
-    /// Decodes and downscales off the main thread, then appends up to the per-message limit.
-    private func addImages(_ originals: [Data]) {
-        let room = ModelChatAttachments.maximumPerMessage - images.count
-        guard canAttach, room > 0, !originals.isEmpty else { return }
-        Task {
-            let added = await Task.detached { originals.prefix(room).compactMap { ModelDraftImage($0) } }.value
-            images.append(contentsOf: added.prefix(ModelChatAttachments.maximumPerMessage - images.count))
         }
     }
 
@@ -381,6 +362,26 @@ private struct ModelDraftAudioChip: View {
 }
 
 extension ModelPromptComposer {
+    /// Movie and audio decoding reads the file lazily, so the security scope is held until it finishes.
+    private func loadMedia(_ url: URL, _ attach: @escaping @MainActor (URL) async throws -> Void) {
+        let scoped = url.startAccessingSecurityScopedResource()
+        attachProblem = nil
+        Task {
+            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+            do { try await attach(url) } catch { attachProblem = error.localizedDescription }
+        }
+    }
+
+    /// Decodes and downscales off the main thread, then appends up to the per-message limit.
+    private func addImages(_ originals: [Data]) {
+        let room = ModelChatAttachments.maximumPerMessage - images.count
+        guard canAttach, room > 0, !originals.isEmpty else { return }
+        Task {
+            let added = await Task.detached { originals.prefix(room).compactMap { ModelDraftImage($0) } }.value
+            images.append(contentsOf: added.prefix(ModelChatAttachments.maximumPerMessage - images.count))
+        }
+    }
+
     /// The model name and its running dot, also the label of the model menu.
     func modelChip(_ modelName: String, menu: Bool = false) -> some View {
         HStack(spacing: Space.xs) {

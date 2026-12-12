@@ -61,7 +61,8 @@ struct ModelAgentSetupTests {
         try agent.install(baseURL: url, key: "k2", model: "m", home: home, environment: [:])
         try agent.remove(home: home, environment: [:])
         #expect(try String(contentsOf: file, encoding: .utf8) == "name: mine\n")
-        #expect(!FileManager.default.fileExists(atPath: agent.backup(home: home, environment: [:])!.path))
+        let backup = try #require(agent.backup(home: home, environment: [:]))
+        #expect(!FileManager.default.fileExists(atPath: backup.path))
         // With no config to start from, Undo just deletes the file.
         try FileManager.default.removeItem(at: file)
         try agent.install(baseURL: url, key: "k", model: "m", home: home, environment: [:])
@@ -78,7 +79,8 @@ struct ModelAgentSetupTests {
         // A folder where the file belongs: it copies to the backup, then the write over it fails.
         try FileManager.default.createDirectory(at: file, withIntermediateDirectories: true)
         #expect(throws: (any Error).self) { try agent.install(baseURL: url, key: "k", model: "m", home: home, environment: [:]) }
-        #expect(!FileManager.default.fileExists(atPath: agent.backup(home: home, environment: [:])!.path))
+        let backup = try #require(agent.backup(home: home, environment: [:]))
+        #expect(!FileManager.default.fileExists(atPath: backup.path))
 
         try FileManager.default.removeItem(at: file)
         try Data("name: mine\n".utf8).write(to: file)

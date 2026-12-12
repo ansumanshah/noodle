@@ -73,7 +73,8 @@ import NoodleModels
             .init(role: .user, content: "First question"), .init(role: .assistant, content: "First answer"),
             .init(role: .user, content: "Follow-up"),
         ], to: endpoint)
-        let object = try #require(try JSONSerialization.jsonObject(with: request.httpBody!) as? [String: Any])
+        let body = try #require(request.httpBody)
+        let object = try #require(try JSONSerialization.jsonObject(with: body) as? [String: Any])
         #expect((object["messages"] as? [[String: String]])?.map { $0["role"] } == ["user", "assistant", "user"])
         #expect((object["stream_options"] as? [String: Bool])?["include_usage"] == true)
         #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer fixture-key")

@@ -11,7 +11,7 @@ struct ModelChatDocument: Codable, Equatable, Sendable {
     /// True when the text was cut to fit the per-file cap or the chat's context budget.
     let truncated: Bool
     /// Set for web pages: the host the text came from.
-    var source: String? = nil
+    var source: String?
 
     /// What a chip shows next to the name: page count for a PDF, size otherwise, with the host first for a web page.
     var detail: String {

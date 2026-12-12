@@ -110,7 +110,7 @@ import Testing
         let layer = store.blobs.tempURL()
         let w = try TarWriter(url: layer); try w.addFile("x", data: Data("1".utf8)); try w.finish()
         let ld = try Digest.sha256(file: layer)
-        let size = (try FileManager.default.attributesOfItem(atPath: layer.path)[.size] as? NSNumber)!.int64Value
+        let size = try #require(FileManager.default.attributesOfItem(atPath: layer.path)[.size] as? NSNumber).int64Value
         try store.blobs.install(layer, as: ld)
         var cfg = ImageConfig(); cfg.architecture = "arm64"; cfg.os = "linux"; cfg.created = ISO8601.string(Date())
         _ = try await store.register(config: cfg, layers: [LayerRef(digest: ld, diffID: ld, mediaType: MediaType.ociLayerTar, size: size)], tags: ["a/b:1"])
@@ -143,7 +143,7 @@ import Testing
         let layer = store.blobs.tempURL()
         let w = try TarWriter(url: layer); try w.addFile("x", data: Data("1".utf8)); try w.finish()
         let ld = try Digest.sha256(file: layer)
-        let size = (try FileManager.default.attributesOfItem(atPath: layer.path)[.size] as? NSNumber)!.int64Value
+        let size = try #require(FileManager.default.attributesOfItem(atPath: layer.path)[.size] as? NSNumber).int64Value
         try store.blobs.install(layer, as: ld)
         var cfg = ImageConfig(); cfg.architecture = "arm64"; cfg.os = "linux"; cfg.created = ISO8601.string(Date())
         let img = try await store.register(config: cfg, layers: [LayerRef(digest: ld, diffID: ld, mediaType: MediaType.ociLayerTar, size: size)], tags: ["a/b:1", "a/b:latest"])

@@ -6,7 +6,9 @@ import NoodleVM
 
 /// Real legacy fixtures (no journal), real e2fsprogs. Needs build/resources/{mke2fs,e2fsck,tune2fs}.
 @Suite(.serialized) struct DiskMigrationTests {
-    static let resources: URL = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("build/resources")
+    static let resources: URL = URL(fileURLWithPath: #filePath)
+        .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        .appendingPathComponent("build/resources")
     static var tools: DiskMigration.Tools { .init(resources: resources) }
 
     func home() throws -> URL {
@@ -28,7 +30,9 @@ import NoodleVM
         let stage = url.deletingLastPathComponent().appendingPathComponent("stage-" + UUID().uuidString)
         try FileManager.default.createDirectory(at: stage.appendingPathComponent("vol/a"), withIntermediateDirectories: true)
         var payload = Data(count: 3 << 20)
-        payload.withUnsafeMutableBytes { _ = SecRandomCopyBytes(kSecRandomDefault, $0.count, $0.baseAddress!) }
+        payload.withUnsafeMutableBytes { buffer in
+            if let base = buffer.baseAddress { _ = SecRandomCopyBytes(kSecRandomDefault, buffer.count, base) }
+        }
         try payload.write(to: stage.appendingPathComponent("vol/a/payload.bin"))
         try Data("hello legacy".utf8).write(to: stage.appendingPathComponent("vol/note.txt"))
         defer { try? FileManager.default.removeItem(at: stage) }

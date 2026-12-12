@@ -94,7 +94,8 @@ struct SetupEnginePage: View {
             VStack(alignment: .leading, spacing: Space.s) {
                 SetupList {
                     SetupRadioRow(title: other.map { "Keep \($0.displayName) as my default" } ?? "Don’t change my default",
-                                  detail: String(localized: "Your Docker setup stays as it is. Use Noodle with "), code: "docker --context noodle", selected: !flow.useDefault) { flow.useDefault = false }
+                                  detail: String(localized: "Your Docker setup stays as it is. Use Noodle with "),
+                                  code: "docker --context noodle", selected: !flow.useDefault) { flow.useDefault = false }
                     SetupRule()
                     SetupRadioRow(title: String(localized: "Make Noodle my default"), detail: String(localized: "Same as running "), code: "docker context use noodle",
                                   selected: flow.useDefault) { flow.useDefault = true }
@@ -172,8 +173,9 @@ struct SetupImportPage: View {
                                 Toggle("\(kind.title) (\(count))", isOn: Binding(
                                     get: { flow.importKinds.contains(kind) },
                                     set: { selected in
-                                        if selected { flow.importKinds.insert(kind) }
-                                        else { flow.importKinds.remove(kind) }
+                                        if selected {
+                                            flow.importKinds.insert(kind)
+                                        } else { flow.importKinds.remove(kind) }
                                     }))
                                     .toggleStyle(.checkbox)
                                     .frame(maxWidth: .infinity, alignment: .leading)

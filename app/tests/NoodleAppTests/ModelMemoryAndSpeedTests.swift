@@ -23,7 +23,7 @@ import NoodleModels
             Issue.record("should have thrown")
         } catch let refusal as ModelMemoryRefusal { #expect(!refusal.transient) }
         var calls = 0
-        try? await ModelMemoryRefusal.retrying(delay: .zero, onWait: { _ in }) { calls += 1; throw ModelMemoryRefusal(transient: false) }
+        try? await ModelMemoryRefusal.retrying(delay: .zero, onWait: { _ in }, { calls += 1; throw ModelMemoryRefusal(transient: false) })
         #expect(calls == 1)
     }
 
@@ -31,25 +31,25 @@ import NoodleModels
         var calls = 0
         var waits = 0
         do {
-            try await ModelMemoryRefusal.retrying(delay: .zero, onWait: { if $0 { waits += 1 } }) {
+            try await ModelMemoryRefusal.retrying(delay: .zero, onWait: { if $0 { waits += 1 } }, {
                 calls += 1
                 throw ModelMemoryRefusal()
-            }
+            })
             Issue.record("should have thrown")
         } catch { #expect(error is ModelMemoryRefusal) }
         #expect(calls == 4 && waits == 3)
         calls = 0
-        try? await ModelMemoryRefusal.retrying(delay: .zero, onWait: { _ in }) {
+        try? await ModelMemoryRefusal.retrying(delay: .zero, onWait: { _ in }, {
             calls += 1
             if calls < 3 { throw ModelMemoryRefusal() }
-        }
+        })
         #expect(calls == 3)
     }
 
     @Test func cancellingTheWaitStopsRetrying() async {
         var calls = 0
         let task = Task { @MainActor in
-            try await ModelMemoryRefusal.retrying(delay: .seconds(30), onWait: { _ in }) { calls += 1; throw ModelMemoryRefusal() }
+            try await ModelMemoryRefusal.retrying(delay: .seconds(30), onWait: { _ in }, { calls += 1; throw ModelMemoryRefusal() })
         }
         try? await Task.sleep(for: .milliseconds(100))
         task.cancel()

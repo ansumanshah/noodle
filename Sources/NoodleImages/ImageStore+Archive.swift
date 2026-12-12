@@ -80,8 +80,9 @@ extension ImageStore {
                 created: ISO8601.parse(cfg.created) ?? Date(), os: cfg.os ?? "linux", architecture: cfg.architecture ?? "arm64",
                 variant: cfg.variant, parent: "", comment: "")
             for t in buildTags ?? item.repoTags {
-                do { Self.setTag(&images, familiar: try ImageReference.parse(t).familiar, on: &img) }
-                catch { throw ImageError.invalid("invalid RepoTag \(t)") }
+                do {
+                    Self.setTag(&images, familiar: try ImageReference.parse(t).familiar, on: &img)
+                } catch { throw ImageError.invalid("invalid RepoTag \(t)") }
             }
             images[id] = img
             loaded.append(img)
@@ -101,51 +102,29 @@ extension ImageStore {
     @concurrent nonisolated func readArchive(_ url: URL, single: Bool, expectedBuildConfig: String?, reusableBlobs: Set<String> = [],
                                              maximumExpandedBytes: Int64, progress: @escaping ProgressHandler) async throws -> [ArchiveImage] {
         var pinned: [String] = []
-        do { return try await readArchive(url, single: single, expectedBuildConfig: expectedBuildConfig, reusableBlobs: reusableBlobs,
-                                          maximumExpandedBytes: maximumExpandedBytes, progress: progress, pinned: &pinned) }
-        catch { await unpin(pinned); throw error }
+        do {
+            let options = ArchiveOptions(single: single, expectedBuildConfig: expectedBuildConfig, reusableBlobs: reusableBlobs,
+                                         maximumExpandedBytes: maximumExpandedBytes)
+            return try await readArchive(url, options: options, progress: progress, pinned: &pinned)
+        } catch {
+            await unpin(pinned)
+            throw error
+        }
     }
 
-    @concurrent nonisolated private func readArchive(_ url: URL, single: Bool, expectedBuildConfig: String?, reusableBlobs: Set<String>,
-                                                     maximumExpandedBytes: Int64,
-                                                     progress: @escaping ProgressHandler, pinned: inout [String]) async throws -> [ArchiveImage] {
-        var source = url
-        var cleanup: [URL] = []
-        defer { for c in cleanup { try? FileManager.default.removeItem(at: c) } }
-        if Gzip.isGzip(url) {
-            let plain = blobs.tempURL()
-            cleanup.append(plain)
-            _ = try Gzip.decompress(url, to: plain, maximumSize: maximumExpandedBytes)
-            source = plain
-        }
-        let reader = try TarReader(url: source)
-        let workDir = paths.tmpDir.appendingPathComponent("load-" + UUID().uuidString, isDirectory: true)
-        try FileManager.default.createDirectory(at: workDir, withIntermediateDirectories: true)
-        cleanup.append(workDir)
+    private struct ArchiveOptions {
+        let single: Bool
+        let expectedBuildConfig: String?
+        let reusableBlobs: Set<String>
+        let maximumExpandedBytes: Int64
+    }
 
+    /// The archive's regular files by name, its links, and the layers it left out because the store already holds them.
+    private struct ArchiveContents {
         var files: [String: URL] = [:]
         var links: [String: String] = [:]
         var reused: [String: String] = [:]
-        var n = 0
-        while let e = try reader.next() {
-            let name = e.name.hasPrefix("./") ? String(e.name.dropFirst(2)) : e.name
-            if e.isFile, name.hasPrefix("blobs/sha256/") {
-                let digest = "sha256:" + name.dropFirst("blobs/sha256/".count)
-                if reusableBlobs.contains(digest), blobs.has(digest),
-                   (try? FileManager.default.attributesOfItem(atPath: blobs.url(digest).path)[.size] as? NSNumber)?.int64Value == e.size {
-                    reused[name] = digest
-                    continue
-                }
-            }
-            if e.isFile {
-                n += 1
-                let dest = workDir.appendingPathComponent("f\(n)")
-                try reader.copy(e, to: dest)
-                files[name] = dest
-            } else if e.type == UInt8(ascii: "2") || e.type == UInt8(ascii: "1") {
-                links[name] = e.linkName.hasPrefix("./") ? String(e.linkName.dropFirst(2)) : e.linkName
-            }
-        }
+
         func file(_ name: String) -> URL? {
             if let f = files[name] { return f }
             if var l = links[name] {
@@ -157,50 +136,106 @@ extension ImageStore {
             }
             return nil
         }
-        guard let mf = file("manifest.json"),
+    }
+
+    @concurrent nonisolated private func readArchive(_ url: URL, options: ArchiveOptions, progress: @escaping ProgressHandler,
+                                                     pinned: inout [String]) async throws -> [ArchiveImage] {
+        var source = url
+        var cleanup: [URL] = []
+        defer { for c in cleanup { try? FileManager.default.removeItem(at: c) } }
+        if Gzip.isGzip(url) {
+            let plain = blobs.tempURL()
+            cleanup.append(plain)
+            _ = try Gzip.decompress(url, to: plain, maximumSize: options.maximumExpandedBytes)
+            source = plain
+        }
+        let reader = try TarReader(url: source)
+        let workDir = paths.tmpDir.appendingPathComponent("load-" + UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: workDir, withIntermediateDirectories: true)
+        cleanup.append(workDir)
+
+        let contents = try unpack(reader, into: workDir, reusableBlobs: options.reusableBlobs)
+        guard let mf = contents.file("manifest.json"),
               let items = try JSONSerialization.jsonObject(with: BlobStore.readMetadata(mf)) as? [[String: Any]] else {
             throw ImageError.invalid("archive has no manifest.json (only docker save format is supported)")
         }
-        if single, items.count != 1 { throw ImageError.invalid("builder must produce exactly one image") }
+        if options.single, items.count != 1 { throw ImageError.invalid("builder must produce exactly one image") }
         var out: [ArchiveImage] = []
         for item in items {
-            guard let cfgName = item["Config"] as? String, let cfgFile = file(cfgName),
-                  let layerNames = item["Layers"] as? [String] else { throw ImageError.invalid("bad manifest.json entry") }
-            let cfgData = try BlobStore.readMetadata(cfgFile)
-            if let expectedBuildConfig {
-                let actual = Digest.sha256(cfgData)
-                guard actual == expectedBuildConfig else { throw ImageError.digestMismatch(expected: expectedBuildConfig, actual: actual) }
-            }
-            let cfg = try JSONDecoder().decode(ImageConfig.self, from: cfgData)
-            let diffIDs = cfg.rootfs?.diffIDs ?? []
-            guard diffIDs.count == layerNames.count else { throw ImageError.invalid("layer count does not match config") }
-            guard diffIDs.allSatisfy(Digest.isValid) else { throw ImageError.invalid("bad diff id in image config") }
-            var refs: [LayerRef] = []
-            for (i, ln) in layerNames.enumerated() {
-                let lf: URL, digest: String
-                // The native builder names a base layer it did not send; it is one the store holds.
-                let named = ln.hasPrefix("blobs/sha256/") ? "sha256:" + ln.dropFirst("blobs/sha256/".count) : nil
-                let known = reused[ln] ?? named.flatMap { file(ln) == nil && reusableBlobs.contains($0) ? $0 : nil }
-                if let known { lf = blobs.url(known); digest = known }
-                else {
-                    guard let f = file(ln) else { throw ImageError.invalid("missing layer \(ln)") }
-                    lf = f; digest = try Digest.sha256(file: f)
-                }
-                await pin([digest]); pinned.append(digest)
-                if known != nil, !blobs.has(digest) { try await restoreVMOnly(digest) }   // a base layer only the VM holds
-                if known != nil, !blobs.has(digest) { throw ImageError.invalid("missing layer \(ln)") }
-                let gz = Gzip.isGzip(lf)
-                let size = (try FileManager.default.attributesOfItem(atPath: lf.path)[.size] as? NSNumber)?.int64Value ?? 0
-                if !blobs.has(digest) {
-                    let keep = blobs.tempURL()
-                    try FileManager.default.copyItem(at: lf, to: keep)
-                    try blobs.install(keep, as: digest)
-                }
-                refs.append(LayerRef(digest: digest, diffID: diffIDs[i], mediaType: gz ? MediaType.dockerLayerGzip : MediaType.ociLayerTar, size: size))
-                progress(ProgressEvent(id: Digest.short(digest), status: "Loading layer"))
-            }
-            out.append(ArchiveImage(configData: cfgData, config: cfg, layers: refs, repoTags: (item["RepoTags"] as? [String]) ?? []))
+            out.append(try await archiveImage(item, contents, options, progress: progress, pinned: &pinned))
         }
         return out
+    }
+
+    nonisolated private func unpack(_ reader: TarReader, into workDir: URL, reusableBlobs: Set<String>) throws -> ArchiveContents {
+        var contents = ArchiveContents()
+        var n = 0
+        while let e = try reader.next() {
+            let name = e.name.hasPrefix("./") ? String(e.name.dropFirst(2)) : e.name
+            if e.isFile, name.hasPrefix("blobs/sha256/") {
+                let digest = "sha256:" + name.dropFirst("blobs/sha256/".count)
+                if reusableBlobs.contains(digest), blobs.has(digest),
+                   (try? FileManager.default.attributesOfItem(atPath: blobs.url(digest).path)[.size] as? NSNumber)?.int64Value == e.size {
+                    contents.reused[name] = digest
+                    continue
+                }
+            }
+            if e.isFile {
+                n += 1
+                let dest = workDir.appendingPathComponent("f\(n)")
+                try reader.copy(e, to: dest)
+                contents.files[name] = dest
+            } else if e.type == UInt8(ascii: "2") || e.type == UInt8(ascii: "1") {
+                contents.links[name] = e.linkName.hasPrefix("./") ? String(e.linkName.dropFirst(2)) : e.linkName
+            }
+        }
+        return contents
+    }
+
+    /// One `manifest.json` entry: checks its config against the layer list, then pins and installs each layer.
+    @concurrent nonisolated private func archiveImage(_ item: [String: Any], _ contents: ArchiveContents, _ options: ArchiveOptions,
+                                                      progress: @escaping ProgressHandler, pinned: inout [String]) async throws -> ArchiveImage {
+        guard let cfgName = item["Config"] as? String, let cfgFile = contents.file(cfgName),
+              let layerNames = item["Layers"] as? [String] else { throw ImageError.invalid("bad manifest.json entry") }
+        let cfgData = try BlobStore.readMetadata(cfgFile)
+        if let expectedBuildConfig = options.expectedBuildConfig {
+            let actual = Digest.sha256(cfgData)
+            guard actual == expectedBuildConfig else { throw ImageError.digestMismatch(expected: expectedBuildConfig, actual: actual) }
+        }
+        let cfg = try JSONDecoder().decode(ImageConfig.self, from: cfgData)
+        let diffIDs = cfg.rootfs?.diffIDs ?? []
+        guard diffIDs.count == layerNames.count else { throw ImageError.invalid("layer count does not match config") }
+        guard diffIDs.allSatisfy(Digest.isValid) else { throw ImageError.invalid("bad diff id in image config") }
+        var refs: [LayerRef] = []
+        for (i, ln) in layerNames.enumerated() {
+            refs.append(try await installLayer(ln, diffID: diffIDs[i], contents, options, pinned: &pinned))
+            progress(ProgressEvent(id: Digest.short(refs[i].digest), status: "Loading layer"))
+        }
+        return ArchiveImage(configData: cfgData, config: cfg, layers: refs, repoTags: (item["RepoTags"] as? [String]) ?? [])
+    }
+
+    @concurrent nonisolated private func installLayer(_ ln: String, diffID: String, _ contents: ArchiveContents, _ options: ArchiveOptions,
+                                                      pinned: inout [String]) async throws -> LayerRef {
+        let lf: URL, digest: String
+        // The native builder names a base layer it did not send; it is one the store holds.
+        let named = ln.hasPrefix("blobs/sha256/") ? "sha256:" + ln.dropFirst("blobs/sha256/".count) : nil
+        let known = contents.reused[ln] ?? named.flatMap { contents.file(ln) == nil && options.reusableBlobs.contains($0) ? $0 : nil }
+        if let known {
+            lf = blobs.url(known); digest = known
+        } else {
+            guard let f = contents.file(ln) else { throw ImageError.invalid("missing layer \(ln)") }
+            lf = f; digest = try Digest.sha256(file: f)
+        }
+        await pin([digest]); pinned.append(digest)
+        if known != nil, !blobs.has(digest) { try await restoreVMOnly(digest) }   // a base layer only the VM holds
+        if known != nil, !blobs.has(digest) { throw ImageError.invalid("missing layer \(ln)") }
+        let gz = Gzip.isGzip(lf)
+        let size = (try FileManager.default.attributesOfItem(atPath: lf.path)[.size] as? NSNumber)?.int64Value ?? 0
+        if !blobs.has(digest) {
+            let keep = blobs.tempURL()
+            try FileManager.default.copyItem(at: lf, to: keep)
+            try blobs.install(keep, as: digest)
+        }
+        return LayerRef(digest: digest, diffID: diffID, mediaType: gz ? MediaType.dockerLayerGzip : MediaType.ociLayerTar, size: size)
     }
 }

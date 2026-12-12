@@ -59,8 +59,9 @@ public actor ImageStore {
         try ImageDurability.sync(temp)
         try ImageDurability.rename(temp, to: paths.imagesFile)
         images = candidate
-        do { try ImageDurability.sync(paths.root) }
-        catch {
+        do {
+            try ImageDurability.sync(paths.root)
+        } catch {
             catalogError = "image catalog durability is uncertain: \(error)"
             throw error
         }

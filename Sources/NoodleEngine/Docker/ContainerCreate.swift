@@ -48,16 +48,16 @@ public struct ContainerCreateRequest: Codable, Sendable, Equatable {
     public init(config: ContainerConfig = .init(), hostConfig: HostConfig = .init(), networking: NetworkingConfig = .init()) {
         self.config = config; self.hostConfig = hostConfig; self.networking = networking
     }
-    private enum K: String, CodingKey { case HostConfig, NetworkingConfig }
+    private enum Keys: String, CodingKey { case HostConfig, NetworkingConfig }
     public init(from d: Decoder) throws {
         config = try ContainerConfig(from: d)
-        let c = try d.container(keyedBy: K.self)
+        let c = try d.container(keyedBy: Keys.self)
         hostConfig = c.get(.HostConfig, HostConfig())
         networking = c.get(.NetworkingConfig, NetworkingConfig())
     }
     public func encode(to e: Encoder) throws {
         try config.encode(to: e)
-        var c = e.container(keyedBy: K.self)
+        var c = e.container(keyedBy: Keys.self)
         try c.encode(hostConfig, forKey: .HostConfig)
         try c.encode(networking, forKey: .NetworkingConfig)
     }

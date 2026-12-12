@@ -26,7 +26,8 @@ import Testing
             for (i, line) in lines.enumerated() {
                 if line.contains("withAnimation(") { offenders.append("\(file.lastPathComponent):\(i + 1) withAnimation") }
                 if line.contains(".animation("), !line.contains("reduceMotion") { offenders.append("\(file.lastPathComponent):\(i + 1) .animation") }
-                if line.contains("easeIn") || line.contains("easeOut") || (line.contains(".linear") && !line.contains("progressViewStyle(.linear)")) || line.contains(".easeInOut") {
+                let linear = line.contains(".linear") && !line.contains("progressViewStyle(.linear)")
+                if line.contains("easeIn") || line.contains("easeOut") || linear || line.contains(".easeInOut") {
                     offenders.append("\(file.lastPathComponent):\(i + 1) easing curve")
                 }
             }

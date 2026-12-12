@@ -20,8 +20,8 @@ extension Handlers {
             try await engine.connectNetwork(req.param("id"), container: b.Container, endpoint: b.EndpointConfig)
         }
         t.action(.POST, "networks/{id}/disconnect", status: .ok) { req in
-            struct B: Decodable { var Container: String?; var Force: Bool? }
-            let b = try await req.json(B.self)
+            struct Payload: Decodable { var Container: String?; var Force: Bool? }
+            let b = try await req.json(Payload.self)
             try await engine.disconnectNetwork(req.param("id"), container: b?.Container ?? "")
         }
     }

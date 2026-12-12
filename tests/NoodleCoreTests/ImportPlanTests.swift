@@ -32,13 +32,14 @@ import Testing
         #expect(ImportPlan.volumesInUse(containerInspects: []).isEmpty)
     }
 
-    @Test func containersSharingANetworkKeepIt() {
+    @Test func containersSharingANetworkKeepIt() throws {
         let nets: ImportPlan.JSON = ["appnet": ["Aliases": ["web", "abc123"]]]
         let a = ImportPlan.network(hostConfig: ["NetworkMode": "appnet"], networks: nets)
         let b = ImportPlan.network(hostConfig: ["NetworkMode": "appnet"], networks: ["appnet": ["Aliases": ["db"]]])
         #expect(a?.name == "appnet" && a?.aliases == ["web", "abc123"])
         #expect(b?.name == "appnet" && b?.aliases == ["db"])
-        #expect(ImportPlan.networksToCreate(wanted: [a!.name, b!.name, "other"], existing: []) == ["appnet", "other"])
+        let wanted = [try #require(a).name, try #require(b).name, "other"]
+        #expect(ImportPlan.networksToCreate(wanted: wanted, existing: []) == ["appnet", "other"])
         #expect(ImportPlan.networksToCreate(wanted: ["appnet"], existing: ["appnet"]).isEmpty)
         for mode in ["default", "bridge", "host", "none", "container:abc"] {
             #expect(ImportPlan.network(hostConfig: ["NetworkMode": mode], networks: nets) == nil)

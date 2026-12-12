@@ -14,7 +14,12 @@ final class NameRouter: @unchecked Sendable {
         var httpFallback = 10080, httpsFallback = 10443
     }
 
-    var http: NameListener!
+    /// Bound by `init` before it returns; only a router that failed to initialise has none.
+    private var httpListener: NameListener?
+    var http: NameListener {
+        guard let httpListener else { preconditionFailure("NameRouter used before its HTTP listener was bound") }
+        return httpListener
+    }
     var https: NameListener?
     var port: Int { http.port }
     var httpsPort: Int? { https?.port }
@@ -45,9 +50,10 @@ final class NameRouter: @unchecked Sendable {
         dns = LocalNameDNS(onChange: onDevChange)
         identities = NameIdentities(ca: ca)
         self.onDevChange = onDevChange
-        http = try bind(primary: config.httpPrimary, fallback: config.httpFallback, label: "HTTP") { [weak self] fd in self?.accept(fd, tls: false) }
-        do { https = try bind(primary: config.httpsPrimary, fallback: config.httpsFallback, label: "HTTPS") { [weak self] fd in self?.accept(fd, tls: true) } }
-        catch { httpsOff = "\(error)" }
+        httpListener = try bind(primary: config.httpPrimary, fallback: config.httpFallback, label: "HTTP") { [weak self] fd in self?.accept(fd, tls: false) }
+        do {
+            https = try bind(primary: config.httpsPrimary, fallback: config.httpsFallback, label: "HTTPS") { [weak self] fd in self?.accept(fd, tls: true) }
+        } catch { httpsOff = "\(error)" }
         // Both listener pairs must exist before publishing IPv6 loopback destinations.
         if http.supportsIPv6, https?.supportsIPv6 == true { dns.enableIPv6() }
         // Create the authority off the caller's thread so `noodle names trust` and the first handshake find it ready.
@@ -68,14 +74,16 @@ final class NameRouter: @unchecked Sendable {
     /// Returns the listener and, when the primary was not used, why.
     static func select<L>(primary: Int, fallback: Int, open: (Int, NameListener.Scope) throws -> L) throws -> (L, String?) {
         func attempt(_ port: Int) throws -> L {
-            do { return try open(port, .loopback) }
-            catch let error as NameListener.BindError where error.code == EACCES { return try open(port, .wildcard) }
+            do {
+                return try open(port, .loopback)
+            } catch let error as NameListener.BindError where error.code == EACCES { return try open(port, .wildcard) }
         }
         var reason: String?
         if primary != 0 {
             do { return (try attempt(primary), nil) } catch { reason = "\(error)" }
         }
-        do { return (try attempt(fallback), reason) }
-        catch { throw EngineError.portInUse([reason, "\(error)"].compactMap { $0 }.joined(separator: "; ")) }
+        do {
+            return (try attempt(fallback), reason)
+        } catch { throw EngineError.portInUse([reason, "\(error)"].compactMap { $0 }.joined(separator: "; ")) }
     }
 }

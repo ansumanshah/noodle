@@ -76,7 +76,6 @@ let commandGroups: [CLIGroup] = [
     g("help", "print help"),
 ]
 
-// swiftlint:disable line_length
 let commandList: [CLICommand] = [
     c("setup", nil, "install clients and the Docker context", "", ["--use", "--no-use", "--tools", "--path", "--no-start", "--lan"]),
     c("doctor", nil, "report or repair stale installation items", "", ["--fix", "--json"], json: true),
@@ -158,7 +157,8 @@ let commandList: [CLICommand] = [
     c("logs", nil, "component logs", "[engine|linux|privileged]", ["-n N", "--tail N", "--grep TEXT", "-f", "--follow", "--raw"]),
     c("diagnostics", nil, "write a scrubbed archive", "", ["--list", "-o FILE", "--output FILE", "--json"], json: true),
     c("migrate-disk", nil, "back up and convert an old data disk", "", ["--dry-run"]),
-    c("import", nil, "copy from another engine", "<source>", ["--list", "--images", "--volumes", "--containers", "--all", "--only a,b", "--on-conflict skip|overwrite|rename", "--retries N", "--dry-run", "--json"], json: true),
+    c("import", nil, "copy from another engine", "<source>", ["--list", "--images", "--volumes", "--containers", "--all", "--only a,b",
+        "--on-conflict skip|overwrite|rename", "--retries N", "--dry-run", "--json"], json: true),
     c("pod", "create", "create a pod", "", ["--name NAME", "--publish SPEC", "-p SPEC", "--label KEY=VALUE", "-l KEY=VALUE", "--share net", "--json"], json: true),
     c("pod", "ps", "list pods", "", ["--json"], json: true),
     c("pod", "inspect", "show a pod", "<pod>", ["--json"], json: true),
@@ -183,7 +183,8 @@ let commandList: [CLICommand] = [
     c("builds", "logs", "build logs", "<id>"),
     c("builds", "rm", "remove a build record", "<id>|--all"),
     c("image", "layers", "image layers", "<image>", ["--json"], json: true),
-    c("scan", nil, "scan an image for vulnerabilities; the image is optional with --history and not allowed with --clear-cache", "[image]", ["--json", "--fail-on SEVERITY", "--history", "--clear-cache"], json: true),
+    c("scan", nil, "scan an image for vulnerabilities; the image is optional with --history and not allowed with --clear-cache",
+      "[image]", ["--json", "--fail-on SEVERITY", "--history", "--clear-cache"], json: true),
     c("sbom", nil, "CycloneDX bill of materials (JSON)", "<image>", ["--output FILE"]),
     c("link", nil, "open a public HTTPS link", "<container[:port]>", ["--yes", "--allow-privileged", "--json"], json: true, prompts: true),
     c("link", "list", "active links", "", ["--json"], json: true),
@@ -197,4 +198,3 @@ let commandList: [CLICommand] = [
     c("version", nil, "print the version", "", ["--json"], json: true),
     c("help", nil, "print help, or the help of one command", "[command|--json]", json: true),
 ]
-// swiftlint:enable line_length

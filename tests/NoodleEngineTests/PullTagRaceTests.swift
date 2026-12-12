@@ -5,16 +5,16 @@ import NoodleCore
 
 private final class PullRaceProtocol: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var files: [String: (type: String, data: Data)] = [:]
-    override class func canInit(with request: URLRequest) -> Bool { true }
-    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override static func canInit(with request: URLRequest) -> Bool { true }
+    override static func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func startLoading() {
-        let path = request.url!.path
+        let path = request.urlPath
         let key = Self.files.keys.first { path.hasSuffix($0) }
         let file = key.flatMap { Self.files[$0] }
         var headers = ["Content-Type": file?.type ?? "text/plain"]
         if let file { headers["Docker-Content-Digest"] = Digest.sha256(file.data) }
         let status = file != nil || !path.contains("/t/img") ? 200 : 404
-        client?.urlProtocol(self, didReceive: HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: headers)!, cacheStoragePolicy: .notAllowed)
+        guard sendResponse(status: status, headers: headers) else { return }
         if let file, request.httpMethod != "HEAD" { client?.urlProtocol(self, didLoad: file.data) }
         client?.urlProtocolDidFinishLoading(self)
     }

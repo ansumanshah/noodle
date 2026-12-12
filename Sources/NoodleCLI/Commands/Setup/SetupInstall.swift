@@ -212,7 +212,10 @@ func setupInstall(_ args: [String]) {
         try setupMarkDataFolder()
         note("Docker context currently selected: \(setupCurrentContext())")
         let tryIt = setupCurrentContext() == "noodle" ? "docker run --rm alpine echo hello" : "docker --context noodle run --rm alpine echo hello"
-        if args.contains("--no-start") { note("Setup complete. Run `noodle start`, then try: \(tryIt)") }
-        else { cmdStart(); note("Setup complete. Try: \(tryIt)") }
+        if args.contains("--no-start") {
+            note("Setup complete. Run `noodle start`, then try: \(tryIt)")
+        } else {
+            cmdStart(); note("Setup complete. Try: \(tryIt)")
+        }
     } catch { die(error.localizedDescription) }
 }

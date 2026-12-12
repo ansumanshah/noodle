@@ -24,6 +24,42 @@ private func linkRequest(_ method: String, _ route: String, _ body: [String: Any
     return response
 }
 
+private func linkList(_ args: [String]) throws {
+    guard args.count == 1 || args == ["list", "--json"] else { throw CLIError.usage(linkUsage) }
+    let data = try linkRequest("GET", "/noodle/links")
+    if args.contains("--json") { FileHandle.standardOutput.write(data + Data([10])); return }
+    guard let rows = try JSONSerialization.jsonObject(with: data) as? [[String: Any]] else { throw CLIError("invalid link list reply") }
+    if rows.isEmpty { out("No public links."); return }
+    for row in rows {
+        out("\(row["id"] as? String ?? "?")  \(row["state"] as? String ?? "?")  \(row["containerName"] as? String ?? "?"):\(row["containerPort"] as? Int ?? 0)  \(row["url"] as? String ?? "")")
+        if let detail = row["detail"] as? String { out("  \(detail)") }
+    }
+}
+
+private func linkStop(_ args: [String]) throws {
+    guard args.count == 2, args[1] == "--all" || UUID(uuidString: args[1]) != nil else { throw CLIError.usage(linkUsage) }
+    _ = try linkRequest("POST", "/noodle/links/stop", ["id": args[1]])
+    out("Public link\(args[1] == "--all" ? "s" : "") stopped.")
+}
+
+/// Warn about what publishing exposes, then ask for consent unless `--yes` was given.
+private func linkConfirm(_ args: [String], target: [String: Any]) throws {
+    guard let id = target["containerID"] as? String, let name = target["containerName"] as? String,
+          let ip = target["containerIP"] as? String, let port = target["containerPort"] as? Int else {
+        throw CLIError("invalid container target reply")
+    }
+    err("This publishes every HTTP path on container \(name) (\(id.prefix(12))), \(ip):\(port), to the internet at a temporary HTTPS URL. Anyone with the URL can connect. Cloudflare can read request and response headers and bodies, including credentials. Noodle adds no authentication.")
+    err("The published app keeps whatever it can reach: its mounted Mac folders, its networks and the other containers on them, host.docker.internal and so Mac " +
+        "services on this machine, and the internet. Its visitors reach it as requests from a private gateway address, so any check that trusts the source " +
+        "address will trust them.")
+    for warning in target["warnings"] as? [String] ?? [] { err("Warning: \(warning).") }
+    if !hasYes(args) {
+        guard isatty(STDIN_FILENO) != 0 else { throw CLIError.usage("publishing needs confirmation; pass --yes to proceed without a terminal") }
+        err("Publish this service? Type yes to continue:")
+        guard readLine()?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == "yes" else { throw CLIError("public link cancelled") }
+    }
+}
+
 func cmdLink(_ args: [String]) {
     // Invoked only as a child of noodled, with a pipe whose EOF revokes the helper's lifetime.
     if args.first == "_supervise" {
@@ -31,24 +67,8 @@ func cmdLink(_ args: [String]) {
         linkSupervise(binary: args[1], target: args[2], directory: args[3], sha256: args[4])
     }
     do {
-        if args.first == "list" {
-            guard args.count == 1 || args == ["list", "--json"] else { throw CLIError.usage(linkUsage) }
-            let data = try linkRequest("GET", "/noodle/links")
-            if args.contains("--json") { FileHandle.standardOutput.write(data + Data([10])); return }
-            guard let rows = try JSONSerialization.jsonObject(with: data) as? [[String: Any]] else { throw CLIError("invalid link list reply") }
-            if rows.isEmpty { out("No public links."); return }
-            for row in rows {
-                out("\(row["id"] as? String ?? "?")  \(row["state"] as? String ?? "?")  \(row["containerName"] as? String ?? "?"):\(row["containerPort"] as? Int ?? 0)  \(row["url"] as? String ?? "")")
-                if let detail = row["detail"] as? String { out("  \(detail)") }
-            }
-            return
-        }
-        if args.first == "stop" {
-            guard args.count == 2, args[1] == "--all" || UUID(uuidString: args[1]) != nil else { throw CLIError.usage(linkUsage) }
-            _ = try linkRequest("POST", "/noodle/links/stop", ["id": args[1]])
-            out("Public link\(args[1] == "--all" ? "s" : "") stopped.")
-            return
-        }
+        if args.first == "list" { try linkList(args); return }
+        if args.first == "stop" { try linkStop(args); return }
         let flags = yesFlags.union(["--allow-privileged", "--json"])
         let positionals = args.filter { !flags.contains($0) }
         guard positionals.count == 1, args.count == Set(args).count else { throw CLIError.usage(linkUsage) }
@@ -67,19 +87,14 @@ func cmdLink(_ args: [String]) {
               let ip = target["containerIP"] as? String, let port = target["containerPort"] as? Int else {
             throw CLIError("invalid container target reply")
         }
-        err("This publishes every HTTP path on container \(name) (\(id.prefix(12))), \(ip):\(port), to the internet at a temporary HTTPS URL. Anyone with the URL can connect. Cloudflare can read request and response headers and bodies, including credentials. Noodle adds no authentication.")
-        err("The published app keeps whatever it can reach: its mounted Mac folders, its networks and the other containers on them, host.docker.internal and so Mac services on this machine, and the internet. Its visitors reach it as requests from a private gateway address, so any check that trusts the source address will trust them.")
-        for warning in target["warnings"] as? [String] ?? [] { err("Warning: \(warning).") }
-        if !hasYes(args) {
-            guard isatty(STDIN_FILENO) != 0 else { throw CLIError.usage("publishing needs confirmation; pass --yes to proceed without a terminal") }
-            err("Publish this service? Type yes to continue:")
-            guard readLine()?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == "yes" else { throw CLIError("public link cancelled") }
-        }
+        try linkConfirm(args, target: target)
         // Bind consent to the resolved immutable ID and the exact previewed container port.
         request["container"] = id; request["port"] = port; request["confirmed"] = true
         let data = try linkRequest("POST", "/noodle/links", request)
         if args.contains("--json") { FileHandle.standardOutput.write(data + Data([10])); return }
-        guard let row = try JSONSerialization.jsonObject(with: data) as? [String: Any], let url = row["url"] as? String else { throw CLIError("tunnel did not return a public URL") }
+        guard let row = try JSONSerialization.jsonObject(with: data) as? [String: Any], let url = row["url"] as? String else {
+            throw CLIError("tunnel did not return a public URL")
+        }
         out(url)
         out("Stop with noodle link stop \(row["id"] as? String ?? "--all"). Container stop or daemon exit also revokes this link.")
     } catch { die(error) }

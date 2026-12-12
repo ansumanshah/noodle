@@ -20,8 +20,12 @@ import Testing
         let evil = dir.appendingPathComponent("evil"); try FileManager.default.createDirectory(at: evil, withIntermediateDirectories: true)
         let cnf = evil.appendingPathComponent("c.cnf")
         try LocalCA.leafConfig(hosts: ["evil.com"]).write(to: cnf, atomically: true, encoding: .utf8)
-        try LocalCA.run([LocalCA.openssl, "req", "-new", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes", "-config", cnf.path, "-keyout", evil.appendingPathComponent("k").path, "-out", evil.appendingPathComponent("r").path])
-        try LocalCA.run([LocalCA.openssl, "x509", "-req", "-in", evil.appendingPathComponent("r").path, "-CA", ca.certificate.path, "-CAkey", ca.directory.appendingPathComponent("ca.key").path, "-CAcreateserial", "-CAserial", evil.appendingPathComponent("s").path, "-extfile", cnf.path, "-extensions", "ext", "-out", evil.appendingPathComponent("e.pem").path])
+        try LocalCA.run([LocalCA.openssl, "req", "-new", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes",
+                         "-config", cnf.path, "-keyout", evil.appendingPathComponent("k").path, "-out", evil.appendingPathComponent("r").path])
+        try LocalCA.run([LocalCA.openssl, "x509", "-req", "-in", evil.appendingPathComponent("r").path, "-CA", ca.certificate.path,
+                         "-CAkey", ca.directory.appendingPathComponent("ca.key").path, "-CAcreateserial",
+                         "-CAserial", evil.appendingPathComponent("s").path, "-extfile", cnf.path, "-extensions", "ext",
+                         "-out", evil.appendingPathComponent("e.pem").path])
         #expect(!ca.verifies(evil.appendingPathComponent("e.pem")))
     }
 
@@ -112,8 +116,11 @@ import Testing
             let cnf = work.appendingPathComponent("leaf.cnf"), csr = work.appendingPathComponent("leaf.csr")
             let key = work.appendingPathComponent("leaf.key"), cert = work.appendingPathComponent("leaf.pem")
             try LocalCA.leafConfig(hosts: [forbidden]).write(to: cnf, atomically: true, encoding: .utf8)
-            try LocalCA.run([LocalCA.openssl, "req", "-new", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes", "-config", cnf.path, "-keyout", key.path, "-out", csr.path])
-            try LocalCA.run([LocalCA.openssl, "x509", "-req", "-in", csr.path, "-CA", ca.certificate.path, "-CAkey", ca.key.path, "-CAcreateserial", "-CAserial", work.appendingPathComponent("serial").path, "-extfile", cnf.path, "-extensions", "ext", "-out", cert.path])
+            try LocalCA.run([LocalCA.openssl, "req", "-new", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes",
+                             "-config", cnf.path, "-keyout", key.path, "-out", csr.path])
+            try LocalCA.run([LocalCA.openssl, "x509", "-req", "-in", csr.path, "-CA", ca.certificate.path, "-CAkey", ca.key.path,
+                             "-CAcreateserial", "-CAserial", work.appendingPathComponent("serial").path, "-extfile", cnf.path,
+                             "-extensions", "ext", "-out", cert.path])
             #expect(!ca.verifies(cert))
         }
     }

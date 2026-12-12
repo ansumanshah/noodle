@@ -32,7 +32,8 @@ struct NetworksPage: View {
     private var visibleRows: [NetworkSummary] { env.networks.items.filter { ListFilter.matches(env.nav.search, $0.name) } }
     private func confirm(_ all: [String]) {
         env.confirmDelete(all, visible: visibleRows.map(\.id), selection: $selection,
-                          title: { $0.count == 1 ? String(localized: "Delete this network?") : String(localized: "Delete \($0.count) networks?") },
-                          message: String(localized: "Networks with attached containers can’t be deleted.")) { await env.networks.remove($0) }
+                          prompt: (title: { $0.count == 1 ? String(localized: "Delete this network?") : String(localized: "Delete \($0.count) networks?") },
+                                    message: String(localized: "Networks with attached containers can’t be deleted.")),
+                          remove: { await env.networks.remove($0) })
     }
 }

@@ -108,9 +108,9 @@ enum MCPClient: String, CaseIterable {
         line.wholeMatch(of: /command = "(?:[^"\\]|\\.)*"/) != nil
     }
 
+    // shortcut: line based, so text inside a multi-line string can match too; that only refuses, never overwrites.
     /// True when any line defines `mcp_servers.noodle`: a table header (`[mcp_servers.noodle]`, quoted, nested or
     /// `[[…]]`), a dotted key (`mcp_servers.noodle.command = …`, or `noodle = …` under `[mcp_servers]`) or an inline table.
-    // shortcut: line based, so text inside a multi-line string can match too; that only refuses, never overwrites.
     static func definesNoodle(_ lines: [String]) -> Bool {
         func isNoodle(_ name: String) -> Bool { name == "mcp_servers.noodle" || name.hasPrefix("mcp_servers.noodle.") }
         var table = ""

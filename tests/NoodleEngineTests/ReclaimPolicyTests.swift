@@ -47,22 +47,22 @@ import Testing
     @Test func busyWaitPostponesAndBacksOff() {
         let now = ContinuousClock.now
         // Owed: the later of the quiet window and a postponement.
-        #expect(VMController.busyWait(now: now, reclaimDue: true, lastActivity: now, notBefore: now, secondLookAt: nil,
-                                      inflated: false, quietChecks: 0) == .seconds(20))
-        #expect(VMController.busyWait(now: now, reclaimDue: true, lastActivity: now - .seconds(60), notBefore: now + .seconds(30),
-                                      secondLookAt: nil, inflated: false, quietChecks: 0) == .seconds(30))
+        #expect(VMController.busyWait(now: now, reclaim: .init(due: true, lastActivity: now, notBefore: now), secondLookAt: nil,
+                                      balloon: .init(inflated: false, quietChecks: 0)) == .seconds(20))
+        #expect(VMController.busyWait(now: now, reclaim: .init(due: true, lastActivity: now - .seconds(60), notBefore: now + .seconds(30)), secondLookAt: nil,
+                                      balloon: .init(inflated: false, quietChecks: 0)) == .seconds(30))
         // Nothing owed, balloon down: no timer at all.
-        #expect(VMController.busyWait(now: now, reclaimDue: false, lastActivity: now, notBefore: now, secondLookAt: nil,
-                                      inflated: false, quietChecks: 0) == nil)
+        #expect(VMController.busyWait(now: now, reclaim: .init(due: false, lastActivity: now, notBefore: now), secondLookAt: nil,
+                                      balloon: .init(inflated: false, quietChecks: 0)) == nil)
         // Inflated: 30 s, then every 60 s.
-        #expect(VMController.busyWait(now: now, reclaimDue: false, lastActivity: now, notBefore: now, secondLookAt: nil,
-                                      inflated: true, quietChecks: 0) == .seconds(30))
-        #expect(VMController.busyWait(now: now, reclaimDue: false, lastActivity: now, notBefore: now, secondLookAt: nil,
-                                      inflated: true, quietChecks: 1) == .seconds(60))
-        #expect(VMController.busyWait(now: now, reclaimDue: false, lastActivity: now, notBefore: now, secondLookAt: nil,
-                                      inflated: true, quietChecks: 9) == .seconds(60))
+        #expect(VMController.busyWait(now: now, reclaim: .init(due: false, lastActivity: now, notBefore: now), secondLookAt: nil,
+                                      balloon: .init(inflated: true, quietChecks: 0)) == .seconds(30))
+        #expect(VMController.busyWait(now: now, reclaim: .init(due: false, lastActivity: now, notBefore: now), secondLookAt: nil,
+                                      balloon: .init(inflated: true, quietChecks: 1)) == .seconds(60))
+        #expect(VMController.busyWait(now: now, reclaim: .init(due: false, lastActivity: now, notBefore: now), secondLookAt: nil,
+                                      balloon: .init(inflated: true, quietChecks: 9)) == .seconds(60))
         // The second look comes first when it is sooner.
-        #expect(VMController.busyWait(now: now, reclaimDue: false, lastActivity: now, notBefore: now, secondLookAt: now + .seconds(10),
-                                      inflated: true, quietChecks: 3) == .seconds(10))
+        #expect(VMController.busyWait(now: now, reclaim: .init(due: false, lastActivity: now, notBefore: now), secondLookAt: now + .seconds(10),
+                                      balloon: .init(inflated: true, quietChecks: 3)) == .seconds(10))
     }
 }

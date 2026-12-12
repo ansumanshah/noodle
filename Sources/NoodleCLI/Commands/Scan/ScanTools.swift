@@ -8,11 +8,11 @@ struct ScanTool {
     let version: String
     let archiveSHA256: String
 
-    static let grypeDarwinArm64ArchiveSHA256 = "54336f2cd8cdee8b3d8ea83462561ff7fa9293498054c7c53a193db44bfea4c8"
-    static let syftDarwinArm64ArchiveSHA256 = "e0a74a5d2688d1254b4e17b71f068a83215e3625f846265bf6614c7ba06f3a96"
-    static let grype = ScanTool(name: "grype", version: "0.121.3",
+    static let grypeDarwinArm64ArchiveSHA256 = "8bbb3c01695d1e954875cf9f7403c5d3cdb652caf763867955fad520e3cd6c00"
+    static let syftDarwinArm64ArchiveSHA256 = "38afbcc03a9d9afac2d7572432fd2c435e051e03930582ea90f4710ffb515224"
+    static let grype = ScanTool(name: "grype", version: "0.122.1",
                                archiveSHA256: grypeDarwinArm64ArchiveSHA256)
-    static let syft = ScanTool(name: "syft", version: "1.57.1",
+    static let syft = ScanTool(name: "syft", version: "1.57.2",
                               archiveSHA256: syftDarwinArm64ArchiveSHA256)
 
     private struct Receipt: Codable {
@@ -58,7 +58,8 @@ struct ScanTool {
             try fm.copyItem(at: URL(fileURLWithPath: local), to: archive)
         } else {
             err("downloading \(name) \(version)")
-            let fetched = run("/usr/bin/curl", ["--disable", "--fail", "--silent", "--show-error", "--location", "--proto", "=https", "--proto-redir", "=https", "--max-time", "300", "--output", archive.path, url])
+            let fetched = run("/usr/bin/curl", ["--disable", "--fail", "--silent", "--show-error", "--location", "--proto", "=https",
+                                                "--proto-redir", "=https", "--max-time", "300", "--output", archive.path, url])
             guard fetched.code == 0 else { throw CLIError("cannot download \(name): \(fetched.out)") }
         }
         guard try Digest.sha256(file: archive) == "sha256:" + archiveSHA256 else {
@@ -78,8 +79,11 @@ struct ScanTool {
         try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: staged.path)
         // Atomic publication; concurrent installs may win, but are verified too.
         try fm.removeItem(at: archive)
-        do { try fm.moveItem(at: work, to: dir) }
-        catch { if !installedFileOK(in: dir) { throw error } }
+        do {
+            try fm.moveItem(at: work, to: dir)
+        } catch {
+            if !installedFileOK(in: dir) { throw error }
+        }
         guard installedFileOK(in: dir) else { throw CLIError("SHA-256 mismatch for installed \(name)") }
         return binary
     }

@@ -164,7 +164,7 @@ t_setup_delete_data() {
 t_setup_doctor() {
   new_case doctor; copy_app
   mkdir -p "$NOODLE_HOME/tools/cli-plugins"
-  fake_plugin "$NOODLE_HOME/tools/cli-plugins/docker-buildx" "github.com/docker/buildx v0.39.0"
+  fake_plugin "$NOODLE_HOME/tools/cli-plugins/docker-buildx" "github.com/docker/buildx v0.39.1"
   printf '%s\n' '{"currentContext":"default","foreign":{"keep":1}}' >"$DOCKER_CONFIG/config.json"
   n setup --no-start >/dev/null; rm -rf "$case_root/app"; active_noodle="$HOME/.local/bin/noodle"
   uid=$(id -u); printf 'gui/%s/dev.getnoodle.noodled\t%s\n' "$uid" "$case_root/app/Contents/MacOS/noodled" >"$NOODLE_HOME/launchctl.state"

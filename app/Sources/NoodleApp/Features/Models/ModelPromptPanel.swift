@@ -4,7 +4,7 @@ import NoodleModels
 /// Chat owns the entire available height; only the transcript scrolls.
 struct ModelPromptPanel: View {
     let store: ModelsPageStore
-    var selectedModel: LocalModel? = nil
+    var selectedModel: LocalModel?
     var openLibrary: () -> Void = {}
     var selectModel: (String) -> Void = { _ in }
     @State private var prompt = ""

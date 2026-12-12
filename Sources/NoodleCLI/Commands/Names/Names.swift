@@ -19,7 +19,8 @@ func cmdNames(_ args: [String]) {
     if let n = o["notice"] as? String { err("noodle: \(n)") }
     let httpsPort = o["httpsPort"] as? Int
     let names = o["names"] as? [[String: Any]] ?? []
-    if names.isEmpty { out("No names yet. A running container with a web port gets one; `noodle names add NAME PORT` names a process on this Mac. Publish or EXPOSE one, or set the app.noodle.http.port label."); return }
+    if names.isEmpty { out("No names yet. A running container with a web port gets one; `noodle names add NAME PORT` names a process on this Mac. Publish or EXPOSE " +
+        "one, or set the app.noodle.http.port label."); return }
     for n in names {
         let host = n["host"] as? String ?? ""
         if let hp = httpsPort { out("https://\(host)\(hp == 443 ? "" : ":\(hp)")") }

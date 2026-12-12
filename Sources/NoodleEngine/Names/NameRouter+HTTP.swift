@@ -18,20 +18,23 @@ extension NameRouter {
         let host = request.host
         let html = Self.prefersHTML(request.accept)
         if request.hop {
-            await fail(client, 508, "Loop Detected", html: html, name: host, error: "Loop detected: this request already went through Noodle.",
-                       hint: "A name points at the router's own port. Point it at the app's port instead.")
+            await fail(client, html: html, Failure(
+                status: 508, reason: "Loop Detected", name: host, error: "Loop detected: this request already went through Noodle.",
+                hint: "A name points at the router's own port. Point it at the app's port instead."))
             return
         }
         // A DNS-rebinding page arrives with its own domain in Host; only Noodle's own suffixes are routed.
         guard Self.servesHost(host) else {
-            await fail(client, 421, "Misdirected Request", html: html, name: "", error: "This address is not served by Noodle.",
-                       hint: "Use a .localhost or .noodle.local name.")
+            await fail(client, html: html, Failure(
+                status: 421, reason: "Misdirected Request", name: "", error: "This address is not served by Noodle.",
+                hint: "Use a .localhost or .noodle.local name."))
             return
         }
         guard let (target, open) = lookup(host) else {
-            await fail(client, 404, "Not Found", html: html, name: host, error: "No app named \(host).",
-                       hint: "Run `noodle names` to list names, or `noodle names add NAME PORT` for a process on this Mac.",
-                       page: "<h1>Address unavailable</h1><p>No app named <code>\(Self.escape(host))</code>.</p>")
+            await fail(client, html: html, Failure(
+                status: 404, reason: "Not Found", name: host, error: "No app named \(host).",
+                hint: "Run `noodle names` to list names, or `noodle names add NAME PORT` for a process on this Mac.",
+                page: "<h1>Address unavailable</h1><p>No app named <code>\(Self.escape(host))</code>.</p>"))
             return
         }
         let forwarded = Self.markHop(head)
@@ -47,16 +50,32 @@ extension NameRouter {
                 await Self.bridgeHost(client, upstream)
             }
         } catch {
-            await fail(client, html ? 503 : 502, html ? "Service Unavailable" : "Bad Gateway", html: html, name: host,
-                       error: "Nothing answered on port \(target.port).", hint: "Start the app on port \(target.port), then retry.",
-                       page: "Noodle could not reach \(Self.escape(host)) on port \(target.port) yet.", retryAfter: 5)
+            await fail(client, html: html, Failure(
+                status: html ? 503 : 502, reason: html ? "Service Unavailable" : "Bad Gateway", name: host,
+                error: "Nothing answered on port \(target.port).", hint: "Start the app on port \(target.port), then retry.",
+                page: "Noodle could not reach \(Self.escape(host)) on port \(target.port) yet.", retryAfter: 5))
         }
     }
 
-    private func fail(_ client: FDChannel, _ status: Int, _ reason: String, html: Bool, name: String, error: String, hint: String,
-                      page: String? = nil, retryAfter: Int? = nil) async {
-        if html { await reply(client, status, reason, page ?? "<h1>\(Self.escape(error))</h1><p>\(Self.escape(hint))</p>", retryAfter: retryAfter) }
-        else { await reply(client, status, reason, Self.jsonBody(error: error, name: name, hint: hint), json: true, retryAfter: retryAfter) }
+    private struct Failure {
+        var status: Int
+        var reason: String
+        var name: String
+        var error: String
+        var hint: String
+        var page: String?
+        var retryAfter: Int?
+    }
+
+    private func fail(_ client: FDChannel, html: Bool, _ failure: Failure) async {
+        let (status, reason, retryAfter) = (failure.status, failure.reason, failure.retryAfter)
+        if html {
+            let page = failure.page ?? "<h1>\(Self.escape(failure.error))</h1><p>\(Self.escape(failure.hint))</p>"
+            await reply(client, status, reason, page, retryAfter: retryAfter)
+        } else {
+            await reply(client, status, reason, Self.jsonBody(error: failure.error, name: failure.name, hint: failure.hint), json: true,
+                        retryAfter: retryAfter)
+        }
     }
 
     /// Only `*.localhost` and `*.noodle.local` are routed.
@@ -108,8 +127,9 @@ extension NameRouter {
             await withTaskGroup(of: Void.self) { group in
                 for (from, to) in [(client, upstream), (upstream, client)] {
                     group.addTask {
-                        do { while let data = try await from.read() { try await to.write(data) } }
-                        catch { from.close(); to.close(); return }
+                        do {
+                            while let data = try await from.read() { try await to.write(data) }
+                        } catch { from.close(); to.close(); return }
                         to.shutdownWrite()
                     }
                 }
@@ -124,7 +144,9 @@ extension NameRouter {
         <!doctype html>
         <html lang="en"><head><meta charset="utf-8"><title>Noodle</title>
         <meta name="viewport" content="width=device-width, initial-scale=1">
-        <style>body{font:16px/1.5 -apple-system,system-ui,sans-serif;max-width:36rem;margin:3rem auto;padding:0 1.25rem;color:#222}code{background:#f0f0f0;padding:.1em .35em;border-radius:4px}ul{padding-left:1.25rem}@media(prefers-color-scheme:dark){body{background:#161616;color:#e8e8e8}code{background:#2a2a2a}}</style>
+        <style>body{font:16px/1.5 -apple-system,system-ui,sans-serif;max-width:36rem;margin:3rem auto;padding:0 1.25rem;color:#222}
+        code{background:#f0f0f0;padding:.1em .35em;border-radius:4px}ul{padding-left:1.25rem}
+        @media(prefers-color-scheme:dark){body{background:#161616;color:#e8e8e8}code{background:#2a2a2a}}</style>
         </head><body>\(body)</body></html>
         """
         let fields = [

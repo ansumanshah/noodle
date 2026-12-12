@@ -5,7 +5,7 @@ import Observation
 /// A name, a system prompt and an optional default model.
 struct ModelAssistant: Identifiable, Codable, Equatable, Sendable {
     /// The built-in assistant. It has no instructions, is never stored and cannot be edited or deleted.
-    static let defaultID = UUID(uuidString: "00000000-0000-0000-0000-00000000D0D0")!
+    static let defaultID = UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xD0, 0xD0))  // 00000000-0000-0000-0000-00000000D0D0
     static var `default`: ModelAssistant { ModelAssistant(id: defaultID, name: String(localized: "Default")) }
 
     let id: UUID

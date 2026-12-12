@@ -30,7 +30,9 @@ extension Engine {
                 let cport = spec.port, proto = spec.proto
                 guard proto == "tcp" || proto == "udp" else { continue }
                 let hostPort = Int(b.HostPort.split(separator: "-").first.map(String.init) ?? "") ?? 0
-                let bound = try PortListener.publish(proto: proto, hostIP: settings.publishIP(b.HostIp), hostPort: hostPort, endpoint: endpoint, containerPort: cport, opener: opener) { created.append($0) }
+                let bound = try PortListener.publish(
+                    .init(proto: proto, hostIP: settings.publishIP(b.HostIp), hostPort: hostPort, containerPort: cport),
+                    endpoint: endpoint, opener: opener) { created.append($0) }
                 for l in bound { c.ports[key, default: []].append(PortBinding(HostIp: l.hostIP, HostPort: String(l.hostPort))) }
             }
         } catch {

@@ -19,7 +19,7 @@ extension FDChannel {
             while offset < bytes.count {
                 lock.lock(); let isClosed = closed; lock.unlock()
                 if isClosed { break }
-                let sent = bytes.withUnsafeBytes { send(fd, $0.baseAddress! + offset, $0.count - offset, 0) }
+                let sent = bytes.withUnsafeBytes { raw in raw.baseAddress.map { send(fd, $0 + offset, raw.count - offset, 0) } ?? -1 }
                 if sent > 0 { offset += sent; continue }
                 guard sent < 0, errno == EAGAIN || errno == EINTR else { break }
                 var p = pollfd(fd: fd, events: Int16(POLLOUT), revents: 0)
@@ -45,7 +45,7 @@ extension FDChannel {
                     lock.lock(); let isClosed = closed; lock.unlock()
                     if isClosed { cont.resume(throwing: POSIXError(.EBADF)); return }
                     let n = data.withUnsafeBytes { raw in
-                        send(fd, raw.baseAddress! + offset, raw.count - offset, 0)
+                        raw.baseAddress.map { send(fd, $0 + offset, raw.count - offset, 0) } ?? -1
                     }
                     if n > 0 { offset += n; continue }
                     if n < 0 && (errno == EAGAIN || errno == EINTR) {

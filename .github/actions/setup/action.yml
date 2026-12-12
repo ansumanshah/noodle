@@ -1,0 +1,71 @@
+name: Set up Noodle CI
+description: Tools, build-queue wrappers and the build folder for one CI job.
+
+inputs:
+  build-cache:
+    description: "Which build folder to keep between runs: engine (.build), app (app/.build), or empty for none."
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    # On a Noodle macOS runner the job runs as this Mac's user: use the tools already here, install nothing.
+    # HOME is a scratch folder there, so mise is pointed at the user's real home for its shims and global tools.
+    - name: Use this Mac's tools
+      if: runner.environment != 'github-hosted'
+      shell: bash
+      env:
+        BUILD_CACHE: ${{ inputs.build-cache }}
+      run: |
+        real=$(dscl . -read "/Users/$USER" NFSHomeDirectory | awk '{print $2}')
+        echo "$real/.local/share/mise/shims" >> "$GITHUB_PATH"
+        {
+          echo "MISE_DATA_DIR=$real/.local/share/mise"
+          echo "MISE_CONFIG_DIR=$real/.config/mise"
+          echo "MISE_STATE_DIR=$real/.local/state/mise"
+          echo "MISE_CACHE_DIR=$real/Library/Caches/mise"
+        } >> "$GITHUB_ENV"
+        # Build folders live outside the throwaway job folder, so a run rebuilds only what changed instead of
+        # unpacking a cache. One lock per folder: two runs never build in the same one at once.
+        cache="$real/.noodle/ci-cache/${GITHUB_REPOSITORY//\//-}"
+        mkdir -p "$cache/tools"
+        rm -rf build/tools && mkdir -p build && ln -s "$cache/tools" build/tools
+        locks=""
+        case "$BUILD_CACHE" in
+          engine) mkdir -p "$cache/engine"; rm -rf .build; ln -s "$cache/engine" .build; locks="/usr/bin/lockf -k $cache/engine.lock" ;;
+          app) mkdir -p "$cache/app"; rm -rf app/.build; ln -s "$cache/app" app/.build; locks="/usr/bin/lockf -k $cache/app.lock" ;;
+        esac
+        # This Mac also runs builds, VM suites and other repos' work. Timing tests miss their deadlines when they
+        # share it, so tests wait for the VM lock E2E holds and then run alone under build-queue.
+        queue="$real/.local/bin/build-queue"
+        if [ -x "$queue" ]; then queue="$queue --solo --timeout 3000"; else queue=""; fi
+        echo "QUEUE_TEST=$locks /usr/bin/lockf -k /tmp/noodle-vm.lock $queue" >> "$GITHUB_ENV"
+
+    - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b # v5.2.7
+      if: runner.environment == 'github-hosted'
+      with:
+        # Zig builds NoodleGuest. Go is only needed for the BuildKit adapter, which CI does not build.
+        install_args: zig
+
+    # Neither just nor shellcheck is in mise.toml.
+    - name: Install just and shellcheck
+      if: runner.environment == 'github-hosted'
+      shell: bash
+      run: |
+        mise use -g just
+        command -v shellcheck >/dev/null || brew install shellcheck
+
+    - name: Cache e2fsprogs
+      if: runner.environment == 'github-hosted' && inputs.build-cache == 'engine'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: build/tools
+        key: e2fsprogs-${{ hashFiles('scripts/build-mke2fs.sh') }}
+
+    - name: Cache SwiftPM build
+      if: runner.environment == 'github-hosted' && inputs.build-cache != ''
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ inputs.build-cache == 'app' && 'app/.build' || '.build' }}
+        key: swiftpm-${{ inputs.build-cache }}-${{ hashFiles('Package.swift', 'Package.resolved', 'app/Package.swift', 'app/Package.resolved') }}
+        restore-keys: swiftpm-${{ inputs.build-cache }}-

@@ -57,8 +57,7 @@ final class LinuxMachinesStore {
         do {
             items = try JSONDecoder().decode([LinuxMachine].self, from: Data(result.output.utf8))
             listRevision += 1
-        }
-        catch { self.error = "Could not read the machine list: \(error.localizedDescription)" }
+        } catch { self.error = "Could not read the machine list: \(error.localizedDescription)" }
     }
 
     /// A retained list cannot invalidate a destination supplied since it was read.
@@ -91,8 +90,9 @@ final class LinuxMachinesStore {
         if let label { Motion.animate { pending[machine.name] = label } }
         if demo {
             try? await Task.sleep(for: .milliseconds(350))
-            if action == "delete" { items.removeAll { $0.id == machine.id } }
-            else if let index = items.firstIndex(where: { $0.id == machine.id }) {
+            if action == "delete" {
+                items.removeAll { $0.id == machine.id }
+            } else if let index = items.firstIndex(where: { $0.id == machine.id }) {
                 items[index].state = action == "stop" ? "stopped" : "running"
             }
             listRevision += 1
@@ -106,7 +106,14 @@ final class LinuxMachinesStore {
         await refresh()
     }
 
-    func create(name: String, distro: String, image: String?, cpus: Int, memoryMiB: Int, diskGiB: Int) async -> Bool {
+    struct Size {
+        var cpus: Int
+        var memoryMiB: Int
+        var diskGiB: Int
+    }
+
+    func create(name: String, distro: String, image: String?, size: Size) async -> Bool {
+        let (cpus, memoryMiB, diskGiB) = (size.cpus, size.memoryMiB, size.diskGiB)
         guard !busy else { return false }
         generation += 1
         busy = true
@@ -137,8 +144,9 @@ final class LinuxMachinesStore {
 
     func openShell(_ machine: LinuxMachine) {
         guard !demo, !busy, machine.state != "incomplete" else { return }
-        do { try TerminalLauncher.open(machine: machine.name) }
-        catch { self.error = error.localizedDescription }
+        do {
+            try TerminalLauncher.open(machine: machine.name)
+        } catch { self.error = error.localizedDescription }
     }
 }
 

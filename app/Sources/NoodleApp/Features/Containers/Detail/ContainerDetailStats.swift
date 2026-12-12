@@ -9,16 +9,17 @@ struct StatsTab: View {
     var body: some View {
         Group {
             if !container.isRunning {
-                EmptyState(symbol: "chart.xyaxis.line", title: String(localized: "Not running"), message: String(localized: "Stats are live, so they only exist while the container runs."), compact: true)
+                EmptyState(
+                    symbol: "chart.xyaxis.line", title: String(localized: "Not running"),
+                    message: String(localized: "Stats are live, so they only exist while the container runs."), compact: true)
             } else if !env.connection.isUp {
-                EmptyState(symbol: "chart.xyaxis.line", title: String(localized: "Waiting for Noodle"), message: String(localized: "Stats resume when the engine reconnects."), compact: true)
+                EmptyState(
+                    symbol: "chart.xyaxis.line", title: String(localized: "Waiting for Noodle"),
+                    message: String(localized: "Stats resume when the engine reconnects."), compact: true)
             } else if let failure = model.failure {
                 EmptyState(symbol: "exclamationmark.triangle.fill", title: String(localized: "Stats disconnected"), message: failure, compact: true)
-            } else if model.samples.isEmpty {
-                LoadingState(label: String(localized: "Waiting for first sample…"))
-            } else {
+            } else if let s = model.latest {
                 ScrollView {
-                    let s = model.latest!
                     VStack(alignment: .leading, spacing: 12) {
                         Card(title: String(localized: "CPU"), symbol: "cpu", minHeight: 150) {
                             bigNumber(Fmt.percent(s.cpuPercent))
@@ -44,6 +45,8 @@ struct StatsTab: View {
                     }
                     .padding(Space.page)
                 }
+            } else {
+                LoadingState(label: String(localized: "Waiting for first sample…"))
             }
         }
         .task(id: "\(container.id)-\(container.state)-\(env.connection.isUp)") {

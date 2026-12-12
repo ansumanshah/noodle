@@ -74,8 +74,9 @@ extension Engine {
     /// `POST /auth`: check credentials against the registry. Nothing is stored here; the Docker CLI keeps its own credentials.
     public func registryLogin(serverAddress: String, username: String?, password: String?, identityToken: String?) async throws {
         let cred = RegistryCredential(username: username, password: password, identityToken: identityToken)
-        do { try await imageStore.registry.login(serverAddress: serverAddress, credential: cred) }
-        catch let e as ImageError {
+        do {
+            try await imageStore.registry.login(serverAddress: serverAddress, credential: cred)
+        } catch let e as ImageError {
             if case .unauthorized = e { throw EngineError.unauthorized(e.description) }
             throw EngineError.internalError(e.description)
         }

@@ -78,8 +78,9 @@ public enum UpdateClient {
             data.append(byte)
         }
         let feed = try UpdateVerifier.decode(data)
-        do { try UpdateVerifier.accept(feed, publicKeyBase64: config.publicKey, currentBuild: config.currentBuild, arch: config.arch) }
-        catch UpdateError.notNewer { return nil }
+        do {
+            try UpdateVerifier.accept(feed, publicKeyBase64: config.publicKey, currentBuild: config.currentBuild, arch: config.arch)
+        } catch UpdateError.notNewer { return nil }
         return (feed, url)
     }
 

@@ -2,8 +2,8 @@ import Foundation
 import NoodleCore
 
 // SHA-256 of the cloudflared GitHub release asset for this version.
-private let cloudflaredPinnedVersion = "2026.11.0"
-private let cloudflaredDarwinARM64ArchiveSHA256 = "8c2f90277ef06a6080bb40b964d33f09f1188102f8798f2e344174b6cf41accf"
+private let cloudflaredPinnedVersion = "2026.12.0"
+private let cloudflaredDarwinARM64ArchiveSHA256 = "898c3fbb9660b56c1badc03e9cb978e9c503c206dc9ce611126da681de726d60"
 
 extension PublicLinkManager {
     static func binary(paths: NoodlePaths) throws -> (path: String, sha256: String) {
@@ -41,12 +41,17 @@ extension PublicLinkManager {
         let archive = work.appendingPathComponent("cloudflared.tgz")
         let url = "https://github.com/cloudflare/cloudflared/releases/download/\(cloudflaredPinnedVersion)/cloudflared-darwin-arm64.tgz"
         if let archiveOverride {
-            guard archiveOverride.hasPrefix("/"), digestOverride != nil else { throw EngineError.invalid("NOODLE_CLOUDFLARED_ARCHIVE needs an absolute path and NOODLE_CLOUDFLARED_ARCHIVE_SHA256") }
+            guard archiveOverride.hasPrefix("/"), digestOverride != nil else {
+                throw EngineError.invalid("NOODLE_CLOUDFLARED_ARCHIVE needs an absolute path and NOODLE_CLOUDFLARED_ARCHIVE_SHA256")
+            }
             try fm.copyItem(atPath: archiveOverride, toPath: archive.path)
         } else {
-        try command("/usr/bin/curl", ["--fail", "--silent", "--show-error", "--location", "--proto", "=https", "--proto-redir", "=https", "--max-time", "120", "--output", archive.path, url])
+        try command("/usr/bin/curl", ["--fail", "--silent", "--show-error", "--location", "--proto", "=https", "--proto-redir", "=https",
+                                          "--max-time", "120", "--output", archive.path, url])
         }
-        guard try Digest.sha256(file: archive) == "sha256:" + (digestOverride ?? cloudflaredDarwinARM64ArchiveSHA256) else { throw EngineError.invalid("cloudflared archive SHA-256 mismatch; discarded") }
+        guard try Digest.sha256(file: archive) == "sha256:" + (digestOverride ?? cloudflaredDarwinARM64ArchiveSHA256) else {
+            throw EngineError.invalid("cloudflared archive SHA-256 mismatch; discarded")
+        }
         try command("/usr/bin/tar", ["-xzf", archive.path, "-C", work.path, "cloudflared"])
         let staged = work.appendingPathComponent("cloudflared")
         let digest = try Digest.sha256(file: staged)

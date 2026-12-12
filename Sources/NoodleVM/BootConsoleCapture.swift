@@ -67,9 +67,11 @@ final class BootConsoleCapture: @unchecked Sendable {
         guard !reachedEOF else { return }
         while true {
             let count = read(pipe.fileHandleForReading.fileDescriptor, buffer.baseAddress, buffer.count)
-            if count > 0 { append(UnsafeRawBufferPointer(rebasing: buffer[..<count])) }
-            else if count < 0 && errno == EINTR { continue }
-            else {
+            if count > 0 {
+                append(UnsafeRawBufferPointer(rebasing: buffer[..<count]))
+            } else if count < 0 && errno == EINTR {
+                continue
+            } else {
                 if count == 0 {
                     reachedEOF = true
                     source?.cancel()

@@ -6,18 +6,18 @@ Noodle does not ship or host these. Your Mac fetches each one from the upstream 
 
 | Component | Version | Licence | Used for |
 |---|---|---|---|
-| [docker](https://github.com/docker/cli) | 29.9.3 | Apache-2.0 | On-demand Docker CLI |
-| [docker-compose](https://github.com/docker/compose) | 5.7.1 | Apache-2.0 | On-demand Docker Compose plugin |
-| [docker-buildx](https://github.com/docker/buildx) | 0.39.0 | Apache-2.0 | On-demand Docker Buildx plugin |
+| [docker](https://github.com/docker/cli) | 29.10.2 | Apache-2.0 | On-demand Docker CLI |
+| [docker-compose](https://github.com/docker/compose) | 5.8.1 | Apache-2.0 | On-demand Docker Compose plugin |
+| [docker-buildx](https://github.com/docker/buildx) | 0.39.1 | Apache-2.0 | On-demand Docker Buildx plugin |
 | [docker-model](https://github.com/docker/model-runner) | 1.2.9 | Apache-2.0 | On-demand upstream Docker Model Runner CLI plugin |
 | [mlx-serve/llama.cpp](https://github.com/ggml-org/llama.cpp) | 26.12.2 | MIT | Embedded GGUF engine in the unmodified mlx-serve release |
 | [gemma-4-e2b-qat-gguf](https://huggingface.co/google/gemma-4-E2B-it-qat-q4_0-gguf) | 347eef722ec7f151f37d1ef0b5c7c77d8de4efcb | Apache-2.0 | On-demand catalog model, Q4_0 GGUF weights |
-| [grype](https://github.com/anchore/grype) | 0.121.3 | Apache-2.0 | On-demand vulnerability scanner |
-| [syft](https://github.com/anchore/syft) | 1.57.1 | Apache-2.0 | On-demand SBOM generator |
-| [cloudflared](https://github.com/cloudflare/cloudflared) | 2026.11.0 | Apache-2.0 | On-demand tunnel helper |
-| [act](https://github.com/nektos/act) | 0.2.98 | MIT | Optional local GitHub Actions runner, installed only on request |
-| [actions-runner](https://github.com/actions/runner) | 2.338.2 | MIT | GitHub Actions runner for Noodle Runners, downloaded on first use |
-| [kubectl](https://github.com/kubernetes/kubernetes) | 1.37.2 | Apache-2.0 | Kubernetes CLI, installed by setup when none is on PATH |
+| [grype](https://github.com/anchore/grype) | 0.122.1 | Apache-2.0 | On-demand vulnerability scanner |
+| [syft](https://github.com/anchore/syft) | 1.57.2 | Apache-2.0 | On-demand SBOM generator |
+| [cloudflared](https://github.com/cloudflare/cloudflared) | 2026.12.0 | Apache-2.0 | On-demand tunnel helper |
+| [act](https://github.com/nektos/act) | 0.2.99 | MIT | Optional local GitHub Actions runner, installed only on request |
+| [actions-runner](https://github.com/actions/runner) | 2.339.0 | MIT | GitHub Actions runner for Noodle Runners, downloaded on first use |
+| [kubectl](https://github.com/kubernetes/kubernetes) | 1.37.4 | Apache-2.0 | Kubernetes CLI, installed by setup when none is on PATH |
 | [mlx-serve](https://github.com/ddalcu/mlx-serve) | 26.12.2 | MIT | On-demand macOS MLX model runtime; the upstream release binary, downloaded on first use and run unmodified |
 | [mlx-serve/apache-2.0-notice](https://github.com/ddalcu/mlx-serve/blob/v26.12.2/NOTICE) | 26.12.2 | Apache-2.0 | Apache-2.0 Metal kernels and jinja.cpp inside the mlx-serve release; its LICENSE, LICENSE-APACHE-2.0 and NOTICE stay beside the installed binary |
 | [llama.cpp](https://github.com/ggml-org/llama.cpp) | b13007 | MIT | llama-server for the few GGUF models mlx-serve cannot run; the upstream release binary, downloaded on first use and run unmodified |

@@ -31,7 +31,7 @@ import NoodleCore
         let root = try scratchDir()
         defer { try? FileManager.default.removeItem(at: root) }
         let cli = root.appendingPathComponent("noodle")
-        try "#!/bin/sh\necho 'Docker Compose version v5.7.1'\n"
+        try "#!/bin/sh\necho 'Docker Compose version v5.8.1'\n"
             .write(to: cli, atomically: true, encoding: .utf8)
         let stub = root.appendingPathComponent("docker-compose")
         try LazyToolPlugin.script("docker-compose", cli: cli, paths: NoodlePaths(root: root))

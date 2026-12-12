@@ -17,9 +17,17 @@ private struct VolumeImportOwnership {
     }
 }
 
+/// What one volume copy moves: the volume to read, the volume to fill, the helper image and the labels the target gets.
+struct VolumeCopy {
+    var source: String
+    var target: String
+    var helperImage: String
+    var labels: JSON
+}
+
 /// Volume bytes with ownership and modes: tar out of the source volume, tar into the target volume, then compare manifests.
-func copyVolume(source: String, target: String, helperImage: String, labels: JSON, from src: EngineEndpoint, to dst: EngineEndpoint,
-                tmp: URL, attempts: Int) throws {
+func copyVolume(_ copy: VolumeCopy, from src: EngineEndpoint, to dst: EngineEndpoint, tmp: URL, attempts: Int) throws {
+    let (source, target, helperImage, labels) = (copy.source, copy.target, copy.helperImage, copy.labels)
     let up = tmp.appendingPathComponent("vol-\(UUID().uuidString).tar"), back = tmp.appendingPathComponent("vol-\(UUID().uuidString).tar")
     defer { try? FileManager.default.removeItem(at: up); try? FileManager.default.removeItem(at: back) }
     let ownership = VolumeImportOwnership(target: target)

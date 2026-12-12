@@ -59,7 +59,7 @@ noodle sbom myapp:latest --output sbom.json
 ```
 
 - The image is exported from the engine to a private temporary folder and scanned there. A missing image fails before anything is downloaded.
-- `scan` uses Grype 0.121.3. `sbom` uses Syft 1.57.1 and writes CycloneDX JSON to stdout or to `--output FILE`.
+- `scan` uses Grype 0.122.1. `sbom` uses Syft 1.57.2 and writes CycloneDX JSON to stdout or to `--output FILE`.
 - Both tools download from github.com/anchore on first use. The archive's SHA-256 is checked against a pin before extraction, and the executable's hash is checked on every later run.
 - The first scan also downloads the vulnerability database. Noodle prints a notice: about 3.2 GB on disk, several minutes. `scan --clear-cache` deletes it.
 - `--fail-on SEVERITY` (`negligible`, `low`, `medium`, `high`, `critical`) exits 2 when any match is at or above that level. Without it the exit code stays 0 even with findings.
@@ -84,23 +84,23 @@ These downloads happen on demand. Noodle checks pinned executables and images ag
 
 | File | Trigger | Size |
 | --- | --- | --- |
-| Docker CLI 29.9.3 (`download.docker.com`) | setup, when no compatible CLI is installed | 19,641,900 bytes |
-| Docker Compose 5.7.1 (`github.com/docker/compose`) | first `docker compose` | 31,976,450 bytes |
-| Docker Buildx 0.39.0 (`github.com/docker/buildx`) | first `docker buildx` or `docker build` | 65,238,512 bytes |
+| Docker CLI 29.10.2 (`download.docker.com`) | setup, when no compatible CLI is installed | 10,342,428 bytes |
+| Docker Compose 5.8.1 (`github.com/docker/compose`) | first `docker compose` | 31,680,242 bytes |
+| Docker Buildx 0.39.1 (`github.com/docker/buildx`) | first `docker buildx` or `docker build` | 65,238,528 bytes |
 | Docker Model CLI 1.2.9 (Docker's registry) | first `docker model` | not measured |
-| kubectl 1.37.2 (`dl.k8s.io`) | setup, when no `kubectl` is on your PATH | not measured |
+| kubectl 1.37.4 (`dl.k8s.io`) | setup, when no `kubectl` is on your PATH | not measured |
 | BuildKit v0.35.0 image | first native build | not measured |
-| Grype 0.121.3, Syft 1.57.1 | first `scan` or `sbom` | not measured |
+| Grype 0.122.1, Syft 1.57.2 | first `scan` or `sbom` | not measured |
 | Vulnerability database | first `scan` | about 3.2 GB on disk |
 | k3s image v1.37.2+k3s1 | `noodle kubernetes start` | not measured |
-| cloudflared 2026.11.0 | first `noodle link` | not measured |
+| cloudflared 2026.12.0 | first `noodle link` | not measured |
 
 ### Optional tools
 
 Two more tools are pinned. A bare `noodle tools install` skips them; name them to fetch one.
 
-- `kubectl` 1.37.2 is linked into `~/.local/bin` when that name is free. Setup fetches it only when no `kubectl` is on your PATH.
-- `act` 0.2.98 (`github.com/nektos/act`) runs GitHub Actions workflows locally. `noodle tools install act` downloads it and links it into `~/.local/bin` when that name is free. `--no-link` skips the link.
+- `kubectl` 1.37.4 is linked into `~/.local/bin` when that name is free. Setup fetches it only when no `kubectl` is on your PATH.
+- `act` 0.2.99 (`github.com/nektos/act`) runs GitHub Actions workflows locally. `noodle tools install act` downloads it and links it into `~/.local/bin` when that name is free. `--no-link` skips the link.
 
 `noodle tools status` lists them once installed.
 

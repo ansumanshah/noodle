@@ -92,8 +92,10 @@ struct InfoTab: View {
         }
         .formStyle(.grouped)
         .task(id: container.state) {
-            do { details = try await env.service.inspect(container.id); failure = nil }
-            catch { failure = error.localizedDescription }
+            do {
+                details = try await env.service.inspect(container.id)
+                failure = nil
+            } catch { failure = error.localizedDescription }
         }
         .task(id: container.state) {
             stats = nil

@@ -122,12 +122,12 @@ public enum RunnerCleanPlanner {
 public enum RunnerCleanRules {
     /// A work folder is busy when a runner has its name, anything touched it recently, or a live process works inside it.
     /// The helper being off proves nothing: a killed helper leaves job processes alive.
-    public static func folderBusy(path: String, running: Set<String>, touched: Date?, now: Date, grace: TimeInterval,
+    public static func folderBusy(path: String, running: Set<String>, recency: (touched: Date?, now: Date, grace: TimeInterval),
                                   processDirectories: [String]?) -> Bool {
         if running.contains((path as NSString).lastPathComponent) { return true }
         // nil: the process list could not be read, so a live job may be working here.
         guard let processDirectories else { return true }
-        guard let touched, now.timeIntervalSince(touched) >= grace else { return true }
+        guard let touched = recency.touched, recency.now.timeIntervalSince(touched) >= recency.grace else { return true }
         let path = resolved(path)
         return processDirectories.contains { inside(resolved($0), path) }
     }

@@ -24,7 +24,19 @@ extension Engine {
             if opt == "no-new-privileges" || opt == "no-new-privileges=true" || opt == "no-new-privileges:true" { s.noNewPrivs = true }
         }
         s.`init` = hc.Init ?? false
-        let limitNames: Set<String> = ["cpu", "fsize", "data", "stack", "core", "rss", "nproc", "nofile", "memlock", "as", "locks", "sigpending", "msgqueue", "nice", "rtprio", "rttime"]
+        try applyLimits(&s, c)
+        applyResources(&s, hc)
+        try applyNetworkMode(&s, c, primary: primary, net: net)
+        applyDNS(&s, c, net: net)
+        s.hosts = hostsFile(s, c, primary: primary, links: links)
+        s.mounts = c.guestMounts
+        return s
+    }
+
+    private func applyLimits(_ s: inout ContainerSpec, _ c: ContainerRecord) throws {
+        let hc = c.hostConfig
+        let limitNames: Set<String> = ["cpu", "fsize", "data", "stack", "core", "rss", "nproc", "nofile", "memlock", "as", "locks",
+                                       "sigpending", "msgqueue", "nice", "rtprio", "rttime"]
         for limit in hc.Ulimits ?? [] {
             guard limitNames.contains(limit.Name), limit.Soft >= -1, limit.Hard >= -1,
                   limit.Hard == -1 || (limit.Soft != -1 && limit.Soft <= limit.Hard) else {
@@ -38,6 +50,9 @@ extension Engine {
                 throw EngineError.invalid("unsupported sysctl or shared network namespace: \(key)")
             }
         }
+    }
+
+    private func applyResources(_ s: inout ContainerSpec, _ hc: HostConfig) {
         s.memory = hc.Memory
         s.cpus = hc.NanoCpus > 0 ? Double(hc.NanoCpus) / 1e9 : 0
         if hc.NanoCpus <= 0, hc.CpuQuota > 0 { s.cpuQuota = hc.CpuQuota; s.cpuPeriod = hc.CpuPeriod }
@@ -45,6 +60,9 @@ extension Engine {
         s.cpusetCpus = hc.CpusetCpus; s.cpusetMems = hc.CpusetMems
         s.cpuShares = hc.CpuShares; s.pidsLimit = hc.PidsLimit.map { max($0, 0) } ?? 0
         s.shmSize = hc.ShmSize > 0 ? hc.ShmSize : 67_108_864
+    }
+
+    private func applyNetworkMode(_ s: inout ContainerSpec, _ c: ContainerRecord, primary: EndpointRecord?, net: NetworkRecord?) throws {
         switch c.primaryNetwork {
         case "host": s.networkMode = "host"
         case "none": s.networkMode = "none"
@@ -65,6 +83,10 @@ extension Engine {
                 }
             }
         }
+    }
+
+    private func applyDNS(_ s: inout ContainerSpec, _ c: ContainerRecord, net: NetworkRecord?) {
+        let hc = c.hostConfig
         let customDNS = (hc.Dns ?? []).isEmpty ? nil : hc.Dns
         s.resolver = guestResolver(for: c)
         if s.resolver != nil || sharesEmbeddedResolver(c) {
@@ -73,6 +95,9 @@ extension Engine {
             s.dns = customDNS ?? (net.map { [$0.gateway] } ?? [])
         }
         s.dnsSearch = hc.DnsSearch ?? []; s.dnsOptions = hc.DnsOptions ?? []
+    }
+
+    private func hostsFile(_ s: ContainerSpec, _ c: ContainerRecord, primary: EndpointRecord?, links: [(target: ContainerRecord, alias: String)]) -> [String] {
         var hosts = ["127.0.0.1 localhost", "::1 localhost ip6-localhost ip6-loopback"]
         if let e = primary, !e.ip.isEmpty {
             hosts.append(s.domainname.isEmpty ? "\(e.ip) \(s.hostname)" : "\(e.ip) \(s.hostname).\(s.domainname) \(s.hostname)")
@@ -82,7 +107,7 @@ extension Engine {
         }
         hosts += Self.linkHosts(links)
         var sawHostGateway = false
-        for h in hc.ExtraHosts ?? [] {
+        for h in c.hostConfig.ExtraHosts ?? [] {
             guard let line = Self.hostsLine(extraHost: h) else { continue }
             if h.hasPrefix("host.docker.internal:") { sawHostGateway = true }
             hosts.append(line)
@@ -90,8 +115,6 @@ extension Engine {
         // `host-gateway` is resolved by the agent to the VM's default gateway, i.e. the Mac.
         // A --network none container cannot reach it, and leaving the name out lets it start before the VM has a lease.
         if !sawHostGateway, c.primaryNetwork != "none" { hosts.append("host-gateway host.docker.internal") }
-        s.hosts = hosts
-        s.mounts = c.guestMounts
-        return s
+        return hosts
     }
 }

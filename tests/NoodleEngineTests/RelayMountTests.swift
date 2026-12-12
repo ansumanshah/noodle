@@ -22,8 +22,12 @@ import Testing
         let home = FileManager.default.homeDirectoryForCurrentUser.path
 
         for src in [home, other.path, "/run/host-services/ssh-auth.sock"] {
-            do { _ = try await resolve(engine, ["\(src):/h"], relayed: true); Issue.record("bound \(src)") }
-            catch { #expect("\(error)".contains("socket inside the VM"), "\(error)") }
+            do {
+                _ = try await resolve(engine, ["\(src):/h"], relayed: true)
+                Issue.record("bound \(src)")
+            } catch {
+                #expect("\(error)".contains("socket inside the VM"), "\(error)")
+            }
         }
         // Refused before anything is created on the Mac.
         let missing = other.appendingPathComponent("LaunchAgents")
@@ -39,8 +43,12 @@ import Testing
     @Test func relayedRequestsCannotMountRunnerCaches() async throws {
         let paths = tempPaths(); defer { try? FileManager.default.removeItem(at: paths.root) }
         let engine = Engine(paths: paths)
-        do { _ = try await resolve(engine, ["noodle-runner-cache-other_repo:/c"], relayed: true); Issue.record("mounted") }
-        catch { #expect("\(error)".contains("runner cache")) }
+        do {
+            _ = try await resolve(engine, ["noodle-runner-cache-other_repo:/c"], relayed: true)
+            Issue.record("mounted")
+        } catch {
+            #expect("\(error)".contains("runner cache"))
+        }
         #expect(await engine.volumes["noodle-runner-cache-other_repo"] == nil)
         // The runner launcher mounts a job's own cache over the user's socket.
         #expect(try await resolve(engine, ["noodle-runner-cache-o_r:/c"], relayed: false).map(\.kind) == ["volume"])
@@ -56,8 +64,12 @@ import Testing
         let home = FileManager.default.homeDirectoryForCurrentUser.path
         let body = #"{"Image":"tiny","HostConfig":{"Binds":[""# + home + #":/h"]}}"#
         let request = try JSONDecoder().decode(ContainerCreateRequest.self, from: Data(body.utf8))
-        do { _ = try await engine.createContainer(name: nil, request: request, relayed: true); Issue.record("created") }
-        catch { #expect("\(error)".contains("not a shared folder")) }
+        do {
+            _ = try await engine.createContainer(name: nil, request: request, relayed: true)
+            Issue.record("created")
+        } catch {
+            #expect("\(error)".contains("not a shared folder"))
+        }
         _ = try await engine.createContainer(name: nil, request: request)
         await engine.shutdown()
     }

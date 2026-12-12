@@ -74,8 +74,9 @@ func runnersListJSON(_ rows: [RunnerRepoRow], hold: String? = nil, startFailures
 }
 
 func runnersStatusJSON(on: Bool, repos: Int, running: [String], awake: Bool, message: String?, hold: String? = nil,
-                      startFailures: [RunnerStartFailure] = []) -> [String: Any] {
-    ["schemaVersion": 1, "hold": hold as Any? ?? NSNull(), "startFailures": startFailuresJSON(startFailures), "on": on, "repos": repos, "running": running, "awake": awake, "message": message as Any? ?? NSNull()]
+                       startFailures: [RunnerStartFailure] = []) -> [String: Any] {
+    ["schemaVersion": 1, "hold": hold as Any? ?? NSNull(), "startFailures": startFailuresJSON(startFailures), "on": on, "repos": repos,
+     "running": running, "awake": awake, "message": message as Any? ?? NSNull()]
 }
 
 /// Wraps an Encodable in the one-document shape: `schemaVersion` plus its fields, or under `key` when it is an array.

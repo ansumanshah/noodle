@@ -53,7 +53,7 @@ struct LinuxMachinesCreateSheet: View {
                 Button("Create") {
                     Task {
                         if await store.create(name: name, distro: distro, image: customImage,
-                                              cpus: cpus, memoryMiB: memoryMiB, diskGiB: diskGiB) { dismiss() }
+                                              size: .init(cpus: cpus, memoryMiB: memoryMiB, diskGiB: diskGiB)) { dismiss() }
                     }
                 }.buttonStyle(.primaryAction).keyboardShortcut(.defaultAction).disabled(!valid || store.busy)
             }

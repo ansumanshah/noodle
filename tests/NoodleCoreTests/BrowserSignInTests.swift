@@ -5,12 +5,11 @@ import Testing
 private final class StubProtocol: URLProtocol, @unchecked Sendable {
     nonisolated(unsafe) static var reply: (Int, String) = (200, "{}")
     nonisolated(unsafe) static var lastAuth: String?
-    override class func canInit(with request: URLRequest) -> Bool { true }
-    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override static func canInit(with request: URLRequest) -> Bool { true }
+    override static func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func startLoading() {
         Self.lastAuth = request.value(forHTTPHeaderField: "Authorization")
-        let r = HTTPURLResponse(url: request.url!, statusCode: Self.reply.0, httpVersion: nil, headerFields: nil)!
-        client?.urlProtocol(self, didReceive: r, cacheStoragePolicy: .notAllowed)
+        guard sendResponse(status: Self.reply.0) else { return }
         client?.urlProtocol(self, didLoad: Data(Self.reply.1.utf8))
         client?.urlProtocolDidFinishLoading(self)
     }

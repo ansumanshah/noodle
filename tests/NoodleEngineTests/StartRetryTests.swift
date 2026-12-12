@@ -13,9 +13,9 @@ import Testing
 
     @Test func recoversWhenDiskIsReleased() async throws {
         let calls = Counter(), seen = Counter()
-        try await StartRetry().run(sleep: { _ in }, record: { _ in _ = seen.next() }) {
+        try await StartRetry().run(sleep: { _ in }, record: { _ in _ = seen.next() }, body: {
             if calls.next() < 4 { throw invalid }
-        }
+        })
         #expect(calls.value == 4)
         #expect(seen.value == 3)
     }
@@ -23,7 +23,7 @@ import Testing
     @Test func otherErrorsFailImmediately() async {
         let calls = Counter()
         do {
-            try await StartRetry().run(sleep: { _ in }) { _ = calls.next(); throw VMError.missingAsset("kernel") }
+            try await StartRetry().run(sleep: { _ in }, body: { _ = calls.next(); throw VMError.missingAsset("kernel") })
             Issue.record("must throw")
         } catch { #expect("\(error)".contains("kernel")) }
         #expect(calls.value == 1)
@@ -35,7 +35,7 @@ import Testing
         let policy = StartRetry(maxElapsed: .seconds(3), firstDelay: .milliseconds(10), maxDelay: .milliseconds(20))
         let t0 = ContinuousClock.now
         do {
-            try await policy.run(sleep: { _ in usleep(10_000) }) { _ = calls.next(); throw invalid }
+            try await policy.run(sleep: { _ in usleep(10_000) }, body: { _ = calls.next(); throw invalid })
             Issue.record("must throw")
         } catch {
             let text = "\(error)"
@@ -50,10 +50,10 @@ import Testing
     @Test func laterNonRetryableErrorMentionsEarlierAttachmentFailure() async {
         let calls = Counter()
         do {
-            try await StartRetry().run(sleep: { _ in }) {
+            try await StartRetry().run(sleep: { _ in }, body: {
                 if calls.next() == 1 { throw invalid }
                 throw VMError.invalidConfiguration("kernel unreadable")
-            }
+            })
             Issue.record("must throw")
         } catch {
             let text = "\(error)"

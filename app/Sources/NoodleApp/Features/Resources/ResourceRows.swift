@@ -29,10 +29,10 @@ extension View {
 extension AppEnvironment {
     /// Asks before deleting. Only ids still visible under the current search are deleted.
     func confirmDelete(_ all: [String], visible: [String], selection: Binding<Set<String>>,
-                       title: ([String]) -> String, message: String, remove: @escaping @MainActor ([String]) async -> Void) {
+                       prompt: (title: ([String]) -> String, message: String), remove: @escaping @MainActor ([String]) async -> Void) {
         let ids = all.filter(Set(visible).contains)
         guard !ids.isEmpty else { return }
-        nav.confirmation = Confirmation(title: title(ids), message: message, confirmLabel: String(localized: "Delete")) {
+        nav.confirmation = Confirmation(title: prompt.title(ids), message: prompt.message, confirmLabel: String(localized: "Delete")) {
             await remove(ids)
             selection.wrappedValue.subtract(ids)
         }

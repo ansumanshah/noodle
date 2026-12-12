@@ -41,7 +41,7 @@ public struct ImageReference: Sendable, Hashable, CustomStringConvertible {
         // split off tag: last ':' after the last '/'
         var tag: String?
         let lastSlash = s.lastIndex(of: "/")
-        if let colon = s.lastIndex(of: ":"), lastSlash == nil || colon > lastSlash! {
+        if let colon = s.lastIndex(of: ":"), lastSlash.map({ colon > $0 }) ?? true {
             tag = String(s[s.index(after: colon)...])
             s = String(s[..<colon])
             guard let t = tag, isTagSyntax(t) else { throw ParseError.invalid("bad tag") }
@@ -79,10 +79,10 @@ public struct ImageReference: Sendable, Hashable, CustomStringConvertible {
     }
 
     static func isPathComponent(_ c: String) -> Bool {
-        guard !c.isEmpty else { return false }
+        guard let first = c.first else { return false }
         let ok = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyz0123456789._-")
         guard c.unicodeScalars.allSatisfy({ ok.contains($0) }) else { return false }
-        return c.first!.isLetter || c.first!.isNumber
+        return first.isLetter || first.isNumber
     }
 
     /// Host used for HTTP requests.

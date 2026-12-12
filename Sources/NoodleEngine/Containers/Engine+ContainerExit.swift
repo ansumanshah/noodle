@@ -23,7 +23,7 @@ extension Engine {
         containers[id] = c
         let nets = Set(c.endpoints.values.map(\.networkID))
         releaseRuntime(id)
-        c = containers[id]!
+        c = containers[id] ?? c
         runtime(id).containers.insert(id)
         emit("container", "die", id: id, attributes: containerAttributes(c, extra: ["exitCode": String(code)]))
         resumeWaiters(id, WaitResult(StatusCode: Int(code), Error: nil))

@@ -127,9 +127,13 @@ public struct GitHubRunnersAPI: Sendable {
         do { (data, response) = try await session.data(for: request) } catch { throw RunnerAPIError.network }
         let http = response as? HTTPURLResponse
         let code = http?.statusCode ?? 0
-        if code == 304, let cached { data = cached.data }
-        else if !(200..<300).contains(code) { throw Self.failure(http) }
-        else if conditional, let etag = http?.value(forHTTPHeaderField: "ETag") { etags[key] = (etag, data) }
+        if code == 304, let cached {
+            data = cached.data
+        } else if !(200..<300).contains(code) {
+            throw Self.failure(http)
+        } else if conditional, let etag = http?.value(forHTTPHeaderField: "ETag") {
+            etags[key] = (etag, data)
+        }
         return (try? JSONSerialization.jsonObject(with: data) as? [String: Any]) ?? [:]
     }
 
@@ -252,8 +256,11 @@ public struct GitHubRunnersAPI: Sendable {
     /// caller backs off.
     public func removeRunner(_ repo: String, id: Int) async throws -> Bool {
         let response: URLResponse
-        do { (_, response) = try await session.data(for: request("/repos/\(repo)/actions/runners/\(id)", method: "DELETE")) }
-        catch { throw RunnerAPIError.network }
+        do {
+            (_, response) = try await session.data(for: request("/repos/\(repo)/actions/runners/\(id)", method: "DELETE"))
+        } catch {
+            throw RunnerAPIError.network
+        }
         let http = response as? HTTPURLResponse
         if (200..<300).contains(http?.statusCode ?? 0) || http?.statusCode == 404 { return true }
         switch Self.failure(http) {
@@ -349,8 +356,8 @@ public enum GitHubToken {
 
 /// GitHub's official macOS runner, pinned like ToolPins. Kept out of ToolPins.swift because it is not a Docker tool.
 public enum RunnerPin {
-    public static let version = "2.338.2"
-    public static let sha256 = "25a065af409ffa317ab4d5a3b614dd15fc9c40f2172bc1b35a1b1258e919a388"
+    public static let version = "2.339.0"
+    public static let sha256 = "663c02b9a236af59c56083952e19e0e8a92db6118f6dd6bb57f65bb40085d1a0"
     public static var file: String { "actions-runner-osx-arm64-\(version).tar.gz" }
     public static var url: String { "https://github.com/actions/runner/releases/download/v\(version)/\(file)" }
     /// The matching Linux arm64 image from GitHub's registry.

@@ -22,7 +22,8 @@ extension VMController {
             } else {
                 throw VMError.invalidConfiguration("journaled disk formatter is unavailable; set NOODLE_RESOURCES or reinstall Noodle")
             }
-            try Ext4Formatter.formatJournaled(at: url, sizeBytes: sizeBytes, tool: resources.appendingPathComponent("mke2fs"), config: resources.appendingPathComponent("mke2fs.conf"))
+            try Ext4Formatter.formatJournaled(at: url, sizeBytes: sizeBytes, tool: resources.appendingPathComponent("mke2fs"),
+                                              config: resources.appendingPathComponent("mke2fs.conf"))
         } else {
             throw VMError.invalidConfiguration("cannot inspect data disk at \(url.path): \(String(cString: strerror(errno)))")
         }

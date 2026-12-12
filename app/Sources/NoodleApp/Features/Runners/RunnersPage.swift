@@ -58,10 +58,13 @@ struct RunnersPage: View {
                 Text(!on ? "Runners are off" : state.running.isEmpty ? "Waiting for jobs" : "Running \(Fmt.count(state.running.count, "job"))")
                     .font(.headline)
                 Group {
-                    if let message = state.message { Text(message).foregroundStyle(Status.warning) }
-                    else if on && state.awake { Text("Keeping this Mac awake until the job ends") }
-                    else if on { Text("Checking GitHub every 10 seconds") }
-                    else { Text("Nothing runs and nothing polls while off") }
+                    if let message = state.message {
+                        Text(message).foregroundStyle(Status.warning)
+                    } else if on && state.awake {
+                        Text("Keeping this Mac awake until the job ends")
+                    } else if on {
+                        Text("Checking GitHub every 10 seconds")
+                    } else { Text("Nothing runs and nothing polls while off") }
                 }
                 .font(.callout).foregroundStyle(.secondary)
                 if let hold = RunnerRows.holdLine(state, on: on) {

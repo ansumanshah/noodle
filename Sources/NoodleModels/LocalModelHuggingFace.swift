@@ -13,56 +13,6 @@ public enum LocalModelHuggingFace {
         init(_ message: String) { self.message = message }
     }
 
-    public struct Reference: Equatable, Sendable {
-        public let organization: String
-        public let repository: String
-        public let quantization: String?
-
-        public init(_ id: String) throws {
-            let parts = id.split(separator: "/", omittingEmptySubsequences: false)
-            guard parts.count == 3, parts[0] == "hf.co" else {
-                throw Failure("use hf.co/<org>/<repo>[:<quant>] for Hugging Face GGUF weights")
-            }
-            let tail = parts[2].split(separator: ":", omittingEmptySubsequences: false)
-            guard (1...2).contains(tail.count),
-                  Self.validName(String(parts[1])), Self.validName(String(tail[0])) else {
-                throw Failure("unsafe Hugging Face organization or repository name")
-            }
-            let quant = tail.count == 2 ? String(tail[1]) : nil
-            if let quant {
-                guard quant.utf8.count <= 32,
-                      matches(quant, #"^[A-Za-z0-9]+(?:[_-][A-Za-z0-9]+)*$"#) else {
-                    throw Failure("invalid GGUF quantization token")
-                }
-            }
-            organization = String(parts[1])
-            repository = String(tail[0])
-            quantization = quant?.uppercased()
-        }
-
-        public var id: String {
-            "hf.co/\(organization)/\(repository)" + (quantization.map { ":" + $0 } ?? "")
-        }
-
-        /// What people read: the repository without its "-GGUF" suffix, then the quant ("gemma-4-E4B-it · Q4_K_M").
-        public var displayName: String {
-            let base = repository.lowercased().hasSuffix("-gguf") ? String(repository.dropLast(5)) : repository
-            return base + (quantization.map { " · " + $0 } ?? "")
-        }
-
-        /// A separate namespace and a full digest avoid aliases with local import IDs and case-folding paths.
-        public var storageKey: String { Digest.sha256Hex(Data(id.utf8)) }
-
-        public var metadataURL: URL {
-            URL(string: "https://huggingface.co/api/models/\(organization)/\(repository)?blobs=true")!
-        }
-
-        private static func validName(_ name: String) -> Bool {
-            name.utf8.count <= 96 && !name.contains("..")
-                && matches(name, #"^[A-Za-z0-9][A-Za-z0-9._-]*$"#)
-        }
-    }
-
     /// One file of a split GGUF model.
     public struct Shard: Codable, Equatable, Sendable {
         public let filename: String
@@ -170,10 +120,14 @@ public enum LocalModelHuggingFace {
             // Each component is escaped separately; separators cannot turn into query strings or fragments.
             let reference = try Reference(logicalID)
             let allowed = CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~")
-            let escaped = filename.split(separator: "/").map {
-                String($0).addingPercentEncoding(withAllowedCharacters: allowed)!
+            let escaped = try filename.split(separator: "/").map { part -> String in
+                guard let encoded = String(part).addingPercentEncoding(withAllowedCharacters: allowed) else { throw Failure("unsafe GGUF filename \(filename)") }
+                return encoded
             }.joined(separator: "/")
-            return URL(string: "https://huggingface.co/\(reference.organization)/\(reference.repository)/resolve/\(revision)/\(escaped)")!
+            guard let url = URL(string: "https://huggingface.co/\(reference.organization)/\(reference.repository)/resolve/\(revision)/\(escaped)") else {
+                throw Failure("cannot build a download URL for \(filename)")
+            }
+            return url
         }
     }
 
@@ -224,9 +178,9 @@ public enum LocalModelHuggingFace {
         }
         var incomplete = false
         for set in sets.values {
-            let sorted = set.sorted { shardInfo($0.rfilename)!.index < shardInfo($1.rfilename)!.index }
-            if sorted.map({ shardInfo($0.rfilename)!.index }) == Array(1...shardInfo(sorted[0].rfilename)!.total) {
-                units.append(sorted)
+            let sorted = set.compactMap { file in shardInfo(file.rfilename).map { (file: file, info: $0) } }.sorted { $0.info.index < $1.info.index }
+            if let total = sorted.first?.info.total, sorted.map(\.info.index) == Array(1...total) {
+                units.append(sorted.map(\.file))
             } else { incomplete = true }
         }
         guard !units.isEmpty else {
@@ -303,7 +257,7 @@ public enum LocalModelHuggingFace {
         }
     }
 
-    private static func matches(_ value: String, _ pattern: String) -> Bool {
+    static func matches(_ value: String, _ pattern: String) -> Bool {
         guard let range = value.range(of: pattern, options: .regularExpression) else { return false }
         return !pattern.hasPrefix("^") || range == value.startIndex..<value.endIndex
     }

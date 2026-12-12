@@ -109,7 +109,8 @@ extension Engine {
     public func listContainers(all: Bool = false, limit: Int? = nil, filters: Filters = Filters()) -> [ContainerSummary] {
         var list = containers.values.sorted { $0.created > $1.created }
         if !all && filters["status"].isEmpty { list = list.filter { $0.status == .running || $0.status == .restarting || $0.status == .paused } }
-        for f in ["id", "name", "status", "label", "exited", "ancestor", "before", "since", "network", "volume", "expose", "publish", "health"] where filters.has(f) || f == "label" {
+        let filterKeys = ["id", "name", "status", "label", "exited", "ancestor", "before", "since", "network", "volume", "expose", "publish", "health"]
+        for f in filterKeys where filters.has(f) || f == "label" {
             switch f {
             case "id": list = list.filter { c in filters["id"].contains { c.id.hasPrefix($0) } }
             case "name": list = list.filter { filters.nameMatches($0.name) }
@@ -123,7 +124,10 @@ extension Engine {
                 if let ref = try? resolveContainerID(filters["before"][0]), let r = containers[ref] { list = list.filter { $0.created < r.created } }
             case "since":
                 if let ref = try? resolveContainerID(filters["since"][0]), let r = containers[ref] { list = list.filter { $0.created > r.created } }
-            case "network": list = list.filter { c in filters["network"].contains { n in c.endpoints.keys.contains(n) || c.endpoints.values.contains { $0.networkID.hasPrefix(n) } } }
+            case "network":
+                list = list.filter { c in
+                    filters["network"].contains { n in c.endpoints.keys.contains(n) || c.endpoints.values.contains { $0.networkID.hasPrefix(n) } }
+                }
             case "volume": list = list.filter { c in filters["volume"].contains { v in c.mounts.contains { $0.Name == v || $0.Destination == v } } }
             case "expose": list = list.filter { c in filters["expose"].contains { e in (c.config.ExposedPorts ?? [:]).keys.contains { $0 == e || $0.hasPrefix(e + "/") } } }
             case "publish": list = list.filter { c in filters["publish"].contains { p in c.ports.keys.contains { $0 == p || $0.hasPrefix(p + "/") } } }
@@ -141,7 +145,7 @@ extension Engine {
 
     public func inspectContainer(_ ref: String) throws -> ContainerInspect {
         let id = try resolveContainerID(ref)
-        return inspect(containers[id]!)
+        return inspect(try record(id))
     }
 
     func inspect(_ c: ContainerRecord) -> ContainerInspect {

@@ -47,9 +47,11 @@ struct SetupToolRow: View {
     }
 
     @ViewBuilder private var trailing: some View {
-        if checking { ProgressView().controlSize(.small) }
-        else if failed && tool.name == "docker" { SetupStatusMark(kind: .warning) }
-        else if download == nil, let size { Text(megabytes(size)).font(.callout).monospacedDigit().foregroundStyle(.secondary) }
+        if checking {
+            ProgressView().controlSize(.small)
+        } else if failed && tool.name == "docker" {
+            SetupStatusMark(kind: .warning)
+        } else if download == nil, let size { Text(megabytes(size)).font(.callout).monospacedDigit().foregroundStyle(.secondary) }
     }
 
     private func megabytes(_ bytes: Int64) -> String { ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file) }

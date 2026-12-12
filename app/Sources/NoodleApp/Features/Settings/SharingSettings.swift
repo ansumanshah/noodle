@@ -25,14 +25,20 @@ struct SharingSettings: View {
             } header: {
                 Text("Approved folders")
             } footer: {
-                Text("Mounting a single file shares its whole folder with the VM, including the files next to it, so Noodle asks you to approve that folder first. Removing a folder affects new containers. Stop running ones to end their access.")
+                Text("""
+                    Mounting a single file shares its whole folder with the VM, including the files next to it, so Noodle asks you \
+                    to approve that folder first. Removing a folder affects new containers. Stop running ones to end their access.
+                    """)
             }
             Section {
                 Toggle("Let Kubernetes use your shared folders", isOn: Binding(
                     get: { kubernetesFolders }, set: { confirmKubernetes = $0 })).disabled(env.demo)
                     .accessibilityLabel("Let Kubernetes use your shared folders")
             } footer: {
-                Text("Pods and privileged containers can read and write the approved folders above through hostPath at the same path. Changing this restarts the VM that runs them.")
+                Text("""
+                    Pods and privileged containers can read and write the approved folders above through hostPath at the same \
+                    path. Changing this restarts the VM that runs them.
+                    """)
             }
             if let note { Text(note).foregroundStyle(.secondary) }
         }

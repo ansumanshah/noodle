@@ -31,10 +31,13 @@ extension TLSSession {
             }
             var bytes = [UInt8](repeating: 0, count: min(16 * 1024, 128 * 1024 - wire.count))
             let count = Darwin.read(tls, &bytes, bytes.count)
-            if count > 0 { wire.append(contentsOf: bytes.prefix(count)) }
-            else if count == 0 { return nil }
-            else if errno == EINTR { continue }
-            else if errno != EAGAIN || !wait(tls, events: Int16(POLLIN), deadline: deadline) { return nil }
+            if count > 0 {
+                wire.append(contentsOf: bytes.prefix(count))
+            } else if count == 0 {
+                return nil
+            } else if errno == EINTR {
+                continue
+            } else if errno != EAGAIN || !wait(tls, events: Int16(POLLIN), deadline: deadline) { return nil }
         }
         return nil
     }

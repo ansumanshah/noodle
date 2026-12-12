@@ -29,6 +29,11 @@ extension Engine {
         throw EngineError.notFound("network \(ref) not found")
     }
 
+    func networkRecord(_ id: String) throws -> NetworkRecord {
+        guard let n = networks[id] else { throw EngineError.notFound("network \(id) not found") }
+        return n
+    }
+
     func ipam(_ net: NetworkRecord) -> IPAM? {
         if let p = ipams[net.id] { return p }
         guard let cidr = IPv4Net(cidr: net.subnet) else { return nil }
@@ -118,12 +123,12 @@ extension Engine {
     }
 
     public func inspectNetwork(_ ref: String) throws -> NetworkResource {
-        resource(networks[try networkID(ref)]!)
+        resource(try networkRecord(try networkID(ref)))
     }
 
     public func removeNetwork(_ ref: String) async throws {
         let id = try networkID(ref)
-        let n = networks[id]!
+        let n = try networkRecord(id)
         if n.builtin { throw EngineError.conflict("\(n.name) is a pre-defined network and cannot be removed") }
         if !containersOn(n).isEmpty { throw EngineError.conflict("error while removing network: network \(n.name) has active endpoints") }
         // Stopped containers keep their endpoint, so their next start fails with "network ... not found" as in Docker.

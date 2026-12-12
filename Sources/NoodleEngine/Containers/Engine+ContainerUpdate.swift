@@ -13,7 +13,7 @@ extension Engine {
         if let other = containers.values.first(where: { $0.name == name && $0.id != id }) {
             throw EngineError.conflict("Container \"\(other.id)\" holds the name \"/\(name)\"; that name is already in use. Choose a different name, or release this one by renaming or removing its container.")
         }
-        var c = containers[id]!
+        var c = try record(id)
         let old = c.name
         c.name = name
         containers[id] = c
@@ -50,10 +50,11 @@ extension Engine {
                                                   "cpuset_cpus": .string(hc.CpusetCpus), "cpuset_mems": .string(hc.CpusetMems), "pids_limit": .int(hc.PidsLimit ?? 0)])
         }
         // The guest call awaited: write only the limits onto the current record so a concurrent exit or rm is not undone.
-        guard containers[id] != nil else { throw EngineError.notFound("No such container: \(ref)") }
-        containers[id]?.hostConfig = c.hostConfig
+        guard var current = containers[id] else { throw EngineError.notFound("No such container: \(ref)") }
+        current.hostConfig = c.hostConfig
+        containers[id] = current
         scheduleSave()
-        emit("container", "update", id: id, attributes: containerAttributes(containers[id]!))
+        emit("container", "update", id: id, attributes: containerAttributes(current))
         return [String]()
         }
     }

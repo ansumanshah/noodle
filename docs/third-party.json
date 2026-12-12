@@ -14,7 +14,7 @@
     },
     {
       "id": "swift-collections",
-      "version": "1.7.6",
+      "version": "1.7.7",
       "license": "Apache-2.0",
       "source": "https://github.com/apple/swift-collections",
       "use": "Linked host dependency",
@@ -25,7 +25,7 @@
     },
     {
       "id": "swift-nio",
-      "version": "2.105.0",
+      "version": "2.106.0",
       "license": "Apache-2.0",
       "source": "https://github.com/apple/swift-nio",
       "use": "Linked host dependency",
@@ -36,7 +36,7 @@
     },
     {
       "id": "swift-system",
-      "version": "1.9.0",
+      "version": "1.9.1",
       "license": "Apache-2.0",
       "source": "https://github.com/apple/swift-system",
       "use": "Linked host dependency",
@@ -86,7 +86,7 @@
     },
     {
       "id": "docker",
-      "version": "29.9.3",
+      "version": "29.10.2",
       "license": "Apache-2.0",
       "source": "https://github.com/docker/cli",
       "use": "On-demand Docker CLI",
@@ -99,7 +99,7 @@
     },
     {
       "id": "docker-compose",
-      "version": "5.7.1",
+      "version": "5.8.1",
       "license": "Apache-2.0",
       "source": "https://github.com/docker/compose",
       "use": "On-demand Docker Compose plugin",
@@ -112,7 +112,7 @@
     },
     {
       "id": "docker-buildx",
-      "version": "0.39.0",
+      "version": "0.39.1",
       "license": "Apache-2.0",
       "source": "https://github.com/docker/buildx",
       "use": "On-demand Docker Buildx plugin",
@@ -164,7 +164,7 @@
     },
     {
       "id": "grype",
-      "version": "0.121.3",
+      "version": "0.122.1",
       "license": "Apache-2.0",
       "source": "https://github.com/anchore/grype",
       "use": "On-demand vulnerability scanner",
@@ -177,7 +177,7 @@
     },
     {
       "id": "syft",
-      "version": "1.57.1",
+      "version": "1.57.2",
       "license": "Apache-2.0",
       "source": "https://github.com/anchore/syft",
       "use": "On-demand SBOM generator",
@@ -190,7 +190,7 @@
     },
     {
       "id": "cloudflared",
-      "version": "2026.11.0",
+      "version": "2026.12.0",
       "license": "Apache-2.0",
       "source": "https://github.com/cloudflare/cloudflared",
       "use": "On-demand tunnel helper",
@@ -203,7 +203,7 @@
     },
     {
       "id": "act",
-      "version": "0.2.98",
+      "version": "0.2.99",
       "license": "MIT",
       "source": "https://github.com/nektos/act",
       "use": "Optional local GitHub Actions runner, installed only on request",
@@ -216,7 +216,7 @@
     },
     {
       "id": "actions-runner",
-      "version": "2.338.2",
+      "version": "2.339.0",
       "license": "MIT",
       "source": "https://github.com/actions/runner",
       "use": "GitHub Actions runner for Noodle Runners, downloaded on first use",
@@ -229,7 +229,7 @@
     },
     {
       "id": "kubectl",
-      "version": "1.37.2",
+      "version": "1.37.4",
       "license": "Apache-2.0",
       "source": "https://github.com/kubernetes/kubernetes",
       "use": "Kubernetes CLI, installed by setup when none is on PATH",
@@ -254,7 +254,7 @@
     },
     {
       "id": "github.com/moby/buildkit",
-      "version": "v0.35.0",
+      "version": "v0.35.2",
       "license": "Apache-2.0",
       "source": "https://github.com/moby/buildkit",
       "use": "On-demand BuildKit adapter dependency",
@@ -278,7 +278,7 @@
     },
     {
       "id": "golang.org/x/net",
-      "version": "v0.62.0",
+      "version": "v0.65.0",
       "license": "BSD-3-Clause",
       "source": "https://go.googlesource.com/net",
       "use": "On-demand BuildKit adapter dependency",
@@ -290,7 +290,7 @@
     },
     {
       "id": "golang.org/x/sys",
-      "version": "v0.50.0",
+      "version": "v0.51.0",
       "license": "BSD-3-Clause",
       "source": "https://go.googlesource.com/sys",
       "use": "On-demand BuildKit adapter dependency",
@@ -302,7 +302,7 @@
     },
     {
       "id": "google.golang.org/grpc",
-      "version": "v1.85.0",
+      "version": "v1.86.0",
       "license": "Apache-2.0",
       "source": "https://google.golang.org/grpc",
       "use": "On-demand BuildKit adapter dependency",
@@ -310,18 +310,6 @@
         "kind": "go"
       },
       "licenseVerification": "Confirmed 2026-11-07 against LICENSE in the module zip at v1.85.0 (proxy.golang.org); sha256 cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30.",
-      "ships": "adapter"
-    },
-    {
-      "id": "github.com/Microsoft/go-winio",
-      "version": "v0.6.4",
-      "license": "MIT",
-      "source": "https://github.com/Microsoft/go-winio",
-      "use": "On-demand BuildKit adapter dependency",
-      "pin": {
-        "kind": "go"
-      },
-      "licenseVerification": "Confirmed 2026-11-14 against LICENSE in the module zip at v0.6.4 (proxy.golang.org); sha256 cf248820bf1178370bb4f1670a59f8748d46bc96d0f64080cd631511c6046409.",
       "ships": "adapter"
     },
     {
@@ -346,18 +334,6 @@
         "kind": "go"
       },
       "licenseVerification": "Confirmed 2026-11-07 against LICENSE in the module zip at v2.4.2 (proxy.golang.org); sha256 4bbe3b885e8cd1907ab4cf9a41e862e74e24b5422297a4f2fe524e6a30ada2b4.",
-      "ships": "adapter"
-    },
-    {
-      "id": "github.com/containerd/continuity",
-      "version": "v0.5.0",
-      "license": "Apache-2.0",
-      "source": "https://github.com/containerd/continuity",
-      "use": "On-demand BuildKit adapter dependency",
-      "pin": {
-        "kind": "go"
-      },
-      "licenseVerification": "Confirmed 2026-11-07 against LICENSE in the module zip at v0.5.0 (proxy.golang.org); sha256 4bbe3b885e8cd1907ab4cf9a41e862e74e24b5422297a4f2fe524e6a30ada2b4.",
       "ships": "adapter"
     },
     {
@@ -469,18 +445,6 @@
       "ships": "adapter"
     },
     {
-      "id": "github.com/moby/patternmatcher",
-      "version": "v0.6.1",
-      "license": "Apache-2.0",
-      "source": "https://github.com/moby/patternmatcher",
-      "use": "On-demand BuildKit adapter dependency",
-      "pin": {
-        "kind": "go"
-      },
-      "licenseVerification": "Confirmed 2026-11-07 against LICENSE in the module zip at v0.6.1 (proxy.golang.org); sha256 7c87873291f289713ac5df48b1f2010eb6963752bbd6b530416ab99fc37914a8.",
-      "ships": "adapter"
-    },
-    {
       "id": "github.com/opencontainers/go-digest",
       "version": "v1.0.0",
       "license": "Apache-2.0",
@@ -542,7 +506,7 @@
     },
     {
       "id": "github.com/tonistiigi/fsutil",
-      "version": "v0.0.0-20261103125000-e075fd9305eb",
+      "version": "v0.0.0-20261209151937-4358837182c7",
       "license": "MIT",
       "source": "https://github.com/tonistiigi/fsutil",
       "use": "On-demand BuildKit adapter dependency",
@@ -673,20 +637,8 @@
       "ships": "adapter"
     },
     {
-      "id": "golang.org/x/sync",
-      "version": "v0.24.0",
-      "license": "BSD-3-Clause",
-      "source": "https://go.googlesource.com/sync",
-      "use": "On-demand BuildKit adapter dependency",
-      "pin": {
-        "kind": "go"
-      },
-      "licenseVerification": "Confirmed 2026-11-14 against LICENSE in the module zip at v0.24.0 (proxy.golang.org); sha256 911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad.",
-      "ships": "adapter"
-    },
-    {
       "id": "golang.org/x/text",
-      "version": "v0.43.0",
+      "version": "v0.45.0",
       "license": "BSD-3-Clause",
       "source": "https://go.googlesource.com/text",
       "use": "On-demand BuildKit adapter dependency",
@@ -754,7 +706,7 @@
     },
     {
       "id": "website/fumadocs-core",
-      "version": "16.19.3",
+      "version": "16.20.4",
       "license": "MIT",
       "source": "https://github.com/fuma-nama/fumadocs",
       "use": "Website docs engine, search index and llms.txt generation",
@@ -763,7 +715,7 @@
     },
     {
       "id": "website/fumadocs-mdx",
-      "version": "15.6.2",
+      "version": "16.1.2",
       "license": "MIT",
       "source": "https://github.com/fuma-nama/fumadocs",
       "use": "Website MDX content loader",
@@ -772,7 +724,7 @@
     },
     {
       "id": "website/fumadocs-ui",
-      "version": "16.19.3",
+      "version": "16.20.4",
       "license": "MIT",
       "source": "https://github.com/fuma-nama/fumadocs",
       "use": "Website docs layout, search dialog and code blocks",
@@ -781,7 +733,7 @@
     },
     {
       "id": "website/motion",
-      "version": "14.14.0",
+      "version": "15.0.2",
       "license": "MIT",
       "source": "https://github.com/motiondivision/motion",
       "use": "Website scroll-reveal springs",
@@ -790,7 +742,7 @@
     },
     {
       "id": "website/next",
-      "version": "16.4.6",
+      "version": "16.5.1",
       "license": "MIT",
       "source": "https://github.com/vercel/next.js",
       "use": "Website framework and static export",
@@ -940,7 +892,7 @@
       "use": "On-demand 4-bit MLX embedding model, served as API only",
       "pin": {
         "kind": "regex",
-        "path": "Sources/NoodleCLI/Commands/Models/ModelCatalog.swift",
+        "path": "Sources/NoodleCLI/Commands/Models/ModelCatalog+Media.swift",
         "pattern": "huggingface\\.co/mlx-community/Qwen3-Embedding-0\\.6B-4bit-DWQ/resolve/([a-f0-9]{40})/"
       },
       "ships": "download"
@@ -953,7 +905,7 @@
       "use": "On-demand 4-bit MLX speech-to-text model, served as API only",
       "pin": {
         "kind": "regex",
-        "path": "Sources/NoodleCLI/Commands/Models/ModelCatalog.swift",
+        "path": "Sources/NoodleCLI/Commands/Models/ModelCatalog+Media.swift",
         "pattern": "huggingface\\.co/mlx-community/Qwen3-ASR-0\\.6B-4bit/resolve/([a-f0-9]{40})/"
       },
       "ships": "download"
@@ -966,7 +918,7 @@
       "use": "On-demand text-to-speech model in the layout mlx-serve loads, served as API only",
       "pin": {
         "kind": "regex",
-        "path": "Sources/NoodleCLI/Commands/Models/ModelCatalog.swift",
+        "path": "Sources/NoodleCLI/Commands/Models/ModelCatalog+Media.swift",
         "pattern": "huggingface\\.co/ddalcu/Kokoro-82M-MLX-Serve/resolve/([a-f0-9]{40})/"
       },
       "ships": "download"
@@ -1033,7 +985,7 @@
       "use": "On-demand text-to-image model for Models > Create",
       "pin": {
         "kind": "regex",
-        "path": "Sources/NoodleCLI/Commands/Models/ModelCatalog.swift",
+        "path": "Sources/NoodleCLI/Commands/Models/ModelCatalog+Media.swift",
         "pattern": "huggingface\\.co/Runpod/FLUX\\.2\\-klein\\-4B\\-mflux\\-4bit/resolve/([a-f0-9]{40})/"
       },
       "ships": "download"
@@ -1046,7 +998,7 @@
       "use": "On-demand chat model with image input, the largest that loads on a 16 GB Mac",
       "pin": {
         "kind": "regex",
-        "path": "Sources/NoodleCLI/Commands/Models/ModelCatalog.swift",
+        "path": "Sources/NoodleCLI/Commands/Models/ModelCatalog+Media.swift",
         "pattern": "huggingface\\.co/prism\\-ml/Ternary\\-Bonsai\\-2\\-27B\\-mlx\\-2bit/resolve/([a-f0-9]{40})/"
       },
       "ships": "download"
@@ -1059,7 +1011,7 @@
       "use": "On-demand chat model on llama.cpp: 1-bit from 16 GB, 2-bit from 24 GB, 4-bit from 48 GB",
       "pin": {
         "kind": "regex",
-        "path": "Sources/NoodleCLI/Commands/Models/ModelCatalog.swift",
+        "path": "Sources/NoodleCLI/Commands/Models/ModelCatalog+Large.swift",
         "pattern": "huggingface\\.co/unsloth/Qwen4\\-35B\\-A3B\\-GGUF/resolve/([a-f0-9]{40})/"
       },
       "ships": "download"
@@ -1072,7 +1024,7 @@
       "use": "On-demand chat model through llama.cpp, the Inkling 2 Mini that fits 16 GB",
       "pin": {
         "kind": "regex",
-        "path": "Sources/NoodleCLI/Commands/Models/ModelCatalog.swift",
+        "path": "Sources/NoodleCLI/Commands/Models/ModelCatalog+Large.swift",
         "pattern": "huggingface\\.co/unsloth/Inkling\\-2\\-Mini\\-GGUF/resolve/([a-f0-9]{40})/"
       },
       "ships": "download"
@@ -1085,7 +1037,7 @@
       "use": "On-demand chat model with image input, the smallest Inkling 2 Mini pack",
       "pin": {
         "kind": "regex",
-        "path": "Sources/NoodleCLI/Commands/Models/ModelCatalog.swift",
+        "path": "Sources/NoodleCLI/Commands/Models/ModelCatalog+Media.swift",
         "pattern": "huggingface\\.co/mlx\\-community/Inkling\\-2\\-Mini\\-oQ2\\.5e\\-mtp/resolve/([a-f0-9]{40})/"
       },
       "ships": "download"
@@ -1098,7 +1050,7 @@
       "use": "On-demand chat model with image input, for Macs with 32 GB or more",
       "pin": {
         "kind": "regex",
-        "path": "Sources/NoodleCLI/Commands/Models/ModelCatalog.swift",
+        "path": "Sources/NoodleCLI/Commands/Models/ModelCatalog+Media.swift",
         "pattern": "huggingface\\.co/mlx\\-community/Inkling\\-2\\-Mini\\-oQ4e\\-mtp/resolve/([a-f0-9]{40})/"
       },
       "ships": "download"
@@ -1111,7 +1063,7 @@
       "use": "On-demand chat model for Macs with 128 GB or more",
       "pin": {
         "kind": "regex",
-        "path": "Sources/NoodleCLI/Commands/Models/ModelCatalog.swift",
+        "path": "Sources/NoodleCLI/Commands/Models/ModelCatalog+Large.swift",
         "pattern": "huggingface\\.co/mlx\\-community/Inkling\\-Small\\-mlx\\-2bit/resolve/([a-f0-9]{40})/"
       },
       "ships": "download"
@@ -1124,7 +1076,7 @@
       "use": "On-demand text-to-video model for Models > Create; listed as too big on 16 GB Macs",
       "pin": {
         "kind": "regex",
-        "path": "Sources/NoodleCLI/Commands/Models/ModelCatalog.swift",
+        "path": "Sources/NoodleCLI/Commands/Models/ModelCatalog+Large.swift",
         "pattern": "huggingface\\.co/ddalcu/LTX\\-2\\.5\\-MLX\\-Serve\\-4bit/resolve/([a-f0-9]{40})/"
       },
       "note": "Not open source. LTX-2 Community License: free for entities under 10 million USD yearly revenue, larger companies need a paid license except for non-commercial use. LICENSE.md ships in the pack.",

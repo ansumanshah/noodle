@@ -7,7 +7,7 @@ extension DockerModelRunner {
     struct Receipt: Codable, Sendable {
         var localID: String
         var model: DockerModelRunnerContract.Model
-        var weightsDigest: String? = nil
+        var weightsDigest: String?
     }
 
     public static func disk<T: Sendable>(_ operation: @escaping @Sendable () throws -> T) async throws -> T {
@@ -56,8 +56,9 @@ extension DockerModelRunner {
 
     static func hubReference(_ reference: String) throws -> ImageReference {
         let ref: ImageReference
-        do { ref = try ImageReference.parse(reference.contains("/") ? reference : "ai/" + reference) }
-        catch { throw DockerModelRunnerError(400, "Invalid OCI model reference") }
+        do {
+            ref = try ImageReference.parse(reference.contains("/") ? reference : "ai/" + reference)
+        } catch { throw DockerModelRunnerError(400, "Invalid OCI model reference") }
         guard ref.domain == ImageReference.hubDomain, ref.path.hasPrefix("ai/") else {
             throw DockerModelRunnerError(422, "OCI model pulls support Docker Hub ai/* single-file GGUF artifacts; public hf.co references are also supported")
         }
@@ -79,7 +80,8 @@ extension DockerModelRunner {
             ($0.mediaType == "application/vnd.docker.ai.gguf.v3" && $0.size <= 64 << 30 ||
              $0.mediaType == "application/vnd.docker.ai.license" && $0.size <= 1 << 20)
         }) else {
-            throw DockerModelRunnerError(422, "Only one raw GGUF layer plus optional licenses is supported; split weights, projectors, templates and Safetensors artifacts cannot be imported")
+            throw DockerModelRunnerError(422, "Only one raw GGUF layer plus optional licenses is supported; "
+                + "split weights, projectors, templates and Safetensors artifacts cannot be imported")
         }
         return (config, weights[0], layers.filter { $0.mediaType == "application/vnd.docker.ai.license" })
     }

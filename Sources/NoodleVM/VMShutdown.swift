@@ -6,8 +6,9 @@ enum VMShutdown {
     static func run(timeout: Duration, request: @Sendable () async -> Void,
                     wait: @Sendable () async -> Void, force: @escaping @Sendable () async -> Void) async {
         let deadline = Task {
-            do { try await Task.sleep(for: timeout) }
-            catch { return }
+            do {
+                try await Task.sleep(for: timeout)
+            } catch { return }
             await force()
         }
         defer { deadline.cancel() }

@@ -45,8 +45,9 @@ extension ImageStore {
         layers.map { l in
             var l = l
             if l.unpackedBytes == nil {
-                if l.mediaType == MediaType.ociLayerTar { l.unpackedBytes = l.size }
-                else if let n = Gzip.trailerSize(blobs.url(l.digest)), n >= l.size - l.size / 16 { l.unpackedBytes = n }
+                if l.mediaType == MediaType.ociLayerTar {
+                    l.unpackedBytes = l.size
+                } else if let n = Gzip.trailerSize(blobs.url(l.digest)), n >= l.size - l.size / 16 { l.unpackedBytes = n }
             }
             return l
         }

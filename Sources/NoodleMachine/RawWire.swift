@@ -30,7 +30,7 @@ final class RawWire {
         try data.withUnsafeBytes { bytes in
             var offset = 0
             while offset < bytes.count {
-                let n = Darwin.write(fd, bytes.baseAddress! + offset, bytes.count - offset)
+                let n = bytes.baseAddress.map { Darwin.write(fd, $0 + offset, bytes.count - offset) } ?? -1
                 if n < 0 && errno == EINTR { continue }
                 guard n > 0 else { throw rawError("guest write failed: \(String(cString: strerror(errno)))") }; offset += n
             }
@@ -41,7 +41,7 @@ final class RawWire {
         try data.withUnsafeMutableBytes { bytes in
             var offset = 0
             while offset < count {
-                let n = Darwin.read(fd, bytes.baseAddress! + offset, count - offset)
+                let n = bytes.baseAddress.map { Darwin.read(fd, $0 + offset, count - offset) } ?? -1
                 if n < 0 && errno == EINTR { continue }
                 guard n > 0 else { throw rawError("guest stream closed or timed out") }; offset += n
             }

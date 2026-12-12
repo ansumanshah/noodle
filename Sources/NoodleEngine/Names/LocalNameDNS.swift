@@ -192,8 +192,9 @@ final class LocalNameDNS: @unchecked Sendable {
     private func finishWaiters(_ host: String, error: String?) {
         for (id, waiter) in waiters where waiter.host == host {
             waiters[id] = nil
-            if let error { waiter.continuation.resume(throwing: EngineError.unavailable(error)) }
-            else { waiter.continuation.resume() }
+            if let error {
+                waiter.continuation.resume(throwing: EngineError.unavailable(error))
+            } else { waiter.continuation.resume() }
         }
     }
 

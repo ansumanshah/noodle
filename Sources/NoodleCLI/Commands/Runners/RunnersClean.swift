@@ -65,7 +65,7 @@ func runnersCleanInventory(engine: Bool) -> RunnerCleanInventory {
     if cwds == nil { err("Could not list running processes, so every leftover job folder is treated as busy and skipped.") }
     for url in workFolders {
         let touched = [created(url), newestModification(in: url)].compactMap { $0 }.max()
-        let busy = RunnerCleanRules.folderBusy(path: url.path, running: running, touched: touched, now: Date(), grace: leftoverGrace,
+        let busy = RunnerCleanRules.folderBusy(path: url.path, running: running, recency: (touched: touched, now: Date(), grace: leftoverGrace),
                                                processDirectories: cwds)
         items.append(.init(tier: .leftovers, kind: .folder, ref: url.path, bytes: RunnerStore.diskBytes(url), busy: busy))
     }

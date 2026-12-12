@@ -30,9 +30,9 @@ final class ScriptedSetupBackend: SetupBackend {
     ], engines: [], shell: "/bin/zsh", pathNeeded: true)
     /// The tools a successful download leaves on this Mac.
     var toolsAfterDownload = [
-        SetupTool(name: "docker", path: "/Users/dev/.noodle/tools/docker", version: "29.9.3"),
-        SetupTool(name: "docker-compose", path: "/Users/dev/.noodle/tools/cli-plugins/docker-compose", version: "5.7.1"),
-        SetupTool(name: "docker-buildx", path: "/Users/dev/.noodle/tools/cli-plugins/docker-buildx", version: "0.39.0"),
+        SetupTool(name: "docker", path: "/Users/dev/.noodle/tools/docker", version: "29.10.2"),
+        SetupTool(name: "docker-compose", path: "/Users/dev/.noodle/tools/cli-plugins/docker-compose", version: "5.8.1"),
+        SetupTool(name: "docker-buildx", path: "/Users/dev/.noodle/tools/cli-plugins/docker-buildx", version: "0.39.1"),
     ]
     var sizeTable: [String: Int64] = ["docker": 27_000_000, "docker-compose": 31_000_000, "docker-buildx": 24_000_000]
     var installResult = CLI.Result(code: 0, output: "Setup complete.")

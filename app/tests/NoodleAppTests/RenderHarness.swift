@@ -23,7 +23,7 @@ enum RenderHarness {
     /// Renders until the picture holds still (identical for `stableFrames` polls in a row), bounded by `timeout`.
     static func render<V: View>(_ view: V, name: String, size: CGSize = CGSize(width: 900, height: 560),
                                 dark: Bool = false, compositeAppKitControls: Bool = true,
-                                timeout: Duration = .seconds(5), stableFrames: Int = 5) async -> Result {
+                                timeout: Duration = .seconds(5), stableFrames: Int = 3) async -> Result {
         _ = Fixture.home
         let content = view.environment(\.colorScheme, dark ? .dark : .light)
             .environment(\.locale, Fixture.locale).environment(\.timeZone, Fixture.timeZone)
@@ -39,33 +39,54 @@ enum RenderHarness {
         window.setContentSize(size)
         defer { window.contentView = nil; window.close() }
 
-        var rep = capture(host, size: size, dark: dark, compositeAppKitControls: compositeAppKitControls)
-        var last = rep.bitmapBytes, same = 0
+        // Polls only ask whether the picture changed, so they draw at 1x (a quarter of the pixels); the saved frame is 2x.
+        var last = capture(host, size: size, dark: dark, compositeAppKitControls: compositeAppKitControls, scale: 1).bitmapBytes
+        var same = 0
         let deadline = ContinuousClock.now + timeout
         while same < stableFrames, ContinuousClock.now < deadline {
             try? await Task.sleep(for: .milliseconds(20))   // lets SwiftUI run tasks and transactions between polls
-            rep = capture(host, size: size, dark: dark, compositeAppKitControls: compositeAppKitControls)
-            let now = rep.bitmapBytes
-            same = now == last ? same + 1 : 0
+            let now = capture(host, size: size, dark: dark, compositeAppKitControls: compositeAppKitControls, scale: 1).bitmapBytes
+            // Spinners and small looping animations never stop; at 1x they change up to ~1,000 pixels a poll, while
+            // content arriving changes tens of thousands. Below the limit counts as still.
+            same = changedPixels(now, last) < stillPixelLimit ? same + 1 : 0
             last = now
         }
+        let rep = capture(host, size: size, dark: dark, compositeAppKitControls: compositeAppKitControls, scale: 2)
         try? FileManager.default.createDirectory(at: outputDir, withIntermediateDirectories: true)
         let png = outputDir.appendingPathComponent(name + (dark ? "-dark" : "") + ".png")
         try? rep.representation(using: .png, properties: [:])?.write(to: png)
         return Result(image: rep, png: png, inkRatio: ink(rep))
     }
 
+    /// Fewer changed pixels than this between two polls counts as a still frame: a spinner or small loop, not new content.
+    static let stillPixelLimit = 1_000
+
+    /// RGBA pixels that differ between two captures of the same size; a size change counts as every pixel.
+    @_optimize(speed)   // tests build at -Onone; this loop runs over ~2 million pixels every poll
+    static func changedPixels(_ a: Data, _ b: Data) -> Int {
+        guard a.count == b.count else { return Int.max }
+        return a.withUnsafeBytes { pa in
+            b.withUnsafeBytes { pb in
+                let x = pa.bindMemory(to: UInt32.self), y = pb.bindMemory(to: UInt32.self)
+                var changed = 0
+                for i in 0..<min(x.count, y.count) where x[i] != y[i] { changed += 1 }
+                return changed
+            }
+        }
+    }
+
     /// cacheDisplay misses SwiftUI's layer-drawn text, so the layer tree is rendered over the window background.
     private static func capture(_ host: NSHostingView<some View>, size: CGSize, dark: Bool,
-                                compositeAppKitControls: Bool) -> NSBitmapImageRep {
+                                compositeAppKitControls: Bool, scale: Int) -> NSBitmapImageRep {
         host.layoutSubtreeIfNeeded()
         host.displayIfNeeded()
-        let scale = 2
-        let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(size.width) * scale, pixelsHigh: Int(size.height) * scale,
-                                   bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
-                                   colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
-        rep.size = size
-        let gc = NSGraphicsContext(bitmapImageRep: rep)!
+        guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(size.width) * scale, pixelsHigh: Int(size.height) * scale,
+                                         bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                                         colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else {
+            fatalError("The render bitmap could not be allocated")
+        }
+        rep.size = size   // before the context exists: the context reads the point size
+        guard let gc = NSGraphicsContext(bitmapImageRep: rep) else { fatalError("The render context could not be created") }
         let cg = gc.cgContext
         let level: CGFloat = dark ? 0.15 : 0.985   // WorkspaceStyle.content
         cg.setFillColor(NSColor(white: level, alpha: 1).cgColor)

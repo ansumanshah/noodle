@@ -26,7 +26,9 @@ enum ModelMLXRuntime {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         }
         // A borrowed model that was deleted leaves a dangling link behind.
-        for case let url as URL in MLXServeLaunch.modelDirectories(in: store.directory).compactMap({ FileManager.default.enumerator(at: $0, includingPropertiesForKeys: nil) }).joined()
+        let enumerators = MLXServeLaunch.modelDirectories(in: store.directory)
+            .compactMap { FileManager.default.enumerator(at: $0, includingPropertiesForKeys: nil) }
+        for case let url as URL in enumerators.joined()
         where (try? FileManager.default.destinationOfSymbolicLink(atPath: url.path)) != nil && !FileManager.default.fileExists(atPath: url.path) {
             try? FileManager.default.removeItem(at: url)
         }
@@ -43,8 +45,8 @@ enum ModelMLXRuntime {
                                                     modelBytes: LlamaServer.gpuBytes(ofGGUF: model)) else {
             throw CLIError(LlamaServer.tooLittleMemory)
         }
-        return LlamaServer.arguments(executable: session.executable, model: model,
-                                     alias: MLXServeLaunch.modelID(session.model), host: session.host, port: session.port,
+        return LlamaServer.arguments(executable: session.executable, model: (url: model, alias: MLXServeLaunch.modelID(session.model)),
+                                     endpoint: (host: session.host, port: session.port),
                                      keyFile: ModelAPIKey.keyFile(in: store.directory), cpuMoELayers: layers,
                                      idleSeconds: try ModelPinSetting.idleEvictSeconds(
                                         session.keepAlive ?? .default,
@@ -55,14 +57,14 @@ enum ModelMLXRuntime {
                                      parallel: ModelParallelSetting.saved(root: store.directory.deletingLastPathComponent()))
     }
 
-    static func arguments(executable: String, host: String, port: Int,
-                          keepAlive: LocalModelKeepAlive, backend: LocalModelBackend, store: ModelStore,
-                          pinned: Bool = false) throws -> [String] {
+    static func arguments(_ session: ModelRunner.Session, store: ModelStore, pinned: Bool = false) throws -> [String] {
         try prepareModels(store: store)
-        return MLXServeLaunch.arguments(executable: executable, modelDirectories: MLXServeLaunch.modelDirectories(in: store.directory),
-                                        host: host, port: port, idleEvictSeconds: try ModelPinSetting.idleEvictSeconds(keepAlive, pinned: pinned),
+        return MLXServeLaunch.arguments(executable: session.executable, modelDirectories: MLXServeLaunch.modelDirectories(in: store.directory),
+                                        endpoint: (host: session.host, port: session.port),
+                                        idleEvictSeconds: try ModelPinSetting.idleEvictSeconds(session.keepAlive ?? .default, pinned: pinned),
                                         physicalMemory: ProcessInfo.processInfo.physicalMemory,
-                                        network: ModelNetworkSetting.enabled(root: store.directory.deletingLastPathComponent()), backend: backend,
+                                        network: ModelNetworkSetting.enabled(root: store.directory.deletingLastPathComponent()),
+                                        backend: session.backend ?? .llamaCPP,
                                         freeDiskBytes: MLXServeLaunch.freeDiskBytes(at: MLXServeLaunch.cacheDirectory(in: store.directory)),
                                         parallel: ModelParallelSetting.saved(root: store.directory.deletingLastPathComponent()))
     }

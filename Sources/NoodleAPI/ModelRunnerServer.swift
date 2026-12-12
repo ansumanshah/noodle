@@ -87,8 +87,9 @@ actor ModelRunnerServer {
             for address in addresses where bridges[address] == nil {
                 // A failed bridge bind never broadens the listener to a wildcard interface.
                 if let listener = try? await bind(address, access: access) {
-                    if bridgeActive { bridges[address] = listener }
-                    else { await close(listener) }
+                    if bridgeActive {
+                        bridges[address] = listener
+                    } else { await close(listener) }
                 }
             }
         } while intended != bridgeActive

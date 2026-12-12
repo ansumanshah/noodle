@@ -72,14 +72,14 @@ private final class ScriptedServer: @unchecked Sendable {
     ])
     private static let answer = events([#"{"choices":[{"delta":{"content":"It says hello."},"finish_reason":"stop"}]}"#])
 
-    private static func endpoint(_ server: ScriptedServer) -> LocalModelEndpoint {
-        LocalModelEndpoint(model: "m", baseURL: URL(string: "http://127.0.0.1:\(server.port)/v1")!, apiKey: "k")
+    private static func endpoint(_ server: ScriptedServer) throws -> LocalModelEndpoint {
+        LocalModelEndpoint(model: "m", baseURL: try #require(URL(string: "http://127.0.0.1:\(server.port)/v1")), apiKey: "k")
     }
 
     @Test func runsToolCallsThenAnswers() async throws {
         let server = ScriptedServer([(200, Self.toolCall), (200, Self.answer)])
         var text = "", asked: [ModelToolRequest] = []
-        try await ModelPromptStream.send(messages: [.init(role: .user, content: "What is in a.txt?")], to: Self.endpoint(server),
+        try await ModelPromptStream.send(messages: [.init(role: .user, content: "What is in a.txt?")], to: try Self.endpoint(server),
                                          tools: ModelTools.definitions(folders: ["/tmp"]),
                                          runTool: { asked.append($0); return "hello" }, onText: { text += $0 })
         #expect(asked == [ModelToolRequest(id: "call_1", name: "read_file", arguments: #"{"path":"a.txt"}"#)])
@@ -97,7 +97,7 @@ private final class ScriptedServer: @unchecked Sendable {
     @Test func toolImagesFollowTheToolResultsAsOneUserMessage() async throws {
         let server = ScriptedServer([(200, Self.toolCall), (200, Self.answer)])
         var queued = ["data:image/jpeg;base64,AAAA"]
-        try await ModelPromptStream.send(messages: [.init(role: .user, content: "Look")], to: Self.endpoint(server),
+        try await ModelPromptStream.send(messages: [.init(role: .user, content: "Look")], to: try Self.endpoint(server),
                                          tools: ModelTools.definitions(folders: ["/tmp"]),
                                          runTool: { _ in "image below" }, takeImages: { defer { queued = [] }; return queued },
                                          onText: { _ in })
@@ -114,11 +114,14 @@ private final class ScriptedServer: @unchecked Sendable {
         func usage(_ prompt: Int, _ completion: Int) -> String {
             #"{"choices":[],"usage":{"prompt_tokens":\#(prompt),"completion_tokens":\#(completion)}}"#
         }
-        let call = Self.events([#"{"choices":[{"delta":{"tool_calls":[{"index":0,"id":"c","type":"function","function":{"name":"read_file","arguments":"{}"}}]},"finish_reason":"tool_calls"}]}"#, usage(100, 30)])
+        let call = Self.events([#"""
+            {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"c","type":"function","function":{"name":"read_f\#
+            ile","arguments":"{}"}}]},"finish_reason":"tool_calls"}]}
+            """#, usage(100, 30)])
         let reply = Self.events([#"{"choices":[{"delta":{"content":"ok"},"finish_reason":"stop"}]}"#, usage(200, 12)])
         let server = ScriptedServer([(200, call), (200, reply)])
         var last: ModelGenerationMetrics?
-        try await ModelPromptStream.send(messages: [.init(role: .user, content: "Go")], to: Self.endpoint(server),
+        try await ModelPromptStream.send(messages: [.init(role: .user, content: "Go")], to: try Self.endpoint(server),
                                          tools: ModelTools.definitions(folders: ["/tmp"]), runTool: { _ in "r" },
                                          onText: { _ in }, onMetrics: { last = $0 })
         #expect(last?.outputTokens == 42)
@@ -129,7 +132,7 @@ private final class ScriptedServer: @unchecked Sendable {
     @Test func retriesWithoutToolsWhenTheServerRefusesThem() async throws {
         let server = ScriptedServer([(400, #"{"error":"tools not supported"}"#), (200, Self.answer)])
         var text = ""
-        try await ModelPromptStream.send(messages: [.init(role: .user, content: "Hi")], to: Self.endpoint(server),
+        try await ModelPromptStream.send(messages: [.init(role: .user, content: "Hi")], to: try Self.endpoint(server),
                                          tools: ModelTools.definitions(folders: []), runTool: { _ in "" }, onText: { text += $0 })
         #expect(text == "It says hello.")
         let bodies = server.bodies
@@ -139,7 +142,7 @@ private final class ScriptedServer: @unchecked Sendable {
     @Test func stopsOfferingToolsAfterFiveRounds() async throws {
         let server = ScriptedServer(Array(repeating: (200, Self.toolCall), count: 5) + [(200, Self.answer)])
         var rounds = 0
-        try await ModelPromptStream.send(messages: [.init(role: .user, content: "Loop")], to: Self.endpoint(server),
+        try await ModelPromptStream.send(messages: [.init(role: .user, content: "Loop")], to: try Self.endpoint(server),
                                          tools: ModelTools.definitions(folders: ["/tmp"]),
                                          runTool: { _ in rounds += 1; return "again" }, onText: { _ in })
         #expect(rounds == ModelTools.maximumRounds)

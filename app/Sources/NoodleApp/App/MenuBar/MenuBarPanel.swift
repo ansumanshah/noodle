@@ -105,8 +105,9 @@ struct MenuBarContent: View {
 
     private func openShell(_ name: String) {
         guard !env.demo else { return }
-        do { try TerminalLauncher.open(machine: name) }
-        catch { env.connection.message = error.localizedDescription }
+        do {
+            try TerminalLauncher.open(machine: name)
+        } catch { env.connection.message = error.localizedDescription }
     }
 }
 

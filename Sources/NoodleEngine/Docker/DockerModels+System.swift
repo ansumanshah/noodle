@@ -22,7 +22,15 @@ public struct VersionInfo: Codable, Sendable, Equatable {
 
 public struct SystemInfo: Codable, Sendable, Equatable {
     public struct Runtime: Codable, Sendable, Equatable { public var path: String }
-    public struct SwarmInfo: Codable, Sendable, Equatable { public var NodeID = ""; public var NodeAddr = ""; public var LocalNodeState = "inactive"; public var ControlAvailable = false; public var Error = ""; public var RemoteManagers: [String]?; public init() {} }
+    public struct SwarmInfo: Codable, Sendable, Equatable {
+        public var NodeID = ""
+        public var NodeAddr = ""
+        public var LocalNodeState = "inactive"
+        public var ControlAvailable = false
+        public var Error = ""
+        public var RemoteManagers: [String]?
+        public init() {}
+    }
     public var ID = ""
     public var Containers = 0
     public var ContainersRunning = 0

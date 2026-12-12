@@ -36,10 +36,10 @@ import Testing
         #expect(history.conversations.contains { $0.id == fresh })
     }
 
-    @Test func renamedDraftKeepsItsNameOnFirstSend() {
+    @Test func renamedDraftKeepsItsNameOnFirstSend() throws {
         let history = ModelChatHistory()
         history.beginNewConversation()
-        let id = history.selectedID!
+        let id = try #require(history.selectedID)
         history.rename(id, to: "Taxes")
         history.appendUser("hello", modelID: "m")
         #expect(history.current?.title == "Taxes")

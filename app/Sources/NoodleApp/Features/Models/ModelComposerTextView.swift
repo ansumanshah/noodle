@@ -75,7 +75,15 @@ final class ModelComposerTextView: NSTextView {
         guard acceptsDrop(sender) else { return super.performDragOperation(sender) }
         let media = onMedia == nil ? [] : ModelChatMedia.mediaFiles(in: sender.draggingPasteboard)
         let documents = ModelDocumentText.files(in: sender.draggingPasteboard)
-        if media.isEmpty, documents.isEmpty, let page = ModelWebPage.link(in: sender.draggingPasteboard) { onWebPages?([page]) } else if !media.isEmpty { onMedia?(media) } else if !documents.isEmpty { onDocuments?(documents) } else { onImages?(ModelChatAttachments.images(in: sender.draggingPasteboard)) }
+        if media.isEmpty, documents.isEmpty, let page = ModelWebPage.link(in: sender.draggingPasteboard) {
+            onWebPages?([page])
+        } else if !media.isEmpty {
+            onMedia?(media)
+        } else if !documents.isEmpty {
+            onDocuments?(documents)
+        } else {
+            onImages?(ModelChatAttachments.images(in: sender.draggingPasteboard))
+        }
         return true
     }
 

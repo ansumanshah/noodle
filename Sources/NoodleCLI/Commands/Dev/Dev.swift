@@ -7,8 +7,11 @@ func cmdDev(_ args: [String]) {
         out(CommandTable.groupHelp("dev"))
         return
     }
-    do { exit(try DevCommand.run(args)) }
-    catch { die(error) }
+    do {
+        exit(try DevCommand.run(args))
+    } catch {
+        die(error)
+    }
 }
 
 enum DevCommand {

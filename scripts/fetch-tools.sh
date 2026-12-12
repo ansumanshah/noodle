@@ -9,18 +9,18 @@
 # cli-plugins dir above (tests/e2e.sh does this) and `docker compose` works.
 #
 # Pins (bump deliberately, then update the SHA-256 lines):
-#   docker  29.9.3  https://download.docker.com/mac/static/stable/aarch64/
-#   compose 5.7.1   github.com/docker/compose  (hash matches upstream .sha256 asset)
-#   buildx  0.39.0  github.com/docker/buildx   (upstream checksums.txt has no darwin
+#   docker  29.10.2  https://download.docker.com/mac/static/stable/aarch64/
+#   compose 5.8.1   github.com/docker/compose  (hash matches upstream .sha256 asset)
+#   buildx  0.39.1  github.com/docker/buildx   (upstream checksums.txt has no darwin
 #                   entries, so this hash was pinned from the first verified download)
 set -euo pipefail
 
-DOCKER_VERSION=29.9.3
-DOCKER_SHA256=79145e169bca0b9571d02de8e1cd311a36e0e8fdb4599b6661a87b1bb3afbe13
-COMPOSE_VERSION=5.7.1
-COMPOSE_SHA256=5a9aa8b5fb5b1e3cd83f39c80e570ae30aafd74cd9b47264fbe4ff7e6e6251ca
-BUILDX_VERSION=0.39.0
-BUILDX_SHA256=0190e4b9c85510974290f9a597e86c4d8200be782aeaa3df7d756ab4423d6b2d
+DOCKER_VERSION=29.10.2
+DOCKER_SHA256=d014808f55a299eb8f61c8c13c47fc673bf8092a92ff87c48b33dc975fe895f6
+COMPOSE_VERSION=5.8.1
+COMPOSE_SHA256=775ddf9cfad37b21a29dd83707481d3806c2a83ed2139bc5f19543857d341d81
+BUILDX_VERSION=0.39.1
+BUILDX_SHA256=7a7f10602f0826d36b046e8db012b4cbfaa4ba56f9d2a5d374fe5bb7ae864fc4
 MODEL_VERSION=1.2.9
 # Official installed Docker Desktop 4.99.0 arm64 binary, signed by Team 9BNSXJN65R.
 # Live OCI byte equivalence is untested; extracted bytes must match this exact pin.

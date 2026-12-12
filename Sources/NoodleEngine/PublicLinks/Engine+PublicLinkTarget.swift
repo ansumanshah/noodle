@@ -32,7 +32,8 @@ extension Engine {
             let sockets = [paths.socket.path, "/var/run/docker.sock", "/run/docker.sock"].map {
                 URL(fileURLWithPath: $0).resolvingSymlinksInPath().standardizedFileURL.path
             }
-            if sockets.contains(where: { $0 == source || $0.hasPrefix(source + "/") }) || source.hasSuffix(".sock") || destination.hasSuffix(".sock") || source == resolved(paths.runDir) ||
+            if sockets.contains(where: { $0 == source || $0.hasPrefix(source + "/") }) || source.hasSuffix(".sock") || destination.hasSuffix(".sock") ||
+                source == resolved(paths.runDir) ||
                 source == resolved(paths.root) || source == "/" || source == "/var/run" || source == "/run" ||
                 (try? FileManager.default.attributesOfItem(atPath: source)[.type] as? FileAttributeType) == .typeSocket {
                 throw EngineError.invalid("containers with socket mounts cannot be published")

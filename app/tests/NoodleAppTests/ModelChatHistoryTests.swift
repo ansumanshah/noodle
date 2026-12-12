@@ -16,7 +16,7 @@ import NoodleModels
         history.appendAssistant("incomplete", state: .failed, conversationID: id)
         history.appendUser("What is my name?", modelID: "local")
         #expect(snapshot.messages.count == 1)
-        let messages = try requestMessages(history.current!.requestMessages)
+        let messages = try requestMessages(try #require(history.current).requestMessages)
         #expect(messages.map { $0["role"] } == ["user", "assistant"])
         #expect(messages.map { $0["content"] } == ["My name is Ada.", "Hello Ada."])
         #expect(history.current?.messages.count == 8)
@@ -29,7 +29,7 @@ import NoodleModels
         let call = ModelToolCall(id: "c1", name: "read_file", arguments: #"{"path":"qa-door.txt"}"#, state: .done,
                                  summary: "Read qa-door.txt", detail: "open sesame")
         history.appendAssistant("It says open sesame.", state: .completed, conversationID: id, tools: [call])
-        let messages = try requestMessages(history.current!.requestMessages)
+        let messages = try requestMessages(try #require(history.current).requestMessages)
         #expect(messages.map { $0["role"] } == ["user", "assistant"])
         #expect(messages[0]["content"]?.contains("open sesame") == true)
         #expect(messages.allSatisfy { $0["content"]?.contains("[used") != true })
@@ -45,13 +45,14 @@ import NoodleModels
         }
         func encoded(_ list: [LocalModelChat.Message]) throws -> [Data] {
             let request = try ModelPromptStream.request(messages: list, to: endpoint, tools: tools)
-            let object = try #require(try JSONSerialization.jsonObject(with: request.httpBody!) as? [String: Any])
+            let body = try #require(request.httpBody)
+            let object = try #require(try JSONSerialization.jsonObject(with: body) as? [String: Any])
             return try (#require(object["messages"] as? [Any])).map { try JSONSerialization.data(withJSONObject: $0, options: [.sortedKeys]) }
         }
         let id = history.appendUser("Hello", modelID: "local")
         let first = try encoded([.init(role: .user, content: "Hello")])
         history.appendAssistant("Hi there.", state: .completed, conversationID: id)
-        let second = try encoded(messages(history.current!, next: "And now?"))
+        let second = try encoded(messages(try #require(history.current), next: "And now?"))
         #expect(second.prefix(first.count) == first[...])
         // The whole request body is stable run to run, not only per message.
         let a = try ModelPromptStream.request(messages: [.init(role: .user, content: "x")], to: endpoint, tools: tools).httpBody
@@ -147,14 +148,16 @@ import NoodleModels
             history.appendAssistant("Answer \(index)", state: .completed, conversationID: id)
             history.appendUser("Question \(index)", modelID: "local")
         }
-        #expect(history.current!.messages.count <= ModelChatHistory.maximumMessages)
+        let kept = try #require(history.current)
+        #expect(kept.messages.count <= ModelChatHistory.maximumMessages)
         history.appendAssistant(String(repeating: "🐱", count: ModelChatHistory.maximumConversationBytes),
                                 state: .completed, conversationID: id)
         let saved = try #require(history.current?.messages.last)
         #expect(saved.content.utf8.count <= ModelChatHistory.maximumConversationBytes)
         #expect(saved.content.contains("Saved message shortened"))
         #expect(saved.state == .truncated)
-        #expect(try requestMessages(history.current!.requestMessages).contains { $0["content"]?.contains("Saved message shortened") == true } == false)
+        let replayed = try requestMessages(try #require(history.current).requestMessages)
+        #expect(replayed.contains { $0["content"]?.contains("Saved message shortened") == true } == false)
     }
 
     @Test func oversizedLastMessageKeepsEarlierMessages() throws {
@@ -229,7 +232,8 @@ import NoodleModels
     private func requestMessages(_ messages: [LocalModelChat.Message]) throws -> [[String: String]] {
         let endpoint = LocalModelEndpoint(model: "local", baseURL: URL(string: "http://127.0.0.1:11345/v1")!, apiKey: "fixture")
         let request = try ModelPromptStream.request(messages: messages, to: endpoint)
-        let object = try #require(try JSONSerialization.jsonObject(with: request.httpBody!) as? [String: Any])
+        let body = try #require(request.httpBody)
+        let object = try #require(try JSONSerialization.jsonObject(with: body) as? [String: Any])
         return try #require(object["messages"] as? [[String: String]])
     }
 }

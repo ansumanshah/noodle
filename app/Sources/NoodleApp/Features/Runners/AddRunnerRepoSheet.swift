@@ -31,8 +31,9 @@ struct AddRunnerRepoSheet: View {
                 .textFieldStyle(.roundedBorder)
                 .onChange(of: query) { picked = nil }
             Group {
-                if loading { ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity) }
-                else if let loadError {
+                if loading {
+                    ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else if let loadError {
                     Text(loadError).foregroundStyle(.secondary).frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
                     List(filtered, id: \.repo, selection: $picked) { choice in
@@ -80,8 +81,10 @@ struct AddRunnerRepoSheet: View {
         Task {
             let result = await CLI.run(args)
             busy = false
-            if result.code == 0 { done(); dismiss() }
-            else { error = result.output.trimmingCharacters(in: .whitespacesAndNewlines) }
+            if result.code == 0 {
+                done()
+                dismiss()
+            } else { error = result.output.trimmingCharacters(in: .whitespacesAndNewlines) }
         }
     }
 }

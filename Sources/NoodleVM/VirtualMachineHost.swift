@@ -22,7 +22,7 @@ public final class VirtualMachineHost: NSObject, VZVirtualMachineDelegate, @unch
     var listenerHandlers: [UInt32: @Sendable (Int32) -> Void] = [:]
     var vsockListeners: [UInt32: (listener: VZVirtioSocketListener, delegate: GuestListenerDelegate)] = [:]
     var readyListener: VZVirtioSocketListener?
-    let readyDelegate = GuestListenerDelegate()
+    let readyListenerHandler = GuestListenerDelegate()
     var announced = false
     var announceWaiters: [UUID: CheckedContinuation<Void, Never>] = [:]
     public let configuredMemory: UInt64

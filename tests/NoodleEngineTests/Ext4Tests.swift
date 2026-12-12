@@ -236,8 +236,11 @@ import NoodleCore
         try Ext4Formatter.format(at: paths.dataDisk, sizeBytes: 64 << 20)
         let cfg = VMBootConfiguration(paths: paths, settings: VMSettings(cpus: 2, memoryMiB: 1024))
         let host = VirtualMachineHost(configuration: cfg) { _ in }
-        do { try host.validateConfiguration() }
-        catch VMError.invalidConfiguration(let why) where why.contains("entitlement") { return }   // unsigned test runner: build-only coverage
+        do {
+            try host.validateConfiguration()
+        } catch VMError.invalidConfiguration(let why) where why.contains("entitlement") {   // unsigned test runner: build-only coverage
+            return
+        }
         #expect(FileManager.default.fileExists(atPath: paths.vmLog.path))
     }
 

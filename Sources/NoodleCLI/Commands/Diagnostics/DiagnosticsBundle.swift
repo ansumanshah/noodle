@@ -83,8 +83,9 @@ enum DiagnosticsBundle {
                 // Fail closed rather than truncate in the middle of a PEM block or a credential.
                 let limit = 16 * 1024 * 1024
                 let data = try handle.read(upToCount: limit + 1) ?? Data()
-                if data.count > limit { text = "[omitted: source exceeds diagnostics size limit]\n" }
-                else {
+                if data.count > limit {
+                    text = "[omitted: source exceeds diagnostics size limit]\n"
+                } else {
                     let scrubbed = redactor.redact(String(decoding: data, as: UTF8.self))
                     if entry.name.hasSuffix(".log") {
                         text = scrubbed.split(separator: "\n", omittingEmptySubsequences: true).suffix(2000).joined(separator: "\n") + "\n"

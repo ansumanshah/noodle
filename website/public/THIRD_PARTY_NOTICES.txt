@@ -18,17 +18,17 @@ Licence: Apache-2.0
 Source: https://github.com/apple/swift-atomics
 Use: Linked host dependency
 
-swift-collections 1.7.6
+swift-collections 1.7.7
 Licence: Apache-2.0
 Source: https://github.com/apple/swift-collections
 Use: Linked host dependency
 
-swift-nio 2.105.0
+swift-nio 2.106.0
 Licence: Apache-2.0
 Source: https://github.com/apple/swift-nio
 Use: Linked host dependency
 
-swift-system 1.9.0
+swift-system 1.9.1
 Licence: Apache-2.0
 Source: https://github.com/apple/swift-system
 Use: Linked host dependency
@@ -230,7 +230,7 @@ Licence: Apache-2.0
 Source: https://github.com/containerd/containerd
 Use: On-demand BuildKit adapter dependency
 
-github.com/moby/buildkit v0.35.0
+github.com/moby/buildkit v0.35.2
 Licence: Apache-2.0
 Source: https://github.com/moby/buildkit
 Use: On-demand BuildKit adapter dependency
@@ -240,24 +240,19 @@ Licence: Apache-2.0
 Source: https://github.com/siderolabs/grpc-proxy
 Use: On-demand BuildKit adapter dependency
 
-golang.org/x/net v0.62.0
+golang.org/x/net v0.65.0
 Licence: BSD-3-Clause
 Source: https://go.googlesource.com/net
 Use: On-demand BuildKit adapter dependency
 
-golang.org/x/sys v0.50.0
+golang.org/x/sys v0.51.0
 Licence: BSD-3-Clause
 Source: https://go.googlesource.com/sys
 Use: On-demand BuildKit adapter dependency
 
-google.golang.org/grpc v1.85.0
+google.golang.org/grpc v1.86.0
 Licence: Apache-2.0
 Source: https://google.golang.org/grpc
-Use: On-demand BuildKit adapter dependency
-
-github.com/Microsoft/go-winio v0.6.4
-Licence: MIT
-Source: https://github.com/Microsoft/go-winio
 Use: On-demand BuildKit adapter dependency
 
 github.com/cespare/xxhash/v2 v2.3.0
@@ -268,11 +263,6 @@ Use: On-demand BuildKit adapter dependency
 github.com/containerd/containerd/v2 v2.4.2
 Licence: Apache-2.0
 Source: https://github.com/containerd/containerd
-Use: On-demand BuildKit adapter dependency
-
-github.com/containerd/continuity v0.5.0
-Licence: Apache-2.0
-Source: https://github.com/containerd/continuity
 Use: On-demand BuildKit adapter dependency
 
 github.com/containerd/log v0.2.0
@@ -320,11 +310,6 @@ Licence: MPL-2.0
 Source: https://github.com/hashicorp/go-multierror
 Use: On-demand BuildKit adapter dependency
 
-github.com/moby/patternmatcher v0.6.1
-Licence: Apache-2.0
-Source: https://github.com/moby/patternmatcher
-Use: On-demand BuildKit adapter dependency
-
 github.com/opencontainers/go-digest v1.0.0
 Licence: Apache-2.0
 Source: https://github.com/opencontainers/go-digest
@@ -350,7 +335,7 @@ Licence: MIT
 Source: https://github.com/sirupsen/logrus
 Use: On-demand BuildKit adapter dependency
 
-github.com/tonistiigi/fsutil v0.0.0-20261103125000-e075fd9305eb
+github.com/tonistiigi/fsutil v0.0.0-20261209151937-4358837182c7
 Licence: MIT
 Source: https://github.com/tonistiigi/fsutil
 Use: On-demand BuildKit adapter dependency
@@ -405,12 +390,7 @@ Licence: Apache-2.0
 Source: https://go.opentelemetry.io/otel/trace
 Use: On-demand BuildKit adapter dependency
 
-golang.org/x/sync v0.24.0
-Licence: BSD-3-Clause
-Source: https://go.googlesource.com/sync
-Use: On-demand BuildKit adapter dependency
-
-golang.org/x/text v0.43.0
+golang.org/x/text v0.45.0
 Licence: BSD-3-Clause
 Source: https://go.googlesource.com/text
 Use: On-demand BuildKit adapter dependency
@@ -428,17 +408,17 @@ Use: On-demand BuildKit adapter dependency
 
 Downloaded on first use from upstream, not redistributed
 
-docker 29.9.3
+docker 29.10.2
 Licence: Apache-2.0
 Source: https://github.com/docker/cli
 Use: On-demand Docker CLI
 
-docker-compose 5.7.1
+docker-compose 5.8.1
 Licence: Apache-2.0
 Source: https://github.com/docker/compose
 Use: On-demand Docker Compose plugin
 
-docker-buildx 0.39.0
+docker-buildx 0.39.1
 Licence: Apache-2.0
 Source: https://github.com/docker/buildx
 Use: On-demand Docker Buildx plugin
@@ -458,32 +438,32 @@ Licence: Apache-2.0
 Source: https://huggingface.co/google/gemma-4-E2B-it-qat-q4_0-gguf
 Use: On-demand catalog model, Q4_0 GGUF weights
 
-grype 0.121.3
+grype 0.122.1
 Licence: Apache-2.0
 Source: https://github.com/anchore/grype
 Use: On-demand vulnerability scanner
 
-syft 1.57.1
+syft 1.57.2
 Licence: Apache-2.0
 Source: https://github.com/anchore/syft
 Use: On-demand SBOM generator
 
-cloudflared 2026.11.0
+cloudflared 2026.12.0
 Licence: Apache-2.0
 Source: https://github.com/cloudflare/cloudflared
 Use: On-demand tunnel helper
 
-act 0.2.98
+act 0.2.99
 Licence: MIT
 Source: https://github.com/nektos/act
 Use: Optional local GitHub Actions runner, installed only on request
 
-actions-runner 2.338.2
+actions-runner 2.339.0
 Licence: MIT
 Source: https://github.com/actions/runner
 Use: GitHub Actions runner for Noodle Runners, downloaded on first use
 
-kubectl 1.37.2
+kubectl 1.37.4
 Licence: Apache-2.0
 Source: https://github.com/kubernetes/kubernetes
 Use: Kubernetes CLI, installed by setup when none is on PATH
@@ -592,27 +572,27 @@ Note: Not open source. LTX-2 Community License: free for entities under 10 milli
 
 Website (getnoodle.dev)
 
-website/fumadocs-core 16.19.3
+website/fumadocs-core 16.20.4
 Licence: MIT
 Source: https://github.com/fuma-nama/fumadocs
 Use: Website docs engine, search index and llms.txt generation
 
-website/fumadocs-mdx 15.6.2
+website/fumadocs-mdx 16.1.2
 Licence: MIT
 Source: https://github.com/fuma-nama/fumadocs
 Use: Website MDX content loader
 
-website/fumadocs-ui 16.19.3
+website/fumadocs-ui 16.20.4
 Licence: MIT
 Source: https://github.com/fuma-nama/fumadocs
 Use: Website docs layout, search dialog and code blocks
 
-website/motion 14.14.0
+website/motion 15.0.2
 Licence: MIT
 Source: https://github.com/motiondivision/motion
 Use: Website scroll-reveal springs
 
-website/next 16.4.6
+website/next 16.5.1
 Licence: MIT
 Source: https://github.com/vercel/next.js
 Use: Website framework and static export

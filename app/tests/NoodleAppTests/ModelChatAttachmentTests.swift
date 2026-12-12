@@ -41,7 +41,8 @@ import NoodleModels
             .init(role: .user, content: "What is this?", imageURLs: [ModelChatAttachments.dataURL(jpeg)]),
         ]
         let request = try ModelPromptStream.request(messages: messages, to: endpoint)
-        let object = try #require(try JSONSerialization.jsonObject(with: request.httpBody!) as? [String: Any])
+        let body = try #require(request.httpBody)
+        let object = try #require(try JSONSerialization.jsonObject(with: body) as? [String: Any])
         let sent = try #require(object["messages"] as? [[String: Any]])
         #expect(sent[0]["content"] as? String == "Earlier")
         let parts = try #require(sent[1]["content"] as? [[String: Any]])

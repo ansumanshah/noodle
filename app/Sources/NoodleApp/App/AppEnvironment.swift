@@ -28,7 +28,7 @@ final class AppEnvironment {
     lazy var compose = ComposeStore(containers: containers, compose: AIAppsStore.liveCompose(env: self))
     /// One store for every image's Security tab, so a running scan survives navigation and Clear cache stays guarded.
     let security = SecurityStore()
-    private(set) var sync: SyncController!
+    private(set) lazy var sync = SyncController(env: self)
     var openMain: (() -> Void)?
 
     private convenience init() {
@@ -71,7 +71,6 @@ final class AppEnvironment {
         volumes = ResourceModel(fetch: { try await service.volumes() }, delete: { try await service.removeVolume($0) })
         networks = ResourceModel(fetch: { try await service.networks() }, delete: { try await service.removeNetwork($0) })
         machines.configure(demo: demo)
-        sync = SyncController(env: self)
     }
 
     var demoSelect: String? { Self.arg("--open-container") ?? Self.arg("--demo-select") }
