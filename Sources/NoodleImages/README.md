@@ -4,7 +4,7 @@ An OCI and Docker registry client and a content-addressed blob store, in plain S
 
 ## What it does
 
-- `RegistryClient` (an actor): token and basic auth (`DockerConfig`, credential helpers), manifest and index resolution for a platform, ranged and resumable blob downloads with digest checks, pushes, and Docker Hub search. Proxy settings come from the environment or macOS (`SystemProxySettings`).
+- `RegistryClient` (an actor): token and basic auth (`DockerConfig`, credential helpers), manifest and index resolution for a platform, ranged and resumable blob downloads with digest checks, pushes, and Docker Hub search. Proxy settings come from Noodle settings, the environment or macOS (`NoodleCore/Proxy`); SOCKS5 goes through `ProxyResolver`.
 - `BlobStore`: blobs stored by SHA-256 under the Noodle home, verified on write, with `PartialBlob` for resumed downloads. A layer the VM holds exactly leaves the store and comes back on demand (`ImageStore+Offload`, ADR 0030).
 - `ImageStore` (an actor): pull, tag, inspect, history, remove, prune and `docker save`/`load` archives, with pinning so a running container's layers are never pruned.
 - `Tar` (streaming reader and writer) and `Gzip` (zlib) for layers and archives.

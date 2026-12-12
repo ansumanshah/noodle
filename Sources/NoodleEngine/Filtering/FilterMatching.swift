@@ -18,6 +18,22 @@ extension Filters {
         regexMatches("name", name) || regexMatches("name", "/" + name)
     }
 
+    /// The `publish`/`expose` terms as `port/proto` keys: `80`, `80/udp`, `8000-8010` and `8000-8010/tcp`. The protocol defaults to tcp.
+    /// Docker answers a term it cannot read with 400 "invalid filter".
+    public func portKeys(_ key: String) throws -> Set<String> {
+        var keys = Set<String>()
+        for term in self[key] {
+            let parts = term.split(separator: "/", omittingEmptySubsequences: false).map(String.init)
+            let range = parts[0].split(separator: "-", omittingEmptySubsequences: false).map { Int($0) }
+            guard parts.count <= 2, (1...2).contains(range.count), parts.count == 1 || ["tcp", "udp", "sctp"].contains(parts[1]),
+                  let lo = range[0], let hi = range.last ?? nil, (1...65535).contains(lo), (lo...65535).contains(hi) else {
+                throw EngineError.badRequest("invalid filter '\(key)'")
+            }
+            for port in lo...hi { keys.insert("\(port)/\(parts.count == 2 ? parts[1] : "tcp")") }
+        }
+        return keys
+    }
+
     /// The first filter key outside `allowed`, which Docker answers with 400 "Invalid filter".
     public func firstUnknownKey(allowed: Set<String>) -> String? {
         values.keys.sorted().first { !allowed.contains($0) && !(allowed.contains($0.hasSuffix("!") ? String($0.dropLast()) : $0)) }

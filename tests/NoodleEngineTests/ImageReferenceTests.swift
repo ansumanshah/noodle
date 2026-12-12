@@ -54,6 +54,24 @@ import Testing
         #expect(throws: (any Error).self) { try ImageReference.parse(s) }
     }
 
+    @Test(arguments: [" alpine", "alpine ", "Alpine", "foo/Bar:1", "a_", "-a", "a/-b", "a---", "a.-b", "a___b", "repo:", "repo:.x", "repo:a b",
+                      "repo:" + String(repeating: "a", count: 129), String(repeating: "a", count: 256), "a/", "ghcr.io//x", "bad_host.io/x"])
+    func refusesMalformedNamesAsTyped(_ s: String) {
+        #expect(throws: (any Error).self) { try ImageReference.parse(s) }
+    }
+
+    @Test func acceptsDockerPathSeparators() throws {
+        for ok in ["a-b", "a--b", "a.b", "a_b", "a__b", "a/b-c.d_e__f", "ghcr.io/o/r:T_1.2-x", "repo:" + String(repeating: "a", count: 128)] {
+            _ = try ImageReference.parse(ok)
+        }
+    }
+
+    @Test func errorShapeMatchesDocker() {
+        do { _ = try ImageReference.parse("Alpine") } catch { #expect("\(error)" == "invalid reference format: repository name (library/Alpine) must be lowercase") }
+        do { _ = try ImageReference.parse("alpine:bad tag") } catch { #expect("\(error)" == "invalid reference format") }
+        do { _ = try ImageReference.parse(String(repeating: "a", count: 256)) } catch { #expect("\(error)".hasSuffix("must not be more than 255 characters")) }
+    }
+
     @Test func platformParsing() {
         #expect(Platform.parse("linux/amd64") == Platform(os: "linux", architecture: "amd64"))
         #expect(Platform.parse("amd64") == .amd64)

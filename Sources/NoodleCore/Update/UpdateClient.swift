@@ -67,10 +67,11 @@ public enum UpdateClient {
     }
 
     /// Fetch and verify the feed. Returns nil when already up to date.
-    public static func check(_ config: UpdateConfig, session: URLSession = .shared) async throws -> (feed: UpdateFeed, feedURL: URL)? {
+    public static func check(_ config: UpdateConfig, session: URLSession? = nil) async throws -> (feed: UpdateFeed, feedURL: URL)? {
         guard let url = UpdateFeed.feedURL(base: config.feedBase, arch: config.arch), isAllowedTransport(url) else { throw UpdateError.notConfigured }
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)
         request.setValue("Noodle/\(config.currentVersion)", forHTTPHeaderField: "User-Agent")
+        let session = session ?? ProxyResolver.session(for: url.host)
         let (bytes, _) = try await session.bytes(for: request, delegate: UpdateRedirectDelegate())
         var data = Data()
         for try await byte in bytes {      // leaving the loop on overflow cancels the transfer
@@ -86,11 +87,12 @@ public enum UpdateClient {
 
     /// Download the artifact and check length and SHA-256 against the signed feed. Returns a file the
     /// caller owns; a mismatch deletes it.
-    public static func download(_ feed: UpdateFeed, feedURL: URL, into dir: URL, session: URLSession = .shared) async throws -> URL {
+    public static func download(_ feed: UpdateFeed, feedURL: URL, into dir: URL, session: URLSession? = nil) async throws -> URL {
         guard let url = feed.artifactURL(relativeTo: feedURL), isAllowedTransport(url) else { throw UpdateError.badFeed("artifact url") }
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         var request = URLRequest(url: url, timeoutInterval: 60)
         request.cachePolicy = .reloadIgnoringLocalCacheData   // a stale or tampered cached body must never stand in for the artifact
+        let session = session ?? ProxyResolver.session(for: url.host)
         let (bytes, _) = try await session.bytes(for: request, delegate: UpdateRedirectDelegate())
         let dest = dir.appendingPathComponent("Noodle-\(feed.version)-\(feed.arch).zip")
         try? FileManager.default.removeItem(at: dest)

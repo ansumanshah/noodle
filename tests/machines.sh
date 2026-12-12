@@ -253,6 +253,8 @@ raw_id=$(T 30 docker create alpine:3.22 true) || exit 1
 T 60 docker export "$raw_id" >"$SHARE/root.tar" || exit 1
 T 30 docker rm "$raw_id" >/dev/null || exit 1
 tar -xf "$SHARE/root.tar" -C "$RAW_ROOT" || exit 1
+# Pulled layers live only in the VM (ADR 0030); restore the Mac blobs while the daemon is up, since raw-run runs without it.
+T 120 curl -fsS --unix-socket "$NOODLE_HOME/run/docker.sock" -X POST http://d/noodle/images/alpine:3.22/restore >/dev/null || bad "raw-run-fixture-restore"
 kill -TERM "$NOODLED_PID"
 for _ in $(seq 1 40); do kill -0 "$NOODLED_PID" 2>/dev/null || break; sleep 0.25; done
 if kill -0 "$NOODLED_PID" 2>/dev/null; then bad "raw-run-daemon-stopped"; exit 1; fi

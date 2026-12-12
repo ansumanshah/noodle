@@ -299,6 +299,7 @@ pub fn access(path: [*:0]const u8, mode: usize) isize {
 
 pub const OpenHow = extern struct { flags: u64, mode: u64, resolve: u64 };
 pub const RESOLVE_NO_MAGICLINKS = 0x02;
+pub const RESOLVE_BENEATH = 0x08;
 pub const RESOLVE_IN_ROOT = 0x10;
 pub fn openat2(dirfd: isize, path: [*:0]const u8, flags: u64, mode: u64, resolve: u64) isize {
     var how = OpenHow{ .flags = flags | O.CLOEXEC, .mode = mode, .resolve = resolve };

@@ -795,3 +795,47 @@ t_container_start_is_not_blocked_by_fifos_in_account_files() { _container_stream
 t_container_attach_closed_stdin_keeps_output_and_exit_code() { _container_stream_regression attach-pipe; }
 t_container_attach_closed_tty_keeps_attachment_and_exit_code() { _container_stream_regression attach-tty; }
 t_container_exec_tty_uses_the_container_root_after_init_chroot() { _container_stream_regression chroot; }
+
+t_container_list_filters_by_published_port() {
+  sleeper e2e-pp1 -p 127.0.0.1::80 --label e2e.pp=1
+  sleeper e2e-pp2 -p 127.0.0.1::53/udp --label e2e.pp=1
+  sleeper e2e-pp3 --label e2e.pp=1
+  local f='--filter label=e2e.pp=1 --format {{.Names}}'
+  eq "$(d ps --filter publish=80 $f)" e2e-pp1
+  eq "$(d ps --filter publish=80/tcp $f)" e2e-pp1
+  eq "$(d ps --filter publish=80/udp $f -q | count)" 0
+  eq "$(d ps --filter publish=53 $f -q | count)" 0
+  eq "$(d ps --filter publish=53/udp $f)" e2e-pp2
+  eq "$(d ps --filter publish=70-90 $f)" e2e-pp1
+  eq "$(d ps --filter publish=50-60/udp $f)" e2e-pp2
+  eq "$(d ps --filter publish=90-100 $f -q | count)" 0
+  eq "$(d ps --filter publish=53/udp --filter publish=80 $f | names_of)" "e2e-pp1 e2e-pp2 "
+  fails d ps --filter publish=nope
+}
+t_container_list_filters_by_exposed_port_range() {
+  sleeper e2e-ep1 --expose 8100-8102 --label e2e.ep=1
+  sleeper e2e-ep2 --expose 5353/udp --label e2e.ep=1
+  local f='--filter label=e2e.ep=1 --format {{.Names}}'
+  eq "$(d ps --filter expose=8101 $f)" e2e-ep1
+  eq "$(d ps --filter expose=8000-8100 $f)" e2e-ep1
+  eq "$(d ps --filter expose=8103 $f -q | count)" 0
+  eq "$(d ps --filter expose=5353 $f -q | count)" 0
+  eq "$(d ps --filter expose=5353/udp $f)" e2e-ep2
+  fails d ps --filter expose=9-1
+}
+t_container_list_filters_before_and_since_by_name_or_id_and_refuse_unknown() {
+  sleeper e2e-ba1 --label e2e.ba=1
+  sleeper e2e-ba2 --label e2e.ba=1
+  sleeper e2e-ba3 --label e2e.ba=1
+  local f='--filter label=e2e.ba=1 --format {{.Names}}' id2; id2=$(insp e2e-ba2 '{{.Id}}')
+  eq "$(d ps --filter "before=$id2" $f)" e2e-ba1
+  eq "$(d ps --filter "since=${id2:0:12}" $f)" e2e-ba3
+  eq "$(d ps --filter before=e2e-ba1 $f -q | count)" 0
+  fails d ps --filter before=e2e-no-such-container
+  has "$(d ps --filter since=e2e-no-such-container 2>&1 || true)" "No such container: e2e-no-such-container"
+}
+t_container_list_is_task_filter_matches_nothing_without_swarm() {
+  sleeper e2e-it1 --label e2e.it=1
+  eq "$(d ps --filter is-task=true --filter label=e2e.it=1 -q | count)" 0
+  eq "$(d ps --filter is-task=false --filter label=e2e.it=1 --format '{{.Names}}')" e2e-it1
+}

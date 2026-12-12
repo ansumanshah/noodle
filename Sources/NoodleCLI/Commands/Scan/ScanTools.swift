@@ -59,7 +59,8 @@ struct ScanTool {
         } else {
             err("downloading \(name) \(version)")
             let fetched = run("/usr/bin/curl", ["--disable", "--fail", "--silent", "--show-error", "--location", "--proto", "=https",
-                                                "--proto-redir", "=https", "--max-time", "300", "--output", archive.path, url])
+                                                "--proto-redir", "=https", "--max-time", "300", "--output", archive.path, url],
+                             extraEnv: curlProxyEnvironment)
             guard fetched.code == 0 else { throw CLIError("cannot download \(name): \(fetched.out)") }
         }
         guard try Digest.sha256(file: archive) == "sha256:" + archiveSHA256 else {

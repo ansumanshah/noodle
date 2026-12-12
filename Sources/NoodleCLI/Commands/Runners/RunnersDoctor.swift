@@ -86,7 +86,8 @@ private func doctorInstall() -> RunnerInstallState {
     let install = runnerStore.directory.appendingPathComponent("macos-runner-\(RunnerPin.version)/run.sh")
     if FileManager.default.isExecutableFile(atPath: install.path) { return .installed }
     let r = runWithTimeout("/usr/bin/curl", ["--range", "0-0", "--silent", "--location", "--fail", "--connect-timeout", "10", "--max-time", "20",
-                                     "--output", "/dev/null", RunnerPin.url], timeout: 30)
+                                     "--output", "/dev/null", RunnerPin.url],
+                             environment: env.merging(curlProxyEnvironment) { $1 }, timeout: 30)
     return r.code == 0 ? .absentReachable : .absentUnreachable
 }
 

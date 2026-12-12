@@ -239,3 +239,13 @@ t_network_ls_filters_by_label_name_and_driver() {
   eq "$(d network ls --no-trunc -q --filter 'name=^e2e-fn-b$')" "$id"
   fails d network ls --filter bogus=1
 }
+
+t_network_disconnect_none_leaves_the_container_running_with_no_network() {
+  sleeper e2e-dn --network none
+  has "$(insp e2e-dn '{{json .NetworkSettings.Networks}}')" '"none"'
+  d network disconnect none e2e-dn >/dev/null
+  eq "$(insp e2e-dn '{{len .NetworkSettings.Networks}}')" 0
+  is_running e2e-dn
+  fails d network disconnect none e2e-dn
+  fails d network disconnect none e2e-no-such-container
+}

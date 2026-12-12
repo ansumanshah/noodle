@@ -82,6 +82,13 @@ extension Engine {
         try await withLock(id) {
             guard let n = networks[nid] else { throw EngineError.notFound("network \(netRef) not found") }
             guard var c = containers[id] else { throw EngineError.notFound("No such container: \(ref)") }
+            if n.name == "none", c.primaryNetwork == "none", c.noneDetached != true {
+                c.noneDetached = true
+                containers[id] = c
+                scheduleSave()
+                emit("network", "disconnect", id: n.id, attributes: ["container": id, "name": n.name, "type": n.driver])
+                return
+            }
             guard c.endpoints[n.name] != nil else { throw EngineError.conflict("container \(c.shortID) is not connected to network \(n.name)") }
             if c.isRunningLike, await runtime(for: c).vm.isRunning {
                 _ = try? await runtime(for: c).guest.call(GuestOp.netDisconnect, ["network": .string(n.name), "container": .string(id)], boot: false)

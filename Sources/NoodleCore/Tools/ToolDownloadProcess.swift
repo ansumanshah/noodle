@@ -39,7 +39,7 @@ public final class ToolDownloadProcess: @unchecked Sendable {
         posix_spawnattr_setpgroup(&attributes, 0)
         posix_spawnattr_setflags(&attributes, Int16(POSIX_SPAWN_SETPGROUP | POSIX_SPAWN_SETSIGDEF | POSIX_SPAWN_SETSIGMASK))
         var argv = ([executable] + arguments).map { strdup($0) } + [nil]
-        var variables = ProcessInfo.processInfo.environment.map { strdup($0.key + "=" + $0.value) } + [nil]
+        var variables = ProcessInfo.processInfo.environment.merging(ProxyResolver.curlEnvironment()) { $1 }.map { strdup($0.key + "=" + $0.value) } + [nil]
         defer { for value in argv { free(value) }; for value in variables { free(value) } }
         var child: pid_t = 0
         let spawned = posix_spawn(&child, executable, nil, &attributes, &argv, &variables)

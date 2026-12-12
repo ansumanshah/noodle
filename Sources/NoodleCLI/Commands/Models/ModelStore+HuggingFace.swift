@@ -94,7 +94,7 @@ extension ModelStore {
                 "--disable", "--fail", "--silent", "--show-error", "--location",
                 "--proto", "=https", "--proto-redir", "=https", "--connect-timeout", "20",
                 "--max-time", "60", "--max-filesize", "8388608", reference.metadataURL.absoluteString,
-            ])
+            ], extraEnv: curlProxyEnvironment)
         }
         guard result.code == 0 else {
             throw CLIError("could not fetch Hugging Face model metadata. \(result.out)")

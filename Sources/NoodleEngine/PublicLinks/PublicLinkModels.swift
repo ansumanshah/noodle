@@ -21,4 +21,6 @@ public struct PublicLinkStatus: Codable, Sendable {
     public var state: String
     public var detail: String?
     public var pid: Int32?
+    /// True when visitors need a password. The hash itself is never written down.
+    public var passwordProtected: Bool?
 }

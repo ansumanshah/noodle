@@ -126,3 +126,45 @@ t_errors_bad_ps_filter_and_removing_a_missing_image_fail() {
   exit_is 1 pg_d ps --filter bogus=1
   exit_is 1 pg_d rmi e2e/no-such-tag:gone
 }
+
+t_image_names_with_uppercase_or_bad_characters_are_refused() {
+  local name before after
+  before=$(d images -q | count)
+  for name in Alpine 'library/Alpine:3' 'alpine:bad tag' 'alpine:-x' 'a//b' 'alpine:' ' alpine' "$(printf 'a%.0s' $(seq 256))"; do
+    fails d pull "$name"
+    fails d run --rm "$name" true
+    fails d create "$name"
+    fails d tag "$IMG" "$name"
+  done
+  after=$(d images -q | count)
+  eq "$after" "$before"
+  # The CLI refuses most of these itself, so ask the daemon directly: 400 with Docker's message, and nothing renamed.
+  python3 - "$SOCK" "$IMG" <<'PY'
+import http.client, json, socket, sys, urllib.parse
+class Client(http.client.HTTPConnection):
+    def connect(self):
+        self.sock = socket.socket(socket.AF_UNIX)
+        self.sock.settimeout(10)
+        self.sock.connect(sys.argv[1])
+def call(method, path, body=None):
+    c = Client('localhost')
+    c.request(method, path, json.dumps(body) if body is not None else None, {'Content-Type': 'application/json'})
+    r = c.getresponse()
+    data = r.read().decode()
+    c.close()
+    return r.status, data
+q = urllib.parse.quote
+for name, want in [('Alpine', 'repository name (library/Alpine) must be lowercase'), ('alpine:bad tag', 'invalid reference format'),
+                   ('a//b', 'invalid reference format'), ('alpine: ', 'invalid reference format'), (' alpine', 'invalid reference format'),
+                   ('a' * 256, 'must not be more than 255 characters')]:
+    for what, status_body in [
+        ('pull', call('POST', '/images/create?fromImage=' + q(name, safe=''))),
+        ('create', call('POST', '/containers/create', {'Image': name})),
+        ('tag', call('POST', '/images/' + q(sys.argv[2], safe='/:') + '/tag?repo=' + q(name, safe=''))),
+    ]:
+        status, body = status_body
+        assert status == 400, (what, name, status, body)
+        message = json.loads(body)['message']
+        assert message.startswith('invalid reference format') and want in message, (what, name, message)
+PY
+}

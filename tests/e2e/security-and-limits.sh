@@ -168,3 +168,25 @@ t_limits_guest_busy_jobs_fail_clearly_and_free_their_slots() {
   has "$(timeout -k 5 30 "$DOCKER" diff e2e-busyc)" "A /w"
   has "$(timeout -k 5 60 "$DOCKER" system df -v)" e2e-busyv  # grep -q would SIGPIPE docker under pipefail
 }
+
+t_update_pids_limit_minus_one_removes_the_limit() {
+  sleeper e2e-upl --pids-limit 8
+  eq "$(d exec e2e-upl cat /sys/fs/cgroup/pids.max)" 8
+  d update --pids-limit 16 e2e-upl >/dev/null
+  eq "$(d exec e2e-upl cat /sys/fs/cgroup/pids.max)" 16
+  d update --pids-limit -1 e2e-upl >/dev/null
+  eq "$(d exec e2e-upl cat /sys/fs/cgroup/pids.max)" max
+  eq "$(insp e2e-upl '{{.HostConfig.PidsLimit}}')" -1
+  d update --pids-limit 4 e2e-upl >/dev/null   # a limit can be set again after it was removed
+  eq "$(d exec e2e-upl cat /sys/fs/cgroup/pids.max)" 4
+}
+t_update_memory_swap_minus_one_removes_the_swap_cap_and_keeps_the_memory_limit() {
+  sleeper e2e-ums --memory 64m --memory-swap 128m
+  eq "$(d exec e2e-ums cat /sys/fs/cgroup/memory.swap.max)" 67108864
+  d update --pids-limit 100 e2e-ums >/dev/null   # flags not given arrive as 0 and leave the limits alone
+  eq "$(d exec e2e-ums cat /sys/fs/cgroup/memory.max)" 67108864
+  eq "$(d exec e2e-ums cat /sys/fs/cgroup/memory.swap.max)" 67108864
+  d update --memory-swap -1 e2e-ums >/dev/null
+  eq "$(d exec e2e-ums cat /sys/fs/cgroup/memory.swap.max)" max
+  eq "$(d exec e2e-ums cat /sys/fs/cgroup/memory.max)" 67108864
+}

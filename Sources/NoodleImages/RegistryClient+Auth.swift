@@ -13,6 +13,8 @@ extension RegistryClient {
     /// True when `host` is a loopback address or the Mac holds credentials for it, so only the Mac can pull from it reliably.
     public func isHostOnly(_ ref: ImageReference) async -> Bool {
         if ref.isLocalHTTPAllowed { return true }
+        // The build VM cannot use the Mac's SOCKS proxy, so the Mac pulls these bases itself.
+        if transport.reachesThroughSocks(ref.registryHost) { return true }
         return await config.credential(forRegistry: ref.registryHost) != nil
     }
 

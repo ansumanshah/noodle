@@ -1,10 +1,11 @@
 import Foundation
+import NoodleCore
 
 /// Proxy choice for registry traffic (and, optionally, for new containers). On-demand: nothing runs unless a proxy is set.
 public struct ProxySettings: Codable, Sendable, Equatable {
     public enum Mode: String, Codable, Sendable { case system, custom, off }
     public var mode: Mode
-    /// `http://[user:password@]host:port`. Used when `mode == .custom`.
+    /// `http://[user:password@]host:port`, or `socks5://` / `socks5h://` for a SOCKS5 proxy. Used when `mode == .custom`.
     public var url: String?
     /// Hosts that skip the custom proxy: `host`, `.domain`, `*.domain`, an IPv4 address, an IPv4 CIDR, or `*`.
     public var exceptions: [String]
@@ -35,14 +36,18 @@ public struct ProxySettings: Codable, Sendable, Equatable {
 
     /// The custom proxy, or nil when the mode is not custom or the URL is unusable.
     public var endpoint: Endpoint? {
-        guard mode == .custom, let url, let c = URLComponents(string: url), let host = c.host, !host.isEmpty else { return nil }
+        guard mode == .custom, let url, let c = URLComponents(string: url), c.scheme?.lowercased() == "http", let host = c.host, !host.isEmpty else { return nil }
         return Endpoint(host: host, port: c.port ?? 80, user: c.user?.removingPercentEncoding, password: c.password?.removingPercentEncoding)
     }
 
     public func validate() throws {
         guard mode == .custom else { return }
+        if let raw = url, raw.lowercased().hasPrefix("socks") {
+            guard SocksProxy.parse(raw) != nil else { throw ImageError.invalid("a SOCKS5 proxy needs a socks5://host:port or socks5h://host:port URL") }
+            return
+        }
         guard let url, let c = URLComponents(string: url), c.scheme?.lowercased() == "http", let h = c.host, !h.isEmpty else {
-            throw ImageError.invalid("a custom proxy needs an http://host:port URL")
+            throw ImageError.invalid("a custom proxy needs an http://, socks5:// or socks5h:// URL with a host and port")
         }
         if let p = c.port, !(1...65535).contains(p) { throw ImageError.invalid("proxy port out of range") }
     }
@@ -63,36 +68,10 @@ public struct ProxySettings: Codable, Sendable, Equatable {
     }
 
     /// True when `host` should connect directly. Applies to the custom mode only.
-    public func bypasses(_ host: String) -> Bool {
-        let h = host.lowercased()
-        for raw in exceptions {
-            let e = raw.trimmingCharacters(in: .whitespaces).lowercased()
-            if e.isEmpty { continue }
-            if e == "*" || e == h { return true }
-            if e.hasPrefix("*.") || e.hasPrefix(".") {
-                let suffix = e.hasPrefix("*.") ? String(e.dropFirst(1)) : e
-                if h.hasSuffix(suffix) || h == String(suffix.dropFirst()) { return true }
-            } else if h.hasSuffix("." + e) { return true }
-            if e.contains("/"), Self.cidr(e, contains: h) { return true }
-        }
-        return false
-    }
+    public func bypasses(_ host: String) -> Bool { ProxyExceptions.matches(host, in: exceptions) }
 
-    static func ipv4(_ s: String) -> UInt32? {
-        let p = s.split(separator: ".", omittingEmptySubsequences: false)
-        guard p.count == 4 else { return nil }
-        var v: UInt32 = 0
-        for x in p { guard let b = UInt8(x) else { return nil }; v = v << 8 | UInt32(b) }
-        return v
-    }
-
-    static func cidr(_ range: String, contains host: String) -> Bool {
-        let parts = range.split(separator: "/")
-        guard parts.count == 2, let base = ipv4(String(parts[0])), let bits = Int(parts[1]), (0...32).contains(bits),
-              let ip = ipv4(host) else { return false }
-        let mask: UInt32 = bits == 0 ? 0 : ~UInt32(0) << UInt32(32 - bits)
-        return ip & mask == base & mask
-    }
+    /// The custom SOCKS5 proxy (`socks5://` or `socks5h://`), or nil.
+    public var socks: SocksProxy? { mode == .custom ? url.flatMap(SocksProxy.parse) : nil }
 
     // MARK: persistence
 

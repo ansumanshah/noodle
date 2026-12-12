@@ -106,10 +106,10 @@ extension Engine {
         return s
     }
 
-    public func listContainers(all: Bool = false, limit: Int? = nil, filters: Filters = Filters()) -> [ContainerSummary] {
+    public func listContainers(all: Bool = false, limit: Int? = nil, filters: Filters = Filters()) throws -> [ContainerSummary] {
         var list = containers.values.sorted { $0.created > $1.created }
         if !all && filters["status"].isEmpty { list = list.filter { $0.status == .running || $0.status == .restarting || $0.status == .paused } }
-        let filterKeys = ["id", "name", "status", "label", "exited", "ancestor", "before", "since", "network", "volume", "expose", "publish", "health"]
+        let filterKeys = ["id", "name", "status", "label", "exited", "ancestor", "before", "since", "network", "volume", "expose", "publish", "health", "is-task"]
         for f in filterKeys where filters.has(f) || f == "label" {
             switch f {
             case "id": list = list.filter { c in filters["id"].contains { c.id.hasPrefix($0) } }
@@ -121,16 +121,23 @@ extension Engine {
             case "ancestor":
                 list = list.filter { c in filters["ancestor"].contains { a in c.image == a || c.imageID == a || c.imageID.hasPrefix("sha256:" + a) || c.image.hasPrefix(a + ":") } }
             case "before":
-                if let ref = try? resolveContainerID(filters["before"][0]), let r = containers[ref] { list = list.filter { $0.created < r.created } }
+                let r = try record(try resolveContainerID(filters["before"][0]))
+                list = list.filter { $0.created < r.created }
             case "since":
-                if let ref = try? resolveContainerID(filters["since"][0]), let r = containers[ref] { list = list.filter { $0.created > r.created } }
+                let r = try record(try resolveContainerID(filters["since"][0]))
+                list = list.filter { $0.created > r.created }
+            case "is-task": if filters.bool("is-task") == true { list = [] }   // no swarm, so no task containers
             case "network":
                 list = list.filter { c in
                     filters["network"].contains { n in c.endpoints.keys.contains(n) || c.endpoints.values.contains { $0.networkID.hasPrefix(n) } }
                 }
             case "volume": list = list.filter { c in filters["volume"].contains { v in c.mounts.contains { $0.Name == v || $0.Destination == v } } }
-            case "expose": list = list.filter { c in filters["expose"].contains { e in (c.config.ExposedPorts ?? [:]).keys.contains { $0 == e || $0.hasPrefix(e + "/") } } }
-            case "publish": list = list.filter { c in filters["publish"].contains { p in c.ports.keys.contains { $0 == p || $0.hasPrefix(p + "/") } } }
+            case "expose":
+                let wanted = try filters.portKeys("expose")
+                list = list.filter { !wanted.isDisjoint(with: ($0.config.ExposedPorts ?? [:]).keys) }
+            case "publish":
+                let wanted = try filters.portKeys("publish")
+                list = list.filter { !wanted.isDisjoint(with: Set($0.hostConfig.PortBindings?.keys ?? [:].keys).union($0.ports.keys)) }
             default: break
             }
         }
@@ -174,7 +181,7 @@ extension Engine {
             ns.IPPrefixLen = p.IPPrefixLen; ns.MacAddress = p.MacAddress
             ns.GlobalIPv6Address = p.GlobalIPv6Address; ns.GlobalIPv6PrefixLen = p.GlobalIPv6PrefixLen; ns.IPv6Gateway = p.IPv6Gateway
         }
-        if ns.Networks.isEmpty, ["host", "none"].contains(c.primaryNetwork) || c.primaryNetwork.hasPrefix("container:") {
+        if ns.Networks.isEmpty, c.noneDetached != true, ["host", "none"].contains(c.primaryNetwork) || c.primaryNetwork.hasPrefix("container:") {
             ns.Networks[c.primaryNetwork] = EndpointSettings()
         }
         i.NetworkSettings = ns

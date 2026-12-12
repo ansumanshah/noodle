@@ -118,13 +118,15 @@ The host bounds concurrent connections and requests. Closing the stream cancels 
  "no_new_privs":false,"init":false,"ulimits":[{"name":"nofile","soft":1234,"hard":1234}],"sysctls":{"net.core.somaxconn":"1234"},"memory":0,"memory_swap":0,"memory_reservation":0,"cpus":0.0,"cpu_quota":0,"cpu_period":0,"cpu_shares":0,"pids_limit":0,"shm_size":67108864,"log_max_size":0,"log_max_file":1,
  "network_mode":"bridge","network":{"name":"bridge","ip":"172.18.0.2","gateway":"172.18.0.1","prefix":16,"mac":"","ip6":"fd6e:6f6f:646c:1::2","prefix6":64,"gateway6":"fd6e:6f6f:646c:1::1"},
  "dns":["172.18.0.1"],"dns_search":[],"dns_options":[],"hosts":["127.0.0.1 localhost"],
- "mounts":[{"kind":"bind|volume|tmpfs|agent","source":"","target":"","read_only":false,"no_copy":false,"tmpfs_size":0}]}
+ "mounts":[{"kind":"bind|volume|tmpfs|agent","source":"","target":"","read_only":false,"no_copy":false,"tmpfs_size":0,"subpath":""}]}
 ```
 `ip6`, `prefix6` and `gateway6` are optional. On an IPv6-only network `ip` and `gateway` are empty and `prefix` is 0.
 
 Ulimits are applied before dropping privileges; -1 means unlimited. Only `net.core.somaxconn` is currently accepted as a namespaced sysctl, and it is rejected when sharing a network namespace. When `init` is true, the guest bind mounts the bundled Tini binary read-only as `/dev/docker-init` and executes it as PID 1 with the container command; absent `init` means false. `cpu_quota` (microseconds per `cpu_period`, default 100000) takes precedence over `cpus` and is written to `cpu.max` as given. `memory_swap` is Docker's memory plus swap total: with `memory` set and `memory_swap >= memory`, `memory.swap.max` is `memory_swap - memory`; 0 or -1 leaves it unlimited. `memory_reservation` is written to `memory.low`. Cgroup limit and mount failures are returned to the caller.
 
 `log_max_size` (bytes, optional, 0 or absent = never rotate) and `log_max_file` (optional, default 1) bound the container log; see "Log rotation".
+
+`subpath` is optional and only read for volume mounts: a relative folder inside the volume to mount instead of the whole volume. The guest opens it beneath the volume directory (`RESOLVE_BENEATH`), so `..`, absolute links and links leaving the volume fail, and a missing folder fails the container start (no folder is created). The host refuses absolute paths and `..` steps before it sends the spec.
 
 `agent` mounts bind the guest SSH agent socket at `target` (the `source` field is informational: the host writes `/run/host-services/ssh-auth.sock`, the guest always uses its own socket path). They need a prior `ssh_agent` call and are not shared through virtiofs. `no_copy` is optional and defaults to false; for volume mounts it suppresses copying the image directory into an empty volume.
 `docker` mounts work the same for the Docker API socket (`/run/noodle/docker.sock`, needs a prior `docker_api`). The host writes one when a bind source is Noodle's own `docker.sock` or `/var/run/docker.sock`; it hands the container full control of the engine, so it exists only on that explicit bind. `:ro` does not restrict it: the mount flag protects the socket file, not the API behind it.

@@ -166,6 +166,8 @@ public struct BuildKitAdapter: Sendable {
             "--proto", "=https,http,file", "--proto-redir", "=https", "--connect-timeout", "15",
             "--max-time", "180", pin.url.absoluteString]
         process.standardInput = FileHandle.nullDevice
+        // A SOCKS5 proxy from Noodle settings, ALL_PROXY or macOS (ADR 0032); the password stays out of the arguments.
+        process.environment = ProcessInfo.processInfo.environment.merging(ProxyResolver.curlEnvironment(paths: paths)) { $1 }
         process.standardOutput = pipe; process.standardError = FileHandle.nullDevice
         guard FileManager.default.createFile(atPath: archive.path, contents: nil) else { throw POSIXError(.EIO) }
         let output = try FileHandle(forWritingTo: archive)

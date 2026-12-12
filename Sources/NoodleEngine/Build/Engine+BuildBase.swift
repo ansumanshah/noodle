@@ -39,8 +39,16 @@ extension Engine {
                 return nil
             }
         }
+        if local == nil, !hostOnly {
+            // A public base the builder would pull into its own cache is pulled here once instead, like `docker build`
+            // does, so the next build finds it in the Mac store and skips the registry lookup. Any failure (unknown
+            // tag or digest, offline) leaves the pull and its error to the builder, as before.
+            guard preferLocal, (try? await runPull(ref.description, platform: nil, credential: nil) { _ in }) != nil,
+                  let image = await imageStore.buildBase(matching: ref) else { return nil }
+            try? await imageStore.restoreBlobs(image.id, lease: .seconds(3600))
+            return try? baseDescriptor(for: image, pinned: ref.digest)
+        }
         if local == nil {
-            guard hostOnly else { return nil }
             do {
                 try await runPull(ref.description, platform: nil, credential: nil) { _ in }
             } catch {
@@ -126,7 +134,7 @@ extension Engine {
         var bases: [(String, BuildBase)] = []
         for ref in DockerfileRefs.externalImages(in: text, args: options.args) {
             try Task.checkCancellation()
-            if let base = try await resolveBuildBase(ref, pull: options.pull) { bases.append((Self.contextKey(ref), base)) }
+            if let base = try await resolveBuildBase(ref, pull: options.pull, preferLocal: true) { bases.append((Self.contextKey(ref), base)) }
         }
         guard !bases.isEmpty else { return (options.options, nil, 0) }
         let layout = work.appendingPathComponent("bases.tar")

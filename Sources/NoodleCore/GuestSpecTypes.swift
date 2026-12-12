@@ -9,9 +9,11 @@ public struct GuestMount: Codable, Sendable, Equatable {
     public var readOnly: Bool
     public var tmpfsSize: Int64
     public var noCopy: Bool?
-    enum CodingKeys: String, CodingKey { case kind, source, target, readOnly = "read_only", tmpfsSize = "tmpfs_size", noCopy = "no_copy" }
-    public init(kind: String, source: String = "", target: String, readOnly: Bool = false, tmpfsSize: Int64 = 0, noCopy: Bool = false) {
-        self.kind = kind; self.source = source; self.target = target; self.readOnly = readOnly; self.tmpfsSize = tmpfsSize; self.noCopy = noCopy
+    /// Volume mounts only: the folder inside the volume to mount instead of the whole volume. Nil mounts the volume.
+    public var subpath: String?
+    enum CodingKeys: String, CodingKey { case kind, source, target, readOnly = "read_only", tmpfsSize = "tmpfs_size", noCopy = "no_copy", subpath }
+    public init(kind: String, source: String = "", target: String, readOnly: Bool = false, tmpfsSize: Int64 = 0, noCopy: Bool = false, subpath: String? = nil) {
+        self.kind = kind; self.source = source; self.target = target; self.readOnly = readOnly; self.tmpfsSize = tmpfsSize; self.noCopy = noCopy; self.subpath = subpath
     }
 }
 

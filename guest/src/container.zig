@@ -164,7 +164,8 @@ pub fn applyLimits(id: []const u8, v: Value) Fail!void {
     if (memory > 0) try cgWrite(id, "memory.max", std.fmt.bufPrint(&b, "{d}", .{memory}) catch "max") else try cgWrite(id, "memory.max", "max");
     // Docker's memory-swap is memory plus swap; -1 or unset leaves swap unlimited.
     const memswap = v.intOr("memory_swap", 0);
-    if (memory > 0 and memswap >= memory) try cgWrite(id, "memory.swap.max", std.fmt.bufPrint(&b, "{d}", .{memswap - memory}) catch "max");
+    // An update to -1 must lift an earlier swap cap, so every other case writes "max".
+    if (memory > 0 and memswap >= memory) try cgWrite(id, "memory.swap.max", std.fmt.bufPrint(&b, "{d}", .{memswap - memory}) catch "max") else try cgWrite(id, "memory.swap.max", "max");
     const reservation = v.intOr("memory_reservation", 0);
     if (reservation > 0) try cgWrite(id, "memory.low", std.fmt.bufPrint(&b, "{d}", .{reservation}) catch "0");
     const cpus = v.floatOr("cpus", 0);
@@ -1282,11 +1283,19 @@ fn childMain(c: *Cont, spec: Value, dir: [:0]u8, go_r: i32, status_w: i32, tty_s
         if (is_volume and !util.validVolumeName(src_s)) childDie(status_w, "invalid volume name", .{});
         const src = if (is_volume) util.zf("{s}/volumes/{s}", .{ util.base, src_s }) else util.zdup(src_s);
         var st: sys.Stat = undefined;
-        const source_fd = sys.openat2(sys.AT_FDCWD, src.ptr, sys.O.PATH, 0, 0x04); // RESOLVE_NO_SYMLINKS
+        var source_fd = sys.openat2(sys.AT_FDCWD, src.ptr, sys.O.PATH, 0, 0x04); // RESOLVE_NO_SYMLINKS
         if (source_fd < 0) childDie(status_w, "open {s} source {s}: errno {d}", .{ kind, src_s, -source_fd });
+        const subpath = m.strOr("subpath", "");
+        if (is_volume and subpath.len > 0) {
+            // BENEATH refuses `..`, absolute links and any link that leaves the volume; a missing folder fails the start.
+            const inner = sys.openat2(source_fd, util.zdup(subpath).ptr, sys.O.PATH, 0, sys.RESOLVE_BENEATH | sys.RESOLVE_NO_MAGICLINKS);
+            if (inner < 0) childDie(status_w, "invalid volume subpath {s} for volume {s}: errno {d}", .{ subpath, src_s, -inner });
+            sys.close(source_fd);
+            source_fd = inner;
+        }
         if (sys.fstat(source_fd, &st) < 0) childDie(status_w, "stat mount source failed", .{});
         const directory = (st.mode & sys.S.IFMT) == sys.S.IFDIR;
-        if (!directory and (is_volume or ((st.mode & sys.S.IFMT) != sys.S.IFREG and !(is_agent and (st.mode & sys.S.IFMT) == sys.S.IFSOCK)))) childDie(status_w, "mount source must be a regular file or directory", .{});
+        if (!directory and ((is_volume and subpath.len == 0) or ((st.mode & sys.S.IFMT) != sys.S.IFREG and !(is_agent and (st.mode & sys.S.IFMT) == sys.S.IFSOCK)))) childDie(status_w, "mount source must be a regular file or directory", .{});
         const source = util.zf("/proc/self/fd/{d}", .{source_fd});
         const dest = mountTarget(status_w, root, tgt_rel, directory);
         mnt(status_w, source.ptr, dest.ptr, null, sys.MS.BIND, null);

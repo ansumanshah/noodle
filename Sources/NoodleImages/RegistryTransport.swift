@@ -20,10 +20,13 @@ final class Transport: NSObject, URLSessionDownloadDelegate, URLSessionDataDeleg
         var streamCont: CheckedContinuation<HTTPURLResponse, Error>?
     }
     var pending: [String: Pending] = [:]
-    enum Route: Hashable { case system, direct, proxy }
+    enum Route: Hashable { case system, direct, proxy, socks }
     var sessions: [Route: URLSession] = [:]
     var proxy = ProxySettings()
     private var systemProxy: [String: Any] = [:]
+    /// The SOCKS5 route from settings, `ALL_PROXY` or macOS (ADR 0032), refreshed with the system snapshot.
+    private var socks: SocksRoute?
+    private var socksResolved = false
     /// Requests in flight, and a counter that changes on every use so a delayed teardown can tell the session stayed idle.
     private var inFlight = 0
     private var useCount = 0
@@ -43,18 +46,50 @@ final class Transport: NSObject, URLSessionDownloadDelegate, URLSessionDataDeleg
     func setProxy(_ new: ProxySettings) {
         lock.lock()
         proxy = new
+        // System mode resolves on the next use, from a fresh system snapshot.
+        socks = new.mode == .system ? nil : resolveSocks(system: [:])
+        socksResolved = new.mode != .system
         let old = Array(sessions.values)
         sessions.removeAll()
         lock.unlock()
         old.forEach { $0.finishTasksAndInvalidate() }
     }
 
+    private func resolveSocks(system: [String: Any]) -> SocksRoute? {
+        ProxyResolver.resolve(.init(mode: proxy.mode.rawValue, url: proxy.url, exceptions: proxy.exceptions),
+                              environment: ProcessInfo.processInfo.environment, system: system)
+    }
+
     func route(for host: String?) -> Route {
+        if proxy.mode != .off, let socks { return socks.bypasses(host ?? "") ? .direct : .socks }
         switch proxy.mode {
         case .system: return .system
         case .off: return .direct
         case .custom: return proxy.endpoint == nil || proxy.bypasses(host ?? "") ? .direct : .proxy
         }
+    }
+
+    /// True when requests to `host` go through the SOCKS5 proxy.
+    func reachesThroughSocks(_ host: String) -> Bool {
+        lock.lock()
+        let retiring = refreshSystemLocked()
+        let r = route(for: host)
+        lock.unlock()
+        retiring.forEach { $0.finishTasksAndInvalidate() }
+        return r == .socks
+    }
+
+    /// A changed system snapshot retires the sessions built from the old one. Call with the lock held.
+    private func refreshSystemLocked() -> [URLSession] {
+        guard proxy.mode == .system else { return [] }
+        let current = SystemProxySettings.read()
+        guard !NSDictionary(dictionary: current).isEqual(to: systemProxy) || !socksResolved else { return [] }
+        let old = Array(sessions.values)
+        sessions.removeAll()
+        systemProxy = current
+        socks = resolveSocks(system: current)
+        socksResolved = true
+        return old
     }
 
     /// Take the session for one request. Pair with `endUse()`.
@@ -65,14 +100,7 @@ final class Transport: NSObject, URLSessionDownloadDelegate, URLSessionDataDeleg
             retiring.forEach { $0.finishTasksAndInvalidate() }
         }
         inFlight += 1; useCount += 1
-        if proxy.mode == .system {
-            let current = SystemProxySettings.read()
-            if !NSDictionary(dictionary: current).isEqual(to: systemProxy) {
-                retiring = Array(sessions.values)
-                sessions.removeAll()
-                systemProxy = current
-            }
-        }
+        retiring = refreshSystemLocked()
         let r = route(for: request.url?.host)
         // Plain-HTTP targets go to the proxy as absolute-URI requests, so send its credentials up front.
         // HTTPS targets use CONNECT and answer the proxy's challenge in the delegate.
@@ -109,6 +137,9 @@ final class Transport: NSObject, URLSessionDownloadDelegate, URLSessionDataDeleg
         switch route {
         case .system: cfg.connectionProxyDictionary = systemProxy
         case .direct: cfg.connectionProxyDictionary = [:]
+        case .socks:
+            // No connectionProxyDictionary: even an empty one makes CFNetwork connect to loopback hosts directly.
+            if let socks, let c = ProxyResolver.configuration(for: socks) { cfg.proxyConfigurations = [c] }
         case .proxy:
             if let e = proxy.endpoint {
                 cfg.connectionProxyDictionary = [

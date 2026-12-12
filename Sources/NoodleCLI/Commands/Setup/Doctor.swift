@@ -1,5 +1,6 @@
 import Foundation
 import Darwin
+import NoodleCore
 
 // Distribution diagnostics: inspect host integration without starting the daemon or VM.
 func cmdDoctor(_ args: [String]) {
@@ -11,6 +12,7 @@ func cmdDoctor(_ args: [String]) {
     run.checkPluginLinks()
     run.checkCredentialHelpers()
     run.checkPathCopy()
+    run.checkProxy()
     run.checkEngine()
     run.report()
 }
@@ -107,6 +109,22 @@ private final class DoctorRun {
                 _ = try setupMigrateAgentPriority()
                 self.say("LaunchAgent updated; run `noodle start` when ready")
             }
+        }
+    }
+
+    /// Reports the SOCKS5 proxy Noodle's own traffic uses and proves it with a real handshake. The password is never printed.
+    func checkProxy() {
+        guard let route = ProxyResolver.current(environment: env) else {
+            say("proxy: no SOCKS5 proxy (traffic goes direct or through the macOS web proxy)"); return
+        }
+        let target = (env["NOODLE_DOCTOR_PROXY_TARGET"] ?? "registry-1.docker.io:443").split(separator: ":")
+        let host = String(target[0]), port = UInt16(target.last ?? "443") ?? 443
+        do {
+            close(try Socks5Client.connect(through: route.proxy, to: host, port: port))
+            say("proxy: \(route.proxy) from \(route.source.rawValue); test connection to \(host):\(port) succeeded")
+        } catch {
+            issue("SOCKS5 proxy \(route.proxy) from \(route.source.rawValue) failed a test connection to \(host):\(port): \(error)",
+                  hint: "check the proxy address and login in `noodle proxy`, the macOS Network settings or ALL_PROXY")
         }
     }
 

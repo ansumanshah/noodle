@@ -64,7 +64,8 @@ extension Engine {
                            progress: @escaping @Sendable (String) async throws -> Void) async throws -> String {
         try await withBuildHistory(context: context, options: options, progress: progress) { progress in
             try await withActivity {
-                try await withLock("buildkit") {
+                await stopIdleNativeBuilder()
+                return try await withLock("buildkit") {
                     try Task.checkCancellation()
                     let work = paths.tmpDir.appendingPathComponent("build-" + UUID().uuidString, isDirectory: true)
                     try FileManager.default.createDirectory(at: work, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])

@@ -44,8 +44,11 @@ SH
   tar -czf "$LINK_HOME/cf.tgz" -C "$LINK_HOME" cloudflared
   LINK_ARCHIVE_DIGEST=$(shasum -a 256 "$LINK_HOME/cf.tgz" | awk '{print $1}')
   [ "$LINK_MODE" != archive-bad ] || LINK_ARCHIVE_DIGEST=$(printf '%064d' 0)
+  # The shared read-only seed holds $IMG, so these checks do not each hit the registry's anonymous pull limit.
+  local seed=${E2E_IMAGE_CACHE:-$ROOT/build/e2e-cache}
+  [ ! -f "$seed/READY" ] || "$ROOT/tests/e2e-seed.sh" apply "$seed" "$LINK_HOME"
   link_daemon_start
-  ld pull -q "$IMG" >/dev/null
+  ld image inspect "$IMG" >/dev/null 2>&1 || ld pull -q "$IMG" >/dev/null
 }
 link_daemon_start() {
   local helper_env=()
@@ -489,3 +492,138 @@ t_public_link_sibling_restart_revokes_the_link() {
   link_stays_revoked
 }
 
+
+# ADR 0031: a password makes noodled front the link with a login-page proxy.
+link_create_pw() { # container password: password comes from stdin, never argv
+  LINK_JSON=$(printf '%s\n' "$2" | lc link "$1" --yes --json --password-stdin)
+  LINK_ID=$(printf '%s' "$LINK_JSON" | link_field id)
+  LINK_TARGET=$(printf '%s' "$LINK_JSON" | link_field target)
+}
+link_pw_login() { # password [ip]: prints the response head
+  curl -si --max-time 10 -H "CF-Connecting-IP: ${2:-203.0.113.9}" --data-urlencode "password=$1" --data-urlencode "next=/hello?a=1" "$LINK_TARGET/__noodle_login"
+}
+link_pw_cookie() { printf '%s' "$1" | tr -d '\r' | sed -n 's/^[Ss]et-[Cc]ookie: \(noodle_link_session=[^;]*\);.*/\1/p'; }
+link_serve_ws() { # name: answers plain requests with the hostname and echoes after a WebSocket upgrade
+  ld run -d --name "$1" --expose 80 "$IMG" sh -c '
+    cat >/tmp/reply <<"EOF2"
+#!/bin/sh
+cr=$(printf "\r"); up=0
+read -r first
+while read -r line; do
+  [ "$line" != "$cr" ] || break
+  case $line in *[Uu]pgrade:*[Ww]eb[Ss]ocket*) up=1 ;; esac
+done
+if [ $up = 1 ]; then
+  printf "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n"
+  exec cat
+fi
+h=$(hostname)
+printf "HTTP/1.1 200 OK\r\nContent-Length: %s\r\nConnection: close\r\n\r\n%s" "${#h}" "$h"
+EOF2
+    chmod +x /tmp/reply
+    exec nc -lk -p 80 -e /tmp/reply' >/dev/null
+}
+t_public_link_with_password_refuses_requests_without_a_session() {
+  link_up
+  link_serve e2e-link-pw1 --hostname pw-one
+  link_create_pw e2e-link-pw1:80 'correct horse battery'
+  local head body
+  head=$(curl -si --max-time 5 "$LINK_TARGET/secret")
+  has "$head" "401"
+  has "$head" 'type="password"'
+  has "$head" 'name="next" value="/secret"'
+  case $head in *pw-one*) echo "the container answered without a session"; return 1 ;; esac
+  case $head in *WWW-Authenticate*) echo "a Basic-auth prompt was sent"; return 1 ;; esac
+  body=$(curl -s --max-time 5 -H 'Cookie: noodle_link_session=1999999999.00ff' "$LINK_TARGET/")
+  has "$body" 'type="password"'
+  # The helper points at the proxy, the listing shows the lock, and nothing keeps the password.
+  python3 - "$LINK_HOME/helper.args" "$LINK_TARGET" <<'PY'
+import sys
+args=open(sys.argv[1]).read().splitlines()
+assert args[args.index("--url")+1]==sys.argv[2], args
+PY
+  has "$(lc link list)" "[password]"
+  printf '%s' "$LINK_JSON" | python3 -c 'import json,sys; r=json.load(sys.stdin); assert r["passwordProtected"] is True and "password" not in r, r'
+  ! grep -q 'correct horse battery' "$LINK_HOME/public-links.json" "$LINK_HOME/noodled.log"
+}
+t_public_link_with_password_accepts_the_right_password_and_sets_a_session_cookie() {
+  link_up
+  link_serve e2e-link-pw2 --hostname pw-two
+  link_create_pw e2e-link-pw2:80 'correct horse battery'
+  local head cookie generated
+  head=$(link_pw_login 'wrong password here')
+  has "$head" "401"
+  has "$head" "Wrong password."
+  head=$(link_pw_login 'correct horse battery')
+  has "$head" "303"
+  has "$head" "ocation: /hello?a=1"
+  has "$head" "HttpOnly"; has "$head" "Secure"; has "$head" "SameSite=Lax"
+  cookie=$(link_pw_cookie "$head")
+  [ -n "$cookie" ]
+  eq "$(curl -sf --max-time 5 -H "Cookie: theme=dark; $cookie" "$LINK_TARGET/")" pw-two
+  # A tampered signature is refused.
+  [ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 -H "Cookie: ${cookie%?}0" "$LINK_TARGET/")" = 401 ]
+  # A generated password is printed once and works.
+  lc link stop --all
+  LINK_JSON=$(lc link e2e-link-pw2:80 --yes --json --password)
+  generated=$(printf '%s' "$LINK_JSON" | link_field password)
+  [ "${#generated}" -ge 25 ]
+  LINK_TARGET=$(printf '%s' "$LINK_JSON" | link_field target)
+  has "$(link_pw_login "$generated")" "303"
+}
+t_public_link_with_password_locks_out_after_repeated_wrong_passwords() {
+  link_up
+  link_serve e2e-link-pw3 --hostname pw-three
+  link_create_pw e2e-link-pw3:80 'correct horse battery'
+  local i head
+  for i in 1 2 3 4 5; do has "$(link_pw_login "nope-$i" 198.51.100.7)" "401"; done
+  head=$(link_pw_login 'nope-6' 198.51.100.7)
+  has "$head" "429"
+  has "$head" "etry-After"
+  # Even the right password waits, while another visitor is unaffected.
+  has "$(link_pw_login 'correct horse battery' 198.51.100.7)" "429"
+  has "$(link_pw_login 'correct horse battery' 198.51.100.8)" "303"
+}
+t_public_link_with_password_websocket_works_after_login() {
+  link_up
+  link_serve_ws e2e-link-pw4
+  link_create_pw e2e-link-pw4:80 'correct horse battery'
+  local cookie; cookie=$(link_pw_cookie "$(link_pw_login 'correct horse battery')")
+  [ -n "$cookie" ]
+  python3 - "${LINK_TARGET##*:}" "$cookie" <<'PY'
+import socket, sys
+port, cookie = int(sys.argv[1]), sys.argv[2]
+def upgrade(cookie_header):
+    s = socket.create_connection(("127.0.0.1", port), timeout=10)
+    req = "GET /socket HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n"
+    if cookie_header: req += "Cookie: " + cookie_header + "\r\n"
+    s.sendall((req + "\r\n").encode())
+    data = b""
+    while b"\r\n\r\n" not in data:
+        chunk = s.recv(4096)
+        if not chunk: break
+        data += chunk
+    return s, data
+s, head = upgrade(None)
+assert head.startswith(b"HTTP/1.1 401"), head
+s, head = upgrade(cookie)
+assert head.startswith(b"HTTP/1.1 101"), head
+s.sendall(b"hello through the proxy\n")
+echo = b""
+while b"\n" not in echo:
+    chunk = s.recv(4096)
+    assert chunk, echo
+    echo += chunk
+assert echo == b"hello through the proxy\n", echo
+PY
+}
+t_public_link_with_password_stop_closes_the_proxy_and_forgets_the_password() {
+  link_up
+  link_serve e2e-link-pw5 --hostname pw-five
+  link_create_pw e2e-link-pw5:80 'correct horse battery'
+  has "$(link_pw_login 'correct horse battery')" "303"
+  lc link stop "$LINK_ID"
+  wait_for 20 link_proxy_closed
+  ! grep -q 'correct horse battery' "$LINK_HOME/public-links.json" "$LINK_HOME/noodled.log"
+}
+link_proxy_closed() { ! curl -s --max-time 2 -o /dev/null "$LINK_TARGET/"; }

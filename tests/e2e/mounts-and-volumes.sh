@@ -579,3 +579,32 @@ t_bind_mount_folder_moved_away_and_back_gets_a_fresh_share() {
     rm -rf "$a"; mv "$a.old" "$a"
   done
 }
+
+t_volume_subpath_mounts_only_that_folder() {
+  d volume create e2e-sp1 >/dev/null
+  d run --rm -v e2e-sp1:/v "$IMG" sh -c 'mkdir -p /v/a/b /v/c && echo A > /v/a/f && echo B > /v/a/b/g && echo C > /v/c/f && ln -s a /v/inside'
+  local m='--mount type=volume,src=e2e-sp1,dst=/m'
+  eq "$(d run --rm $m,volume-subpath=a "$IMG" sh -c 'ls /m | tr "\n" " "; cat /m/f')" "b f A"
+  eq "$(d run --rm $m,volume-subpath=a/b "$IMG" cat /m/g)" B
+  eq "$(d run --rm $m,volume-subpath=inside "$IMG" cat /m/f)" A       # a link that stays inside the volume resolves
+  d run --rm $m,volume-subpath=c "$IMG" sh -c 'echo new > /m/made'
+  eq "$(d run --rm -v e2e-sp1:/v "$IMG" cat /v/c/made)" new
+  fails d run --rm $m,volume-subpath=c,readonly "$IMG" sh -c 'echo x > /m/f'
+  eq "$(d run --rm $m,volume-subpath=c,readonly "$IMG" cat /m/f)" C
+}
+t_volume_subpath_that_does_not_exist_fails_the_start_and_creates_nothing() {
+  d volume create e2e-sp2 >/dev/null
+  fails d run --rm --mount type=volume,src=e2e-sp2,dst=/m,volume-subpath=missing "$IMG" true
+  eq "$(d run --rm -v e2e-sp2:/v "$IMG" ls -A /v | count)" 0
+}
+t_volume_subpath_refuses_paths_outside_the_volume() {
+  d volume create e2e-sp3 >/dev/null
+  d run --rm -v e2e-sp3:/v "$IMG" sh -c 'mkdir /v/ok && ln -s /etc /v/abs && ln -s ../../etc /v/up && ln -s ../ /v/parent'
+  local m='--mount type=volume,src=e2e-sp3,dst=/m' s
+  eq "$(d run --rm $m,volume-subpath=ok "$IMG" true; echo $?)" 0
+  for s in ../x ok/../../x /etc abs up parent/ok; do
+    fails d run --rm "$m,volume-subpath=$s" "$IMG" true
+  done
+  # the daemon refuses an escaping path outright, before any container exists
+  has "$(d create $m,volume-subpath=../x "$IMG" 2>&1 || true)" "invalid subpath"
+}

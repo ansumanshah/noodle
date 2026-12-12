@@ -8,10 +8,10 @@ extension Engine {
     static func imageTag(repo: String, tag: String?) throws -> String {
         do {
             var ref = try ImageReference.parse(repo)
-            guard ref.digest == nil else { throw ImageError.invalid("tag cannot contain a digest") }
+            guard ref.digest == nil else { throw ImageReference.ParseError.invalid("") }
             if let tag, !tag.isEmpty { ref = ref.withTag(tag) }
             return try ImageReference.parse(ref.familiar).familiar
-        } catch { throw EngineError.badRequest("invalid image reference: \(repo)") }
+        } catch { throw EngineError.badRequest("\(error)") }
     }
 
     public func tagImage(_ name: String, repo: String, tag: String? = nil) async throws {

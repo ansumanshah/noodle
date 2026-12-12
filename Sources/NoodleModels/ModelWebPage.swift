@@ -100,6 +100,7 @@ public enum ModelWebPage {
         request.setValue(images ? "text/html,text/plain;q=0.9,image/*;q=0.8" : "text/html,text/plain;q=0.9", forHTTPHeaderField: "Accept")
         let configuration = URLSessionConfiguration.ephemeral
         configuration.timeoutIntervalForResource = 30
+        ProxyResolver.apply(to: configuration, host: url.host)
         let loader = Loader(maximum: maximum, httpsOnly: forModel)
         let session = URLSession(configuration: configuration, delegate: loader, delegateQueue: nil)
         defer { session.finishTasksAndInvalidate() }

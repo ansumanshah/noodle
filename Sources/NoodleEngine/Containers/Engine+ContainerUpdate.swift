@@ -26,11 +26,13 @@ extension Engine {
         let id = try resolveContainerID(ref)
         return try await withLock(id) {
         guard var c = containers[id] else { throw EngineError.notFound("No such container: \(ref)") }
-        if let m = u.Memory { c.hostConfig.Memory = m }
-        if let n = u.NanoCpus { c.hostConfig.NanoCpus = n }
-        if let s = u.CpuShares { c.hostConfig.CpuShares = s }
-        if let q = u.CpuQuota { c.hostConfig.CpuQuota = q }
-        if let p = u.CpuPeriod { c.hostConfig.CpuPeriod = p }
+        // Docker's CLI sends 0 for every flag it was not given: 0 leaves a limit as it was, -1 removes it.
+        if let m = u.Memory, m != 0 { c.hostConfig.Memory = m }
+        if let s = u.MemorySwap, s != 0 { c.hostConfig.MemorySwap = s }
+        if let n = u.NanoCpus, n != 0 { c.hostConfig.NanoCpus = n }
+        if let s = u.CpuShares, s != 0 { c.hostConfig.CpuShares = s }
+        if let q = u.CpuQuota, q != 0 { c.hostConfig.CpuQuota = q }
+        if let p = u.CpuPeriod, p != 0 { c.hostConfig.CpuPeriod = p }
         if let p = u.PidsLimit { c.hostConfig.PidsLimit = p }
         try checkCpusetRange(u.CpusetCpus ?? "", u.CpusetMems ?? "")
         if let v = u.CpusetCpus, !v.isEmpty { try Self.validateCpuset(v, flag: "--cpuset-cpus"); c.hostConfig.CpusetCpus = v }

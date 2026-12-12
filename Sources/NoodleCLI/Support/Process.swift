@@ -5,6 +5,9 @@ func which(_ name: String) -> String? {
     findExecutable(name, environment: env, home: home) ?? (name == "docker" ? bundledDocker() : nil)
 }
 
+/// SOCKS5 proxy variables for a curl child (ADR 0032). Empty when no SOCKS5 proxy applies.
+var curlProxyEnvironment: [String: String] { ProxyResolver.curlEnvironment(environment: env) }
+
 @discardableResult
 func run(_ exe: String, _ args: [String], extraEnv: [String: String] = [:], capture: Bool = true,
          input: FileHandle? = nil) -> (code: Int32, out: String) {

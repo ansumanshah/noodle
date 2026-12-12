@@ -1,6 +1,5 @@
 import Foundation
 import CFNetwork
-import NoodleCore
 
 /// On-demand system settings. CFNetwork already backs URLSession; no watcher or helper is started.
 public enum SystemProxySettings {

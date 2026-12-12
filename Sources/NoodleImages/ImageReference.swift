@@ -17,7 +17,7 @@ public struct ImageReference: Sendable, Hashable, CustomStringConvertible {
         public var description: String {
             switch self {
             case .empty: return "invalid reference format"
-            case .invalid(let s): return "invalid reference format: \(s)"
+            case .invalid(let s): return s.isEmpty ? "invalid reference format" : "invalid reference format: \(s)"
             }
         }
     }
@@ -27,15 +27,15 @@ public struct ImageReference: Sendable, Hashable, CustomStringConvertible {
     }
 
     public static func parse(_ raw: String) throws -> ImageReference {
-        var s = raw.trimmingCharacters(in: .whitespaces)
+        // Docker never trims or case-folds a name: what is malformed is refused as typed.
+        var s = raw
         guard !s.isEmpty else { throw ParseError.empty }
-        guard s == s.lowercased() || s.contains("/") else { throw ParseError.invalid("repository name must be lowercase") }
 
         var digest: String?
         if let at = s.firstIndex(of: "@") {
             digest = String(s[s.index(after: at)...])
             s = String(s[..<at])
-            guard let d = digest, isDigestSyntax(d) else { throw ParseError.invalid("bad digest") }
+            guard let d = digest, isDigestSyntax(d) else { throw ParseError.invalid("") }
         }
 
         // split off tag: last ':' after the last '/'
@@ -44,7 +44,7 @@ public struct ImageReference: Sendable, Hashable, CustomStringConvertible {
         if let colon = s.lastIndex(of: ":"), lastSlash.map({ colon > $0 }) ?? true {
             tag = String(s[s.index(after: colon)...])
             s = String(s[..<colon])
-            guard let t = tag, isTagSyntax(t) else { throw ParseError.invalid("bad tag") }
+            guard let t = tag, isTagSyntax(t) else { throw ParseError.invalid("") }
         }
 
         var domain = hubDomain
@@ -52,15 +52,18 @@ public struct ImageReference: Sendable, Hashable, CustomStringConvertible {
         if let slash = s.firstIndex(of: "/") {
             let first = String(s[..<slash])
             if first.contains(".") || first.contains(":") || first == "localhost" {
+                guard isDomain(first) else { throw ParseError.invalid("") }
                 domain = first
                 path = String(s[s.index(after: slash)...])
             }
         }
         if domain == "index.docker.io" || domain == "registry-1.docker.io" { domain = hubDomain }
         if domain == hubDomain, !path.contains("/") { path = "library/" + path }
+        if path != path.lowercased() { throw ParseError.invalid("repository name (\(path)) must be lowercase") }
         guard !path.isEmpty, path.split(separator: "/", omittingEmptySubsequences: false).allSatisfy({ isPathComponent(String($0)) }) else {
-            throw ParseError.invalid(raw)
+            throw ParseError.invalid("")
         }
+        if domain.utf8.count + 1 + path.utf8.count > 255 { throw ParseError.invalid("repository name (\(path)) must not be more than 255 characters") }
         if tag == nil && digest == nil { tag = "latest" }
         return ImageReference(domain: domain, path: path, tag: tag, digest: digest)
     }
@@ -78,11 +81,25 @@ public struct ImageReference: Sendable, Hashable, CustomStringConvertible {
         return !algo.isEmpty && hex.count >= 32 && hex.allSatisfy { $0.isHexDigit && !$0.isUppercase }
     }
 
+    /// Docker's path component: `[a-z0-9]+` runs joined by `.`, `_`, `__` or any number of `-`.
     static func isPathComponent(_ c: String) -> Bool {
-        guard let first = c.first else { return false }
-        let ok = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyz0123456789._-")
-        guard c.unicodeScalars.allSatisfy({ ok.contains($0) }) else { return false }
-        return first.isLetter || first.isNumber
+        let u = Array(c.utf8)
+        func alnum(_ b: UInt8) -> Bool { (97...122).contains(b) || (48...57).contains(b) }
+        guard let f = u.first, let l = u.last, alnum(f), alnum(l) else { return false }
+        var i = 0
+        while i < u.count {
+            if alnum(u[i]) { i += 1; continue }
+            let start = i
+            while i < u.count, !alnum(u[i]) { i += 1 }
+            let sep = Array(u[start..<i])
+            guard sep == [46] || sep == [95] || sep == [95, 95] || sep.allSatisfy({ $0 == 45 }) else { return false }
+        }
+        return true
+    }
+
+    /// `host`, `host.tld` or `host:port`: dot-separated alphanumeric labels (inner `-` allowed) and an optional numeric port.
+    static func isDomain(_ d: String) -> Bool {
+        d.range(of: "^[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?(\\.[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?)*(:[0-9]+)?$", options: .regularExpression) != nil
     }
 
     /// Host used for HTTP requests.

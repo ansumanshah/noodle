@@ -32,7 +32,7 @@ Sizes for the Linux VM that runs your containers.
 - **Local names.** Shows `noodle names`. A running container with a web port gets a `.localhost` name. See [networking](/docs/containers/networking/).
 - **Public links.** Lists links made with `noodle link CONTAINER`, with **Copy URL** and **Stop**. Anyone with a link can connect.
 - **Finder view.** Switch for the read-only Finder mount of container files and volumes, like `noodle finder mount`. Shows the status, **Open in Finder** and **Mount**. Off by default.
-- **Proxy.** Mode **System** (default), **Custom** or **Off**. Custom takes one `http://` proxy URL and a comma-separated skip list. **Pass proxy to new containers** is off by default. **Test Connection** asks Docker Hub about one small image and downloads nothing. The same settings are available as `noodle proxy`.
+- **Proxy.** Mode **System** (default), **Custom** or **Off**. Custom takes one `http://`, `socks5://` or `socks5h://` proxy URL and a comma-separated skip list. A SOCKS5 proxy carries pulls, pushes, builds, tool and update downloads and model downloads. Put a login in the URL (`socks5h://user:pass@host:1080`) or leave the password out and Noodle reads it from the Keychain. After its own settings, Noodle reads `ALL_PROXY`, then the macOS SOCKS setting. Containers cannot use SOCKS5 yet, so leave **Pass proxy to new containers** off. `noodle doctor` shows the proxy and tries a connection through it. **Pass proxy to new containers** is off by default. **Test Connection** asks Docker Hub about one small image and downloads nothing. The same settings are available as `noodle proxy`.
 
 ## Models
 

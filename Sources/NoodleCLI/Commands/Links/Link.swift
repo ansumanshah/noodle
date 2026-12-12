@@ -1,7 +1,8 @@
 import Foundation
 import NoodleCore
+import Security
 
-private let linkUsage = "usage: noodle link CONTAINER[:PORT] [--yes] [--allow-privileged] [--json] | link list [--json] | link stop ID|--all"
+private let linkUsage = "usage: noodle link CONTAINER[:PORT] [--yes] [--allow-privileged] [--password | --password-stdin] [--json] | link list [--json] | link stop ID|--all"
 
 private func linkRequest(_ method: String, _ route: String, _ body: [String: Any]? = nil) throws -> Data {
     let payload = try body.map { try JSONSerialization.data(withJSONObject: $0) } ?? Data()
@@ -31,7 +32,8 @@ private func linkList(_ args: [String]) throws {
     guard let rows = try JSONSerialization.jsonObject(with: data) as? [[String: Any]] else { throw CLIError("invalid link list reply") }
     if rows.isEmpty { out("No public links."); return }
     for row in rows {
-        out("\(row["id"] as? String ?? "?")  \(row["state"] as? String ?? "?")  \(row["containerName"] as? String ?? "?"):\(row["containerPort"] as? Int ?? 0)  \(row["url"] as? String ?? "")")
+        let lock = row["passwordProtected"] as? Bool == true ? "  [password]" : ""
+        out("\(row["id"] as? String ?? "?")  \(row["state"] as? String ?? "?")  \(row["containerName"] as? String ?? "?"):\(row["containerPort"] as? Int ?? 0)  \(row["url"] as? String ?? "")\(lock)")
         if let detail = row["detail"] as? String { out("  \(detail)") }
     }
 }
@@ -69,7 +71,7 @@ func cmdLink(_ args: [String]) {
     do {
         if args.first == "list" { try linkList(args); return }
         if args.first == "stop" { try linkStop(args); return }
-        let flags = yesFlags.union(["--allow-privileged", "--json"])
+        let flags = yesFlags.union(["--allow-privileged", "--json", "--password", "--password-stdin"])
         let positionals = args.filter { !flags.contains($0) }
         guard positionals.count == 1, args.count == Set(args).count else { throw CLIError.usage(linkUsage) }
         let raw = positionals[0]
@@ -81,6 +83,16 @@ func cmdLink(_ args: [String]) {
             guard let port = Int(parts[1]), (1...65535).contains(port) else { throw CLIError.usage("container port must be between 1 and 65535") }
             request["port"] = port
         }
+        // The password never touches argv or the environment: generated here, or one line from stdin.
+        var password: String?
+        if args.contains("--password"), args.contains("--password-stdin") { throw CLIError.usage("use --password or --password-stdin, not both") }
+        if args.contains("--password") { password = generatePassphrase() }
+        if args.contains("--password-stdin") {
+            guard let line = readLine(strippingNewline: true), (8...256).contains(line.utf8.count) else {
+                throw CLIError.usage("--password-stdin needs one line of 8 to 256 characters on stdin")
+            }
+            password = line
+        }
         let preview = try linkRequest("POST", "/noodle/links/target", request)
         guard let target = try JSONSerialization.jsonObject(with: preview) as? [String: Any],
               let id = target["containerID"] as? String, let name = target["containerName"] as? String,
@@ -90,14 +102,30 @@ func cmdLink(_ args: [String]) {
         try linkConfirm(args, target: target)
         // Bind consent to the resolved immutable ID and the exact previewed container port.
         request["container"] = id; request["port"] = port; request["confirmed"] = true
+        if let password { request["password"] = password }
         let data = try linkRequest("POST", "/noodle/links", request)
-        if args.contains("--json") { FileHandle.standardOutput.write(data + Data([10])); return }
+        if args.contains("--json") {
+            // Added to the JSON here: noodled never echoes a password back.
+            var object = (try? JSONSerialization.jsonObject(with: data) as? [String: Any]) ?? [:]
+            if let password, args.contains("--password") { object["password"] = password }
+            FileHandle.standardOutput.write(((try? JSONSerialization.data(withJSONObject: object)) ?? data) + Data([10])); return
+        }
         guard let row = try JSONSerialization.jsonObject(with: data) as? [String: Any], let url = row["url"] as? String else {
             throw CLIError("tunnel did not return a public URL")
         }
         out(url)
+        if let password, args.contains("--password") { out("Password: \(password)  (shown once; it cannot be recovered)") }
         out("Stop with noodle link stop \(row["id"] as? String ?? "--all"). Container stop or daemon exit also revokes this link.")
     } catch { die(error) }
+}
+
+/// 25 characters from a 32-letter alphabet, in groups of five: 125 bits from the system generator.
+private func generatePassphrase() -> String {
+    let alphabet = Array("abcdefghjkmnpqrstuvwxyz23456789K")
+    var bytes = [UInt8](repeating: 0, count: 25)
+    guard SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes) == errSecSuccess else { die("cannot read random bytes") }
+    let chars = bytes.map { String(alphabet[Int($0) & 31]) }
+    return stride(from: 0, to: 25, by: 5).map { chars[$0..<$0 + 5].joined() }.joined(separator: "-")
 }
 
 /// One event-driven supervisor per link. No polling, account, inherited token, config or log file.

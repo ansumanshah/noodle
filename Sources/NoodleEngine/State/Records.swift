@@ -41,6 +41,8 @@ struct ContainerRecord: Codable {
     var execIDs: [String] = []
     var health: HealthState?
     var primaryNetwork = "bridge"
+    /// Set by `network disconnect none`: Docker then lists no network for the container. Nil on older records.
+    var noneDetached: Bool?
 
     var shortID: String { String(id.prefix(12)) }
     var isRunningLike: Bool { status == .running || status == .paused || status == .restarting }

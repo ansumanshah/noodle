@@ -24,6 +24,7 @@ extension Engine {
                 do {
                     var ref = fromImage
                     if let tag, !tag.isEmpty { ref = tag.hasPrefix("sha256:") ? "\(fromImage)@\(tag)" : "\(fromImage):\(tag)" }
+                    do { _ = try ImageReference.parse(ref) } catch { throw EngineError.badRequest("\(error)") }
                     let plat = platform.flatMap { Platform.parse($0) }
                     try await self.runPull(ref, platform: plat, credential: Self.decodeRegistryAuth(registryAuth)) { cont.yield($0) }
                     cont.finish()

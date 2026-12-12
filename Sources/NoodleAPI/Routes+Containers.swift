@@ -13,7 +13,7 @@ extension Handlers {
             for h in filters["health"] where !FilterKeys.healthValues.contains(h) {
                 throw EngineError.badRequest("Unrecognised filter value for health: \(h)")
             }
-            try await w.json(await engine.listContainers(all: req.bool("all"), limit: req.int("limit").flatMap { $0 > 0 ? $0 : nil },
+            try await w.json(try await engine.listContainers(all: req.bool("all"), limit: req.int("limit").flatMap { $0 > 0 ? $0 : nil },
                                                          filters: filters))
         }
         t.post("containers/create") { req, w in

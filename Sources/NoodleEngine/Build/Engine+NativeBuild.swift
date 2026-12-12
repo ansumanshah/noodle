@@ -2,8 +2,8 @@ import Foundation
 import NoodleCore
 
 extension Engine {
-    /// How long BuildKit stays up after its last client, like the registry session's 30 s.
-    static let nativeBuilderLinger: Duration = .seconds(30)
+    /// How long BuildKit stays up after its last client. A restart costs 0.4 to 1.7 s, the idle adapter 28 MB (docs/performance/builds.md).
+    static let nativeBuilderLinger: Duration = .seconds(300)
 
     /// Disk verification and subprocess downloads run on a utility queue, away from NIO.
     public func prepareNativeBuildAdapter(using adapter: BuildKitAdapter? = nil) async throws -> URL {
@@ -154,6 +154,13 @@ extension Engine {
             }
         }
         throw EngineError.internalError("native builder unavailable")
+    }
+
+    /// A lingering native builder holds the `buildkit` lock for its whole life, so a classic build would wait out the linger.
+    func stopIdleNativeBuilder() async {
+        guard nativeConnections.isEmpty else { return }
+        releaseNativeBuilder?.cancel()
+        await stopNativeBuilder()
     }
 
     func stopNativeBuilder() async {

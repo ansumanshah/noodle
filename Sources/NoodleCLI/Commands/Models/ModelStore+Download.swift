@@ -106,7 +106,7 @@ extension ModelStore {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/curl")
         process.arguments = args
-        process.environment = env
+        process.environment = env.merging(curlProxyEnvironment) { $1 }
         let out = Pipe(), errPipe = Pipe()
         process.standardOutput = out
         process.standardError = errPipe

@@ -33,6 +33,7 @@ extension Engine {
         var cfg = request.config
         var hc = request.hostConfig
         guard !cfg.Image.isEmpty else { throw EngineError.badRequest("no image specified") }
+        do { _ = try ImageReference.parse(cfg.Image) } catch { throw EngineError.badRequest("\(error)") }
         let requestedPlatform = try platform.map { try Self.parsePlatform($0) }
         var image: LocalImage
         // Resolve after any removal finished (a removed image is a 404); re-check since one may start while resolving.

@@ -141,7 +141,8 @@ extension Engine {
         plan.add(bindPoint(path, dst, readOnly: ro), GuestMount(kind: "bind", source: path, target: dst, readOnly: ro))
     }
 
-    private func addVolume(_ plan: inout MountPlan, _ name: String, _ dst: String, ro: Bool, flags: VolumeFlags = []) throws {
+    private func addVolume(_ plan: inout MountPlan, _ name: String, _ dst: String, ro: Bool, flags: VolumeFlags = [], subpath: String? = nil) throws {
+        try Self.validateSubpath(subpath)
         try refuseRelayed(GuestMount(kind: "volume", source: name, target: dst), plan)
         try checkVolumeAvailable(name)
         if volumes[name] == nil {
@@ -149,9 +150,9 @@ extension Engine {
             volumes[name] = VolumeRecord(name: name, created: Date(), driver: "local", anonymous: flags.contains(.anonymous))
             emit("volume", "create", id: name, attributes: ["driver": "local"])
         }
-        var m = MountPoint(); m.Type = "volume"; m.Name = name; m.Source = "\(Self.volumeRoot)/\(name)/_data"; m.Destination = dst
+        var m = MountPoint(); m.Type = "volume"; m.Name = name; m.Source = "\(Self.volumeRoot)/\(name)/_data" + (subpath.map { "/" + $0 } ?? ""); m.Destination = dst
         m.Driver = "local"; m.RW = !ro; m.Mode = ro ? "ro" : "z"; m.Propagation = ""
-        plan.add(m, GuestMount(kind: "volume", source: name, target: dst, readOnly: ro, noCopy: flags.contains(.noCopy)))
+        plan.add(m, GuestMount(kind: "volume", source: name, target: dst, readOnly: ro, noCopy: flags.contains(.noCopy), subpath: subpath))
     }
 
     private func addTmpfs(_ plan: inout MountPlan, _ dst: String, size: Int64) {
@@ -204,14 +205,24 @@ extension Engine {
         case "bind": try addBind(&plan, m.Source, m.Target, ro: m.ReadOnly, create: m.BindOptions?.CreateMountpoint ?? false)
         case "volume":
             let noCopy: VolumeFlags = m.VolumeOptions?.NoCopy ?? false ? .noCopy : []
+            let subpath = m.VolumeOptions?.Subpath.flatMap { $0.isEmpty ? nil : $0 }
             if m.Source.isEmpty {
-                try addVolume(&plan, IDs.random64(), m.Target, ro: m.ReadOnly, flags: noCopy.union(.anonymous))
-            } else { try addVolume(&plan, m.Source, m.Target, ro: m.ReadOnly, flags: noCopy) }
+                try addVolume(&plan, IDs.random64(), m.Target, ro: m.ReadOnly, flags: noCopy.union(.anonymous), subpath: subpath)
+            } else { try addVolume(&plan, m.Source, m.Target, ro: m.ReadOnly, flags: noCopy, subpath: subpath) }
         case "tmpfs":
             let size = m.TmpfsOptions?.SizeBytes ?? 0
             guard size >= 0 else { throw EngineError.invalid("tmpfs size must not be negative") }
             addTmpfs(&plan, m.Target, size: size)
         default: throw EngineError.invalid("mount type unknown: \(m.`Type`)")
+        }
+    }
+
+    /// A volume subpath is a relative folder inside the volume: no leading `/`, no `..` step, no NUL.
+    /// Symlinks inside the volume are checked in the guest, where the files are.
+    static func validateSubpath(_ subpath: String?) throws {
+        guard let subpath else { return }
+        guard !subpath.hasPrefix("/"), !subpath.contains("\0"), !subpath.split(separator: "/").contains("..") else {
+            throw EngineError.invalid("invalid mount config for type \"volume\": invalid subpath: \(subpath)")
         }
     }
 

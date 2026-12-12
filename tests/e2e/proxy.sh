@@ -9,7 +9,7 @@ px_up() {
   PX_HOME=$(mktemp -d /tmp/noodle-px.XXXXXX)
   PX_SOCK=$PX_HOME/run/docker.sock
   PX_SYSTEM=$PX_HOME/system-proxy.json
-  PX_PID=''; PX_SERVER=''
+  PX_PID=''; PX_SERVER=''; PX_SOCKS=''
   trap px_down EXIT
   mkdir -p "$PX_HOME/boot"
   local f
@@ -19,7 +19,7 @@ px_up() {
   printf '{}\n' >"$PX_SYSTEM"
   [ -z "${1:-}" ] || printf '%s\n' "$1" >"$PX_HOME/proxy.json"
   NOODLE_HOME=$PX_HOME NOODLE_TEST_SYSTEM_PROXY_FILE=$PX_SYSTEM NOODLE_MEMORY_MIB=1024 NOODLE_CPUS=2 \
-    NOODLE_NAMES_HTTP_PORT=0 NOODLE_NAMES_HTTPS_PORT=0 "$NOODLED" >"$PX_HOME/noodled.log" 2>&1 &
+    NOODLE_NAMES_HTTP_PORT=0 NOODLE_NAMES_HTTPS_PORT=0 ${PX_DAEMON_ENV:+env $PX_DAEMON_ENV} "$NOODLED" >"$PX_HOME/noodled.log" 2>&1 &
   PX_PID=$!
   wait_for 60 curl -sf --max-time 2 --unix-socket "$PX_SOCK" http://localhost/_ping
   timeout -k 5 60 "$DOCKER" save "$IMG" >"$PX_HOME/image.tar"
@@ -29,6 +29,7 @@ px_up() {
 px_down() {
   set +e
   [ -z "${PX_SERVER:-}" ] || kill "$PX_SERVER" 2>/dev/null
+  [ -z "${PX_SOCKS:-}" ] || kill "$PX_SOCKS" 2>/dev/null
   if [ -n "${PX_PID:-}" ]; then
     kill -TERM "$PX_PID" 2>/dev/null
     local n
@@ -341,4 +342,133 @@ t_proxy_credentials_are_refused_for_injection_and_scrubbed_from_errors() {
   mkdir "$PX_HOME/diagnostics"
   tar -xzf "$PX_HOME/diagnostics.tar.gz" -C "$PX_HOME/diagnostics"
   if rg -l --fixed-strings "$secret" "$PX_HOME/diagnostics"; then echo 'proxy credential leaked into diagnostics'; return 1; fi
+}
+
+# SOCKS5 proxy checks. A small SOCKS5 server (tests/socks5-server.py) logs each connection it is asked to make, so the log
+# shows whether Noodle's registry traffic went through it and whether the name or an address was sent.
+
+px_socks() { # port [user:password]
+  PX_SOCKS_LOG=$PX_HOME/socks.log; : >"$PX_SOCKS_LOG"
+  python3 "$SCRIPT_DIR/socks5-server.py" "$1" "$PX_SOCKS_LOG" ${2:+"$2"} & PX_SOCKS=$!
+  wait_for 10 python3 -c "import socket; socket.create_connection(('127.0.0.1', $1), 2)"
+}
+
+# Starts the registry and the proxy, and publishes an image to the registry from the main engine.
+px_socks_registry() { # registry-offset proxy-offset [user:password]
+  d() { timeout -k 5 60 "$DOCKER" "$@"; }
+  authreg "$1"
+  SX_PORT=$(port "$1"); SX_PROXY=$(port "$2")
+  px_socks "$SX_PROXY" ${3:+"$3"}
+  d login -u "$RUSER" -p "$RPASS" "$REG" >/dev/null
+  d tag "$IMG" "$REG/e2e/sx:1"
+  d push -q "$REG/e2e/sx:1" >/dev/null
+  d rmi "$REG/e2e/sx:1" >/dev/null
+  pd login -u "$RUSER" -p "$RPASS" "reg.localhost:$SX_PORT" >/dev/null
+  pd login -u "$RUSER" -p "$RPASS" "$REG" >/dev/null
+}
+
+px_socks_connects() { grep -c "^CONNECT" "$PX_SOCKS_LOG" || true; }
+
+t_proxy_socks5_image_pull_goes_through_the_proxy() {
+  px_up
+  px_socks_registry 120 121
+  eq "$(px_socks_connects)" 0
+  px_set "{\"mode\":\"custom\",\"url\":\"socks5h://127.0.0.1:$SX_PROXY\",\"exceptions\":[]}" >/dev/null
+  # The registry is named, so the name itself must reach the proxy (remote DNS).
+  pd pull -q "reg.localhost:$SX_PORT/e2e/sx:1" >/dev/null
+  has "$(cat "$PX_SOCKS_LOG")" "CONNECT reg.localhost $SX_PORT name"
+  pd tag "reg.localhost:$SX_PORT/e2e/sx:1" "reg.localhost:$SX_PORT/e2e/sx:2"
+  pd push -q "reg.localhost:$SX_PORT/e2e/sx:2" >/dev/null
+  # The push may reuse the pull's open connection, so prove it with the proxy gone: push and pull both fail instead of going direct.
+  kill "$PX_SOCKS"; PX_SOCKS=''
+  pd tag "reg.localhost:$SX_PORT/e2e/sx:1" "reg.localhost:$SX_PORT/e2e/sx:3"
+  fails pd push -q "reg.localhost:$SX_PORT/e2e/sx:3"
+  pd rmi "reg.localhost:$SX_PORT/e2e/sx:3" >/dev/null
+  pd rmi "reg.localhost:$SX_PORT/e2e/sx:2" "reg.localhost:$SX_PORT/e2e/sx:1" >/dev/null
+  fails pd pull -q "reg.localhost:$SX_PORT/e2e/sx:1"
+  d logout "$REG" >/dev/null
+}
+
+t_proxy_socks5_with_a_password_authenticates() {
+  px_up
+  px_socks_registry 122 123 sockuser:sock-secret-31
+  px_set "{\"mode\":\"custom\",\"url\":\"socks5h://sockuser:sock-secret-31@127.0.0.1:$SX_PROXY\"}" >"$PX_HOME/set"
+  lacks "$(cat "$PX_HOME/set")" sock-secret-31
+  pd pull -q "reg.localhost:$SX_PORT/e2e/sx:1" >/dev/null
+  has "$(cat "$PX_SOCKS_LOG")" "CONNECT reg.localhost $SX_PORT name user=sockuser auth=ok"
+  # A wrong password is refused by the proxy and the pull fails.
+  px_set "{\"mode\":\"custom\",\"url\":\"socks5h://sockuser:wrong@127.0.0.1:$SX_PROXY\"}" >/dev/null
+  pd rmi "reg.localhost:$SX_PORT/e2e/sx:1" >/dev/null
+  fails pd pull -q "reg.localhost:$SX_PORT/e2e/sx:1"
+  has "$(cat "$PX_SOCKS_LOG")" "DENIED user=sockuser"
+  # The password is stored privately and never shown or logged.
+  lacks "$(curl -sf --max-time 10 --unix-socket "$PX_SOCK" http://localhost/noodle/proxy)" sock-secret-31
+  lacks "$(cat "$PX_HOME/noodled.log")" sock-secret-31
+  lacks "$(cat "$PX_SOCKS_LOG")" sock-secret-31
+  d logout "$REG" >/dev/null
+}
+
+t_proxy_socks5_hosts_in_no_proxy_go_direct() {
+  px_up
+  px_socks_registry 124 125
+  px_set "{\"mode\":\"custom\",\"url\":\"socks5h://127.0.0.1:$SX_PROXY\",\"exceptions\":[\"127.0.0.1\"]}" >/dev/null
+  # 127.0.0.1 is an exception: no connection reaches the proxy. localhost is not: it does.
+  pd pull -q "$REG/e2e/sx:1" >/dev/null
+  eq "$(px_socks_connects)" 0
+  pd rmi "$REG/e2e/sx:1" >/dev/null
+  pd pull -q "reg.localhost:$SX_PORT/e2e/sx:1" >/dev/null
+  [ "$(px_socks_connects)" -gt 0 ] || { echo 'non-exception host skipped the SOCKS5 proxy'; return 1; }
+  d logout "$REG" >/dev/null
+}
+
+t_proxy_socks5_all_proxy_and_the_system_setting_are_used_in_that_order() {
+  px_up
+  px_socks_registry 126 127
+  # The macOS setting alone.
+  printf '{"SOCKSEnable":1,"SOCKSProxy":"127.0.0.1","SOCKSPort":%s}\n' "$SX_PROXY" >"$PX_SYSTEM"
+  pd pull -q "reg.localhost:$SX_PORT/e2e/sx:1" >/dev/null
+  [ "$(px_socks_connects)" -gt 0 ] || { echo 'the macOS SOCKS setting was ignored'; return 1; }
+  # Noodle's own setting beats it: off means direct.
+  local n; n=$(px_socks_connects)
+  px_set '{"mode":"off"}' >/dev/null
+  pd rmi "reg.localhost:$SX_PORT/e2e/sx:1" >/dev/null
+  pd pull -q "reg.localhost:$SX_PORT/e2e/sx:1" >/dev/null
+  eq "$(px_socks_connects)" "$n"
+  # ALL_PROXY beats the macOS setting: that one points at a dead port.
+  px_down
+  PX_DAEMON_ENV="ALL_PROXY=socks5h://127.0.0.1:$SX_PROXY" px_up
+  px_socks "$SX_PROXY"
+  printf '{"SOCKSEnable":1,"SOCKSProxy":"127.0.0.1","SOCKSPort":1}\n' >"$PX_SYSTEM"
+  pd login -u "$RUSER" -p "$RPASS" "reg.localhost:$SX_PORT" >/dev/null
+  pd pull -q "reg.localhost:$SX_PORT/e2e/sx:1" >/dev/null
+  [ "$(px_socks_connects)" -gt 0 ] || { echo 'ALL_PROXY was ignored'; return 1; }
+  d logout "$REG" >/dev/null
+}
+
+t_proxy_socks5_container_injection_says_what_to_do() {
+  px_up
+  local code
+  code=$(curl -s --max-time 10 --unix-socket "$PX_SOCK" -H Content-Type:application/json -X POST http://localhost/noodle/proxy \
+    -d '{"mode":"custom","url":"socks5h://192.0.2.10:1080","injectIntoContainers":true}' -o "$PX_HOME/socks-inject" -w '%{http_code}')
+  eq "$code" 400
+  has "$(cat "$PX_HOME/socks-inject")" 'run an HTTP proxy in front of the SOCKS5 one'
+  px_set '{"mode":"custom","url":"socks5h://192.0.2.10:1080","injectIntoContainers":false}' >/dev/null
+  pd create --name e2e-px-socks-registry-only "$IMG" true >/dev/null
+  px_no_env e2e-px-socks-registry-only
+}
+
+t_proxy_socks5_doctor_reports_the_proxy_and_a_test_connection() {
+  px_up
+  px_socks_registry 128 129 doctoruser:doctor-secret-47
+  local cli=${NOODLE_CLI:-${NOODLE:-$(dirname "$NOODLED")/noodle}} out
+  [ -x "$cli" ] || { echo 'noodle CLI required'; return 1; }
+  px_set "{\"mode\":\"custom\",\"url\":\"socks5h://doctoruser:doctor-secret-47@127.0.0.1:$SX_PROXY\"}" >/dev/null
+  out=$(NOODLE_HOME=$PX_HOME NOODLE_DOCTOR_PROXY_TARGET=localhost:$SX_PORT timeout -k 5 60 "$cli" doctor 2>&1 || true)
+  has "$out" "proxy: socks5h://doctoruser:***@127.0.0.1:$SX_PROXY from settings; test connection to localhost:$SX_PORT succeeded"
+  lacks "$out" doctor-secret-47
+  px_set "{\"mode\":\"custom\",\"url\":\"socks5h://doctoruser:bad@127.0.0.1:$SX_PROXY\"}" >/dev/null
+  out=$(NOODLE_HOME=$PX_HOME NOODLE_DOCTOR_PROXY_TARGET=localhost:$SX_PORT timeout -k 5 60 "$cli" doctor 2>&1 || true)
+  has "$out" 'rejected the user name or password'
+  lacks "$out" bad@
+  d logout "$REG" >/dev/null
 }

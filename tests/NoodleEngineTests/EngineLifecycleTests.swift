@@ -73,15 +73,15 @@ import Testing
         await #expect(throws: EngineError.self) { try await engine.inspectContainer("nope") }
 
         // list + filters
-        #expect(await engine.listContainers(all: false).isEmpty)
-        let all = await engine.listContainers(all: true)
+        #expect(try await engine.listContainers(all: false).isEmpty)
+        let all = try await engine.listContainers(all: true)
         #expect(all.count == 1)
         #expect(all[0].Names == ["/web1"]); #expect(all[0].State == "created"); #expect(all[0].Status == "Created")
-        #expect(await engine.listContainers(all: true, filters: Filters(["label": ["role=web"]])).count == 1)
-        #expect(await engine.listContainers(all: true, filters: Filters(["label": ["role=db"]])).isEmpty)
-        #expect(await engine.listContainers(all: true, filters: Filters(["name": ["web"]])).count == 1)
-        #expect(await engine.listContainers(all: true, filters: Filters(["ancestor": ["tiny"]])).count == 1)
-        #expect(await engine.listContainers(all: true, filters: Filters(["status": ["running"]])).isEmpty)
+        #expect(try await engine.listContainers(all: true, filters: Filters(["label": ["role=web"]])).count == 1)
+        #expect(try await engine.listContainers(all: true, filters: Filters(["label": ["role=db"]])).isEmpty)
+        #expect(try await engine.listContainers(all: true, filters: Filters(["name": ["web"]])).count == 1)
+        #expect(try await engine.listContainers(all: true, filters: Filters(["ancestor": ["tiny"]])).count == 1)
+        #expect(try await engine.listContainers(all: true, filters: Filters(["status": ["running"]])).isEmpty)
 
         // duplicate name
         await #expect(throws: EngineError.self) { try await engine.createContainer(name: "web1", request: req) }
@@ -98,7 +98,7 @@ import Testing
 
         // removing never boots the VM when nothing is running
         try await engine.removeContainer(id, removeVolumes: true)
-        #expect(await engine.listContainers(all: true).isEmpty)
+        #expect(try await engine.listContainers(all: true).isEmpty)
         #expect(await engine.listVolumes().isEmpty)
         #expect(await engine.vmStatus().state == "stopped")
         await engine.shutdown()

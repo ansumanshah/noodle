@@ -114,7 +114,7 @@ description: "Find Noodle commands for setup, diagnostics, Docker commands, logs
 | `noodle image layers <image> [--json]` | image layers (`--json`) |
 | `noodle scan [image] [--json] [--fail-on SEVERITY] [--history] [--clear-cache]` | scan an image for vulnerabilities; the image is optional with --history and not allowed with --clear-cache (`--json`) |
 | `noodle sbom <image> [--output FILE]` | CycloneDX bill of materials (JSON) |
-| `noodle link <container[:port]> [--yes] [--allow-privileged] [--json]` | open a public HTTPS link (`--json`, asks first; `--yes` skips) |
+| `noodle link <container[:port]> [--yes] [--allow-privileged] [--password] [--password-stdin] [--json]` | open a public HTTPS link; --password puts a login page in front of it and prints the password once (`--json`, asks first; `--yes` skips) |
 | `noodle link list [--json]` | active links (`--json`) |
 | `noodle link stop <id>\|--all` | stop a link |
 | `noodle finder mount [mountpoint\|--serve-only]` | mount the read-only view |

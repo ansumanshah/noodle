@@ -27,7 +27,7 @@ import Testing
     }
 
     @Test func validation() {
-        #expect(throws: (any Error).self) { try ProxySettings(mode: .custom, url: "socks5://p:1").validate() }
+        #expect(throws: (any Error).self) { try ProxySettings(mode: .custom, url: "ftp://p:1").validate() }
         #expect(throws: (any Error).self) { try ProxySettings(mode: .custom, url: nil).validate() }
         #expect(throws: Never.self) { try ProxySettings(mode: .system).validate() }
     }

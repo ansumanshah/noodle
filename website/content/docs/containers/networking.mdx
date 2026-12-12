@@ -62,14 +62,16 @@ Publishes one container's HTTP service at a temporary `https://…trycloudflare.
 
 ```sh
 noodle link web:8080
+noodle link web:8080 --password
 noodle link list
 noodle link stop --all
 ```
 
-- Every HTTP path on that port becomes reachable by anyone who has the URL. The URL is not authentication, and Noodle adds none. Cloudflare terminates HTTPS and can read headers, cookies, credentials and bodies.
+- Every HTTP path on that port becomes reachable by anyone who has the URL. By default the URL is the only protection. Add `--password` to put a login page in front. Cloudflare terminates HTTPS and can read headers, cookies, credentials and bodies.
 - Each create prints the container, its address and port and these warnings, then asks for `yes`. `--yes` skips the question. Without a terminal and without `--yes` the command fails before anything starts. Consent is never remembered.
 - With no `:PORT` the container must declare exactly one TCP port. UDP and Docker API ports (2375, 2376) are refused. Host networking, no networking, `container:` network mode, and mounts of the Docker socket or the Noodle home are refused. A privileged container, or one with `seccomp=unconfined`, needs `--allow-privileged`.
 - `--json` prints one status object. `link list` shows state and URL. `link stop ID` or `--all` closes the tunnel.
+- **Passwords.** `--password` makes a random 25-character password and prints it once. `--password-stdin` reads your own from one line of stdin (8 to 256 characters, and it needs `--yes`). The password never goes in a command line or environment variable, and noodled keeps only a salted PBKDF2 hash in memory. Visitors see a small login page, then get a signed session cookie (`HttpOnly`, `Secure`, `SameSite=Lax`) that lasts 24 hours. After 5 wrong guesses from one address, that address waits 30 seconds, then longer each time, up to 15 minutes. WebSockets and streaming responses work after login. `noodle link list` marks protected links with `[password]`. Stopping the link drops the password and every session. Cloudflare can still read the traffic, including the password as it is typed.
 - A link ends when the container stops, is removed, paused, restarted or leaves its network. No link survives a daemon restart or a reboot.
 - The first use downloads cloudflared 2026.12.0 from GitHub and checks its SHA-256 before extraction. A Cloudflare account is not required.
 

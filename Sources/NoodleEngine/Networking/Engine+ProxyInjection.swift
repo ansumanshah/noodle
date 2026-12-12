@@ -1,5 +1,6 @@
 import Foundation
 import Darwin
+import NoodleCore
 import NoodleImages
 
 // On demand in core. Only create reads these settings; stored container configs never change.
@@ -10,7 +11,11 @@ extension Engine {
         guard settings.injectIntoContainers, settings.mode != .off else { return [] }
         var values: [String: String] = [:]
         var exceptions = settings.exceptions
+        let socksAdvice = "containers cannot use a SOCKS5 proxy through HTTP_PROXY yet; turn off injection "
+            + "(the Mac still uses SOCKS5 for pulls, pushes, builds and downloads), "
+            + "or run an HTTP proxy in front of the SOCKS5 one and use that as the custom proxy"
         if settings.mode == .custom {
+            if settings.socks != nil { throw EngineError.badRequest(socksAdvice) }
             guard let raw = settings.url, let url = URLComponents(string: raw),
                   let endpoint = settings.endpoint else { return [] }
             guard url.user == nil, url.password == nil, url.query == nil, url.fragment == nil else {
@@ -21,11 +26,14 @@ extension Engine {
             values["HTTPS_PROXY"] = value
         } else {
             let system = SystemProxySettings.read()
+            if ProxyResolver.resolve(.init(mode: "system", exceptions: settings.exceptions), environment: ProcessInfo.processInfo.environment,
+                                     system: system, password: { _ in nil }) != nil {
+                throw EngineError.badRequest(socksAdvice)
+            }
             // PAC and discovery are per-request policies and cannot be represented by environment variables.
             if (system["ProxyAutoConfigEnable"] as? NSNumber)?.boolValue == true ||
-                (system["ProxyAutoDiscoveryEnable"] as? NSNumber)?.boolValue == true ||
-                (system["SOCKSEnable"] as? NSNumber)?.boolValue == true {
-                throw EngineError.badRequest("system automatic or SOCKS proxies cannot be injected; use a custom HTTP proxy or disable injection")
+                (system["ProxyAutoDiscoveryEnable"] as? NSNumber)?.boolValue == true {
+                throw EngineError.badRequest("system automatic proxies cannot be injected; use a custom HTTP proxy or disable injection")
             }
             for scheme in ["HTTP", "HTTPS"] where (system[scheme + "Enable"] as? NSNumber)?.boolValue == true {
                 guard system[scheme + "User"] == nil, system[scheme + "Password"] == nil,

@@ -7,6 +7,7 @@ extension Handlers {
         var port: Int?
         var confirmed: Bool?
         var allowPrivileged: Bool?
+        var password: String?
     }
 
     private struct PublicLinkStopRequest: Decodable {
@@ -27,7 +28,8 @@ extension Handlers {
             let request = try await req.decode(PublicLinkRequest.self, limit: 16 << 10)
             try await w.json(try await engine.startPublicLink(request.container, port: request.port,
                                                             confirmed: request.confirmed ?? false,
-                                                            allowPrivileged: request.allowPrivileged ?? false))
+                                                            allowPrivileged: request.allowPrivileged ?? false,
+                                                            password: request.password))
         }
         t.post("noodle/links/stop") { req, w in
             let request = try await req.decode(PublicLinkStopRequest.self, limit: 16 << 10)
