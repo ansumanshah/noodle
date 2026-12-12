@@ -4,7 +4,7 @@
 
 # ===================================================================== checks: managed Kubernetes (k8s lane)
 # Managed single-node k3s via `noodle kubernetes`. The checks run in file order and share one cluster:
-# k8s-start-ready creates it, k8s-delete-leaves-nothing removes it. Select them together: tests/e2e.sh k8s
+# kubernetes-start-reaches-ready creates it, kubernetes-delete-leaves-nothing-behind removes it. Select them together: just e2e-area managed-kubernetes
 # Real kubectl (pinned, SHA-256 checked, cached in build/tools) and a temp HOME with a sentinel ~/.kube/config.
 # Env: NOODLE_BIN (the noodle CLI), K8S_KUBECTL (skip the download), E2E_K8S_TIMEOUT (default 900, per check).
 K8S_KUBECTL_VERSION=v1.37.4
@@ -84,7 +84,7 @@ k8s_why() { # evidence for a cluster that went away
 }
 k8s_port_open() { nc -z -w 2 127.0.0.1 "$1"; }
 
-t_k8s_nothing_until_start() {
+t_kubernetes_runs_nothing_until_started() {
   k8s_prepare
   fails d image inspect "rancher/k3s"
   eq "$(d ps -a -q --filter name=noodle-k3s | wc -l | tr -d ' ')" 0
@@ -95,7 +95,7 @@ t_k8s_nothing_until_start() {
   fails k8s_port_open "$K8S_API_PORT"
 }
 
-t_k8s_refuses_unmanaged_container() {
+t_kubernetes_refuses_a_container_it_does_not_manage() {
   k8s_prepare
   d rm -f noodle-k3s >/dev/null 2>&1 || true
   d run -d --name noodle-k3s "$IMG" sleep 600 >/dev/null
@@ -111,7 +111,7 @@ t_k8s_refuses_unmanaged_container() {
   d rm -f noodle-k3s >/dev/null
 }
 
-t_k8s_start_ready() {
+t_kubernetes_start_reaches_ready() {
   k8s_prepare
   nk start --api-port "$K8S_API_PORT" --ports "$K8S_LB_PORT-$((K8S_LB_PORT + 2))" --timeout 600 | tee "$K8S_STATE/start.out"
   has "$(cat "$K8S_STATE/start.out")" "Kubernetes is ready."
@@ -127,7 +127,7 @@ t_k8s_start_ready() {
   has "$(nk status)" "Kubernetes: running"
 }
 
-t_k8s_start_is_idempotent() {
+t_kubernetes_start_twice_is_harmless() {
   k8s_prepare
   local id1 id2
   id1=$(d inspect -f '{{.Id}}' noodle-k3s)
@@ -140,7 +140,7 @@ t_k8s_start_is_idempotent() {
   k8s_ready
 }
 
-t_k8s_ordinary_containers_keep_working() {
+t_kubernetes_leaves_ordinary_containers_working() {
   k8s_prepare
   k8s_ready
   eq "$(d run --rm "$IMG" echo ordinary)" ordinary
@@ -152,7 +152,7 @@ t_k8s_ordinary_containers_keep_working() {
   k8s_ready
 }
 
-t_k8s_loadbalancer_on_localhost() {
+t_kubernetes_loadbalancer_is_reachable_on_localhost() {
   k8s_prepare
   k8s_apply_web
   wait_for 120 sh -c "curl -sf --max-time 5 http://127.0.0.1:$K8S_LB_PORT/ | grep -q 'Welcome to nginx'"
@@ -162,7 +162,7 @@ t_k8s_loadbalancer_on_localhost() {
 
 # Dynamic LoadBalancer publications: no --ports entry, retry conflicts, remove stale
 # listeners on update/delete, and preserve bindings through a managed restart.
-t_k8s_loadbalancer_any_port() {
+t_kubernetes_loadbalancer_publishes_any_port_dynamically() {
   k8s_prepare
   k8s_apply_web
   local p q holder
@@ -244,7 +244,7 @@ EOF
   trap - EXIT
 }
 
-t_k8s_port_forward() {
+t_kubernetes_port_forward_works() {
   k8s_prepare
   k8s_apply_web
   kc port-forward --address 127.0.0.1 deployment/web "$K8S_PF_PORT:80" >"$K8S_STATE/pf.log" 2>&1 &
@@ -255,7 +255,7 @@ t_k8s_port_forward() {
   fails k8s_port_open "$K8S_PF_PORT"
 }
 
-t_k8s_pod_dns_resolves_service() {
+t_kubernetes_pod_dns_resolves_a_service_name() {
   k8s_prepare
   k8s_apply_web
   local ip; ip=$(kc get svc web -o jsonpath='{.spec.clusterIP}')
@@ -273,7 +273,7 @@ t_k8s_pod_dns_resolves_service() {
   kc delete pod dnsprobe >/dev/null
 }
 
-t_k8s_pvc_survives_stop_start() {
+t_kubernetes_persistent_volume_survives_stop_and_start() {
   k8s_prepare
   kc apply -f - >/dev/null <<'Y'
 apiVersion: v1
@@ -335,12 +335,12 @@ Y
   kc rollout status deployment/web --timeout=300s >/dev/null
 }
 
-t_k8s_state_survives_daemon_restart() {
+t_kubernetes_state_survives_a_daemon_restart() {
   k8s_prepare
   # Runs alone too: start the cluster when the earlier checks did not (a no-op when it is already running).
   nk start --api-port "$K8S_API_PORT" --ports "$K8S_LB_PORT-$((K8S_LB_PORT + 2))" --timeout 600 >/dev/null
   k8s_ready
-  # The PVC from k8s-pvc-survives-stop-start exists only in an ordered run; whatever phase it had must come back.
+  # The PVC from kubernetes-persistent-volume-survives-stop-and-start exists only in an ordered run; whatever phase it had must come back.
   local pvc; pvc=$(kc get pvc keep -o jsonpath='{.status.phase}' 2>/dev/null || true)
   kc create configmap persisted --from-literal=k=v --dry-run=client -o yaml | kc apply -f - >/dev/null
   local pid; pid=$(noodled_pid)
@@ -382,7 +382,7 @@ Y
   [ "$phase" = Succeeded ] || { echo "pod $1: $phase"; k8s_why; return 1; }
   kc logs "$1"; kc delete pod "$1" >/dev/null
 }
-t_k8s_hostpath_approved_folder() {
+t_kubernetes_hostpath_sees_an_approved_folder() {
   k8s_prepare
   # New clusters start with shared folders off; this case turns them on.
   eq "$(nk shared-folders)" off
@@ -396,14 +396,14 @@ t_k8s_hostpath_approved_folder() {
   eq "$(k8s_hostpath_pod mac-reader "$b" 'cat /m/hello && echo from-the-pod > /m/back')" from-the-mac
   eq "$(cat "$b/back")" from-the-pod
 }
-t_k8s_hostpath_unapproved_sees_nothing() {
+t_kubernetes_hostpath_sees_nothing_in_an_unapproved_folder() {
   k8s_prepare
   local u; u=$(mkbind); echo secret >"$u/secret"
   eq "$(k8s_hostpath_pod mac-outsider "$u" 'ls -A /m | wc -l')" 0
   fails d exec noodle-k3s cat "$u/secret"
   [ ! -e "$u/back" ] && [ "$(ls -A "$u")" = secret ]
 }
-t_k8s_shared_folders_privileged_run() {
+t_kubernetes_shared_folders_work_with_a_privileged_run() {
   k8s_prepare
   local b; b=$(cat "$K8S_STATE/approved") || return 1
   eq "$(d run --rm --privileged -v "$b:/x" "$IMG" cat /x/hello)" from-the-mac
@@ -411,7 +411,7 @@ t_k8s_shared_folders_privileged_run() {
   local msg; msg=$(d run --rm --privileged -v "$u:/x" "$IMG" cat /x/secret 2>&1) && { echo "expected refusal: $msg"; return 1; }
   has "$msg" "can bind only approved folders"
 }
-t_k8s_shared_folders_off() {
+t_kubernetes_shared_folders_can_be_turned_off() {
   k8s_prepare
   local b; b=$(cat "$K8S_STATE/approved") || return 1
   has "$(nk shared-folders off)" "no longer get Mac folders"
@@ -424,7 +424,7 @@ t_k8s_shared_folders_off() {
   HOME=$K8S_HOME "$K8S_NOODLE" share remove "$b" >/dev/null
 }
 
-t_k8s_stop_leaves_nothing_running() {
+t_kubernetes_stop_leaves_nothing_running() {
   k8s_prepare
   nk stop | tee "$K8S_STATE/stop.out"
   eq "$(d inspect -f '{{.State.Running}}' noodle-k3s)" false
@@ -438,7 +438,7 @@ t_k8s_stop_leaves_nothing_running() {
   eq "$(cat "$K8S_HOME/.kube/config")" "$(cat "$K8S_STATE/kube-config.orig")"
 }
 
-t_k8s_use_context_edits_only_ours() {
+t_kubernetes_use_context_edits_only_noodles_kubeconfig_entry() {
   k8s_prepare
   local t=$K8S_STATE/target-config
   cp "$K8S_STATE/kube-config.orig" "$t"
@@ -457,7 +457,7 @@ t_k8s_use_context_edits_only_ours() {
   rm -f "$t".noodle-backup-*
 }
 
-t_k8s_delete_leaves_nothing() {
+t_kubernetes_delete_leaves_nothing_behind() {
   k8s_prepare
   exit_is 2 nk delete                      # no terminal and no --yes: refuses
   [ -d "$NOODLE_HOME/kubernetes" ] || { echo "refused delete removed state"; return 1; }

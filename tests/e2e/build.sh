@@ -8,7 +8,7 @@ build_history_cli() { timeout 15 "${NOODLE_CLI:-$ROOT/.build/release/noodle}" "$
 build_history_id() {
   build_history_cli builds list --json | python3 -c 'import json,sys; rows=[r for r in json.load(sys.stdin) if sys.argv[1] in r["tags"]]; assert rows; print(rows[0]["id"])' "$1"
 }
-t_build_history_success_cache_and_layers() {
+t_build_history_records_success_cache_hits_and_layers() {
   local c id; c=$(mkctx)
   printf 'FROM %s\nRUN echo history-marker >/history\n' "$IMG" >"$c/Dockerfile"
   DOCKER_BUILDKIT=0 timeout 120 "$DOCKER" build -t e2e/history:1 -t e2e/history:alias "$c"
@@ -31,7 +31,7 @@ PYTHON
   fails build_history_cli image layers e2e/history-missing:1
   fails build_history_cli builds inspect ../../state
 }
-t_build_history_failure_and_redaction() {
+t_build_history_records_failure_and_redacts_secrets() {
   local c id secret; c=$(mkctx); secret="history-private-$RANDOM-$RANDOM"
   printf 'FROM %s\nARG API_TOKEN\nRUN echo "$API_TOKEN"; echo history-failure; exit 7\n' "$IMG" >"$c/Dockerfile"
   fails env DOCKER_BUILDKIT=0 timeout 120 "$DOCKER" build --build-arg "API_TOKEN=$secret" -t e2e/history:failed "$c"
@@ -46,7 +46,7 @@ PYTHON
   build_history_cli builds rm "$id"
   fails build_history_cli builds inspect "$id"
 }
-t_build_history_retention_restart_and_sleep() {
+t_build_history_retention_survives_daemon_restart_and_vm_sleep() {
   # No `local` for bh_home/bh_pid: the EXIT trap fires after the function returns, when locals are gone.
   local bh_sock c id first third before
   bh_home=$(mktemp -d /tmp/noodle-history.XXXXXX)
@@ -88,7 +88,7 @@ t_build_history_retention_restart_and_sleep() {
   bh_cli builds rm --all
   eq "$(bh_cli builds list --json | python3 -c 'import json,sys; print(len(json.load(sys.stdin)))')" 0
 }
-t_build_history_native_buildx_secret_and_cache() {
+t_build_history_buildx_records_secret_use_and_cache_hits() {
   local c id mount_secret arg_secret; c=$(mkctx)
   mount_secret="mount-private-$RANDOM-$RANDOM"
   arg_secret="arg-private-$RANDOM-$RANDOM"
@@ -126,7 +126,7 @@ PYTHON
   id=$(build_history_id e2e/history-native:cached)
   build_history_cli builds inspect "$id" | python3 -c 'import json,sys; r=json.load(sys.stdin); assert r["status"]=="success"; assert 0<r["cachedSteps"]<=r["totalSteps"]'
 }
-t_build_history_native_failed_secret() {
+t_build_history_failed_buildx_build_never_stores_the_secret() {
   local c id secret; c=$(mkctx); secret="native-failed-private-$RANDOM-$RANDOM"
   printf '%s\n' "$secret" >"$c/secret"
   printf 'FROM %s\nRUN --mount=type=secret,id=key,required=true cat /run/secrets/key; echo native-history-failure; exit 7\n' "$IMG" >"$c/Dockerfile"
@@ -136,7 +136,7 @@ t_build_history_native_failed_secret() {
   build_history_cli builds inspect "$id" | python3 -c 'import json,sys; r=json.load(sys.stdin); assert r["status"]=="failed" and r["error"]; assert "native-history-failure" in r["log"]; assert sys.argv[1] not in json.dumps(r)' "$secret"
   lacks "$(cat "$NOODLE_HOME/builds/$id.json")" "$secret"
 }
-t_build_history_log_limit() {
+t_build_history_log_is_capped_at_its_size_limit() {
   local c id n; c=$(mkctx)
   printf 'FROM %s\n' "$IMG" >"$c/Dockerfile"
   # BuildKit clips each step's output at 200 KiB, so one huge step never reaches the 2 MiB cap.
@@ -148,7 +148,7 @@ t_build_history_log_limit() {
   id=$(build_history_id e2e/history:log-cap)
   build_history_cli builds inspect "$id" | python3 -c 'import json,sys; r=json.load(sys.stdin); assert r["status"]=="success"; assert 2000000<len(r["log"].encode())<=2097152, len(r["log"].encode()); assert r["totalSteps"]>=14, r["totalSteps"]'
 }
-t_build_history_cancelled() {
+t_build_history_records_a_cancelled_build() {
   local c pid id mode; c=$(mkctx)
   printf 'FROM %s\nRUN echo history-cancel-ready; sleep 120\n' "$IMG" >"$c/Dockerfile"
   for mode in 0 1; do
@@ -166,28 +166,28 @@ t_build_history_cancelled() {
   done
 }
 
-t_build_classic() {
+t_build_classic_builder_makes_a_working_image() {
   local c; c=$(mkctx)
   printf 'FROM %s\nENV GREETING=hello\nWORKDIR /w\nRUN echo built > /w/f\nCOPY msg.txt /w/msg.txt\nCMD ["sh","-c","cat /w/f /w/msg.txt; echo $GREETING"]\n' "$IMG" >"$c/Dockerfile"
   echo copied >"$c/msg.txt"
   DOCKER_BUILDKIT=0 d build -q -t e2e/classic:1 "$c" >/dev/null
   eq "$(d run --rm e2e/classic:1 | tr '\n' ' ')" "built copied hello "
 }
-t_build_multistage() {
+t_build_multistage_copies_from_an_earlier_stage() {
   local c; c=$(mkctx)
   printf 'FROM %s AS a\nRUN echo from-stage-a > /out\nFROM %s\nCOPY --from=a /out /out\nCMD ["cat","/out"]\n' "$IMG" "$IMG" >"$c/Dockerfile"
   DOCKER_BUILDKIT=0 d build -q -t e2e/multi:1 "$c" >/dev/null
   eq "$(d run --rm e2e/multi:1)" from-stage-a
 }
 # security.capability must work on the data disk: RUN setcap writes it and BuildKit's overlay differ reads it.
-t_build_file_capability_survives() {
+t_build_file_capabilities_set_by_setcap_survive_in_the_image() {
   local c; c=$(mkctx)
   printf 'FROM %s\nRUN apk add -q --no-cache libcap-utils >/dev/null && cp /bin/busybox /cap-ping && setcap cap_net_raw+ep /cap-ping\n' "$IMG" >"$c/Dockerfile"
   d build -q -t e2e/filecap:1 "$c" >/dev/null
   eq "$(d run --rm e2e/filecap:1 getcap /cap-ping)" "/cap-ping cap_net_raw=ep"
   d rmi -f e2e/filecap:1 >/dev/null
 }
-t_build_target_stops_at_named_stage() {
+t_build_target_flag_stops_at_the_named_stage() {
   local c; c=$(mkctx)
   printf 'FROM %s AS first\nRUN echo one > /stage\nFROM first AS second\nRUN echo two > /stage\nFROM second\nRUN echo three > /stage\n' "$IMG" >"$c/Dockerfile"
   d build -q --target first -t e2e/target:first "$c" >/dev/null
@@ -196,7 +196,7 @@ t_build_target_stops_at_named_stage() {
   eq "$(d run --rm e2e/target:second cat /stage)" two
   d rmi -f e2e/target:first e2e/target:second >/dev/null
 }
-t_build_args_labels_cache() {
+t_build_args_and_labels_apply_and_the_second_build_hits_cache() {
   local c out; c=$(mkctx)
   printf 'FROM %s\nARG WHO=world\nLABEL e2e.who=$WHO\nRUN echo hi-$WHO > /who\nCMD ["cat","/who"]\n' "$IMG" >"$c/Dockerfile"
   DOCKER_BUILDKIT=0 d build -q --build-arg WHO=noodle -t e2e/args:1 "$c" >/dev/null
@@ -205,21 +205,21 @@ t_build_args_labels_cache() {
   out=$(DOCKER_BUILDKIT=0 d build --build-arg WHO=noodle -t e2e/args:2 "$c" 2>&1)
   has "$out" "CACHED"
 }
-t_build_failure() {
+t_build_failing_step_fails_the_build_and_makes_no_image() {
   local c out; c=$(mkctx)
   printf 'FROM %s\nRUN echo expected-build-failure >&2; exit 7\n' "$IMG" >"$c/Dockerfile"
   if out=$(DOCKER_BUILDKIT=0 d build -t e2e/failure:1 "$c" 2>&1); then return 1; fi
   has "$out" expected-build-failure
   ! d image inspect e2e/failure:1 >/dev/null 2>&1
 }
-t_build_context_limit() {
+t_build_context_over_the_size_limit_is_refused_clearly() {
   local code
   code=$(curl -sS --max-time 5 --unix-socket "$SOCK" -X POST -H 'Content-Length: 1073741825' \
     -o "$WORK/build-limit.json" -w '%{http_code}' http://localhost/build)
   eq "$code" 413
   has "$(cat "$WORK/build-limit.json")" "1 GiB"
 }
-t_build_cancel_retry() {
+t_build_cancelled_then_retried_succeeds() {
   local c pid built; c=$(mkctx)
   printf 'FROM %s\nRUN echo cancellation-ready; while true; do seq 1 100; sleep 0.02; done\n' "$IMG" >"$c/Dockerfile"
   DOCKER_BUILDKIT=0 "$DOCKER" build --no-cache -t e2e/cancelled:1 "$c" >"$c.log" 2>&1 &
@@ -233,7 +233,7 @@ t_build_cancel_retry() {
   eq "$built" "$(d image inspect -f '{{.Id}}' e2e/retry:1)"
   fails d image inspect e2e/cancelled:1
 }
-t_build_dockerignore() {
+t_build_dockerignore_excludes_listed_files() {
   local c; c=$(mkctx)
   printf 'FROM %s\nCOPY . /ctx\nCMD ["ls","/ctx"]\n' "$IMG" >"$c/Dockerfile"
   echo a >"$c/keep.txt"; echo b >"$c/skip.txt"; echo skip.txt >"$c/.dockerignore"
@@ -241,13 +241,13 @@ t_build_dockerignore() {
   local out; out=$(d run --rm e2e/ign:1)
   has "$out" keep.txt; lacks "$out" skip.txt
 }
-t_build_buildkit_default() {
+t_build_uses_buildkit_by_default() {
   local c; c=$(mkctx)
   printf 'FROM %s\nRUN echo bk > /f\nCMD ["cat","/f"]\n' "$IMG" >"$c/Dockerfile"
   d build -q -t e2e/bk:1 "$c" >/dev/null
   eq "$(d run --rm e2e/bk:1)" bk
 }
-t_buildx_load() {
+t_buildx_load_puts_the_built_image_in_the_engine() {
   [ -x "$ROOT/build/tools/cli-plugins/docker-buildx" ] || skip "buildx plugin missing (scripts/fetch-tools.sh)"
   local c; c=$(mkctx)
   printf 'FROM %s\nRUN echo bx > /f\nCMD ["cat","/f"]\n' "$IMG" >"$c/Dockerfile"
@@ -255,7 +255,7 @@ t_buildx_load() {
   eq "$(d run --rm e2e/bx:1)" bx
 }
 # A committed layer exists only on the Mac, so the builder has to read it through the session on its first use.
-t_buildx_local_base_not_in_builder() {
+t_build_can_start_from_an_image_that_exists_only_locally() {
   [ -x "$ROOT/build/tools/cli-plugins/docker-buildx" ] || skip "buildx plugin missing (scripts/fetch-tools.sh)"
   local c marker="committed-$RANDOM-$RANDOM"; c=$(mkctx)
   d run --name e2e-bx-committed "$IMG" sh -c "echo $marker > /b" >/dev/null
@@ -265,7 +265,7 @@ t_buildx_local_base_not_in_builder() {
   d buildx build --load -q -t e2e/bx-from-committed:1 "$c" >/dev/null
   eq "$(d run --rm e2e/bx-from-committed:1)" "$marker"
 }
-t_build_native_gateway_secret() {
+t_build_buildx_secret_is_not_left_in_the_image() {
   local c ip token; c=$(mkctx); token="$WORK/native-secret"
   unset DOCKER_BUILDKIT BUILDX_BUILDER BUILDX_NO_DEFAULT_ATTESTATIONS
   printf 'secret-%s' "$RANDOM" >"$token"
@@ -279,7 +279,7 @@ DOCKERFILE
   [[ $ip =~ ^[0-9]+[.][0-9]+[.][0-9]+[.][0-9]+$ ]]
   d run --rm e2e/native-gateway:1 test ! -e /run/secrets/key
 }
-t_build_native_parallel_sessions() {
+t_build_buildx_runs_parallel_builds_without_mixing_them_up() {
   local first second a b c; first=$(mkctx); second=$(mkctx)
   unset DOCKER_BUILDKIT BUILDX_BUILDER
   for c in "$first" "$second"; do
@@ -293,7 +293,7 @@ t_build_native_parallel_sessions() {
   eq "$(d run --rm e2e/session-a:1 cat /marker)" first
   eq "$(d run --rm e2e/session-b:1 cat /marker)" second
 }
-t_build_worker_cache_reuse() {
+t_build_cache_is_reused_after_the_build_worker_exits() {
   local c mode first second; c=$(mkctx)
   printf 'FROM %s\nCOPY seed /seed\nRUN cat /proc/sys/kernel/random/uuid >/nonce\nCMD ["cat","/nonce"]\n' "$IMG" >"$c/Dockerfile"
   for mode in 1 0; do
@@ -308,7 +308,7 @@ t_build_worker_cache_reuse() {
     eq "$second" "$first"
   done
 }
-t_build_native_cancel_retry() {
+t_build_buildx_cancelled_then_retried_succeeds() {
   local c id; c=$(mkctx)
   unset DOCKER_BUILDKIT BUILDX_BUILDER
   printf 'FROM %s\nRUN echo native-ready; sleep 120\n' "$IMG" >"$c/Dockerfile"
@@ -341,7 +341,7 @@ PYTHON
   eq "$id" "$(d image inspect -f '{{.Id}}' e2e/native-retry:1)"
   fails d image inspect e2e/native-cancelled:1
 }
-t_noodle_cli_builds() {
+t_build_noodle_cli_build_and_compose_build_work() {
   local cli=${NOODLE_CLI:-$ROOT/.build/release/noodle} c id
   [ -x "$cli" ] || skip "noodle CLI not found (set NOODLE_CLI)"
   [ -x "$ROOT/build/tools/cli-plugins/docker-compose" ] || skip "compose plugin missing (scripts/fetch-tools.sh)"
@@ -358,7 +358,7 @@ t_noodle_cli_builds() {
   d compose -p e2e-noodle -f "$c/compose.yaml" build app
   d image inspect e2e/noodle-compose:1 >/dev/null
 }
-t_compose_local_build() {
+t_compose_builds_a_local_image_and_removes_it_on_down() {
   [ -x "$ROOT/build/tools/cli-plugins/docker-compose" ] || skip "compose plugin missing (scripts/fetch-tools.sh)"
   local c; c=$(mkctx)
   mkdir -p "$c/docker"
@@ -376,7 +376,7 @@ YML
   eq "$(d compose -p e2e-build -f "$c/compose.yaml" run --rm --no-deps app)" compose-built
   d compose -p e2e-build -f "$c/compose.yaml" down --rmi local
 }
-t_compose_up_down() {
+t_compose_up_and_down_with_a_built_service() {
   [ -x "$ROOT/build/tools/cli-plugins/docker-compose" ] || skip "compose plugin missing (scripts/fetch-tools.sh)"
   local c; c=$(mkctx)
   cat >"$c/compose.yaml" <<YML
@@ -423,7 +423,7 @@ parity_build_dns() { # classic|native; RUN must use the ordinary container's res
      "$(printf '%s\n' "$expected" | awk '$1 == "nameserver" {print $2}')"
 }
 
-t_build_cache_prune() {
+t_build_cache_prune_clears_the_build_cache() {
   local c; c=$(mkctx)
   printf 'FROM %s\nRUN head -c 3000000 /dev/urandom > /r && echo %s > /n\n' "$IMG" "$RANDOM$RANDOM" >"$c/Dockerfile"
   unset BUILDX_NO_DEFAULT_ATTESTATIONS
@@ -440,7 +440,7 @@ t_build_cache_prune() {
   eq "$(d run --rm e2e/cprune:1 sh -c 'test -s /r && echo ok')" ok
 }
 
-t_build_ssh_forwarding() {
+t_build_ssh_agent_forwarding_reaches_the_build_step() {
   command -v ssh-agent >/dev/null && command -v ssh-keygen >/dev/null || skip "ssh tools missing"
   local dir=$WORK/sshagent; mkdir -p "$dir"
   ssh-keygen -q -t ed25519 -N '' -f "$dir/key" -C e2e-key
@@ -457,11 +457,11 @@ t_build_ssh_forwarding() {
   has "$(d run --rm e2e/sshbuild:1)" "e2e-key"
 }
 
-t_build_dns_classic() { parity_build_dns classic; }
+t_build_classic_builder_resolves_dns_during_a_step() { parity_build_dns classic; }
 
-t_build_dns_native() { parity_build_dns native; }
+t_build_buildx_resolves_dns_during_a_step() { parity_build_dns native; }
 
-t_builder_deleted_recovers() {
+t_build_recovers_after_the_builder_is_deleted() {
   local c; c=$(mkctx)
   printf 'FROM %s\nRUN echo first > /generation\n' "$IMG" >"$c/Dockerfile"
   DOCKER_BUILDKIT=1 timeout -k 5 120 "$DOCKER" build --no-cache -t e2e/builder-recovery:1 "$c"
@@ -473,8 +473,8 @@ t_builder_deleted_recovers() {
   eq "$(parity_d run --rm e2e/builder-recovery:2 cat /generation)" recovered
 }
 
-# Exact filter: build-adapter-packaged-download. Run only under the suite's host lock.
-t_build_adapter_packaged_download() {
+# Exact filter: build-packaged-buildkit-adapter-downloads-and-verifies-its-pin. Run only under the suite's host lock.
+t_build_packaged_buildkit_adapter_downloads_and_verifies_its_pin() {
   # Globals survive until the case subprocess's EXIT trap, including assertion failures.
   ad_root=$(mktemp -d /tmp/noodle-adapter-e2e.XXXXXX)
   ad_pid=""; ad_server=""

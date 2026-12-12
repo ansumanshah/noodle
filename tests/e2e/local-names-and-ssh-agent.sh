@@ -7,24 +7,24 @@ url_says() { [ "$(curl -sf --max-time 3 "$1")" = "$2" ]; } # url body
 # ===================================================================== checks: local names and SSH agent (mac lane)
 name_url() { echo "http://$1:$NOODLE_HTTP_PORT/"; }
 names_json() { curl -sf --max-time 5 --unix-socket "$SOCK" http://localhost/noodle/names; }
-t_names_container_name_serves_http() {
+t_local_names_container_name_serves_http() {
   serve e2e-nm-basic --expose 80
   wait_for 20 url_says "$(name_url e2e-nm-basic.localhost)" hi
   eq "$(curl -s -o /dev/null -w '%{http_code}' --max-time 3 -H 'Host: nobody.localhost' "http://127.0.0.1:$NOODLE_HTTP_PORT/")" 404
 }
-t_names_compose_and_custom_domain() {
+t_local_names_work_for_compose_and_custom_domains() {
   serve e2e-nm-web --expose 80 --label com.docker.compose.project=e2eproj --label com.docker.compose.service=web --label app.noodle.domain=e2e-custom
   wait_for 20 url_says "$(name_url web.e2eproj.localhost)" hi
   eq "$(curl -sf --max-time 3 "$(name_url e2eproj.localhost)")" hi
   eq "$(curl -sf --max-time 3 "$(name_url e2e-custom.localhost)")" hi
 }
-t_names_label_port_without_published_port() {
+t_local_names_label_sets_port_without_published_port() {
   d run -d --name e2e-nm-port --label app.noodle.http.port=8080 "$IMG" sh -c '
     printf "%s\n" "#!/bin/sh" '\''printf "HTTP/1.1 200 OK\r\nContent-Length: 3\r\nConnection: close\r\n\r\nok8\n"'\'' > /tmp/r; chmod +x /tmp/r
     exec nc -lk -p 8080 -e /tmp/r' >/dev/null
   wait_for 20 url_says "$(name_url e2e-nm-port.localhost)" ok8
 }
-t_names_collision_keeps_both_reachable() {
+t_local_names_collision_keeps_both_containers_reachable() {
   serve e2e-nm-one --expose 80 --label app.noodle.domain=e2e-dup
   wait_for 20 url_says "$(name_url e2e-dup.localhost)" hi
   sleep 1
@@ -34,7 +34,7 @@ t_names_collision_keeps_both_reachable() {
   # The first owner keeps the plain host; the second got the suffixed one (checked above). JSON key order is not stable.
   names_json | python3 -c 'import json,sys; id=sys.argv[1]; sys.exit(0 if any(n["host"]=="e2e-dup.localhost" and n["containerID"]==id for n in json.load(sys.stdin)["names"]) else 1)' "$(insp e2e-nm-one '{{.Id}}')"
 }
-t_names_stop_restart_remove() {
+t_local_names_follow_container_stop_restart_and_remove() {
   serve e2e-nm-cycle --expose 80
   wait_for 20 url_says "$(name_url e2e-nm-cycle.localhost)" hi
   d stop -t 1 e2e-nm-cycle >/dev/null
@@ -45,7 +45,7 @@ t_names_stop_restart_remove() {
   d rm -f e2e-nm-cycle >/dev/null
   wait_for 10 fails curl -s --max-time 2 "$(name_url e2e-nm-cycle.localhost)"
 }
-t_names_no_listener_without_named_container() {
+t_local_names_open_no_listener_without_a_named_container() {
   sleeper e2e-nm-idle
   fails curl -s --max-time 2 "http://127.0.0.1:$NOODLE_HTTP_PORT/"
 }
@@ -85,14 +85,14 @@ nm_json_field() { nm_json | python3 -c 'import json,sys; v=json.load(sys.stdin).
 nm_listening() { lsof -nP -iTCP:"$1" -sTCP:LISTEN 2>/dev/null | grep -q .; }
 nm_lan_ip() { ipconfig getifaddr en0 2>/dev/null || ipconfig getifaddr en1 2>/dev/null || ifconfig | awk '/inet / && $2 !~ /^127\./ && $2 !~ /^169\.254\./ {print $2; exit}'; }
 
-t_names_standard_ports_loopback_only_and_torn_down() {
+t_local_names_standard_ports_are_loopback_only_and_closed_afterwards() {
   nm_up
   local lan; lan=$(nm_lan_ip); [ -n "$lan" ] || skip "no LAN address on this Mac"
   # nothing listens before the first named container
   fails nm_listening "$NM_HTTP"; fails nm_listening "$NM_HTTPS"
   nm_serve e2e-nm-std --expose 80
   wait_for 30 nm_says_hi "http://e2e-nm-std.localhost:$NM_HTTP/"
-  # test ports sit above 1024, so the listeners bind loopback directly (port 80 itself: names-port80-without-port-not-reachable-from-vm)
+  # test ports sit above 1024, so the listeners bind loopback directly (port 80 itself: local-names-port-80-is-not-reachable-from-the-vm-without-a-port)
   has "$(lsof -nP -iTCP:"$NM_HTTP" -sTCP:LISTEN)" "127.0.0.1:$NM_HTTP"
   has "$(lsof -nP -iTCP:"$NM_HTTPS" -sTCP:LISTEN)" "127.0.0.1:$NM_HTTPS"
   eq "$(nm_json_field port)" "$NM_HTTP"
@@ -114,7 +114,7 @@ t_names_standard_ports_loopback_only_and_torn_down() {
   fails curl -s --max-time 2 "http://e2e-nm-std.localhost:$NM_HTTP/"
 }
 
-t_names_port80_without_port_not_reachable_from_vm() {
+t_local_names_port_80_is_not_reachable_from_the_vm_without_a_port() {
   # The real standard ports, unprivileged: wildcard sockets with the loopback peer check. Skipped when another program holds 80.
   nm_listening 80 && skip "port 80 is in use on this Mac"
   local NM_HTTP=80 NM_HTTPS=443
@@ -147,7 +147,7 @@ while True:
   eq "$(curl -sf --max-time 3 http://e2e-nm-80.localhost/)" hi
 }
 
-t_names_standard_port_taken_falls_back_with_message() {
+t_local_names_fall_back_with_a_message_when_the_standard_port_is_taken() {
   nm_up
   # one process holds the HTTP port on every address, another holds the HTTPS port on loopback only
   python3 - "$NM_HTTP" "$NM_HTTPS" <<'PY' &
@@ -175,7 +175,7 @@ PY
   kill -0 "$NM_HELD"
 }
 
-t_names_https_selects_certificate_by_sni() {
+t_local_names_https_picks_the_certificate_by_sni() {
   nm_up
   local ca=$NM_HOME/tls/ca.pem
   nm_serve e2e-nm-s1 --expose 80
@@ -203,7 +203,7 @@ t_names_https_selects_certificate_by_sni() {
   eq "$(stat -f %Lp "$NM_HOME/tls/leaf/e2e-nm-s1.localhost.p12")" 600
 }
 
-t_ssh_agent_forwarding_signs_without_a_private_key() {
+t_ssh_agent_forwarding_signs_without_exposing_the_private_key() {
   if ! command -v ssh-agent >/dev/null || ! command -v ssh-keygen >/dev/null; then skip "OpenSSH tools missing"; fi
   local dir pid; dir=$(mktemp -d /tmp/noodle-ssh.XXXXXX)
   eval "$(ssh-agent -a "$dir/agent.sock" -s)" >/dev/null; pid=$SSH_AGENT_PID
@@ -230,7 +230,7 @@ t_ssh_agent_forwarding_signs_without_a_private_key() {
 }
 
 
-t_ssh_agent_relay_cap_keeps_daemon_responsive() {
+t_ssh_agent_relay_limit_keeps_the_daemon_responsive() {
   if ! command -v ssh-agent >/dev/null; then skip "OpenSSH tools missing"; fi
   local dir pid; dir=$(mktemp -d /tmp/noodle-ssh.XXXXXX)
   eval "$(ssh-agent -a "$dir/agent.sock" -s)" >/dev/null; pid=$SSH_AGENT_PID

@@ -125,16 +125,16 @@ finally:
 PYCONN
 }
 
-t_conn_survives_peer_churn() { parity_conn peer churn; }
+t_connection_survives_other_containers_starting_and_stopping() { parity_conn peer churn; }
 
-t_conn_survives_published_churn() { parity_conn host churn; }
+t_connection_to_published_port_survives_container_churn() { parity_conn host churn; }
 
-t_conn_survives_peer_network_create() { parity_conn peer network; }
+t_connection_survives_new_networks_created_by_other_containers() { parity_conn peer network; }
 
-t_conn_survives_published_network_create() { parity_conn host network; }
+t_connection_to_published_port_survives_new_network_creation() { parity_conn host network; }
 
 # A published TCP connection that carries nothing for 90 s must still be open and usable.
-t_port_publish_idle_connection_survives_90s() {
+t_port_published_connection_stays_open_after_90_seconds_idle() {
   command -v python3 >/dev/null || skip "python3 required"
   local p; p=$(port 220)
   d run -d --name e2e-idle90 -p "127.0.0.1:$p:9000" "$IMG" nc -l -p 9000 -e /bin/cat >/dev/null

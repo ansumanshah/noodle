@@ -3,19 +3,19 @@
 # E2E checks: mounts-and-volumes. Sourced by tests/e2e.sh; do not run directly.
 
 # ===================================================================== checks: mounts and volumes
-t_mount_bind_rw() {
+t_bind_mount_writable_folder_is_shared_both_ways() {
   local b; b=$(mkbind); echo from-host >"$b/h.txt"
   d run --rm -v "$b:/m" "$IMG" sh -c 'cat /m/h.txt > /m/copy.txt; echo from-guest > /m/g.txt'
   eq "$(cat "$b/copy.txt")" from-host
   eq "$(cat "$b/g.txt")" from-guest
 }
-t_mount_bind_readonly() {
+t_bind_mount_read_only_folder_refuses_writes() {
   local b; b=$(mkbind); echo x >"$b/f"
   fails d run --rm -v "$b:/m:ro" "$IMG" touch /m/new
   fails d run --rm --mount "type=bind,src=$b,dst=/m,readonly" "$IMG" touch /m/new
   eq "$(d run --rm --mount "type=bind,src=$b,dst=/m,readonly" "$IMG" cat /m/f)" x
 }
-t_mount_bind_single_file() {
+t_bind_mount_single_file_works() {
   local b; b=$(mkbind); echo single >"$b/one.txt"
   local cli=${NOODLE_CLI:-$ROOT/.build/release/noodle}
   [ -x "$cli" ] || skip "noodle CLI not found (set NOODLE_CLI)"
@@ -31,23 +31,23 @@ t_mount_bind_single_file() {
   "$cli" share remove "$b" >/dev/null
   fails d run --rm -v "$b/one.txt:/etc/one.txt:ro" "$IMG" cat /etc/one.txt
 }
-t_mount_bind_path_with_spaces() {
+t_bind_mount_path_with_spaces_works() {
   local b; b=$(mkbind); mkdir "$b/with space"; echo spaced >"$b/with space/f"
   eq "$(d run --rm -v "$b/with space:/m" "$IMG" cat /m/f)" spaced
 }
-t_mount_bind_creates_missing() {
+t_bind_mount_creates_a_missing_host_folder() {
   local b; b=$(mkbind)
   d run --rm -v "$b/new:/m" "$IMG" true
   [ -d "$b/new" ]
 }
-t_mount_bind_integrity_32mb() {
+t_bind_mount_32_mb_file_keeps_its_contents() {
   local b h g; b=$(mkbind)
   d run --rm -v "$b:/m" "$IMG" sh -c 'dd if=/dev/urandom of=/m/big bs=1M count=32 2>/dev/null; sync'
   h=$(shasum -a 256 "$b/big" | awk '{print $1}')
   g=$(d run --rm -v "$b:/m" "$IMG" sha256sum /m/big | awk '{print $1}')
   eq "$g" "$h"
 }
-t_mount_bind_file_visible_live() {
+t_bind_mount_host_file_changes_are_visible_live() {
   local b; b=$(mkbind)
   sleeper e2e-live -v "$b:/m"
   echo later >"$b/late.txt"
@@ -71,7 +71,7 @@ ino_start() { # container bind-dir [watched-path-in-container]
 ino_events() { d exec "$1" cat /tmp/ev 2>/dev/null; }
 ino_clear() { d exec "$1" sh -c ': > /tmp/ev'; }
 ino_seen() { case $(ino_events "$1") in *"$2"*) return 0 ;; esac; return 1; }
-t_mount_bind_host_edit_inotify_inplace() {
+t_bind_mount_inotify_fires_on_an_in_place_host_edit() {
   local b; b=$(mkbind); echo v1 >"$b/app.js"
   ino_start e2e-ino1 "$b"
   d exec e2e-ino1 sh -c 'echo guest > /m/control.txt'                 # control: guest-side change fires
@@ -81,7 +81,7 @@ t_mount_bind_host_edit_inotify_inplace() {
   wait_for 5 ino_seen e2e-ino1 app.js
   eq "$(d exec e2e-ino1 cat /m/app.js)" v2
 }
-t_mount_bind_host_edit_inotify_atomic_rename() {
+t_bind_mount_inotify_fires_on_an_atomic_rename_host_edit() {
   local b; b=$(mkbind); echo v1 >"$b/app.js"
   ino_start e2e-ino2 "$b"
   ino_clear e2e-ino2
@@ -89,7 +89,7 @@ t_mount_bind_host_edit_inotify_atomic_rename() {
   wait_for 5 ino_seen e2e-ino2 app.js
   eq "$(d exec e2e-ino2 cat /m/app.js)" v2
 }
-t_mount_bind_host_edit_inotify_under_tmp() {                          # /tmp is a symlink to /private/tmp
+t_bind_mount_inotify_fires_for_folders_under_tmp() {                          # /tmp is a symlink to /private/tmp
   local b; b=$(mktemp -d /tmp/noodle-e2e-watch.XXXXXX); chmod 777 "$b"; echo v1 >"$b/app.js"
   ino_start e2e-ino8 "$b"
   ino_clear e2e-ino8
@@ -97,7 +97,7 @@ t_mount_bind_host_edit_inotify_under_tmp() {                          # /tmp is 
   wait_for 5 ino_seen e2e-ino8 app.js
   d rm -f e2e-ino8 >/dev/null
 }
-t_mount_bind_host_rapid_atomic_saves_settle() {
+t_bind_mount_rapid_atomic_saves_settle_on_the_last_version() {
   local b i; b=$(mkbind); echo v0 >"$b/app.js"
   ino_start e2e-ino7 "$b"
   ino_clear e2e-ino7
@@ -109,7 +109,7 @@ t_mount_bind_host_rapid_atomic_saves_settle() {
   eq "$(d exec e2e-ino7 cat /m/app.js)" v10
 }
 # Deleting a folder that was shared must not hang or break later bind mounts in the same VM.
-t_mount_bind_deleted_folder_keeps_later_binds() {
+t_bind_mount_deleting_a_shared_folder_does_not_break_later_binds() {
   local a b c; a=$(mkbind); b=$(mkbind); c=$(mkbind)
   eq "$(bounded 30 d run --rm -v "$a:/m" "$IMG" sh -c 'echo one > /m/f; cat /m/f')" one
   rm -rf "$a"
@@ -122,7 +122,7 @@ t_mount_bind_deleted_folder_keeps_later_binds() {
   eq "$(bounded 30 d run --rm -v "$a:/m" "$IMG" cat /m/f)" again
   eq "$(bounded 30 d run --rm -v "$c:/m" "$IMG" echo four)" four
 }
-t_mount_bind_host_create_delete_inotify() {
+t_bind_mount_inotify_fires_on_host_create_and_delete() {
   local b; b=$(mkbind); mkdir "$b/sub"; echo old >"$b/sub/gone.txt"
   ino_start e2e-ino3 "$b" /m
   ino_clear e2e-ino3
@@ -137,7 +137,7 @@ t_mount_bind_host_create_delete_inotify() {
   wait_for 5 ino_seen e2e-ino3 /m/sub
   fails d exec e2e-ino3 test -e /m/sub/gone.txt
 }
-t_mount_bind_inotify_no_echo_and_nested() {
+t_bind_mount_inotify_has_no_echo_and_reaches_nested_folders() {
   local b; b=$(mkbind); mkdir -p "$b/a/b"
   ino_start e2e-ino4 "$b"
   d run --rm -v "$b:/w" "$IMG" sh -c 'i=0; while [ $i -lt 300 ]; do echo $i > /w/g$i; i=$((i+1)); done' # guest-made files
@@ -148,7 +148,7 @@ t_mount_bind_inotify_no_echo_and_nested() {
   echo x >"$b/a/b/deep.txt"; sleep 1
   eq "$(cat "$b/a/b/deep.txt")" x
 }
-t_mount_bind_host_edit_inotify_nested() {
+t_bind_mount_inotify_fires_on_edits_in_nested_folders() {
   local b; b=$(mkbind); mkdir -p "$b/a/b"; echo v1 >"$b/a/b/deep.js"
   ino_start e2e-ino6 "$b" /m/a/b                                      # the watcher sits two folders down
   ino_clear e2e-ino6
@@ -159,22 +159,22 @@ t_mount_bind_host_edit_inotify_nested() {
   wait_for 5 ino_seen e2e-ino6 deep.js
   eq "$(d exec e2e-ino6 cat /m/a/b/deep.js)" v3
 }
-t_mount_bind_readonly_host_edit_visible() {
+t_bind_mount_read_only_folder_shows_host_edits() {
   local b; b=$(mkbind); echo v1 >"$b/f"
   sleeper e2e-ino5 -v "$b:/m:ro"
   echo v2 >"$b/f"
   wait_for 5 sh -c "[ \"\$('$DOCKER' exec e2e-ino5 cat /m/f)\" = v2 ]"
 }
-t_mount_tmpfs() {
+t_tmpfs_mount_works() {
   has "$(d run --rm --tmpfs /t:size=8m "$IMG" sh -c 'df -k /t | tail -1')" 8192
 }
-t_perf_kernel_cmdline() {
+t_vm_kernel_command_line_has_the_performance_flags() {
   c=$(d run --rm "$IMG" cat /proc/cmdline)
   has "$c" swiotlb=noforce
   has "$c" rcupdate.rcu_expedited=1
   eq "$(d run --rm "$IMG" cat /sys/module/rcupdate/parameters/rcu_expedited)" 1
 }
-t_perf_layer_cache_survives_rmi_and_repull() {
+t_image_layer_cache_is_forgotten_on_remove_and_repull() {
   # The engine remembers which layers the guest holds. Removing the image must forget them, so a re-pull unpacks again.
   d pull -q busybox:1.36 >/dev/null
   eq "$(d run --rm busybox:1.36 echo first)" first
@@ -184,14 +184,14 @@ t_perf_layer_cache_survives_rmi_and_repull() {
   d pull -q busybox:1.36 >/dev/null
   eq "$(d run --rm busybox:1.36 echo third)" third
 }
-t_perf_no_bind_run_leaves_shares_working() {
+t_bind_mount_shares_keep_working_after_runs_without_binds() {
   b=$(mkbind); echo shared > "$b/f"
   eq "$(d run --rm "$IMG" echo plain)" plain
   eq "$(d run --rm -v "$b":/m "$IMG" cat /m/f)" shared
   eq "$(d run --rm "$IMG" echo plain2)" plain2
   eq "$(d run --rm -v "$b":/m "$IMG" cat /m/f)" shared
 }
-t_volume_lifecycle() {
+t_volume_create_list_inspect_remove_lifecycle() {
   d volume create e2e-v1 >/dev/null
   has "$(d volume ls -q)" e2e-v1
   eq "$(d volume inspect -f '{{.Driver}}' e2e-v1)" local
@@ -199,7 +199,7 @@ t_volume_lifecycle() {
   d volume rm e2e-v1 >/dev/null
   fails d volume inspect e2e-v1
 }
-t_volume_name_escape_refused() {
+t_volume_name_that_escapes_the_store_is_refused() {
   fails d run -d --name e2e-v-esc1 --mount type=volume,src=..,dst=/x "$IMG" sleep 60
   # The CLI turns `-v ..:/x` into a bind of the parent directory, as Docker does, so send the bind through the API.
   local out
@@ -211,17 +211,17 @@ t_volume_name_escape_refused() {
   eq "$(d ps -q --filter name=e2e-v-esc | wc -l | tr -d ' ')" 0
   d rm -f e2e-v-esc1 e2e-v-esc2 >/dev/null 2>&1 || true
 }
-t_volume_persists_across_containers() {
+t_volume_data_persists_across_containers() {
   d run --rm -v e2e-v2:/data "$IMG" sh -c 'echo kept > /data/f'
   eq "$(d run --rm -v e2e-v2:/data "$IMG" cat /data/f)" kept
 }
-t_volume_seeded_from_image() {
+t_volume_is_seeded_from_the_image_content() {
   nonempty "$(d run --rm -v e2e-v3:/etc/apk "$IMG" ls /etc/apk)" seeded-from-image
   d run --rm -v e2e-v3:/etc/apk "$IMG" sh -c 'rm -rf /etc/apk/*; echo preserved > /etc/apk/marker'
   eq "$(d run --rm -v e2e-v3:/etc/apk "$IMG" cat /etc/apk/marker)" preserved
   exit_is 0 d run --rm --mount type=volume,src=e2e-v3-nocopy,dst=/etc/apk,volume-nocopy "$IMG" sh -c 'test -z "$(ls -A /etc/apk)"'
 }
-t_volume_empty_shared_by_running_container() {
+t_volume_empty_volume_is_shared_with_a_running_container() {
   d run -d --name e2e-v3-reader -v e2e-v3-live:/data "$IMG" sh -c '
     for i in $(seq 1 100); do
       if [ -f /data/marker ] && [ "$(cat /data/marker)" = shared ]; then exit 0; fi
@@ -231,7 +231,7 @@ t_volume_empty_shared_by_running_container() {
   d run --rm -v e2e-v3-live:/etc/apk "$IMG" sh -c 'echo shared > /etc/apk/marker'
   eq "$(d wait e2e-v3-reader)" 0
 }
-t_volume_in_use_rm_refused() {
+t_volume_remove_is_refused_while_in_use() {
   d run --rm -v e2e-v4:/d "$IMG" sh -c 'echo retained > /d/canary'
   sleeper e2e-v4c -v e2e-v4:/d
   fails d volume rm e2e-v4
@@ -240,7 +240,7 @@ t_volume_in_use_rm_refused() {
   d rm -f e2e-v4c >/dev/null
   d volume rm e2e-v4 >/dev/null
 }
-t_volume_recreate_after_deep_tree() {
+t_volume_can_be_recreated_after_holding_a_deep_tree() {
   d run --rm -v e2e-v-deep:/data "$IMG" sh -eu -c '
     cd /data
     i=0
@@ -250,18 +250,18 @@ t_volume_recreate_after_deep_tree() {
   d volume create e2e-v-deep >/dev/null
   d run --rm -v e2e-v-deep:/data "$IMG" sh -ec 'test -z "$(ls -A /data)"'
 }
-t_volume_anonymous_removed_with_rm_v() {
+t_volume_anonymous_volume_is_removed_with_rm_v() {
   d run --name e2e-av -v /data "$IMG" true
   local v; v=$(insp e2e-av '{{range .Mounts}}{{.Name}}{{end}}')
   nonempty "$v" anonymous-volume-name
   d rm -v e2e-av >/dev/null
   fails d volume inspect "$v"
 }
-t_volume_volumes_from() {
+t_volume_volumes_from_shares_another_containers_volumes() {
   d run --name e2e-vf1 -v /shared "$IMG" sh -c 'echo shared > /shared/f'
   eq "$(d run --rm --volumes-from e2e-vf1 "$IMG" cat /shared/f)" shared
 }
-t_volume_prune_filtered() {
+t_volume_prune_honours_filters() {
   d volume create --label e2e=1 e2e-v5 >/dev/null
   d volume create e2e-v5-unlabelled >/dev/null
   d volume prune -f --filter label=e2e=1 >/dev/null
@@ -271,7 +271,7 @@ t_volume_prune_filtered() {
   d volume inspect e2e-v5-unlabelled >/dev/null
   d volume rm e2e-v5-unlabelled >/dev/null
 }
-t_volume_mount_flag_syntax() {
+t_volume_mount_flag_syntax_variants_work() {
   eq "$(d run --rm --mount type=volume,src=e2e-v6,dst=/d "$IMG" sh -c 'echo m > /d/f; cat /d/f')" m
 }
 
@@ -297,7 +297,7 @@ parity_volume_assert() { # flags...; copy-up must come from the image, never the
   eq "$(find "$VOB_BIND" -type f | sed "s|$VOB_BIND/||" | sort)" "$(printf 'neighbour\nnode_modules/host.txt')"
 }
 
-t_filter_volume_ls() {
+t_volume_ls_filters_select_matching_volumes() {
   d volume create --label e2e.team=a e2e-fv-a >/dev/null
   d volume create --label e2e.team=b e2e-fv-b >/dev/null
   d volume create e2e-fv-used >/dev/null
@@ -312,12 +312,12 @@ t_filter_volume_ls() {
   eq "$(d volume ls --filter driver=nosuchdriver -q | count)" 0
 }
 
-t_volume_over_bind_anonymous() {
+t_volume_mounted_over_a_bind_mount_anonymous() {
   parity_volume_fixture
   parity_volume_assert -v "$VOB_BIND:/app" -v /app/node_modules
 }
 
-t_volume_over_bind_missing_mountpoint() {
+t_volume_mounted_over_a_bind_mount_with_missing_mountpoint() {
   parity_volume_fixture
   rm -rf "$VOB_BIND/node_modules"
   parity_d run --rm -v "$VOB_BIND:/app" -v /app/node_modules e2e/volume-over-bind:1 sh -ec '
@@ -333,7 +333,7 @@ t_volume_over_bind_missing_mountpoint() {
   eq "$(find "$VOB_BIND" -type f | sed "s|$VOB_BIND/||" | sort)" neighbour
 }
 
-t_volume_over_bind_named() {
+t_volume_mounted_over_a_bind_mount_named() {
   parity_volume_fixture
   parity_d volume create e2e-vob-data >/dev/null
   parity_volume_assert -v "$VOB_BIND:/app" -v e2e-vob-data:/app/node_modules
@@ -344,13 +344,13 @@ t_volume_over_bind_named() {
   eq "$(parity_d run --rm -v e2e-vob-data:/app/node_modules e2e/volume-over-bind:1 cat /app/node_modules/package.txt)" retained
 }
 
-t_volume_over_bind_reverse_order() {
+t_volume_mounted_over_a_bind_mount_in_reverse_order() {
   parity_volume_fixture
   # Docker's mount hierarchy is independent of the order of CLI flags.
   parity_volume_assert -v /app/node_modules -v "$VOB_BIND:/app"
 }
 
-t_volume_over_bind_compose() {
+t_volume_mounted_over_a_bind_mount_in_compose() {
   [ -x "$ROOT/build/tools/cli-plugins/docker-compose" ] || skip "compose plugin missing (scripts/fetch-tools.sh)"
   parity_volume_fixture
   cat >"$VOB_BIND/compose.yaml" <<'YML'
@@ -379,7 +379,7 @@ YML
 }
 
 # Bind sources that appear while other containers register theirs must all reach the guest.
-t_bind_new_folders_under_concurrent_runs() {
+t_bind_mount_new_folders_reach_the_guest_under_concurrent_runs() {
   local dir round i pids rc=0; dir=$(mkbind)
   for round in 1 2 3 4 5 6; do
     pids=()
@@ -424,14 +424,14 @@ host_flock_try() { perl -MFcntl=:flock -e 'open(my $f, "<", $ARGV[0]) or exit 2;
 
 # A non-root user (GitHub's runner is uid 1001) creating many files in a folder it made inside a bind. The Mac reports
 # each new file, the agent pokes it for inotify, and a poke done as root made the folder look root-owned: 1-2% EACCES.
-t_mount_bind_non_root_creates_many_files_without_eacces() {
+t_bind_mount_non_root_user_creates_many_files_without_eacces() {
   local b out; b=$(mkbind)
   out=$(d run --rm --user 1001 -v "$b:/m" "$IMG" sh -c 'mkdir /m/d; f=0; i=1; while [ $i -le 1000 ]; do echo x > /m/d/f$i 2>/dev/null || f=$((f + 1)); i=$((i + 1)); done; echo $f')
   eq "$out" 0
   eq "$(ls "$b/d" | wc -l | tr -d ' ')" 1000
 }
 
-t_mount_bind_append_from_several_containers_loses_nothing() {
+t_bind_mount_appends_from_several_containers_lose_nothing() {
   local b w pids=() rc=0; b=$(mkbind); : >"$b/log"
   # every container reaches the file through the same guest inode, so O_APPEND must serialise them
   for w in 1 2 3 4; do
@@ -446,7 +446,7 @@ t_mount_bind_append_from_several_containers_loses_nothing() {
     eq "$(grep -E "^w$w-[0-9]+\$" "$b/log" | sed "s/^w$w-//" | md5 -q)" "$(seq 1 1000 | md5 -q)"
   done
 }
-t_mount_bind_append_one_writer_per_side_is_intact() {
+t_bind_mount_append_from_mac_and_container_stays_intact() {
   local b hostpid; b=$(mkbind); : >"$b/from-host.log"; : >"$b/from-container.log"
   ( i=1; while [ "$i" -le 2000 ]; do echo "h$i" >>"$b/from-host.log"; i=$((i + 1)); done ) & hostpid=$!
   d run --rm -v "$b:/m" "$IMG" sh -c 'i=1; while [ $i -le 2000 ]; do echo "c$i" >>/m/from-container.log; i=$((i + 1)); done' >/dev/null
@@ -468,7 +468,7 @@ holder_container_up() { # $1 bind dir: a container holding an exclusive flock on
   [ "$(cat "$1/state-c")" = held ]
 }
 holder_container_alive() { [ "$(d inspect -f '{{.State.Running}}' e2e-flock-holder)" = true ]; }
-t_mount_bind_flock_is_not_shared_between_mac_and_container_documented_limit() {
+t_bind_mount_flock_is_not_shared_between_mac_and_container() {
   local b holder mac_rc=0 ctr_rc=0 alive_before alive_after=1; b=$(mkbind); : >"$b/lock"
   # container holds, the Mac tries
   holder_container_up "$b" || { d rm -f e2e-flock-holder >/dev/null 2>&1; return 1; }
@@ -489,7 +489,7 @@ t_mount_bind_flock_is_not_shared_between_mac_and_container_documented_limit() {
   eq "$alive_before$alive_after" 00                                     # the Mac holder lived through the attempt
   eq "$ctr_rc" 0                                                        # a container is NOT blocked by the Mac's lock
 }
-t_mount_bind_flock_excludes_between_containers() {
+t_bind_mount_flock_excludes_between_containers() {
   local b rc=0 alive_after=1; b=$(mkbind); : >"$b/lock"
   holder_container_up "$b" || { d rm -f e2e-flock-holder >/dev/null 2>&1; return 1; }
   d run --rm -v "$b:/m" "$IMG" flock -x -n /m/lock true >/dev/null 2>&1 || rc=$?
@@ -539,7 +539,7 @@ t_volume_df_over_many_files_keeps_dns_answering() {
   [ "${res% *}" -lt 100 ] && [ "${res#* }" = 0 ] || { echo "dns stalled during df: '$res'"; return 1; }
 }
 
-t_mount_docker_socket_reaches_the_engine() {
+t_docker_socket_mount_reaches_the_engine() {
   local sock=${DOCKER_HOST#unix://}; [ -S "$sock" ] || sock=$NOODLE_HOME/run/docker.sock
   local out
   out=$(d run --rm -v "$sock:/var/run/docker.sock" curlimages/curl --unix-socket /var/run/docker.sock -s http://localhost/version)
@@ -550,7 +550,7 @@ t_mount_docker_socket_reaches_the_engine() {
 }
 
 # A container holding the Docker socket gets the Docker API, never Noodle's own routes (they change the Mac side).
-t_mount_docker_socket_refuses_noodle_routes() {
+t_docker_socket_mount_refuses_noodle_only_routes() {
   local c="d run --rm -v /var/run/docker.sock:/var/run/docker.sock curlimages/curl --unix-socket /var/run/docker.sock -s -o /dev/null -w %{http_code}"
   eq "$($c http://localhost/_ping)" 200
   eq "$($c -X POST -H Content-Type:application/json -d {\"Enabled\":true} http://localhost/noodle/kubernetes/shared-folders)" 403
@@ -569,7 +569,7 @@ t_volume_name_of_100_characters_creates_mounts_and_removes() {
   fails d volume inspect "$v"
 }
 # A folder moved away and back must not reuse its old share: the guest still caches that share's files.
-t_mount_bind_folder_moved_back() {
+t_bind_mount_folder_moved_away_and_back_gets_a_fresh_share() {
   local i a; a=$(mkbind)
   for i in 1 2 3 4 5; do
     echo "a$i" >"$a/f"

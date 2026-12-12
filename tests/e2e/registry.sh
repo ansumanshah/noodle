@@ -2,7 +2,7 @@
 # shellcheck shell=bash disable=SC2016,SC2086
 # E2E checks: registry credentials and pull paths. Sourced by tests/e2e.sh; do not run directly.
 
-t_registry_credential_helper() {
+t_registry_credential_helper_supplies_login() {
   authreg 2
   local bin=$WORK/helperbin store=$WORK/helperstore; mkdir -p "$bin" "$store"
   cat >"$bin/docker-credential-e2efake" <<HELPER
@@ -35,7 +35,7 @@ HELPER
   export DOCKER_CONFIG=$oldcfg
 }
 
-t_registry_daemon_side_credential() {
+t_registry_daemon_side_credential_is_used_for_pulls() {
   # A client that sends no X-Registry-Auth (a raw API call) is served from the daemon's own Docker config.
   authreg 3
   # A layer the daemon does not have yet: tagging $IMG would pull nothing and print "up to date", as real Docker does.
@@ -51,7 +51,7 @@ t_registry_daemon_side_credential() {
   d logout "$REG" >/dev/null
 }
 
-t_registry_login_private_push_pull() {
+t_registry_login_then_private_push_and_pull_work() {
   authreg 1
   d login -u "$RUSER" -p wrong "$REG" >/dev/null 2>&1 && { echo "bad password logged in"; return 1; }
   d tag "$IMG" "$REG/e2e/priv:1"
@@ -67,7 +67,7 @@ t_registry_login_private_push_pull() {
   lacks "$(cat "$DOCKER_CONFIG/config.json" 2>/dev/null)" "$REG"
 }
 
-t_registry_pull_cancel_retry() {
+t_registry_pull_can_be_cancelled_and_retried() {
   authreg 5
   local c; c=$(mkctx)
   head -c 120000000 /dev/urandom >"$c/blob"
@@ -89,7 +89,7 @@ t_registry_pull_cancel_retry() {
   d logout "$REG" >/dev/null
 }
 
-t_registry_stalled_address() {
+t_registry_stalled_address_fails_instead_of_hanging() {
   # A listener that accepts and never answers must not wedge the daemon; a cancelled pull leaves it responsive.
   local p; p=$(port 4)
   python3 - "$p" "$WORK/stall.pid" <<'PYTHON' &
@@ -114,7 +114,7 @@ PYTHON
 }
 
 # The warm pull path answers from the local store after one HEAD. It must never hand back an image the registry no longer serves.
-t_pull_warm_path_follows_a_moved_tag() {
+t_pull_of_a_cached_image_follows_a_tag_moved_in_the_registry() {
   local p; p=$(port 11)
   d run -d --name e2e-wreg -p "$p:5000" registry:2 >/dev/null
   wait_for 30 curl -s -o /dev/null --max-time 2 "http://127.0.0.1:$p/v2/"
@@ -135,7 +135,7 @@ t_pull_warm_path_follows_a_moved_tag() {
   eq "$(d run --rm "$ref:1" cat /which)" two
 }
 
-t_pull_warm_path_restores_a_removed_blob() {
+t_pull_of_a_cached_image_restores_a_removed_blob() {
   local p; p=$(port 12)
   d run -d --name e2e-wreg2 -p "$p:5000" registry:2 >/dev/null
   wait_for 30 curl -s -o /dev/null --max-time 2 "http://127.0.0.1:$p/v2/"
@@ -162,7 +162,7 @@ t_pull_warm_path_restores_a_removed_blob() {
 
 # ADR 0030: one copy of each layer. The Mac blob goes once the VM unpacked it exactly; save, push to another repository,
 # and a reader of the blob store (a build FROM it) still get the same bytes.
-t_single_copy_layers_keep_save_push_and_build_working() {
+t_image_single_layer_copy_keeps_save_push_and_build_working() {
   local p; p=$(port 13)
   d run -d --name e2e-screg -p "$p:5000" registry:2 >/dev/null
   wait_for 30 curl -s -o /dev/null --max-time 2 "http://127.0.0.1:$p/v2/"
@@ -195,7 +195,7 @@ t_single_copy_layers_keep_save_push_and_build_working() {
   d rmi e2e/sc-built:1 "$ref:1" "127.0.0.1:$p/e2e/sc-other:1" >/dev/null
 }
 
-t_pull_warm_path_keeps_platforms_apart() {
+t_pull_of_a_cached_image_keeps_platforms_apart() {
   local arch
   d pull -q --platform linux/amd64 "$IMG" >/dev/null
   arch=$(d image inspect -f '{{.Architecture}}' "$IMG")

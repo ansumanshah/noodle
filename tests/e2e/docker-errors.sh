@@ -2,7 +2,7 @@
 # shellcheck shell=bash disable=SC2016,SC2086
 # E2E checks: error paths and exit codes. Sourced by tests/e2e.sh; do not run directly.
 
-t_error_malformed_mounts_leave_engine_alive() {
+t_errors_malformed_mounts_do_not_crash_the_engine() {
   python3 - "$SOCK" "$IMG" <<'PY'
 import http.client, json, socket, sys
 class Client(http.client.HTTPConnection):
@@ -24,7 +24,7 @@ PY
   d info >/dev/null
 }
 
-t_error_hostile_image_archive_leaves_engine_alive() {
+t_errors_hostile_image_archive_does_not_crash_the_engine() {
   local file="$WORK/hostile-size.tar"
   python3 - "$file" <<'PY'
 import sys
@@ -43,21 +43,21 @@ PY
 # name-conflict, rename-taken, rm-running-refused, network-rm-in-use, network-dup,
 # network-rm-builtin, connect-twice, cp-missing, cp-into-missing-dir, bind-mount-missing,
 # cap-unknown, filter-invalid, rmi-missing)
-t_error_missing_binary_exits_127() {
+t_errors_missing_binary_exits_with_code_127() {
   local out rc=0
   out=$(pg_d run --rm "$IMG" no-such-binary 2>&1) || rc=$?
   eq "$rc" 127
   has "$out" "executable file not found"
 }
 
-t_error_invalid_image_name() {
+t_errors_invalid_image_name_is_rejected() {
   local out rc=0
   out=$(pg_d run --rm 'UPPER/case' true 2>&1) || rc=$?
   [ "$rc" -ne 0 ] || { echo "invalid image name accepted"; return 1; }
   has "$out" "invalid"
 }
 
-t_error_duplicate_name_and_rename_onto_taken() {
+t_errors_duplicate_container_name_and_rename_to_taken_name_fail() {
   local out rc=0
   sleeper e2e-dup1
   sleeper e2e-dup2
@@ -71,7 +71,7 @@ t_error_duplicate_name_and_rename_onto_taken() {
   eq "$(insp e2e-dup2 '{{.Name}}')" /e2e-dup2
 }
 
-t_error_rm_running_container_refused() {
+t_errors_removing_a_running_container_is_refused() {
   local out rc=0
   sleeper e2e-rmrun
   out=$(pg_d rm e2e-rmrun 2>&1) || rc=$?
@@ -80,7 +80,7 @@ t_error_rm_running_container_refused() {
   eq "$(insp e2e-rmrun '{{.State.Running}}')" true
 }
 
-t_error_network_in_use_duplicate_and_builtin() {
+t_errors_network_in_use_duplicate_and_builtin_removal_fail() {
   pg_d network create e2e-errnet >/dev/null
   sleeper e2e-errnet-c --network e2e-errnet
   exit_is 1 pg_d network rm e2e-errnet
@@ -89,14 +89,14 @@ t_error_network_in_use_duplicate_and_builtin() {
   pg_d network ls -q --filter name=e2e-errnet | grep -q .
 }
 
-t_error_network_connect_twice() {
+t_errors_connecting_to_the_same_network_twice_fails() {
   pg_d network create e2e-errcon >/dev/null
   sleeper e2e-errcon-c
   pg_d network connect e2e-errcon e2e-errcon-c
   exit_is 1 pg_d network connect e2e-errcon e2e-errcon-c
 }
 
-t_error_cp_missing_source_and_dest_dir() {
+t_errors_cp_with_missing_source_or_destination_folder_fails() {
   local dir; dir=$(mkbind)
   sleeper e2e-errcp
   exit_is 1 pg_d cp e2e-errcp:/no/such/file "$dir/out"
@@ -105,7 +105,7 @@ t_error_cp_missing_source_and_dest_dir() {
   [ ! -e "$dir/out" ]
 }
 
-t_error_bind_source_missing_and_unknown_cap_exit_125() {
+t_errors_missing_bind_source_and_unknown_capability_exit_125() {
   local out rc=0
   out=$(pg_d run --rm --mount type=bind,source=/e2e-no-such-dir,target=/x "$IMG" true 2>&1) || rc=$?
   eq "$rc" 125
@@ -122,7 +122,7 @@ t_error_bind_source_missing_and_unknown_cap_exit_125() {
   pg_d run --rm --cap-add net_admin --cap-add CAP_SYS_NICE --cap-drop all "$IMG" true
 }
 
-t_error_ps_bogus_filter_and_rmi_gone_tag() {
+t_errors_bad_ps_filter_and_removing_a_missing_image_fail() {
   exit_is 1 pg_d ps --filter bogus=1
   exit_is 1 pg_d rmi e2e/no-such-tag:gone
 }

@@ -4,7 +4,7 @@
 # Installs n8n (the one catalog app that needs no model address) the way the Apps page does, opens it, removes it.
 # The catalog image is swapped for a locally built stand-in on the same port, so the check never touches a registry.
 
-t_ai_apps_install_open_remove() {
+t_ai_apps_can_be_installed_opened_and_removed() {
   [ -x "$ROOT/build/tools/cli-plugins/docker-compose" ] || { echo "compose plugin required (scripts/fetch-tools.sh)"; return 1; }
   local c p=noodle-app-n8n port image=e2e/n8n-standin:1; c=$(mkctx)
   local catalog=$ROOT/app/Sources/NoodleApp/Resources/apps.json

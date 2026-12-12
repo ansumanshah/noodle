@@ -62,7 +62,7 @@ px_six() {
   done
 }
 
-t_proxy_registry_custom_exceptions_off() {
+t_proxy_registry_pulls_honor_custom_exceptions_and_off_setting() {
   d() { timeout -k 5 60 "$DOCKER" "$@"; }
   authreg 7
   local pp; pp=$(port 8) log=$WORK/proxy.log; : >"$log"
@@ -148,7 +148,7 @@ PYTHON
   d logout "$REG" >/dev/null
 }
 
-t_proxy_injection_opt_in_user_values_snapshot_and_off() {
+t_proxy_injection_is_opt_in_snapshots_user_values_and_can_be_off() {
   px_up
   pd create --name e2e-px-default "$IMG" true >/dev/null
   px_no_env e2e-px-default
@@ -167,7 +167,7 @@ t_proxy_injection_opt_in_user_values_snapshot_and_off() {
   px_six "$(px_env e2e-px-injected)" http://192.0.2.10:18281 http://192.0.2.10:18281 .corp.test
 }
 
-t_proxy_system_dictionary_refresh_registry_exceptions() {
+t_proxy_system_settings_refresh_and_registry_exceptions_apply() {
   px_up
   local pp; pp=$(port 81)
   # Registry traffic runs on the Mac and can use a loopback-bound proxy.
@@ -230,7 +230,7 @@ PYTHON
   px_six "$(px_env e2e-px-system-injected)" http://192.0.2.10:3128 http://192.0.2.11:3129 .corp.test
 }
 
-t_proxy_loopback_injection_refused() {
+t_proxy_injecting_a_loopback_address_is_refused() {
   px_up
   local host code message
   message="containers cannot reach a loopback-only proxy; listen on a non-loopback address or set proxy variables per container"
@@ -261,7 +261,7 @@ t_proxy_loopback_injection_refused() {
   has "$(cat "$PX_HOME/system-set-error")" "$message"
 }
 
-t_proxy_legacy_loopback_injection_rejected_on_create() {
+t_proxy_legacy_loopback_injection_is_rejected_on_container_create() {
   px_up '{"mode":"custom","url":"http://127.0.0.1:3128","injectIntoContainers":true}'
   if pd create --name e2e-px-legacy-loopback "$IMG" true >"$PX_HOME/create-error" 2>&1; then
     echo 'legacy loopback proxy injection unexpectedly succeeded'; return 1
@@ -271,7 +271,7 @@ t_proxy_legacy_loopback_injection_rejected_on_create() {
   eq "$(pd ps -aq --filter name=e2e-px-legacy-loopback)" ''
 }
 
-t_proxy_cli_settings_round_trip_rejects_credentials() {
+t_proxy_cli_settings_round_trip_and_reject_credentials() {
   px_up
   local cli=${NOODLE_CLI:-${NOODLE:-$(dirname "$NOODLED")/noodle}} out
   [ -x "$cli" ] || { echo 'noodle CLI required for proxy settings check'; return 1; }
@@ -308,7 +308,7 @@ t_proxy_cli_settings_round_trip_rejects_credentials() {
   px_no_env e2e-px-cli-private
 }
 
-t_proxy_legacy_credentialed_injection_rejected_on_create() {
+t_proxy_legacy_credentialed_injection_is_rejected_on_container_create() {
   # Settings saved by an older daemon must also pass create-time validation.
   px_up '{"mode":"custom","url":"http://legacyuser:legacy-proxy-secret-51@127.0.0.1:1","exceptions":[],"injectIntoContainers":true}'
   if pd create --name e2e-px-legacy "$IMG" true >"$PX_HOME/create-failure" 2>&1; then
@@ -319,7 +319,7 @@ t_proxy_legacy_credentialed_injection_rejected_on_create() {
   lacks "$(cat "$PX_HOME/noodled.log")" legacy-proxy-secret-51
 }
 
-t_proxy_credentials_rejected_for_injection_and_failures_scrubbed() {
+t_proxy_credentials_are_refused_for_injection_and_scrubbed_from_errors() {
   px_up
   local code body secret=proxy-secret-e2e-93
   body="{\"mode\":\"custom\",\"url\":\"http://proxyuser:$secret@127.0.0.1:1\",\"injectIntoContainers\":true}"

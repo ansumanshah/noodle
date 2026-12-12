@@ -8,7 +8,7 @@ mklocalbase() { # tag: an image that exists only in the local store (new layer, 
   DOCKER_BUILDKIT=0 d build -q -t "$1" "$c" >/dev/null
 }
 
-t_build_local_only_base_buildx() {
+t_build_buildx_can_start_from_an_image_that_exists_only_locally() {
   mklocalbase e2e/localonly:2
   local c; c=$(mkctx)
   printf 'FROM e2e/localonly:2\nRUN echo local-base > /f\nCMD ["cat","/f"]\n' >"$c/Dockerfile"
@@ -17,7 +17,7 @@ t_build_local_only_base_buildx() {
   eq "$(d run --rm e2e/loc-bx:1)" local-base
 }
 
-t_build_local_only_base_classic() {
+t_build_classic_can_start_from_an_image_that_exists_only_locally() {
   mklocalbase e2e/localonly:1
   local c; c=$(mkctx)
   printf 'FROM e2e/localonly:1\nRUN echo local-base > /f\nCMD ["cat","/f"]\n' >"$c/Dockerfile"
@@ -26,7 +26,7 @@ t_build_local_only_base_classic() {
 }
 
 # FROM is resolved on the Mac: credentials and the local store never reach the build worker.
-t_build_private_base_classic() {
+t_build_classic_can_start_from_a_private_registry_image() {
   authreg 6
   d tag "$IMG" "$REG/e2e/base:1"
   d login -u "$RUSER" -p "$RPASS" "$REG" >/dev/null
@@ -39,7 +39,7 @@ t_build_private_base_classic() {
   d logout "$REG" >/dev/null
 }
 
-t_build_private_base_buildx() {
+t_build_buildx_can_start_from_a_private_registry_image() {
   authreg 7
   d tag "$IMG" "$REG/e2e/pbx:1"
   d login -u "$RUSER" -p "$RPASS" "$REG" >/dev/null
@@ -53,7 +53,7 @@ t_build_private_base_buildx() {
   d logout "$REG" >/dev/null
 }
 
-t_build_private_base_needs_login() {
+t_build_from_a_private_registry_image_fails_without_login() {
   authreg 8
   d tag "$IMG" "$REG/e2e/nologin:1"
   d login -u "$RUSER" -p "$RPASS" "$REG" >/dev/null
@@ -69,7 +69,7 @@ t_build_private_base_needs_login() {
   has "$out" "$REG"
 }
 
-t_build_local_tag_shadows_remote_name() {
+t_build_local_tag_takes_priority_over_the_same_remote_name() {
   # busybox:1.36 exists remotely, but a local tag of the same name wins, as it does for Docker.
   local c; c=$(mkctx)
   printf 'FROM %s\nRUN echo shadow > /marker\n' "$IMG" >"$c/Dockerfile"
@@ -83,7 +83,7 @@ t_build_local_tag_shadows_remote_name() {
   eq "$(d run --rm e2e/shadow-bx:1)" shadow
 }
 
-t_build_digest_pinned_base() {
+t_build_can_start_from_a_digest_pinned_image() {
   authreg 9
   d tag "$IMG" "$REG/e2e/pin:1"
   d login -u "$RUSER" -p "$RPASS" "$REG" >/dev/null
@@ -104,7 +104,7 @@ t_build_digest_pinned_base() {
   d logout "$REG" >/dev/null
 }
 
-t_build_private_base_credential_stays_on_mac() {
+t_build_registry_credentials_stay_on_the_mac_and_never_reach_the_builder() {
   authreg 10
   d tag "$IMG" "$REG/e2e/leak:1"
   d login -u "$RUSER" -p "$RPASS" "$REG" >/dev/null

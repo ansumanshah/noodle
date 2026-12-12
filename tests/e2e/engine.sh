@@ -3,25 +3,25 @@
 # E2E checks: engine. Sourced by tests/e2e.sh; do not run directly.
 
 # ===================================================================== checks: engine
-t_api_ping() {
+t_engine_api_ping_answers() {
   eq "$(curl -sf --unix-socket "$SOCK" http://localhost/_ping)" OK
   if [ "$EXTERNAL" != 1 ]; then
     local vm; vm=$(curl -sf --unix-socket "$SOCK" http://localhost/noodle/vm/status)
     python3 -c 'import json, sys; s=json.loads(sys.argv[1]); assert not s["guestAgentReady"] or s["vmRunning"]' "$vm"
   fi
 }
-t_api_version_negotiation() {
+t_engine_api_version_negotiation_works() {
   nonempty "$(d version -f '{{.Server.Version}}')" server version
   nonempty "$(d version -f '{{.Server.APIVersion}}')" api version
   eq "$(d version -f '{{.Server.Os}}')" linux
 }
-t_info_arm64_linux() {
+t_engine_info_reports_arm64_linux() {
   eq "$(d info -f '{{.OSType}}')" linux
   case $(d info -f '{{.Architecture}}') in aarch64|arm64) ;; *) echo "bad arch"; return 1 ;; esac
   nonempty "$(d info -f '{{.NCPU}}')" ncpu
   nonempty "$(d info -f '{{.MemTotal}}')" memtotal
 }
-t_disk_reclaim_returns_space() {
+t_disk_reclaim_returns_space_to_the_mac() {
   [ "$EXTERNAL" != 1 ] || return 0
   local with after
   d run --name e2e-trim "$IMG" sh -c 'dd if=/dev/urandom of=/fill bs=1M count=200 2>/dev/null; sync'
@@ -32,7 +32,7 @@ t_disk_reclaim_returns_space() {
   # 512-byte blocks: at least 150 of the 200 MiB must be back on the Mac.
   [ $((with - after)) -ge 307200 ] || { echo "data.img: $with blocks with the file, $after after the reclaim"; return 1; }
 }
-t_disk_shrinks_after_container_rm() {
+t_disk_shrinks_after_removing_a_container() {
   [ "$EXTERNAL" != 1 ] || return 0
   local with after
   d run --name e2e-trim2 "$IMG" sh -c 'dd if=/dev/urandom of=/fill bs=1M count=200 2>/dev/null; sync'
@@ -43,7 +43,7 @@ t_disk_shrinks_after_container_rm() {
   [ $((with - after)) -ge 307200 ] || { echo "data.img: $with blocks with the file, $after 4 s after docker rm"; return 1; }
 }
 # The path `noodle runners cache clear` and `noodle runners clean` take: a plain `docker volume rm`.
-t_disk_shrinks_after_volume_rm() {
+t_disk_shrinks_after_removing_a_volume() {
   [ "$EXTERNAL" != 1 ] || return 0
   local with after
   d run --rm -v e2e-trimvol:/v "$IMG" sh -c 'dd if=/dev/urandom of=/v/fill bs=1M count=200 2>/dev/null; sync'
@@ -53,7 +53,7 @@ t_disk_shrinks_after_volume_rm() {
   after=$(stat -f %b "$NOODLE_HOME/data.img")
   [ $((with - after)) -ge 307200 ] || { echo "data.img: $with blocks with the volume, $after 4 s after docker volume rm"; return 1; }
 }
-t_system_df() {
+t_engine_system_df_reports_usage() {
   sleeper e2e-df
   local out; out=$(d system df --format '{{.Type}} {{.TotalCount}} {{.Active}}')
   has "$out" "Images "
@@ -64,7 +64,7 @@ t_system_df() {
   [ "$(printf '%s\n' "$out" | awk '$1=="Images"{print $NF}')" -ge 1 ]
   has "$(d system df -v)" e2e-df
 }
-t_events_stream() {
+t_engine_events_stream_reports_activity() {
   local out=$WORK/events.out
   d events --format '{{.Type}} {{.Action}}' >"$out" 2>&1 &
   local ev=$!
@@ -77,7 +77,7 @@ t_events_stream() {
   has "$(cat "$out")" "container die"
 }
 
-t_events_filters_since_until() {
+t_engine_events_filters_and_since_until_work() {
   d network create e2e-evnet >/dev/null
   d run --name e2e-evf --label e2e.ev=1 "$IMG" sh -c 'exit 4' || true
   d rm e2e-evf >/dev/null

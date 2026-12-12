@@ -5,13 +5,13 @@
 # --------------------------------------------------------------------- restart policies
 restarts() { insp "$1" '{{.RestartCount}}'; }
 
-t_restart_always_after_kill() {
+t_restart_always_policy_restarts_after_a_kill() {
   d run -d --name e2e-rak --restart always "$IMG" sleep 600 >/dev/null
   d kill e2e-rak >/dev/null
   wait_for 30 sh -c "[ \"\$('$DOCKER' inspect -f '{{.RestartCount}} {{.State.Running}}' e2e-rak)\" = '1 true' ]"
 }
 
-t_restart_always_and_stop_ends_it() {
+t_restart_always_policy_stops_restarting_after_docker_stop() {
   d run -d --name e2e-ral --restart always "$IMG" sh -c 'sleep 0.3' >/dev/null
   wait_for 30 sh -c "[ \"\$('$DOCKER' inspect -f '{{.RestartCount}}' e2e-ral)\" -ge 2 ]"
   d stop -t 1 e2e-ral >/dev/null
@@ -22,7 +22,7 @@ t_restart_always_and_stop_ends_it() {
   wait_for 20 is_running e2e-ral
 }
 
-t_restart_events_emitted() {
+t_restart_policy_emits_events() {
   d run -d --name e2e-rev --restart on-failure:1 "$IMG" sh -c 'exit 1' >/dev/null
   wait_for 30 sh -c "[ \"\$('$DOCKER' inspect -f '{{.RestartCount}} {{.State.Running}}' e2e-rev)\" = '1 false' ]"
   sleep 1
@@ -31,14 +31,14 @@ t_restart_events_emitted() {
   eq "$(d events --since 60s --until "$now" --filter container=e2e-rev --filter event=start --format '{{.Action}}' | count)" 2
 }
 
-t_restart_no_policy_stays_down() {
+t_restart_without_a_policy_stays_down() {
   d run -d --name e2e-rno "$IMG" sh -c 'exit 1' >/dev/null
   eq "$(d wait e2e-rno)" 1
   sleep 2
   eq "$(insp e2e-rno '{{.RestartCount}} {{.State.Running}} {{.HostConfig.RestartPolicy.Name}}')" "0 false no"
 }
 
-t_restart_on_failure_exact_count() {
+t_restart_on_failure_stops_at_the_exact_retry_count() {
   d run -d --name e2e-rof --restart on-failure:2 "$IMG" sh -c 'exit 1' >/dev/null
   wait_for 40 sh -c "[ \"\$('$DOCKER' inspect -f '{{.RestartCount}} {{.State.Running}}' e2e-rof)\" = '2 false' ]"
   sleep 2
@@ -46,14 +46,14 @@ t_restart_on_failure_exact_count() {
   eq "$(insp e2e-rof '{{.HostConfig.RestartPolicy.Name}}:{{.HostConfig.RestartPolicy.MaximumRetryCount}}')" on-failure:2
 }
 
-t_restart_on_failure_success_stays_down() {
+t_restart_on_failure_does_not_restart_after_success() {
   d run -d --name e2e-ros --restart on-failure "$IMG" sh -c 'exit 0' >/dev/null
   eq "$(d wait e2e-ros)" 0
   sleep 2
   eq "$(insp e2e-ros '{{.RestartCount}} {{.State.Running}}')" "0 false"
 }
 
-t_restart_policy_rm_conflict_and_update() {
+t_restart_policy_conflicts_with_rm_and_can_be_updated() {
   exit_is 125 d run --rm --restart always "$IMG" true
   sleeper e2e-rpu
   d update --restart on-failure:3 e2e-rpu >/dev/null
@@ -64,7 +64,7 @@ t_restart_policy_rm_conflict_and_update() {
   fails d run -d --restart always:3 "$IMG" true               # a retry count only goes with on-failure
 }
 
-t_restart_unless_stopped() {
+t_restart_unless_stopped_policy_works() {
   d run -d --name e2e-rus --restart unless-stopped "$IMG" sh -c 'sleep 0.3; exit 2' >/dev/null
   wait_for 30 sh -c "[ \"\$('$DOCKER' inspect -f '{{.RestartCount}}' e2e-rus)\" -ge 2 ]"
   d stop -t 1 e2e-rus >/dev/null

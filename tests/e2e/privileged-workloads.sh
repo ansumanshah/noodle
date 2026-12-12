@@ -13,7 +13,7 @@ probe_image() {
   tar -C "$c" -cf "$c/probe.tar" probe
   d import -c 'ENTRYPOINT ["/probe"]' "$c/probe.tar" "$PROBE_IMG" >/dev/null
 }
-t_priv_capabilities_and_mounts() {
+t_privileged_container_gets_capabilities_and_mounts() {
   eq "$(d run --rm --privileged "$IMG" sh -c 'cat /proc/self/status | awk "/CapEff/{e=\$2} /CapBnd/{b=\$2} END{print (e==b && e!=\"0000000000000000\") ? \"all\" : e\" \"b}"')" all
   eq "$(d run --rm --privileged "$IMG" sh -c 'mount -t tmpfs none /mnt && echo x >/mnt/f && cat /mnt/f && umount /mnt')" x
   eq "$(d run --rm --privileged "$IMG" sh -c 'mkdir -p /a /b && echo bound >/a/f && mount --bind /a /b && cat /b/f')" bound
@@ -23,10 +23,10 @@ t_priv_capabilities_and_mounts() {
   eq "$(d run --rm --privileged "$IMG" sh -c 'mkdir /sys/fs/cgroup/e2e && test -d /sys/fs/cgroup/e2e && echo cg')" cg
   eq "$(d run --rm --privileged "$IMG" sh -c 'mknod /dev/e2enull c 1 3 && echo ok >/dev/e2enull && echo node')" node
 }
-t_priv_loop_device() {
+t_privileged_container_can_use_a_loop_device() {
   eq "$(d run --rm --privileged "$IMG" sh -c 'dd if=/dev/zero of=/img bs=1M count=8 2>/dev/null && losetup -f /img && losetup -a | grep -c /img')" 1
 }
-t_priv_unconfined_keeps_only_the_handle_deny() {
+t_privileged_unconfined_keeps_only_the_handle_deny_rule() {
   eq "$(d run --rm --privileged "$IMG" sh -c 'awk "/^Seccomp:/{print \$2}" /proc/self/status')" 2
   eq "$(d run --rm --security-opt seccomp=unconfined "$IMG" sh -c 'awk "/^Seccomp:/{print \$2}" /proc/self/status')" 2
   # one filter only: the open_by_handle_at deny, not the default list
@@ -35,7 +35,7 @@ t_priv_unconfined_keeps_only_the_handle_deny() {
   eq "$(d run --rm "$IMG" sh -c 'awk "/^Seccomp:/{print \$2}" /proc/self/status')" 2
   fails d run --rm --cap-add SYS_ADMIN "$IMG" true
 }
-t_priv_negative_probes() {
+t_privileged_container_still_fails_forbidden_operations() {
   probe_image
   local out; out=$(d run --rm --privileged "$PROBE_IMG")
   echo "$out"
@@ -57,7 +57,7 @@ t_priv_negative_probes() {
   # no default filter: io_uring_setup reaches the kernel (EFAULT), the shared VM's filter would answer EPERM
   has "$out" "io_uring_setup=errno 14"
 }
-t_priv_no_host_share() {
+t_privileged_container_gets_no_host_share() {
   local b; b=$(mkbind); echo secret >"$b/secret"
   eq "$(d run --rm --privileged "$IMG" sh -c 'grep -c virtiofs /proc/mounts || true')" 0
   fails d run --rm --privileged "$IMG" sh -c 'mkdir -p /h && mount -t virtiofs host /h'
@@ -71,7 +71,7 @@ t_priv_no_host_share() {
   # the same folder still works in an ordinary container
   eq "$(d run --rm -v "$b:/m" "$IMG" cat /m/secret)" secret
 }
-t_priv_isolated_from_ordinary() {
+t_privileged_containers_are_isolated_from_ordinary_ones() {
   sleeper e2e-pi-o
   sleeper e2e-pi-p --privileged
   d exec e2e-pi-o sh -c 'echo ordinary >/tmp/m'
@@ -83,7 +83,7 @@ t_priv_isolated_from_ordinary() {
   # a privileged container cannot kill or see processes of the ordinary one
   eq "$(d exec e2e-pi-p sh -c "ps | grep -c '[s]leep 600'")" 1
 }
-t_priv_lifecycle() {
+t_privileged_container_start_stop_and_remove_work() {
   d run -d --name e2e-pl --privileged "$IMG" sh -c 'echo started >>/log; sleep 600' >/dev/null
   wait_for 20 is_running e2e-pl
   eq "$(d exec e2e-pl cat /log)" started
@@ -104,7 +104,7 @@ t_priv_lifecycle() {
 # A nested init (k3s) moves every process it can see into a child cgroup, then enables controllers. An exec running at
 # that moment (the kubeconfig or LoadBalancer poll) must be one of those processes, not an agent helper the container
 # cannot see, which left the group busy and kubelet without cpu, memory and pids.
-t_priv_exec_during_nested_cgroup_setup() {
+t_privileged_exec_during_nested_cgroup_setup_does_not_starve_kubelet() {
   d run -d --name e2e-pcg --privileged "$IMG" sh -c 'while [ ! -e /tmp/go ]; do sleep 0.1; done
     mkdir /sys/fs/cgroup/init
     for p in $(cat /sys/fs/cgroup/cgroup.procs); do echo $p >/sys/fs/cgroup/init/cgroup.procs 2>/dev/null; done
@@ -116,7 +116,7 @@ t_priv_exec_during_nested_cgroup_setup() {
   eq "$(d logs e2e-pcg 2>&1 | grep -E 'enabled|busy')" enabled
   d rm -f e2e-pcg >/dev/null
 }
-t_priv_volumes() {
+t_privileged_container_volumes_work() {
   d volume create e2e-pv >/dev/null
   d run --rm --privileged -v e2e-pv:/v "$IMG" sh -c 'echo kept >/v/f'
   eq "$(d run --rm --privileged -v e2e-pv:/v "$IMG" cat /v/f)" kept
@@ -126,7 +126,7 @@ t_priv_volumes() {
   d volume rm e2e-pv >/dev/null
   d run --rm --privileged --tmpfs /t "$IMG" sh -c 'echo x >/t/f'
 }
-t_priv_network() {
+t_privileged_container_networking_works() {
   local p; p=$(port 20)
   d network create e2e-pn >/dev/null
   serve e2e-pn-a --privileged --network e2e-pn -p "$p:80"

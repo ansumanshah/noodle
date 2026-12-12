@@ -3,15 +3,15 @@
 # E2E checks: networking. Sourced by tests/e2e.sh; do not run directly.
 
 # ===================================================================== checks: networking
-t_net_default_bridge_ip() {
+t_network_default_bridge_container_gets_a_reachable_ip() {
   sleeper e2e-b1; sleeper e2e-b2
   local ip; ip=$(insp e2e-b2 '{{.NetworkSettings.IPAddress}}')
   nonempty "$ip" bridge-ip
   exit_is 0 d exec e2e-b1 ping -c 1 -W 3 "$ip"
 }
-t_net_outbound_http() { exit_is 0 d run --rm "$IMG" wget -q -T 15 -O /dev/null http://example.com; }
-t_net_outbound_http_host() { exit_is 0 d run --rm --network host "$IMG" wget -q -T 15 -O /dev/null http://example.com; }
-t_net_bridge_cleanup() {
+t_network_bridge_container_can_reach_the_internet() { exit_is 0 d run --rm "$IMG" wget -q -T 15 -O /dev/null http://example.com; }
+t_network_host_mode_container_can_reach_the_internet() { exit_is 0 d run --rm --network host "$IMG" wget -q -T 15 -O /dev/null http://example.com; }
+t_network_bridge_interface_is_removed_after_the_container_is_removed() {
   local links='ip -o link show | grep -c "v[0-9a-f]*-0" || true'
   sleeper e2e-ncleanup
   # while the container lives its peer interface is visible to the host namespace
@@ -21,28 +21,28 @@ t_net_bridge_cleanup() {
   # Linux reclaims the namespace and its peer asynchronously.
   wait_for 10 sh -c "[ \"\$('$DOCKER' run --rm --network host '$IMG' sh -c '$links')\" -lt $before ]"
 }
-t_net_create_inspect_rm() {
+t_network_create_inspect_and_remove() {
   d network create e2e-n1 --subnet 172.30.10.0/24 >/dev/null
   has "$(d network ls --format '{{.Name}}')" e2e-n1
   eq "$(d network inspect -f '{{(index .IPAM.Config 0).Subnet}}' e2e-n1)" 172.30.10.0/24
   d network rm e2e-n1 >/dev/null
   fails d network inspect e2e-n1
 }
-t_net_dns_by_container_name() {
+t_dns_lookup_by_container_name_works_on_a_user_network() {
   d network create e2e-n2 >/dev/null
   serve e2e-web --network e2e-n2
   sleeper e2e-cli --network e2e-n2
   wait_for 20 d exec e2e-cli wget -qO- http://e2e-web
   eq "$(d exec e2e-cli wget -qO- http://e2e-web)" hi
 }
-t_net_alias() {
+t_network_alias_resolves_to_the_container() {
   d network create e2e-n3 >/dev/null
   serve e2e-ali --network e2e-n3 --network-alias api
   sleeper e2e-alc --network e2e-n3
   wait_for 20 d exec e2e-alc wget -qO- http://api
   eq "$(d exec e2e-alc wget -qO- http://api)" hi
 }
-t_net_connect_disconnect() {
+t_network_connect_and_disconnect_a_running_container() {
   d network create e2e-n4 >/dev/null
   sleeper e2e-cd
   d network connect e2e-n4 e2e-cd
@@ -51,22 +51,22 @@ t_net_connect_disconnect() {
   d network disconnect e2e-n4 e2e-cd
   lacks "$(insp e2e-cd '{{range $k,$v := .NetworkSettings.Networks}}{{$k}} {{end}}')" e2e-n4
 }
-t_net_static_ip() {
+t_network_static_ip_is_assigned_to_the_container() {
   d network create e2e-n5 --subnet 172.31.20.0/24 >/dev/null
   sleeper e2e-ip --network e2e-n5 --ip 172.31.20.10
   eq "$(insp e2e-ip '{{(index .NetworkSettings.Networks "e2e-n5").IPAddress}}')" 172.31.20.10
   has "$(d exec e2e-ip ip -4 addr show eth0)" 172.31.20.10
 }
-t_net_mac_address() {
+t_network_mac_address_flag_is_applied() {
   sleeper e2e-mac --mac-address 02:42:ac:11:00:99
   eq "$(d exec e2e-mac cat /sys/class/net/eth0/address)" 02:42:ac:11:00:99
   eq "$(insp e2e-mac '{{.NetworkSettings.MacAddress}}')" 02:42:ac:11:00:99
 }
-t_net_mode_none() {
+t_network_mode_none_has_no_external_interface() {
   eq "$(d run --rm --network none "$IMG" ls /sys/class/net)" lo
 }
 # The namespace comes ready from create on a first start and from clone3 on a restart. Both must look the same inside.
-t_net_mode_none_same_on_restart() {
+t_network_mode_none_looks_the_same_after_a_restart() {
   local probe first again
   probe='cat /sys/class/net/lo/flags /proc/sys/net/ipv4/ip_unprivileged_port_start /proc/sys/net/ipv4/ping_group_range; ls /sys/class/net; ping -c1 -W1 127.0.0.1 >/dev/null && echo loopback-ok'
   first=$(d run --name e2e-none-again --network none "$IMG" sh -c "$probe")
@@ -77,7 +77,7 @@ t_net_mode_none_same_on_restart() {
   eq "$again" "$first
 $first"
 }
-t_net_mode_none_namespaces_are_separate() {
+t_network_mode_none_containers_have_separate_namespaces() {
   local a b host
   d run -d --name e2e-none-a --network none "$IMG" sleep 600 >/dev/null
   d run -d --name e2e-none-b --network none "$IMG" sleep 600 >/dev/null
@@ -88,15 +88,15 @@ t_net_mode_none_namespaces_are_separate() {
   [ "$a" != "$b" ] || { echo "two --network none containers share $a"; return 1; }
   [ "$a" != "$host" ] && [ "$b" != "$host" ] || { echo "a --network none container is in the VM namespace $host"; return 1; }
 }
-t_net_mode_host() {
+t_network_mode_host_shares_the_vm_network() {
   exit_is 0 d run --rm --network host "$IMG" test -e /sys/class/net/eth0
 }
-t_net_mode_container() {
+t_network_mode_container_shares_another_containers_network() {
   sleeper e2e-nc1
   eq "$(d run --rm --network container:e2e-nc1 "$IMG" cat /sys/class/net/eth0/address)" \
      "$(d exec e2e-nc1 cat /sys/class/net/eth0/address)"
 }
-t_net_internal_blocks_egress() {
+t_network_internal_network_blocks_outbound_traffic() {
   d network create --internal e2e-n6 >/dev/null
   serve e2e-internal-web --network e2e-n6 --network-alias internal-api
   sleeper e2e-internal-client --network e2e-n6 --cap-add NET_ADMIN
@@ -116,7 +116,7 @@ t_net_internal_blocks_egress() {
   fails d exec e2e-internal-client wget -q -T 5 -O /dev/null http://1.1.1.1
   fails d run --rm "$IMG" wget -q -T 5 -O /dev/null "http://$target"
 }
-t_net_internal_never_takes_the_default_route() {
+t_network_internal_network_never_takes_the_default_route() {
   d network create --internal e2e-n12 >/dev/null
   local gw; gw=$(d network inspect -f '{{(index .IPAM.Config 0).Gateway}}' bridge)
   # Connected before start: the internal network takes eth0.
@@ -130,7 +130,7 @@ t_net_internal_never_takes_the_default_route() {
   d network connect bridge e2e-route-after
   has "$(d exec e2e-route-after ip route)" "default via $gw "
 }
-t_net_default_route_moves_on_disconnect() {
+t_network_default_route_moves_when_a_network_is_disconnected() {
   d network create --ipv6 --subnet fd77:d1::/64 e2e-n13 >/dev/null
   d network create --ipv6 --subnet fd77:d2::/64 e2e-n14 >/dev/null
   d network create --internal e2e-n15 >/dev/null
@@ -146,32 +146,32 @@ t_net_default_route_moves_on_disconnect() {
   lacks "$(d exec e2e-route-move ip route)" default
   lacks "$(d exec e2e-route-move ip -6 route)" default
 }
-t_net_dns_flags_and_add_host() {
+t_dns_dns_flags_and_add_host_write_resolv_conf_and_hosts() {
   local r; r=$(d run --rm --dns 9.9.9.9 --dns-search example.test --dns-option ndots:2 --add-host foo.test:1.2.3.4 \
     "$IMG" sh -c 'cat /etc/resolv.conf /etc/hosts')
   has "$r" "nameserver 9.9.9.9"; has "$r" "example.test"; has "$r" "ndots:2"; has "$r" "1.2.3.4"
 }
-t_port_publish_tcp() {
+t_port_publish_tcp_reaches_the_container() {
   local p; p=$(port 10)
   serve e2e-p1 -p "$p:80"
   wait_for 20 http_get "http://127.0.0.1:$p/"
   eq "$(http_get "http://127.0.0.1:$p/")" hi
   has "$(d port e2e-p1 80/tcp)" ":$p"
 }
-t_port_publish_loopback_only() {
+t_port_publish_bound_to_loopback_only_is_reachable_on_loopback() {
   local p; p=$(port 11)
   serve e2e-p2 -p "127.0.0.1:$p:80"
   wait_for 20 http_get "http://127.0.0.1:$p/"
   eq "$(http_get "http://127.0.0.1:$p/")" hi
 }
-t_port_publish_random_P() {
+t_port_publish_all_picks_random_host_ports() {
   serve e2e-p3 --expose 80 -P
   local hp; hp=$(d port e2e-p3 80/tcp | head -1 | sed 's/.*://')
   nonempty "$hp" random-port
   wait_for 20 http_get "http://127.0.0.1:$hp/"
   eq "$(http_get "http://127.0.0.1:$hp/")" hi
 }
-t_port_publish_udp() {
+t_port_publish_udp_datagrams_reach_the_container() {
   local p; p=$(port 12)
   d run -d --name e2e-p4 -p "$p:5000/udp" "$IMG" sh -c 'nc -u -l -p 5000 | head -n 1' >/dev/null
   sleep 2
@@ -183,12 +183,12 @@ t_port_publish_udp() {
   done
   echo "datagram never arrived; logs: $(d logs e2e-p4 2>&1)"; return 1
 }
-t_port_conflict_rejected() {
+t_port_publish_conflict_with_a_used_port_is_rejected() {
   local p; p=$(port 13)
   serve e2e-p5 -p "$p:80"
   fails d run -d --name e2e-p6 -p "$p:80" "$IMG" sleep 5
 }
-t_port_publish_released_on_stop() {
+t_port_publish_is_released_when_the_container_stops() {
   local p; p=$(port 14)
   serve e2e-p7 -p "$p:80"
   wait_for 20 http_get "http://127.0.0.1:$p/"
@@ -199,7 +199,7 @@ t_port_publish_released_on_stop() {
 }
 
 # Back-to-back new connections: closing one must not touch the next one, which can get the same descriptor number.
-t_port_publish_connection_burst_no_drops() {
+t_port_publish_connection_burst_drops_nothing() {
   local p; p=$(port 15)
   serve e2e-p9 -p "127.0.0.1:$p:80"
   wait_for 20 http_get "http://127.0.0.1:$p/"
@@ -220,7 +220,7 @@ sys.exit(f"{failed} of 1000 connections failed" if failed else 0)
 PY
 }
 
-t_filter_network_ls() {
+t_network_ls_filters_by_label_name_and_driver() {
   d network create --label e2e.team=a e2e-fn-a >/dev/null
   d network create e2e-fn-b >/dev/null
   d network create e2e-fn-ab >/dev/null

@@ -44,7 +44,7 @@ vol_fingerprint() { # docker-side-of-choice volume
   $run run --rm -v "$vol":/data "$IMG" sh -c 'cd /data && find . -exec stat -c "%n %u %g %a %s" {} \; | sort && find . -type f -exec sha256sum {} \; | sort'
 }
 
-t_import_cross_engine() {
+t_import_from_another_docker_engine_works() {
   imp_up; imp_seed
   local list; list=$(imp "unix://$IMP_SOCK" --list)
   has "$list" "e2e/imp:1"; has "$list" "e2e-imp-vol"; has "$list" "e2e-imp-c"
@@ -86,7 +86,7 @@ podman_e2e_down() {
   [ -n "$PODMAN_E2E_STARTED" ] && podman machine stop "$PODMAN_E2E_STARTED" >/dev/null 2>&1
   return 0
 }
-t_import_podman_machine() {
+t_import_from_a_podman_machine_works() {
   command -v podman >/dev/null || skip "podman not installed"
   [ -x "$IMP_CLI" ] || skip "noodle CLI not built (swift build -c release --product noodle)"
   local machines name
@@ -118,7 +118,7 @@ t_import_podman_machine() {
   eq "$got" "$want"                                                     # contents, owners and modes arrived unchanged
 }
 
-t_import_interrupted_transfer() {
+t_import_interrupted_transfer_can_be_retried() {
   imp_up; imp_seed
   local out
   out=$(NOODLE_IMPORT_FAULT_AFTER_BYTES=1000000 imp "unix://$IMP_SOCK" --images --only e2e/imp:1)

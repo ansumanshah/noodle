@@ -9,7 +9,7 @@ kube_cli() { timeout -k 2 60 "$KUBE_CLI" kube "$@"; }
 kube_file() { printf '%s\n' "$1" >"$WORK/$2.yaml"; echo "$WORK/$2.yaml"; }
 kube_pod_absent() { [ -z "$(d ps -aq --filter "label=dev.noodle.pod=$1")" ]; }
 
-t_kube_play_port_env() {
+t_kubernetes_yaml_play_applies_ports_and_environment() {
   [ -x "$KUBE_CLI" ] || skip "noodle CLI not built (set NOODLE_CLI)"
   local file name host
   name=e2e-kube-port-env; host=$(port 80)
@@ -62,7 +62,7 @@ spec:
   kube_pod_absent "$name"
 }
 
-t_kube_play_hostport_defaults_to_loopback() {
+t_kubernetes_yaml_host_port_defaults_to_loopback_only() {
   [ -x "$KUBE_CLI" ] || skip "noodle CLI not built (set NOODLE_CLI)"
   local file name host
   name=e2e-kube-hostport-lo; host=$(port 82)
@@ -86,7 +86,7 @@ spec:
   kube_pod_absent "$name"
 }
 
-t_kube_generate_round_trip() {
+t_kubernetes_yaml_generate_then_play_round_trips() {
   [ -x "$KUBE_CLI" ] || skip "noodle CLI not built (set NOODLE_CLI)"
   local pod=e2e-kube-generate yaml file
   file=$(kube_file "apiVersion: v1
@@ -114,7 +114,7 @@ spec:
   kube_pod_absent "$pod"
 }
 
-t_kube_down_removes_owned_containers() {
+t_kubernetes_yaml_down_removes_only_its_own_containers() {
   [ -x "$KUBE_CLI" ] || skip "noodle CLI not built (set NOODLE_CLI)"
   local name=e2e-kube-down file
   file=$(kube_file "apiVersion: v1
@@ -132,7 +132,7 @@ spec:
   kube_pod_absent "$name"
 }
 
-t_kube_deployment_volumes_configmap() {
+t_kubernetes_yaml_deployment_with_volumes_and_configmap_works() {
   [ -x "$KUBE_CLI" ] || skip "noodle CLI not built (set NOODLE_CLI)"
   local name=e2e-kube-deploy file hostpath
   hostpath=$(mkbind)
@@ -223,7 +223,7 @@ spec:
   trap - EXIT
 }
 
-t_kube_refuses_unsupported() {
+t_kubernetes_yaml_refuses_unsupported_features() {
   [ -x "$KUBE_CLI" ] || skip "noodle CLI not built (set NOODLE_CLI)"
   local file
   file=$(kube_file "apiVersion: v1
@@ -237,7 +237,7 @@ metadata:
   kube_pod_absent e2e-kube-unsupported
 }
 
-t_kube_warns_unknown_fields() {
+t_kubernetes_yaml_warns_about_unknown_fields() {
   [ -x "$KUBE_CLI" ] || skip "noodle CLI not built (set NOODLE_CLI)"
   local name=e2e-kube-warning file
   file=$(kube_file "apiVersion: v1

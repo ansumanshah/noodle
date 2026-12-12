@@ -9,21 +9,21 @@ api_post() { curl -s --max-time 30 --unix-socket "$SOCK" -H 'Content-Type: appli
 noaddr() { sed 's/^invalid IP$//'; }
 ip_on() { insp "$1" "{{(index .NetworkSettings.Networks \"$2\").IPAddress}}" | noaddr; }
 
-t_ipam_range_allocates_inside() {
+t_network_ip_range_allocates_addresses_inside_the_range() {
   d network create e2e-r --subnet 10.77.1.0/24 --gateway 10.77.1.1 --ip-range 10.77.1.128/25 >/dev/null
   eq "$(d network inspect -f '{{(index .IPAM.Config 0).IPRange}}' e2e-r)" 10.77.1.128/25
   sleeper e2e-r1 --network e2e-r; eq "$(ip_on e2e-r1 e2e-r)" 10.77.1.128
   sleeper e2e-r2 --network e2e-r --ip 10.77.1.50; eq "$(ip_on e2e-r2 e2e-r)" 10.77.1.50
   sleeper e2e-r3 --network e2e-r; eq "$(ip_on e2e-r3 e2e-r)" 10.77.1.129
 }
-t_ipam_aux_addresses_reserved() {
+t_network_aux_addresses_are_reserved_from_containers() {
   d network create e2e-a --subnet 10.77.2.0/29 --gateway 10.77.2.1 --aux-address one=10.77.2.2 --aux-address two=10.77.2.3 >/dev/null
   local aux; aux=$(d network inspect -f '{{json (index .IPAM.Config 0).AuxAddress}}' e2e-a)
   has "$aux" '"one":"10.77.2.2"'; has "$aux" '"two":"10.77.2.3"'
   sleeper e2e-a1 --network e2e-a; eq "$(ip_on e2e-a1 e2e-a)" 10.77.2.4
   has "$(d run --rm --network e2e-a --ip 10.77.2.2 "$IMG" true 2>&1)" "Address already in use"
 }
-t_ipam_invalid_pools_refused() {
+t_network_invalid_address_pools_are_refused() {
   fails d network create e2e-b1 --subnet 10.77.4.0/24 --gateway 10.77.5.1
   fails d network create e2e-b2 --subnet 10.77.4.0/24 --ip-range 10.77.5.0/25
   fails d network create e2e-b3 --subnet 10.77.4.0/24 --aux-address a=10.77.5.1
@@ -33,7 +33,7 @@ t_ipam_invalid_pools_refused() {
   has "$(api_post /networks/create '{"Name":"e2e-b6","IPAM":{"Config":[{"Subnet":"10.77.4.0/24","AuxiliaryAddresses":{"a":"10.77.5.1"}}]}}')" "no matching subnet for aux-address 10.77.5.1"
   lacks "$(d network ls --format '{{.Name}}')" e2e-b
 }
-t_ipam_subnet_overlap_refused() {
+t_network_overlapping_subnets_are_refused() {
   d network create e2e-o1 --subnet 10.77.6.0/24 >/dev/null
   has "$(d network create e2e-o2 --subnet 10.77.6.128/25 2>&1)" "Pool overlaps with other one on this address space"
   has "$(d network create e2e-o3 --subnet 10.77.0.0/16 2>&1)" "Pool overlaps with other one on this address space"
@@ -42,7 +42,7 @@ t_ipam_subnet_overlap_refused() {
   d network create e2e-o5 >/dev/null
   lacks "$(d network inspect -f '{{(index .IPAM.Config 0).Subnet}}' e2e-o5)" 172.19.0.0
 }
-t_ipam_static_ip_errors() {
+t_network_static_ip_errors_for_bad_or_taken_addresses() {
   d network create e2e-s --subnet 10.77.7.0/24 --gateway 10.77.7.1 >/dev/null
   d network create e2e-s2 >/dev/null
   has "$(d run --rm --network e2e-s --ip 10.77.8.5 "$IMG" true 2>&1)" "no configured subnet or ip-range contain the IP address 10.77.8.5"
@@ -53,7 +53,7 @@ t_ipam_static_ip_errors() {
   has "$(d run --rm --network e2e-s --ip 10.77.7.9 "$IMG" true 2>&1)" "Address already in use"
   has "$(api_post /containers/create?name=e2e-s9 "{\"Image\":\"$IMG\",\"NetworkingConfig\":{\"EndpointsConfig\":{\"e2e-s\":{\"IPAMConfig\":{\"IPv4Address\":\"banana\"}}}}}")" "invalid IPv4 address: banana"
 }
-t_ipam_static_ip_on_connect() {
+t_network_static_ip_can_be_set_when_connecting() {
   d network create e2e-c --subnet 10.77.9.0/24 --gateway 10.77.9.1 >/dev/null
   sleeper e2e-c1
   has "$(d network connect --ip 10.77.10.5 e2e-c e2e-c1 2>&1)" "no configured subnet or ip-range contain the IP address"
@@ -63,14 +63,14 @@ t_ipam_static_ip_on_connect() {
   has "$(d exec e2e-c1 ip -4 addr)" 10.77.9.7/24
   eq "$(insp e2e-c1 '{{(index .NetworkSettings.Networks "e2e-c").IPAMConfig.IPv4Address}}')" 10.77.9.7
 }
-t_ipam_address_exhaustion() {
+t_network_address_exhaustion_fails_cleanly_and_recovers() {
   d network create e2e-x --subnet 10.77.11.0/30 --gateway 10.77.11.1 >/dev/null
   sleeper e2e-x1 --network e2e-x; eq "$(ip_on e2e-x1 e2e-x)" 10.77.11.2
   has "$(d run --rm --network e2e-x "$IMG" true 2>&1)" "no available IPv4 addresses on this network's address pools: e2e-x"
   d rm -f e2e-x1 >/dev/null
   exit_is 0 d run --rm --network e2e-x "$IMG" true
 }
-t_ipam_default_pool_exhaustion() {
+t_network_default_pool_exhaustion_fails_cleanly_and_recovers() {
   local i=0 msg=""
   while [ "$i" -lt 40 ]; do
     i=$((i + 1))
@@ -81,7 +81,7 @@ t_ipam_default_pool_exhaustion() {
   d network rm e2e-p1 >/dev/null
   exit_is 0 d network create e2e-p-again
 }
-t_ipam_twenty_networks_in_use() {
+t_network_twenty_networks_can_all_be_used_in_turn() {
   local i=0
   while [ "$i" -lt 20 ]; do
     i=$((i + 1))
@@ -89,7 +89,7 @@ t_ipam_twenty_networks_in_use() {
     exit_is 0 d run --rm --network "e2e-m$i" "$IMG" true || { echo "failed on network $i"; return 1; }
   done
 }
-t_ipam_inspect_output() {
+t_network_inspect_shows_subnet_gateway_range_and_aux_addresses() {
   d network create e2e-i --subnet 10.77.12.0/24 --gateway 10.77.12.254 --ip-range 10.77.12.0/25 --aux-address a=10.77.12.2 >/dev/null
   sleeper e2e-i1 --network e2e-i --ip 10.77.12.40 --network-alias api --mac-address 02:42:0a:4d:0c:28
   local f='index .NetworkSettings.Networks "e2e-i"'
@@ -104,7 +104,7 @@ t_ipam_inspect_output() {
   sleeper e2e-i3 --network e2e-i
   eq "$(ip_on e2e-i3 e2e-i)" 10.77.12.3
 }
-t_netdns_custom_server_keeps_peer_names() {
+t_dns_custom_server_still_resolves_peer_container_names() {
   d network create e2e-d >/dev/null
   serve e2e-dweb --network e2e-d
   sleeper e2e-dcli --network e2e-d --dns 192.0.2.1
@@ -115,7 +115,7 @@ t_netdns_custom_server_keeps_peer_names() {
   fails d exec e2e-dcli nslookup -timeout=1 -retry=1 example.com
   has "$(d run --rm --network e2e-d --dns 1.1.1.1 "$IMG" nslookup example.com)" Address
 }
-t_netdns_search_and_options_on_user_network() {
+t_dns_search_and_options_apply_on_a_user_network() {
   d network create e2e-d2 >/dev/null
   sleeper e2e-d2a --network e2e-d2 --network-alias api.corp.test
   local r; r=$(d run --rm --network e2e-d2 --dns-search corp.test --dns-option ndots:3 "$IMG" sh -c 'cat /etc/resolv.conf; getent hosts api')
@@ -123,14 +123,14 @@ t_netdns_search_and_options_on_user_network() {
   has "$r" "$(ip_on e2e-d2a e2e-d2)"
   eq "$(d run --rm --dns-search corp.test --dns-option ndots:3 --name e2e-d2b "$IMG" sh -c 'grep -c "^search corp.test\|^options ndots:3" /etc/resolv.conf')" 2
 }
-t_netdns_domainname() {
+t_dns_container_domainname_appears_in_etc_hosts() {
   d network create e2e-d3 >/dev/null
   sleeper e2e-d3a --network e2e-d3 --hostname h1 --domainname corp.test
   eq "$(insp e2e-d3a '{{.Config.Domainname}}')" corp.test
   eq "$(d exec e2e-d3a cat /proc/sys/kernel/domainname)" corp.test
   has "$(d exec e2e-d3a cat /etc/hosts)" "h1.corp.test h1"
 }
-t_netdns_embedded_resolver_address() {
+t_dns_containers_never_see_the_embedded_resolver_address() {
   d network create e2e-d4 >/dev/null
   sleeper e2e-d4a --network e2e-d4
   has "$(d exec e2e-d4a cat /etc/resolv.conf)" "nameserver 127.0.0.11"
@@ -138,7 +138,7 @@ t_netdns_embedded_resolver_address() {
   has "$(d run --rm --network e2e-d4 "$IMG" nslookup example.com 127.0.0.11)" Address
   lacks "$(d run --rm "$IMG" cat /etc/resolv.conf)" 127.0.0.11
 }
-t_netdns_resolves_on_every_attached_network() {
+t_dns_names_resolve_on_every_attached_network() {
   d network create e2e-d5a >/dev/null; d network create e2e-d5b >/dev/null
   sleeper e2e-d5p --network e2e-d5a; sleeper e2e-d5q --network e2e-d5b
   sleeper e2e-d5m --network e2e-d5a
@@ -153,12 +153,12 @@ t_netdns_resolves_on_every_attached_network() {
   has "$(d exec e2e-d5n cat /etc/resolv.conf)" "nameserver 127.0.0.11"
   has "$(d exec e2e-d5n nslookup e2e-d5q)" "$(ip_on e2e-d5q e2e-d5b)"
 }
-t_netdns_default_bridge_has_no_names() {
+t_dns_default_bridge_resolves_external_names_only() {
   sleeper e2e-d6a
   fails d run --rm "$IMG" nslookup -timeout=2 -retry=1 e2e-d6a
   has "$(d run --rm "$IMG" nslookup example.com)" Address
 }
-t_netlink_default_bridge() {
+t_network_link_flag_works_on_the_default_bridge() {
   sleeper e2e-l1 --env SECRET_FLAVOR=mint --expose 80/tcp
   local tip; tip=$(insp e2e-l1 '{{.NetworkSettings.IPAddress}}')
   sleeper e2e-l2 --link e2e-l1:db
@@ -172,12 +172,12 @@ t_netlink_default_bridge() {
   # No alias: the target's own name.
   has "$(d run --rm --link e2e-l1 "$IMG" cat /etc/hosts)" e2e-l1
 }
-t_netlink_errors() {
+t_network_link_flag_errors_for_missing_or_stopped_targets() {
   sleeper e2e-l3; d stop -t 0 e2e-l3 >/dev/null
   has "$(d run --rm --link e2e-nope:x "$IMG" true 2>&1)" "could not get container for e2e-nope"
   has "$(d run --rm --link e2e-l3:x "$IMG" true 2>&1)" "non running container"
 }
-t_netstart_failure_ends_run_and_removes() {
+t_network_start_failure_ends_the_run_and_removes_the_container() {
   d network create e2e-f --subnet 10.77.30.0/24 >/dev/null
   sleeper e2e-f1 --network e2e-f --ip 10.77.30.9
   local out rc=0
@@ -188,7 +188,7 @@ t_netstart_failure_ends_run_and_removes() {
   while d inspect e2e-f2 >/dev/null 2>&1; do i=$((i + 1)); [ "$i" -lt 50 ] || { echo "not removed"; return 1; }; sleep 0.1; done
   exit_is 0 d run --rm --network e2e-f "$IMG" true
 }
-t_netlink_user_network_alias_is_private() {
+t_network_link_alias_on_a_user_network_stays_private() {
   d network create e2e-l >/dev/null
   sleeper e2e-l4 --network e2e-l
   sleeper e2e-l5 --network e2e-l --link e2e-l4:db
@@ -201,7 +201,7 @@ t_netlink_user_network_alias_is_private() {
   has "$(d exec e2e-l5 nslookup db)" "$(ip_on e2e-l4 e2e-l)"
 }
 
-t_build_dns_internal_cannot_query_default() {
+t_dns_internal_network_cannot_query_the_default_resolver() {
   # Reusing bridge DNS for BuildKit must not give an internal network Mac DNS access.
   # The existing DNS fixture includes dig, allowing both UDP and TCP checks.
   d() { timeout -k 5 120 "$DOCKER" "$@"; }
@@ -221,7 +221,7 @@ t_build_dns_internal_cannot_query_default() {
   done
 }
 
-t_netdns_tcp_cap_leaves_other_containers_resolving() {
+t_dns_tcp_connection_cap_leaves_other_containers_resolving() {
   d network create e2e-tcpcap >/dev/null
   sleeper e2e-tcpp --network e2e-tcpcap
   d run -d --name e2e-tcphog --network e2e-tcpcap "$IMG" sh -c '
@@ -233,7 +233,7 @@ t_netdns_tcp_cap_leaves_other_containers_resolving() {
   has "$(d run --rm "$IMG" nslookup example.com)" Address
 }
 
-t_netdns_shared_alias_returns_every_container() {
+t_dns_shared_alias_returns_every_container_address() {
   d network create e2e-shal >/dev/null
   sleeper e2e-shal-a --network e2e-shal --network-alias e2e-shared
   sleeper e2e-shal-b --network e2e-shal --network-alias e2e-shared
@@ -245,7 +245,7 @@ t_netdns_shared_alias_returns_every_container() {
 
 # dnsredir.zig: the 127.0.0.11:53 rewrite only touches the container's own netns (cookie match), so a nested netns
 # (Docker-in-Docker) keeps its inner dockerd's embedded DNS, which in turn forwards to the outer resolver.
-t_dind_inner_container_resolves_names() {
+t_dns_docker_in_docker_inner_container_resolves_names() {
   local img=docker:28-dind i
   timeout -k 5 300 "$DOCKER" pull "$img" >/dev/null 2>&1 || skip "$img cannot be pulled"
   d network create e2e-dindn >/dev/null

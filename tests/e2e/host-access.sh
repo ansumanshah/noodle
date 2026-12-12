@@ -25,7 +25,7 @@ parity_gaps_gateway() { # prints the address host.docker.internal resolves to in
   printf '%s\n' "$gw"
 }
 
-t_host_internal_reaches_mac_service() { # a Mac service on all interfaces
+t_host_access_host_internal_reaches_a_mac_service() { # a Mac service on all interfaces
   local rc=0
   parity_gaps_mac_service 0.0.0.0 "$(port 95)" 127.0.0.1 || return 1
   eq "$(pg_d run --rm "$IMG" wget -q -T 10 -O- "http://host.docker.internal:$PG_MAC_PORT/index.html" 2>&1)" mac-service || rc=$?
@@ -33,7 +33,7 @@ t_host_internal_reaches_mac_service() { # a Mac service on all interfaces
   return $rc
 }
 
-t_host_gateway_add_host_reaches_mac_service() { # a Mac service on the NAT link's address only
+t_host_access_host_gateway_add_host_reaches_a_mac_service() { # a Mac service on the NAT link's address only
   local rc=0 gw
   gw=$(parity_gaps_gateway) || return 1
   parity_gaps_mac_service "$gw" "$(port 96)" || return 1
@@ -42,7 +42,7 @@ t_host_gateway_add_host_reaches_mac_service() { # a Mac service on the NAT link'
   return $rc
 }
 
-t_host_internal_from_host_and_user_networks() {
+t_host_access_host_internal_works_on_host_and_user_networks() {
   local rc=0 gw
   gw=$(parity_gaps_gateway) || return 1
   pg_d network create e2e-pg-mac >/dev/null || return 1
@@ -100,7 +100,7 @@ while True: held.append(s.accept()[0])' "$1" >/dev/null 2>&1 &
   wait_for 10 nc -z 127.0.0.1 "$1"
 }
 
-t_host_internal_reaches_mac_loopback() {
+t_host_access_host_internal_reaches_a_mac_loopback_service() {
   local rc=0
   parity_gaps_mac_service 127.0.0.1 "$(port 98)" || return 1
   eq "$(hostlo_get "http://host.docker.internal:$PG_MAC_PORT/index.html")" mac-service || rc=$?
@@ -108,7 +108,7 @@ t_host_internal_reaches_mac_loopback() {
   return $rc
 }
 
-t_host_gateway_add_host_reaches_mac_loopback() {
+t_host_access_host_gateway_add_host_reaches_a_mac_loopback_service() {
   local rc=0
   parity_gaps_mac_service 127.0.0.1 "$(port 170)" || return 1
   eq "$(hostlo_get "http://mac:$PG_MAC_PORT/index.html" --add-host mac:host-gateway)" mac-service || rc=$?
@@ -116,7 +116,7 @@ t_host_gateway_add_host_reaches_mac_loopback() {
   return $rc
 }
 
-t_host_internal_reaches_mac_loopback_ipv6() { # Vite and Node bind localhost to ::1 only
+t_host_access_host_internal_reaches_a_mac_ipv6_loopback_service() { # Vite and Node bind localhost to ::1 only
   local rc=0
   parity_gaps_mac_service ::1 "$(port 171)" '[::1]' || return 1
   eq "$(hostlo_get "http://host.docker.internal:$PG_MAC_PORT/index.html")" mac-service || rc=$?
@@ -124,7 +124,7 @@ t_host_internal_reaches_mac_loopback_ipv6() { # Vite and Node bind localhost to 
   return $rc
 }
 
-t_host_internal_loopback_from_host_and_user_networks() {
+t_host_access_mac_loopback_works_on_host_and_user_networks() {
   local rc=0
   pg_d network create e2e-hostlo-user >/dev/null || return 1
   parity_gaps_mac_service 127.0.0.1 "$(port 172)" || return 1
@@ -142,7 +142,7 @@ hostlo_int_down() {
   return 0
 }
 
-t_host_internal_loopback_blocked_on_internal_network() { # by name, and by dialling the guest relay port directly
+t_host_access_mac_loopback_is_blocked_on_internal_networks() { # by name, and by dialling the guest relay port directly
   local rc=0 out igw bgw gw made
   trap hostlo_int_down EXIT
   hostlo_canary_61034 || return 1
@@ -166,7 +166,7 @@ t_host_internal_loopback_blocked_on_internal_network() { # by name, and by diall
   return $rc
 }
 
-t_host_internal_loopback_refuses_noodle_ports() { # a stand-in for the model server on its default port
+t_host_access_mac_loopback_refuses_noodle_own_ports() { # a stand-in for the model server on its default port
   local out rc=0
   curl -s --noproxy '*' --max-time 1 -o /dev/null http://127.0.0.1:11345/ && skip "127.0.0.1:11345 is in use on this Mac"
   parity_gaps_mac_service 127.0.0.1 11345 || return 1
@@ -176,7 +176,7 @@ t_host_internal_loopback_refuses_noodle_ports() { # a stand-in for the model ser
   return $rc
 }
 
-t_host_internal_loopback_closed_port_fails_fast() { # nothing listens: a reset after connect, not a hang
+t_host_access_mac_loopback_closed_port_fails_fast() { # nothing listens: a reset after connect, not a hang
   local out t0 t1
   t0=$(date +%s)
   out=$(hostlo_get "http://host.docker.internal:$(port 174)/") && { echo "got a page from a closed port: $out"; return 1; }
@@ -185,7 +185,7 @@ t_host_internal_loopback_closed_port_fails_fast() { # nothing listens: a reset a
   [ $((t1 - t0)) -le 5 ] || { echo "closed port took $((t1 - t0)) s (wget -T 10)"; return 1; }
 }
 
-t_host_internal_loopback_build_run() {
+t_host_access_mac_loopback_works_from_build_steps() {
   local ctx out rc=0
   parity_gaps_mac_service 127.0.0.1 "$(port 175)" || return 1
   ctx=$(mkctx)
@@ -197,7 +197,7 @@ t_host_internal_loopback_build_run() {
   has "$out" "mac-service"
 }
 
-t_priv_host_internal_does_not_reach_mac_loopback() { # stated difference: the workload VM has no relay
+t_host_access_privileged_vm_cannot_reach_mac_loopback() { # stated difference: the workload VM has no relay
   local out rc=0
   parity_gaps_mac_service 127.0.0.1 "$(port 176)" || return 1
   out=$(timeout -k 5 120 "$DOCKER" run --rm --privileged "$IMG" \
@@ -234,14 +234,14 @@ hostlo_b_up() { # vm.json contents; sets HOSTLO_B_SOCK
   DOCKER_HOST=unix://$HOSTLO_B_SOCK timeout -k 5 120 "$DOCKER" pull -q "$IMG" >/dev/null
 }
 
-t_host_internal_loopback_off_setting_refuses() {
+t_host_access_mac_loopback_setting_off_refuses_connections() {
   hostlo_b_up '{"host_loopback":false}' || return 1
   parity_gaps_mac_service 127.0.0.1 "$(port 177)" || return 1
   hostlo_refused "$(hostlo_probe_on "$HOSTLO_B_SOCK" "http://host.docker.internal:$PG_MAC_PORT/index.html")" \
     "with host_loopback false, a container"
 }
 
-t_publish_address_setting_binds_unaddressed_ports_to_loopback() {
+t_port_publish_address_setting_binds_unaddressed_ports_to_loopback() {
   local p1 p2 ports
   hostlo_b_up '{"publish_address":"127.0.0.1"}' || return 1
   p1=$(port 184); p2=$(port 185)
@@ -252,7 +252,7 @@ t_publish_address_setting_binds_unaddressed_ports_to_loopback() {
   wait_for 20 sh -c "curl -sf --max-time 3 http://127.0.0.1:$p1/ | grep -qx hi"
 }
 
-t_host_internal_loopback_invalid_settings_refuse_start() { # finding 4: fail closed, never fall back to on
+t_host_access_invalid_mac_loopback_settings_refuse_to_start() { # finding 4: fail closed, never fall back to on
   local home log pid
   [ -n "${NOODLED:-}" ] && [ -x "$NOODLED" ] || { echo "noodled not built"; return 1; }
   home=$(mktemp -d /tmp/noodle-hostlo.XXXXXX); log=$home/noodled.log
@@ -265,7 +265,7 @@ t_host_internal_loopback_invalid_settings_refuse_start() { # finding 4: fail clo
   has "$text" "vm.json is not valid Noodle settings"
 }
 
-t_host_internal_loopback_refuses_other_daemons_name_router() { # finding 2: claims cross NOODLE_HOME
+t_host_access_mac_loopback_refuses_another_daemons_name_router() { # finding 2: claims cross NOODLE_HOME
   local out
   serve e2e-hostlo-nm --expose 80   # no -p: reachable from the Mac only through this daemon's name router
   wait_for 20 sh -c "[ \"\$(curl -sf --max-time 3 -H 'Host: e2e-hostlo-nm.localhost' http://127.0.0.1:$NOODLE_HTTP_PORT/)\" = hi ]" || return 1
@@ -289,7 +289,7 @@ hostlo_flood_down() {
   return 0
 }
 
-t_host_internal_loopback_flood_recovers() { # finding 5: the agent stays responsive and the slots come back
+t_host_access_mac_loopback_flood_recovers() { # finding 5: the agent stays responsive and the slots come back
   local hold t0 t1
   trap hostlo_flood_down EXIT
   hold=$(port 181)
@@ -313,7 +313,7 @@ t_host_internal_loopback_flood_recovers() { # finding 5: the agent stays respons
 
 hostlo_used_kb() { pg_d run --rm "$IMG" df -k / | awk 'NR == 2 { print $3 }'; }
 
-t_host_internal_loopback_relay_does_not_pin_logs() { # finding 7: a relay child holds no other container's files
+t_host_access_mac_loopback_relay_does_not_pin_container_logs() { # finding 7: a relay child holds no other container's files
   local hold before after
   trap hostlo_flood_down EXIT
   hold=$(port 183)
@@ -335,7 +335,7 @@ t_host_internal_loopback_relay_does_not_pin_logs() { # finding 7: a relay child 
   return 1
 }
 
-t_add_host_lines_for_ipv6_and_host_gateway() {
+t_host_access_add_host_lines_for_ipv6_and_host_gateway() {
   local hosts
   hosts=$(pg_d run --rm --add-host v6:2001:db8::7 --add-host 'v6b:[2001:db8::8]' --add-host mac:host-gateway --add-host host.docker.internal:10.9.8.7 "$IMG" cat /etc/hosts) || return 1
   has "$hosts" "2001:db8::7 v6"

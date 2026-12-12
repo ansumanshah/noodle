@@ -3,8 +3,8 @@
 # E2E checks: exec. Sourced by tests/e2e.sh; do not run directly.
 
 # ===================================================================== checks: exec
-t_exec_basic() { sleeper e2e-ex; eq "$(d exec e2e-ex echo hi)" hi; }
-t_exec_fast_output() {
+t_exec_runs_a_command_in_a_running_container() { sleeper e2e-ex; eq "$(d exec e2e-ex echo hi)" hi; }
+t_exec_returns_fast_output_intact() {
   sleeper e2e-fast-exec
   d exec e2e-fast-exec sh -c 'mkdir -p /data; printf final-exec-canary >/data/marker'
   local i
@@ -14,32 +14,32 @@ t_exec_fast_output() {
     cmp "$WORK/expected-exec" "$WORK/actual-exec" || { echo "output mismatch on exec $i"; return 1; }
   done
 }
-t_exec_exit_code() { sleeper e2e-ec; exit_is 5 d exec e2e-ec sh -c 'exit 5'; }
-t_exec_env_workdir_user() {
+t_exec_passes_back_the_exit_code() { sleeper e2e-ec; exit_is 5 d exec e2e-ec sh -c 'exit 5'; }
+t_exec_honors_environment_workdir_and_user() {
   sleeper e2e-ew
   eq "$(d exec -e X=1 -w /usr -u 1000 e2e-ew sh -c 'echo $X $(pwd) $(id -u)')" "1 /usr 1000"
 }
-t_exec_stdin() { sleeper e2e-ei; eq "$(echo fed | d exec -i e2e-ei cat)" fed; }
-t_exec_stdin_large() {
+t_exec_passes_stdin_to_the_command() { sleeper e2e-ei; eq "$(echo fed | d exec -i e2e-ei cat)" fed; }
+t_exec_passes_large_stdin_intact() {
   sleeper e2e-eil
   local n
   n=$(head -c 10485760 /dev/zero | timeout 120 "$DOCKER" exec -i e2e-eil cat | wc -c | tr -d ' ')
   eq "$n" 10485760
 }
-t_exec_tty() {
+t_exec_with_a_terminal_works() {
   sleeper e2e-et
   has "$(with_tty "$DOCKER" exec -t e2e-et sh -c 'test -t 0 && echo istty' | tr -d '\r')" istty
 }
-t_exec_detached() {
+t_exec_detached_runs_in_the_background() {
   sleeper e2e-ed
   d exec -d e2e-ed sh -c 'sleep 1; echo done > /tmp/ed'
   wait_for 10 sh -c "'$DOCKER' exec e2e-ed test -f /tmp/ed"
 }
-t_exec_stopped_fails() {
+t_exec_in_a_stopped_container_fails() {
   d run --name e2e-es "$IMG" true
   fails d exec e2e-es true
 }
-t_exec_privileged_caps() {
+t_exec_privileged_gets_extra_capabilities() {
   # Privileged exec works in a container that runs in the privileged VM ...
   sleeper e2e-ep --privileged
   exit_is 0 d exec --privileged e2e-ep mount -t tmpfs none /mnt
@@ -91,7 +91,7 @@ sys.stdout.write(buf.decode(errors="replace").replace("\r", ""))
 print("EXIT", os.waitstatus_to_exitcode(status) if status is not None else "none")
 PYTHON
 }
-t_tty_typed_input_returns_output_with_the_right_term() {
+t_exec_terminal_typed_input_returns_output_with_the_right_term() {
   local out
   out=$(pty_session 'echo MARK$((20+22))|echo T=$TERM|stty size|tty|exit 3' run --rm -it -e TERM "$IMG" sh)
   has "$out" "MARK42"
@@ -107,7 +107,7 @@ t_tty_typed_input_returns_output_with_the_right_term() {
   has "$out" "S=1"
   has "$out" "EXIT 4"
 }
-t_exec_many_parallel_keep_their_exit_codes() {
+t_exec_many_parallel_commands_keep_their_own_exit_codes() {
   sleeper e2e-px
   local i
   for i in $(seq 1 50); do

@@ -3,66 +3,66 @@
 # E2E checks: security-and-limits. Sourced by tests/e2e.sh; do not run directly.
 
 # ===================================================================== checks: security and limits
-t_limit_memory_cgroup() {
+t_limits_memory_flag_sets_the_cgroup_memory_max() {
   eq "$(d run --rm --memory 64m "$IMG" cat /sys/fs/cgroup/memory.max)" 67108864
 }
-t_limit_oom_kill() {
+t_limits_container_over_its_memory_is_oom_killed() {
   d run --name e2e-oom --memory 32m --memory-swap 32m "$IMG" \
     sh -c 'x=$(head -c 200000000 /dev/zero | tr "\0" a); echo survived' >/dev/null 2>&1 || true
   eq "$(insp e2e-oom '{{.State.ExitCode}}')" 137
   eq "$(insp e2e-oom '{{.State.OOMKilled}}')" true
 }
-t_limit_cpus() {
+t_limits_cpus_flag_sets_the_cgroup_cpu_max() {
   eq "$(d run --rm --cpus 0.5 "$IMG" cat /sys/fs/cgroup/cpu.max)" "50000 100000"
 }
-t_limit_pids() {
+t_limits_pids_flag_sets_the_cgroup_pids_max() {
   eq "$(d run --rm --pids-limit 8 "$IMG" cat /sys/fs/cgroup/pids.max)" 8
 }
-t_limit_ulimit() {
+t_limits_ulimit_nofile_applies_inside_the_container() {
   eq "$(d run --rm --ulimit nofile=1234:1234 "$IMG" sh -c 'ulimit -n')" 1234
 }
-t_limit_ulimit_nonroot() {
+t_limits_ulimit_nofile_applies_to_a_non_root_user() {
   eq "$(d run --rm --user 65534:65534 --ulimit nofile=1234:1234 "$IMG" sh -c 'ulimit -n')" 1234
 }
-t_limit_shm_size() {
+t_limits_shm_size_sets_the_dev_shm_size() {
   eq "$(d run --rm --shm-size 16m "$IMG" sh -c 'df -k /dev/shm | awk "NR==2{print \$2}"')" 16384
 }
-t_sec_cap_drop_all() {
+t_security_cap_drop_all_clears_every_capability() {
   eq "$(d run --rm --cap-drop ALL "$IMG" sh -c 'awk "/CapEff/{print \$2}" /proc/self/status')" 0000000000000000
 }
-t_sec_cap_add() {
+t_security_cap_add_grants_net_admin() {
   local v; v=$(d run --rm --cap-add NET_ADMIN "$IMG" sh -c 'awk "/CapEff/{print \$2}" /proc/self/status')
   [ $(( 16#$v & 0x1000 )) -ne 0 ] || { echo "NET_ADMIN missing from CapEff=$v"; return 1; }
 }
-t_sec_default_no_mount() { fails d run --rm "$IMG" mount -t tmpfs none /mnt; }
-t_sec_no_new_privileges() {
+t_security_default_container_cannot_mount_filesystems() { fails d run --rm "$IMG" mount -t tmpfs none /mnt; }
+t_security_no_new_privileges_flag_is_set_in_the_process() {
   eq "$(d run --rm --security-opt no-new-privileges "$IMG" sh -c 'awk "/NoNewPrivs/{print \$2}" /proc/self/status')" 1
 }
-t_sec_read_only_rootfs() {
+t_security_read_only_root_filesystem_allows_only_tmpfs_writes() {
   fails d run --rm --read-only "$IMG" touch /x
   exit_is 0 d run --rm --read-only --tmpfs /tmp "$IMG" touch /tmp/x
 }
-t_sec_sysctl() {
+t_security_sysctl_values_apply_inside_the_container() {
   eq "$(d run --rm --sysctl net.core.somaxconn=1234 "$IMG" cat /proc/sys/net/core/somaxconn)" 1234
 }
 
-t_sec_sysctl_reject_shared_and_unsafe() {
+t_security_sysctl_refuses_shared_and_unsafe_settings() {
   fails d run --rm --network host --sysctl net.core.somaxconn=1234 "$IMG" true
   fails d run --rm --sysctl kernel.hostname=unsafe "$IMG" true
 }
 
-t_limit_cpu_max_forms() {
+t_limits_cpu_max_accepts_every_supported_form() {
   eq "$(d run --rm "$IMG" cat /sys/fs/cgroup/cpu.max)" "max 100000"
   eq "$(d run --rm --cpus 1.5 "$IMG" cat /sys/fs/cgroup/cpu.max)" "150000 100000"
   d run -d --name e2e-cq --cpus 0.5 "$IMG" sleep 600 >/dev/null
   eq "$(insp e2e-cq '{{.HostConfig.NanoCpus}}')" 500000000
 }
 
-t_limit_cpu_quota_period() {
+t_limits_cpu_quota_and_period_set_the_cgroup_cpu_max() {
   eq "$(d run --rm --cpu-quota 25000 --cpu-period 50000 "$IMG" cat /sys/fs/cgroup/cpu.max)" "25000 50000"
 }
 
-t_limit_cpu_quota_throttles() {
+t_limits_cpu_quota_actually_throttles_a_busy_container() {
   # a busy loop capped at 0.2 CPU for 3 seconds must use well under a full CPU of time
   local used
   used=$(d run --rm --cpus 0.2 "$IMG" sh -c 'timeout 3 sh -c "while :; do :; done"; grep usage_usec /sys/fs/cgroup/cpu.stat | cut -d" " -f2')
@@ -71,14 +71,14 @@ t_limit_cpu_quota_throttles() {
 }
 
 # ------------------------------------------------------------------------- cpu controls
-t_limit_cpu_shares() {
+t_limits_cpu_shares_set_the_cgroup_cpu_weight() {
   eq "$(insp "$(d run -d --name e2e-cs --cpu-shares 512 "$IMG" sleep 600)" '{{.HostConfig.CpuShares}}')" 512
   # cgroup v2 weight from shares: 1 + ((shares - 2) * 9999) / 262142
   eq "$(d exec e2e-cs cat /sys/fs/cgroup/cpu.weight)" 20
   eq "$(d run --rm "$IMG" cat /sys/fs/cgroup/cpu.weight)" 100      # default 1024 shares
 }
 
-t_limit_cpu_update_live() {
+t_limits_cpu_limit_can_be_changed_on_a_running_container() {
   sleeper e2e-cu
   d update --cpu-shares 2048 --cpus 0.25 e2e-cu >/dev/null
   eq "$(insp e2e-cu '{{.HostConfig.CpuShares}}')" 2048
@@ -86,7 +86,7 @@ t_limit_cpu_update_live() {
   eq "$(d exec e2e-cu cat /sys/fs/cgroup/cpu.weight)" 79         # 1 + (2046 * 9999) / 262142
 }
 
-t_limit_cpuset_cpus() {
+t_limits_cpuset_cpus_restricts_which_cpus_run_the_container() {
   eq "$(d run --rm --cpuset-cpus 0 "$IMG" cat /sys/fs/cgroup/cpuset.cpus.effective)" 0
   eq "$(d run --rm --cpuset-cpus 0 "$IMG" cat /sys/fs/cgroup/cpuset.cpus)" 0
   eq "$(d run --rm --cpuset-cpus 0 "$IMG" grep Cpus_allowed_list /proc/self/status | cut -f2)" 0
@@ -101,7 +101,7 @@ t_limit_cpuset_cpus() {
   eq "$(d ps -aq | wc -l | tr -d ' ')" "$before"
 }
 
-t_limit_cpuset_inspect_and_update() {
+t_limits_cpuset_shows_in_inspect_and_updates_live() {
   sleeper e2e-cs --cpuset-cpus 0
   eq "$(insp e2e-cs '{{.HostConfig.CpusetCpus}}')" 0
   eq "$(d exec e2e-cs grep Cpus_allowed_list /proc/self/status | cut -f2)" 0
@@ -115,7 +115,7 @@ t_limit_cpuset_inspect_and_update() {
   why=$(d update --cpuset-cpus x e2e-cs 2>&1 || true);             has "$why" "invalid --cpuset-cpus"
 }
 
-t_refuse_unsupported_host_options() {
+t_security_unsupported_host_options_are_refused_and_create_nothing() {
   local why before; before=$(d ps -aq | wc -l | tr -d ' ')
   why=$(d run --rm --pid=host "$IMG" true 2>&1 || true);        has "$why" "--pid=host is not supported"
   why=$(d run --rm --cgroup-parent=/x "$IMG" true 2>&1 || true); has "$why" "--cgroup-parent is not supported"
@@ -126,24 +126,24 @@ t_refuse_unsupported_host_options() {
 }
 
 # The named driver gives the container the model endpoint, not a device.
-t_gpus_models_driver() {
+t_limits_gpus_flag_with_models_driver_gives_the_model_endpoint() {
   local env; env=$(d run --rm --gpus driver=noodle-models -e OPENAI_API_KEY=mine "$IMG" env)
   has "$env" "OPENAI_BASE_URL=http://host.docker.internal:"
   has "$env" "MODEL_RUNNER_HOST=http://host.docker.internal:"
   has "$env" "OPENAI_API_KEY=mine"
 }
 
-t_limit_memory_reservation() {
+t_limits_memory_reservation_sets_the_cgroup_memory_low() {
   eq "$(d run --rm --memory-reservation 32m "$IMG" cat /sys/fs/cgroup/memory.low)" 33554432
 }
 
-t_limit_memory_swap() {
+t_limits_memory_swap_sets_the_cgroup_swap_max() {
   eq "$(d run --rm --memory 64m --memory-swap 64m "$IMG" cat /sys/fs/cgroup/memory.swap.max)" 0
   eq "$(d run --rm --memory 64m --memory-swap 128m "$IMG" cat /sys/fs/cgroup/memory.swap.max)" 67108864
 }
 
 # control.zig: volume_size and diff run as forked jobs in a 16-slot table; a full table answers "guest busy, try again".
-t_guest_busy_jobs_fail_clearly_and_free_their_slots() {
+t_limits_guest_busy_jobs_fail_clearly_and_free_their_slots() {
   d volume create e2e-busyv >/dev/null
   d run --rm -v e2e-busyv:/v "$IMG" sh -c 'cd /v; i=0; while [ $i -lt 40 ]; do mkdir d$i; cd d$i; seq 1 500 | xargs touch; cd ..; i=$((i+1)); done'
   d run -d --name e2e-busyc "$IMG" sh -c 'mkdir /w; cd /w; seq 1 5000 | xargs touch; sleep 600' >/dev/null

@@ -110,14 +110,14 @@ link_state_is() {
 }
 link_helper_gone() { ! kill -0 "$LINK_HELPER_PID" 2>/dev/null; }
 
-t_link_requires_explicit_confirmation() {
+t_public_link_requires_explicit_confirmation() {
   link_up
   link_serve e2e-link-confirm
   fails lc link e2e-link-confirm:80 --json
   [ ! -f "$LINK_HOME/helper.pid" ]
   eq "$(lc link list --json)" '[]'
 }
-t_link_json_and_helper_arguments_pin_one_service() {
+t_public_link_helper_arguments_pin_one_service() {
   link_up
   link_serve e2e-link-web --hostname link-web
   link_serve e2e-link-other --hostname link-other
@@ -142,13 +142,13 @@ PY
   lc link list --json | python3 -c 'import json,sys; rows=json.load(sys.stdin); assert len(rows)==1 and rows[0]["id"]==sys.argv[1]' "$LINK_ID"
 }
 link_web_reachable() { [ "$(curl -sf --max-time 3 "$LINK_TARGET")" = link-web ]; }
-t_link_digest_mismatch_refuses_helper() {
+t_public_link_helper_with_a_wrong_digest_is_refused() {
   link_up bad-digest
   link_serve e2e-link-digest
   fails lc link e2e-link-digest:80 --yes --json
   [ ! -f "$LINK_HOME/helper.pid" ]
 }
-t_link_cached_executable_tampering_is_refused() {
+t_public_link_tampered_cached_executable_is_refused() {
   link_up cached
   link_serve e2e-link-cached-tamper
   local binary=$LINK_HOME/tools/cloudflared-2026.12.0 response
@@ -162,7 +162,7 @@ t_link_cached_executable_tampering_is_refused() {
   has "$response" "installed cloudflared SHA-256 mismatch"
   [ ! -f "$LINK_HOME/helper.pid" ]
 }
-t_link_cached_executable_requires_recorded_hash() {
+t_public_link_cached_executable_needs_a_recorded_hash() {
   link_up cached
   link_serve e2e-link-cached-nohash
   local binary=$LINK_HOME/tools/cloudflared-2026.12.0 response
@@ -174,7 +174,7 @@ t_link_cached_executable_requires_recorded_hash() {
   has "$response" "missing executable hash"
   [ ! -f "$LINK_HOME/helper.pid" ]
 }
-t_link_stop_reaps_helper_and_closes_relay() {
+t_public_link_stop_ends_the_helper_and_closes_the_relay() {
   link_up
   link_serve e2e-link-stop
   link_create e2e-link-stop:80
@@ -184,7 +184,7 @@ t_link_stop_reaps_helper_and_closes_relay() {
   fails curl -sf --max-time 3 "$LINK_TARGET"
   lc link stop --all
 }
-t_link_stop_all_reaps_every_helper() {
+t_public_link_stop_all_ends_every_helper() {
   link_up
   link_serve e2e-link-all-one
   link_serve e2e-link-all-two
@@ -200,7 +200,7 @@ t_link_stop_all_reaps_every_helper() {
   fails curl -sf --max-time 3 "$first_target"
   fails curl -sf --max-time 3 "$LINK_TARGET"
 }
-t_link_container_stop_reaps_helper() {
+t_public_link_container_stop_ends_the_helper() {
   link_up
   link_serve e2e-link-stop-container
   link_create e2e-link-stop-container:80
@@ -209,7 +209,7 @@ t_link_container_stop_reaps_helper() {
   wait_for 10 link_state_is "$LINK_ID" stopped
   fails curl -sf --max-time 3 "$LINK_TARGET"
 }
-t_link_container_remove_reaps_helper() {
+t_public_link_container_remove_ends_the_helper() {
   link_up
   link_serve e2e-link-remove
   link_create e2e-link-remove:80
@@ -218,7 +218,7 @@ t_link_container_remove_reaps_helper() {
   wait_for 10 link_state_is "$LINK_ID" stopped
   fails curl -sf --max-time 3 "$LINK_TARGET"
 }
-t_link_helper_crash_is_reported() {
+t_public_link_helper_crash_is_reported() {
   link_up
   link_serve e2e-link-crash
   link_create e2e-link-crash:80
@@ -227,7 +227,7 @@ t_link_helper_crash_is_reported() {
   lc link list --json | python3 -c 'import json,sys; row=next(r for r in json.load(sys.stdin) if r["id"]==sys.argv[1]); assert row["detail"], row' "$LINK_ID"
   fails curl -sf --max-time 3 "$LINK_TARGET"
 }
-t_link_daemon_restart_does_not_restore_public_access() {
+t_public_link_daemon_restart_does_not_restore_access() {
   link_up
   link_serve e2e-link-restart
   link_create e2e-link-restart:80
@@ -239,7 +239,7 @@ t_link_daemon_restart_does_not_restore_public_access() {
   [ ! -f "$LINK_HOME/helper.pid" ]
   fails curl -sf --max-time 3 "$LINK_TARGET"
 }
-t_link_daemon_crash_reaps_helper_and_closes_relay() {
+t_public_link_daemon_crash_ends_the_helper_and_closes_the_relay() {
   link_up
   link_serve e2e-link-daemon-crash
   link_create e2e-link-daemon-crash:80
@@ -249,7 +249,7 @@ t_link_daemon_crash_reaps_helper_and_closes_relay() {
   wait_for 10 link_helper_gone
   fails curl -sf --max-time 3 "$LINK_TARGET"
 }
-t_link_invalid_targets_fail_without_starting_helper() {
+t_public_link_invalid_targets_fail_without_starting_a_helper() {
   link_up
   link_serve e2e-link-invalid
   fails lc link no-such-link-container:80 --yes --json
@@ -263,7 +263,7 @@ t_link_invalid_targets_fail_without_starting_helper() {
   fails lc link e2e-link-invalid:80 --yes --json
   [ ! -f "$LINK_HOME/helper.pid" ]
 }
-t_link_docker_api_port_and_host_network_are_refused() {
+t_public_link_docker_api_port_and_host_network_are_refused() {
   link_up
   ld run -d --name e2e-link-docker-api --expose 2375 "$IMG" sleep 600 >/dev/null
   fails lc link e2e-link-docker-api:2375 --yes --json
@@ -272,7 +272,7 @@ t_link_docker_api_port_and_host_network_are_refused() {
   fails lc link e2e-link-host:80 --yes --json
   [ ! -f "$LINK_HOME/helper.pid" ]
 }
-t_link_privileged_container_requires_separate_consent() {
+t_public_link_privileged_container_needs_separate_consent() {
   link_up
   link_serve e2e-link-privileged --privileged
   fails lc link e2e-link-privileged:80 --yes --json
@@ -298,35 +298,35 @@ link_refused() { # container[:port] message-fragment [flags]
   if response=$(lc link "$target" --yes --json "$@" 2>&1); then echo "link to $target was accepted: $response"; return 1; fi
   has "$response" "$want"
 }
-t_link_pause_revokes_link() {
+t_public_link_pausing_the_container_revokes_the_link() {
   link_up; link_serve e2e-link-pause; link_create e2e-link-pause:80
   ld pause e2e-link-pause >/dev/null
   link_stays_revoked
 }
-t_link_network_disconnect_revokes_link() {
+t_public_link_network_disconnect_revokes_the_link() {
   link_up; ld network create e2e-link-net >/dev/null
   link_serve e2e-link-disc --network e2e-link-net; link_create e2e-link-disc:80
   ld network disconnect e2e-link-net e2e-link-disc >/dev/null
   link_stays_revoked
 }
-t_link_restart_revokes_link() {
+t_public_link_container_restart_revokes_the_link() {
   link_up; link_serve e2e-link-restart-c; link_create e2e-link-restart-c:80
   ld restart -t 1 e2e-link-restart-c >/dev/null
   link_stays_revoked
 }
-t_link_restart_policy_revokes_link() {
+t_public_link_restart_policy_revokes_the_link() {
   link_up; link_serve e2e-link-policy --restart always; link_create e2e-link-policy:80
   ld kill e2e-link-policy >/dev/null
   link_stays_revoked
 }
-t_link_supervisor_killed_alone_reaps_helper() {
+t_public_link_killing_only_the_supervisor_ends_the_helper() {
   link_up; link_serve e2e-link-sup; link_create e2e-link-sup:80
   kill -KILL "$(link_list_row "$LINK_ID" pid)"
   wait_for 15 link_helper_gone
   wait_for 10 link_state_is "$LINK_ID" failed
   fails curl -sf --max-time 3 "$LINK_TARGET"
 }
-t_link_supervisor_signals_reap_helper() {
+t_public_link_supervisor_signals_end_the_helper() {
   link_up; link_serve e2e-link-sig; local sig
   for sig in TERM INT HUP; do
     link_create e2e-link-sig:80
@@ -335,14 +335,14 @@ t_link_supervisor_signals_reap_helper() {
     wait_for 10 link_state_is "$LINK_ID" failed
   done
 }
-t_link_helper_ignoring_sigterm_is_killed() {
+t_public_link_helper_ignoring_sigterm_is_killed() {
   link_up; link_serve e2e-link-stubborn; echo stubborn >"$LINK_HOME/mode"
   link_create e2e-link-stubborn:80
   lc link stop "$LINK_ID"
   wait_for 15 link_helper_gone
   fails curl -sf --max-time 3 "$LINK_TARGET"
 }
-t_link_two_links_daemon_crash_reaps_both() {
+t_public_link_daemon_crash_ends_both_of_two_links() {
   link_up; link_serve e2e-link-two-a; link_serve e2e-link-two-b
   link_create e2e-link-two-a:80; link_create e2e-link-two-b:80
   eq "$(wc -l <"$LINK_HOME/helper.pid.all" | tr -d ' ')" 2
@@ -352,7 +352,7 @@ t_link_two_links_daemon_crash_reaps_both() {
   # The whole check passes in under 8 s, also under 8x CPU load; the 30 s wait absorbs a starved host running VM shards.
   wait_for 30 link_all_helpers_gone
 }
-t_link_socket_and_parent_directory_mounts_are_refused() {
+t_public_link_socket_and_parent_directory_mounts_are_refused() {
   link_up; local flag
   # A bind of the API socket is the Docker-socket feature, so the container starts; a link to it must still be refused.
   for flag in "$LINK_SOCK:/var/run/outer.sock" "$LINK_HOME/run:/outer-run" "$LINK_HOME:/outer-home"; do
@@ -362,7 +362,7 @@ t_link_socket_and_parent_directory_mounts_are_refused() {
   done
   [ ! -f "$LINK_HOME/helper.pid" ]
 }
-t_link_network_modes_and_namespace_sharers_are_refused() {
+t_public_link_shared_network_modes_and_namespaces_are_refused() {
   link_up
   ld run -d --name e2e-link-nonet --network none --expose 80 "$IMG" sleep 600 >/dev/null
   link_refused e2e-link-nonet:80 "bridge address"
@@ -374,13 +374,13 @@ t_link_network_modes_and_namespace_sharers_are_refused() {
   link_create e2e-link-base:80
   lc link stop --all
 }
-t_link_seccomp_unconfined_needs_allow_privileged() {
+t_public_link_seccomp_unconfined_needs_allow_privileged() {
   link_up
   ld run -d --name e2e-link-unconfined --security-opt seccomp=unconfined --expose 80 "$IMG" sleep 600 >/dev/null
   link_refused e2e-link-unconfined:80 "--allow-privileged"
   [ ! -f "$LINK_HOME/helper.pid" ]
 }
-t_link_direct_api_without_confirmation_is_refused() {
+t_public_link_direct_api_call_without_confirmation_is_refused() {
   link_up; link_serve e2e-link-api
   local body code
   for body in '{"container":"e2e-link-api","port":80}' '{"container":"e2e-link-api","port":80,"confirmed":false}'; do
@@ -390,13 +390,13 @@ t_link_direct_api_without_confirmation_is_refused() {
   [ ! -f "$LINK_HOME/helper.pid" ]
   eq "$(lc link list --json)" '[]'
 }
-t_link_download_archive_mismatch_is_refused() {
+t_public_link_downloaded_archive_mismatch_is_refused() {
   link_up archive-bad; link_serve e2e-link-arch-bad
   link_refused e2e-link-arch-bad:80 "archive SHA-256 mismatch"
   ! ls "$LINK_HOME"/tools/cloudflared-* >/dev/null 2>&1
   [ ! -f "$LINK_HOME/helper.pid" ]
 }
-t_link_download_archive_installs_verified_executable() {
+t_public_link_downloaded_archive_installs_a_verified_executable() {
   link_up archive-ok; link_serve e2e-link-arch-ok; link_create e2e-link-arch-ok:80
   local binary=$LINK_HOME/tools/cloudflared-2026.12.0
   [ -x "$binary" ]
@@ -404,7 +404,7 @@ t_link_download_archive_installs_verified_executable() {
   wait_for 20 link_state_is "$LINK_ID" running
   lc link stop --all
 }
-t_link_cached_executable_with_recorded_hash_runs() {
+t_public_link_cached_executable_with_recorded_hash_runs() {
   link_up cached; link_serve e2e-link-cached-ok
   local binary=$LINK_HOME/tools/cloudflared-2026.12.0
   mkdir -p "$LINK_HOME/tools"; cp "$LINK_HOME/cloudflared" "$binary"; printf 'sha256:%s' "$LINK_DIGEST" >"$binary.sha256"
@@ -413,12 +413,12 @@ t_link_cached_executable_with_recorded_hash_runs() {
   eq "$(printf '%s' "$json" | link_field url)" https://fixture-link.trycloudflare.com
   lc link stop --all
 }
-t_link_api_endpoint_in_error_output_is_not_a_tunnel() {
+t_public_link_api_endpoint_in_error_output_is_not_a_tunnel() {
   link_up; link_serve e2e-link-apierr; echo apierror >"$LINK_HOME/mode"
   link_refused e2e-link-apierr:80 "did not provide a public URL"
   lc link list --json | python3 -c 'import json,sys; assert all(r["state"]!="running" and not r.get("url") for r in json.load(sys.stdin))'
 }
-t_link_app_bundle_layout_starts_the_cli_not_the_gui() {
+t_public_link_app_bundle_layout_starts_the_cli_not_the_gui() {
   link_up; link_daemon_stop
   local app=$LINK_HOME/Fake.app/Contents
   mkdir -p "$app/MacOS" "$app/Helpers"
@@ -433,7 +433,7 @@ t_link_app_bundle_layout_starts_the_cli_not_the_gui() {
   lc link stop --all
   [ ! -e "$LINK_HOME/gui-launched" ]
 }
-t_link_real_tunnel_reaches_selected_container() {
+t_public_link_real_tunnel_reaches_the_selected_container() {
   [ "${NOODLE_E2E_REAL_TUNNEL:-0}" = 1 ] || skip "set NOODLE_E2E_REAL_TUNNEL=1 for public-network smoke test"
   link_up real
   link_serve e2e-link-real --hostname link-real
@@ -459,7 +459,7 @@ link_real_dead() { [ "$(curl -s --max-time 5 -o /dev/null -w '%{http_code}' "$1"
 link_real_reachable() { [ "$(curl -sf --max-time 5 "$1")" = link-real ]; }
 
 # 58cee82: a paused sibling still holds the namespace (refuse); a sibling that starts later revokes the link.
-t_link_paused_namespace_sibling_is_refused() {
+t_public_link_paused_namespace_sibling_is_refused() {
   link_up
   ld run -d --name e2e-link-psbase --expose 80 "$IMG" sleep 600 >/dev/null
   ld run -d --name e2e-link-pssharer --network container:e2e-link-psbase "$IMG" sleep 600 >/dev/null
@@ -471,7 +471,7 @@ t_link_paused_namespace_sibling_is_refused() {
   link_create e2e-link-psbase:80
   lc link stop --all
 }
-t_link_sibling_start_later_revokes_link() {
+t_public_link_sibling_started_later_revokes_the_link() {
   link_up
   ld run -d --name e2e-link-lsbase --expose 80 "$IMG" sleep 600 >/dev/null
   ld create --name e2e-link-lssharer --network container:e2e-link-lsbase "$IMG" sleep 600 >/dev/null
@@ -479,7 +479,7 @@ t_link_sibling_start_later_revokes_link() {
   ld start e2e-link-lssharer >/dev/null
   link_stays_revoked
 }
-t_link_sibling_restart_revokes_link() {
+t_public_link_sibling_restart_revokes_the_link() {
   link_up
   ld run -d --name e2e-link-rbase --expose 80 "$IMG" sleep 600 >/dev/null
   ld run -d --name e2e-link-rsharer --network container:e2e-link-rbase "$IMG" sleep 600 >/dev/null

@@ -4,7 +4,7 @@
 
 # ===================================================================== checks: workload VM boundary (routing and recovery)
 # A volume lives on one VM's disk, so --volumes-from across VMs would silently hand over an empty copy.
-t_iso_volumes_from_across_vms() {
+t_vm_boundary_volumes_from_across_vms_is_refused() {
   sleeper e2e-iso-vo -v e2e-iso-vol:/data
   d exec e2e-iso-vo sh -c 'echo main >/data/f'
   local msg
@@ -19,7 +19,7 @@ t_iso_volumes_from_across_vms() {
   eq "$(d run --rm --privileged --volumes-from e2e-iso-vp "$IMG" cat /data/f)" work
 }
 # The create-time check is not enough: `container:NAME` resolves again at start, and the name can change owner.
-t_iso_container_network_rechecked_at_start() {
+t_vm_boundary_container_network_is_rechecked_at_start() {
   sleeper e2e-iso-nt
   d create --name e2e-iso-nc --network container:e2e-iso-nt "$IMG" sleep 600 >/dev/null
   d rm -f e2e-iso-nt >/dev/null
@@ -30,9 +30,9 @@ t_iso_container_network_rechecked_at_start() {
   eq "$(insp e2e-iso-nc '{{.State.Running}}')" false
 }
 # Options Noodle ignores must not widen anything, in either VM.
-t_iso_ignored_options_do_not_widen() {
+t_vm_boundary_ignored_options_do_not_widen_access() {
   # Options that would reach for the VM's own devices, PID namespace or cgroup root are refused outright (see
-  # refuse-unsupported-host-options); a privileged container without them gets none of that either.
+  # security-unsupported-host-options-are-refused-and-create-nothing); a privileged container without them gets none of that either.
   fails d run -d --name e2e-iso-no --privileged --pid=host "$IMG" sleep 600
   fails d run -d --name e2e-iso-no --privileged --cgroup-parent=/ "$IMG" sleep 600
   fails d run -d --name e2e-iso-no --privileged --device /dev/vda "$IMG" sleep 600
@@ -45,7 +45,7 @@ t_iso_ignored_options_do_not_widen() {
   fails d run --rm --cap-add SYS_MODULE "$IMG" true
 }
 # Routing is a function of the host config: update, restart and commit must not move a container or leak the mode.
-t_iso_routing_survives_update_restart_commit() {
+t_vm_boundary_routing_survives_update_restart_and_commit() {
   sleeper e2e-iso-r --privileged
   local seccomp='awk "/^Seccomp:/{print \$2}" /proc/self/status'
   eq "$(d exec e2e-iso-r sh -c "$seccomp")" 2
@@ -65,7 +65,7 @@ t_iso_routing_survives_update_restart_commit() {
 }
 # Workload VM dies under its containers (its helper process is killed): they exit, the main VM and the daemon do not, and it boots again.
 workload_container_stopped() { [ "$(insp "$1" '{{.State.Running}}')" = false ]; }
-t_iso_workload_crash_stays_in_its_vm() {
+t_vm_boundary_workload_vm_crash_stays_in_that_vm() {
   sleeper e2e-iso-co
   d exec e2e-iso-co sh -c 'echo alive >/tmp/a'
   sleeper e2e-iso-cp --privileged
@@ -85,7 +85,7 @@ t_iso_workload_crash_stays_in_its_vm() {
 
 # The helper process holds the workload disk open, so lsof on it tells whether that VM is up. No privileged work, no VM.
 workload_vm_down() { [ -z "$(lsof -t "$NOODLE_HOME/privileged/data.img" 2>/dev/null)" ]; }
-t_iso_workload_vm_sleeps_when_idle() {
+t_vm_boundary_workload_vm_sleeps_when_idle() {
   [ "$EXTERNAL" = 1 ] && skip "needs a daemon this suite started"
   sleeper e2e-iso-s --privileged
   workload_vm_down && { echo "workload VM should be up while a privileged container runs"; return 1; }

@@ -3,18 +3,18 @@
 # E2E checks: containers. Sourced by tests/e2e.sh; do not run directly.
 
 # ===================================================================== checks: containers
-t_run_echo() {
+t_container_run_prints_output_and_the_vm_reports_ready() {
   eq "$(d run --rm "$IMG" echo hello)" hello
   if [ "$EXTERNAL" != 1 ]; then
     local vm; vm=$(curl -sf --unix-socket "$SOCK" http://localhost/noodle/vm/status)
     python3 -c 'import json, sys; s=json.loads(sys.argv[1]); assert s["vmRunning"] and s["guestAgentReady"]' "$vm"
   fi
 }
-t_run_final_output() {
+t_container_run_delivers_the_last_128_kib_of_output() {
   eq "$(d run --rm "$IMG" sh -c 'head -c 131072 /dev/zero' | wc -c | tr -d ' ')" 131072
 }
-t_run_exit_code() { exit_is 7 d run --rm "$IMG" sh -c 'exit 7'; }
-t_run_arm64_4k_aligned_executable() {
+t_container_run_passes_through_the_exit_code() { exit_is 7 d run --rm "$IMG" sh -c 'exit 7'; }
+t_container_run_starts_a_4k_aligned_arm64_executable() {
   [ "$EXTERNAL" != 1 ] || skip 'Noodle guest kernel compatibility check'
   local dir; dir=$(mkbind) || return 1
   python3 - "$dir/probe" <<'PY' || return 1
@@ -34,24 +34,24 @@ path.chmod(0o755)
 PY
   exit_is 0 d run --rm --network none -v "$dir:/probe:ro" "$IMG" /probe/probe
 }
-t_run_stdout_stderr_split() {
+t_container_run_keeps_stdout_and_stderr_separate() {
   eq "$(d run --rm "$IMG" sh -c 'echo out; echo err >&2' 2>/dev/null)" out
   eq "$(d run --rm "$IMG" sh -c 'echo out; echo err >&2' 2>&1 >/dev/null)" err
 }
-t_run_env() {
+t_container_run_sets_environment_variables_from_flags_and_host() {
   eq "$(d run --rm -e FOO=bar "$IMG" sh -c 'echo $FOO')" bar
   eq "$(FROMHOST=viahost d run --rm -e FROMHOST "$IMG" sh -c 'echo $FROMHOST')" viahost
 }
-t_run_env_file() {
+t_container_run_reads_environment_from_an_env_file() {
   printf 'A=1\nB=two\n' >"$WORK/envfile"
   eq "$(d run --rm --env-file "$WORK/envfile" "$IMG" sh -c 'echo $A$B')" 1two
 }
-t_run_workdir() { eq "$(d run --rm -w /usr "$IMG" pwd)" /usr; }
-t_run_user() {
+t_container_run_honours_the_working_directory_flag() { eq "$(d run --rm -w /usr "$IMG" pwd)" /usr; }
+t_container_run_honours_the_user_flag_by_id_and_name() {
   eq "$(d run --rm --user 1000:1001 "$IMG" sh -c 'id -u; id -g' | tr '\n' ' ')" "1000 1001 "
   eq "$(d run --rm --user nobody "$IMG" id -un)" nobody
 }
-t_run_nonroot_low_port() {
+t_container_run_nonroot_user_can_bind_low_ports() {
   local before mode
   before=$(d run --rm --network host "$IMG" cat /proc/sys/net/ipv4/ip_unprivileged_port_start)
   for mode in bridge none; do
@@ -67,17 +67,17 @@ t_run_nonroot_low_port() {
   d run --rm --network container:e2e-host-owner "$IMG" true
   eq "$(d run --rm --network host "$IMG" cat /proc/sys/net/ipv4/ip_unprivileged_port_start)" "$before"
 }
-t_run_entrypoint() { eq "$(d run --rm --entrypoint echo "$IMG" a b)" "a b"; }
-t_run_hostname() {
+t_container_run_honours_the_entrypoint_flag() { eq "$(d run --rm --entrypoint echo "$IMG" a b)" "a b"; }
+t_container_run_sets_hostname_and_domainname() {
   eq "$(d run --rm --hostname e2ehost "$IMG" hostname)" e2ehost
   has "$(d run --rm --hostname e2ehost --domainname example.test "$IMG" cat /etc/hosts)" e2ehost
 }
-t_run_stdin() { eq "$(echo piped | d run --rm -i "$IMG" cat)" piped; }
-t_run_tty() {
+t_container_run_reads_piped_stdin() { eq "$(echo piped | d run --rm -i "$IMG" cat)" piped; }
+t_container_run_with_a_tty_works() {
   local out; out=$(with_tty "$DOCKER" run --rm -t "$IMG" sh -c 'test -t 1 && echo istty' | tr -d '\r')
   has "$out" istty
 }
-t_run_tty_name_and_console() {
+t_container_run_tty_has_a_tty_name_and_a_working_console() {
   local user out
   for user in 0:0 65534:65534; do
     out=$(d run --rm -t --user "$user" "$IMG" sh -ec '
@@ -96,7 +96,7 @@ t_run_tty_name_and_console() {
     eq "$out" /dev/pts/0 || return 1
   done
 }
-t_exec_tty_name_visible() {
+t_container_exec_tty_shows_its_tty_name() {
   local user out
   # No run PTY: the first exec PTY must be pts/0, visible in this container.
   for user in 0:0 65534:65534; do
@@ -117,15 +117,15 @@ t_exec_tty_name_visible() {
     d rm -f e2e-tty-name >/dev/null
   done
 }
-t_run_tty_preserves_early_output() {
+t_container_run_tty_keeps_output_printed_at_startup() {
   eq "$(d run --rm -t "$IMG" sh -c 'head -c 131072 /dev/zero' | wc -c | tr -d ' ')" 131072
 }
-t_exec_tty_preserves_early_output() {
+t_container_exec_tty_keeps_output_printed_at_startup() {
   sleeper e2e-tty-output
   eq "$(d exec -t e2e-tty-output sh -c 'head -c 131072 /dev/zero' | wc -c | tr -d ' ')" 131072
   d rm -f e2e-tty-output >/dev/null
 }
-t_tty_setup_failures_report_the_child_error() {
+t_container_tty_setup_failures_report_the_real_error() {
   local msg
   msg=$(d run --rm -t --user noodle-e2e-missing-user "$IMG" true 2>&1) && { echo "expected tty user failure"; return 1; }
   has "$msg" "noodle-e2e-missing-user"
@@ -138,7 +138,7 @@ t_tty_setup_failures_report_the_child_error() {
   has "$msg" "noodle-e2e-missing-executable"
   d rm -f e2e-tty-failure >/dev/null
 }
-t_run_tty_name_after_restart() {
+t_container_tty_name_is_still_set_after_a_restart() {
   d run -t --name e2e-tty-restart --user 65534:65534 "$IMG" sh -ec '
     test -t 0 && test -t 1 && test -t 2
     name=$(tty)
@@ -154,11 +154,11 @@ t_run_tty_name_after_restart() {
   eq "$(d logs --tail 2 e2e-tty-restart | tr -d '\r')" $'/dev/pts/0\n/dev/pts/0'
   d rm e2e-tty-restart >/dev/null
 }
-t_run_autoremove() {
+t_container_run_rm_removes_the_container_on_exit() {
   d run --rm --name e2e-ar "$IMG" true
   fails d inspect e2e-ar
 }
-t_container_lifecycle() {
+t_container_create_start_stop_remove_lifecycle() {
   d create --name e2e-lc "$IMG" sleep 600 >/dev/null
   eq "$(insp e2e-lc '{{.State.Status}}')" created
   d start e2e-lc >/dev/null
@@ -174,7 +174,7 @@ t_container_lifecycle() {
   d rm e2e-lc >/dev/null
   fails d inspect e2e-lc
 }
-t_container_restart_preserves_writable_layer() {
+t_container_restart_keeps_the_writable_layer() {
   sleeper e2e-persist-keeper
   printf 'before-start\n' >"$WORK/persist-input"
   d create --name e2e-persist "$IMG" sh -c 'if [ -f /sentinel ]; then cat /sentinel; else cat /seed > /sentinel; fi' >/dev/null
@@ -193,7 +193,7 @@ t_container_restart_preserves_writable_layer() {
   d rm e2e-persist >/dev/null
   d rm -f e2e-persist-keeper >/dev/null
 }
-t_container_restart_after_exec_straggler() {
+t_container_restart_works_after_a_leftover_exec_process() {
   sleeper e2e-straggler-keeper
   sleeper e2e-straggler
   d exec e2e-straggler sh -c 'echo ready; exec sleep 600' >"$WORK/straggler.log" 2>&1 &
@@ -206,7 +206,7 @@ t_container_restart_after_exec_straggler() {
   is_running e2e-straggler
   d rm -f e2e-straggler e2e-straggler-keeper >/dev/null
 }
-t_container_kill() {
+t_container_kill_stops_it_with_exit_code_137() {
   sleeper e2e-k
   d kill e2e-k >/dev/null
   wait_for 10 sh -c "[ \"\$('$DOCKER' inspect -f '{{.State.Running}}' e2e-k)\" = false ]"
@@ -226,28 +226,28 @@ term_fixture() {
   d run -d --name "$name" "$@" "$IMG" sh -c "$handler; echo armed; while true; do sleep 30 & wait \$!; done" >/dev/null
   wait_for 20 fixture_armed "$name"
 }
-t_container_stop_sigterm() {
+t_container_stop_sends_sigterm_and_waits_for_exit() {
   term_fixture e2e-st exit:0 || return 1
   local t0 t1; t0=$(date +%s); d stop e2e-st >/dev/null; t1=$(date +%s)
   [ $((t1 - t0)) -lt 8 ] || { echo "stop took $((t1 - t0))s, SIGTERM not delivered"; return 1; }
   eq "$(insp e2e-st '{{.State.ExitCode}}')" 0
 }
-t_container_stop_timeout_sigkill() {
+t_container_stop_escalates_to_sigkill_after_the_timeout() {
   term_fixture e2e-sk ignore || return 1
   d stop -t 1 e2e-sk >/dev/null
   eq "$(insp e2e-sk '{{.State.ExitCode}}')" 137
 }
-t_container_wait() {
+t_container_wait_returns_the_exit_code() {
   d run -d --name e2e-w "$IMG" sh -c 'sleep 1; exit 3' >/dev/null
   eq "$(d wait e2e-w)" 3
 }
-t_container_rename() {
+t_container_rename_changes_the_name() {
   sleeper e2e-rn1
   d rename e2e-rn1 e2e-rn2
   fails d inspect e2e-rn1
   eq "$(insp e2e-rn2 '{{.Name}}')" /e2e-rn2
 }
-t_container_pause_unpause() {
+t_container_pause_and_unpause_freeze_and_resume_it() {
   d run -d --name e2e-pz "$IMG" sh -c 'while :; do echo tick; sleep 0.2; done' >/dev/null
   sleep 1
   d pause e2e-pz >/dev/null
@@ -258,29 +258,29 @@ t_container_pause_unpause() {
   sleep 1.5
   [ "$(d logs e2e-pz | wc -l)" -gt "$b" ] || { echo "no output after unpause"; return 1; }
 }
-t_container_update_memory() {
+t_container_update_changes_the_memory_limit() {
   sleeper e2e-up --memory 64m
   d update --memory 128m --memory-swap 128m e2e-up >/dev/null
   eq "$(insp e2e-up '{{.HostConfig.Memory}}')" 134217728
   eq "$(d exec e2e-up cat /sys/fs/cgroup/memory.max)" 134217728
 }
-t_container_stats() {
+t_container_stats_reports_usage() {
   sleeper e2e-stat
   local out; out=$(d stats --no-stream --format '{{.Name}} {{.MemUsage}} {{.CPUPerc}} {{.PIDs}}' e2e-stat)
   has "$out" e2e-stat
   [ "$(echo "$out" | awk '{print $NF}')" -ge 1 ]
 }
-t_container_top() { sleeper e2e-top; has "$(d top e2e-top)" "sleep 600"; }
-t_container_diff() {
+t_container_top_lists_processes() { sleeper e2e-top; has "$(d top e2e-top)" "sleep 600"; }
+t_container_diff_lists_filesystem_changes() {
   d run --name e2e-df "$IMG" sh -c 'echo x > /newfile'
   has "$(d diff e2e-df)" "A /newfile"
 }
 # The image has no /etc/resolv.conf. The mountpoint comes from the shared lowest layer, not from this container's writable layer.
-t_container_etc_mountpoints_stay_out_of_diff() {
+t_container_diff_hides_etc_mountpoint_files() {
   d run --name e2e-etcmp "$IMG" sh -c 'test -f /etc/resolv.conf && test -f /etc/hosts && test -f /etc/hostname'
   lacks "$(d diff e2e-etcmp)" "/etc"
 }
-t_container_cp_roundtrip() {
+t_container_cp_copies_files_out_and_back_in() {
   local b; b=$(mkbind)
   sleeper e2e-cp
   echo to-container >"$b/in.txt"
@@ -292,40 +292,40 @@ t_container_cp_roundtrip() {
   local listing; listing=$(d cp e2e-cp:/etc/hostname - | tar -tf -)
   has "$listing" hostname
 }
-t_container_cp_stopped() {
+t_container_cp_works_on_a_stopped_container() {
   d run --name e2e-cps "$IMG" sh -c 'echo after-exit > /out'
   local b; b=$(mkbind)
   d cp e2e-cps:/out "$b/out"
   eq "$(cat "$b/out")" after-exit
 }
-t_container_attach() {
+t_container_attach_streams_output() {
   d run -d --name e2e-at "$IMG" sh -c 'while :; do echo tick; sleep 0.3; done' >/dev/null
   d attach --sig-proxy=false e2e-at >"$WORK/attach.out" 2>&1 &
   local p=$!
   sleep 2; kill "$p" 2>/dev/null; wait "$p" 2>/dev/null || true
   has "$(cat "$WORK/attach.out")" tick
 }
-t_container_logs_tail_since() {
+t_container_logs_tail_and_since_filter_output() {
   d run --name e2e-lg "$IMG" sh -c 'echo a; echo b; echo c'
   eq "$(d logs --tail 1 e2e-lg)" c
   eq "$(d logs e2e-lg | tr '\n' ' ')" "a b c "
   eq "$(d logs --since 1h e2e-lg | wc -l | tr -d ' ')" 3
   eq "$(d logs --until 2000-01-01T00:00:00 e2e-lg | wc -l | tr -d ' ')" 0
 }
-t_container_logs_timestamps() {
+t_container_logs_timestamps_prefix_each_line() {
   d run --name e2e-lt "$IMG" echo stamped
   case $(d logs -t e2e-lt) in 20[0-9][0-9]-[0-9][0-9]-[0-9][0-9]T*" stamped") ;; *) echo "bad timestamp: $(d logs -t e2e-lt)"; return 1 ;; esac
 }
-t_container_logs_follow() {
+t_container_logs_follow_streams_new_output() {
   d run -d --name e2e-lf "$IMG" sh -c 'echo one; sleep 1; echo two' >/dev/null
   eq "$(d logs -f e2e-lf | tr '\n' ' ')" "one two "
 }
-t_container_logs_follow_silent_exit() {
+t_container_logs_follow_ends_when_a_silent_container_exits() {
   d run -d --name e2e-lfs "$IMG" sh -c 'sleep 0.2; exit 7' >/dev/null
   eq "$(d logs -f e2e-lfs)" ""
   eq "$(d inspect -f '{{.State.ExitCode}}' e2e-lfs)" 7
 }
-t_container_inspect_fields() {
+t_container_inspect_reports_the_expected_fields() {
   sleeper e2e-in --label e2e.k=v
   [ "$(insp e2e-in '{{.State.Pid}}')" -gt 0 ]
   eq "$(insp e2e-in '{{index .Config.Labels "e2e.k"}}')" v
@@ -333,7 +333,7 @@ t_container_inspect_fields() {
   nonempty "$(insp e2e-in '{{.Created}}')" created
   eq "$(insp e2e-in '{{.State.OOMKilled}}')" false
 }
-t_container_ls_filters() {
+t_container_ls_filters_select_matching_containers() {
   sleeper e2e-f1 --label e2e.grp=a
   d run --name e2e-f2 --label e2e.grp=b "$IMG" true
   eq "$(d ps -q --filter label=e2e.grp=a | wc -l | tr -d ' ')" 1
@@ -341,18 +341,18 @@ t_container_ls_filters() {
   eq "$(d ps -a --filter name=e2e-f2 --format '{{.Names}}')" e2e-f2
   nonempty "$(d ps -q --filter ancestor="$IMG")" ancestor
 }
-t_container_prune() {
+t_container_prune_removes_stopped_containers() {
   d run --name e2e-pr --label e2e.prune=1 "$IMG" true
   d container prune -f --filter label=e2e.prune=1 >/dev/null
   fails d inspect e2e-pr
 }
-t_container_healthcheck() {
+t_container_healthcheck_reports_healthy_and_unhealthy() {
   d run -d --name e2e-hc --health-cmd 'test -f /tmp/ok' --health-interval 1s --health-retries 2 \
     "$IMG" sleep 600 >/dev/null
   d exec e2e-hc touch /tmp/ok
   wait_for 30 is_healthy e2e-hc
 }
-t_container_healthcheck_timeout_restart() {
+t_container_healthcheck_timeout_marks_unhealthy_and_restarts() {
   d run -d --name e2e-hctimeout --health-cmd 'echo $$ >/tmp/healthpid; exec sleep 60' \
     --health-interval 5s --health-timeout 1s --health-retries 1 "$IMG" sleep 600 >/dev/null
   wait_for 30 sh -c "[ \"\$('$DOCKER' inspect -f '{{.State.Health.Status}}' e2e-hctimeout)\" = unhealthy ]"
@@ -367,7 +367,7 @@ t_container_healthcheck_timeout_restart() {
   sleep 2
   eq "$(insp e2e-hctimeout '{{len .State.Health.Log}}')" "$before"
 }
-t_container_healthcheck_output_limit() {
+t_container_healthcheck_output_is_capped() {
   d run -d --name e2e-hcoutput --health-cmd 'yes x | head -c 5000' \
     --health-interval 1s "$IMG" sleep 600 >/dev/null
   wait_for 20 sh -c "[ \"\$('$DOCKER' inspect -f '{{len .State.Health.Log}}' e2e-hcoutput)\" -ge 5 ]"
@@ -375,21 +375,21 @@ t_container_healthcheck_output_limit() {
   eq "$(insp e2e-hcoutput '{{len .State.Health.Log}}')" 5
   eq "$(insp e2e-hcoutput '{{len (index .State.Health.Log 0).Output}}')" 4096
 }
-t_container_init() {
+t_container_init_flag_runs_an_init_process() {
   has "$(d run --rm --init "$IMG" sh -c 'tr "\0" " " </proc/1/cmdline')" init
   eq "$(d run --rm --init --read-only --user 65534:65534 "$IMG" sh -c 'echo ok')" ok
 }
-t_container_init_signal() {
+t_container_init_forwards_signals() {
   # docker-init is PID 1 here and must forward TERM to the shell, whose exit status becomes the container's.
   term_fixture e2e-init-signal exit:42 --init || return 1
   d kill --signal TERM e2e-init-signal >/dev/null
   eq "$(d wait e2e-init-signal)" 42
 }
-t_container_init_reap() {
+t_container_init_reaps_zombie_processes() {
   eq "$(d run --rm --init "$IMG" sh -c '(sleep 1 &) ; sleep 3; for f in /proc/[0-9]*/stat; do [ -r "$f" ] || continue; set -- $(cat "$f"); [ "$3" != Z ] || [ "$4" != 1 ] || exit 1; done; echo reaped')" reaped
 }
 
-t_filter_ps_before_since_limit_latest() {
+t_container_ls_filters_before_since_limit_and_latest() {
   sleeper e2e-bs1
   sleeper e2e-bs2
   sleeper e2e-bs3
@@ -400,7 +400,7 @@ t_filter_ps_before_since_limit_latest() {
   eq "$(d ps -n 2 -q | count)" 2
 }
 
-t_filter_ps_health() {
+t_container_ls_filter_by_health_status() {
   d run -d --name e2e-fh1 --health-cmd 'true' --health-interval 1s "$IMG" sleep 600 >/dev/null
   d run -d --name e2e-fh2 --health-cmd 'false' --health-interval 1s --health-retries 1 "$IMG" sleep 600 >/dev/null
   sleeper e2e-fh3
@@ -413,7 +413,7 @@ t_filter_ps_health() {
   has "$(d ps --filter name=e2e-fh2 --format '{{.Status}}')" "(unhealthy)"
 }
 
-t_filter_ps_id_ancestor_network_misc() {
+t_container_ls_filters_by_id_ancestor_and_network() {
   sleeper e2e-fid --label e2e.m=1
   local id; id=$(insp e2e-fid '{{.Id}}')
   eq "$(d ps --filter "id=${id:0:12}" --format '{{.Names}}')" e2e-fid
@@ -441,7 +441,7 @@ t_filter_ps_id_ancestor_network_misc() {
   fails d ps --filter status=notastatus
 }
 
-t_filter_ps_labels_status_exit() {
+t_container_ls_filters_by_label_status_and_exit_code() {
   sleeper e2e-fla --label e2e.team=a --label e2e.tier=web
   sleeper e2e-flb --label e2e.team=b
   d run --name e2e-flx --label e2e.team=a "$IMG" sh -c 'exit 3' || true
@@ -458,7 +458,7 @@ t_filter_ps_labels_status_exit() {
   eq "$(d ps -aq --filter label=e2e.team --filter status=running --filter status=exited | count)" 3   # same key ORs
 }
 
-t_filter_ps_names_anchored() {
+t_container_ls_name_filter_matches_anchored_patterns() {
   sleeper e2e-an1
   sleeper e2e-an10
   sleeper e2e-bn1
@@ -471,7 +471,7 @@ t_filter_ps_names_anchored() {
   eq "$(d ps -q --filter 'name=^an1$' | count)" 0
 }
 
-t_cp_reaches_volume_paths_of_a_created_container() {
+t_container_cp_reaches_volume_paths_of_a_created_container() {
   local t; t=$(mktemp -d "$E2E_BASE/cp.XXXXXX")
   echo from-mac >"$t/f.txt"
   d volume create e2e-cpv >/dev/null
@@ -488,7 +488,7 @@ t_cp_reaches_volume_paths_of_a_created_container() {
 }
 
 # --- a short id prefix resolves
-t_prefix_id_resolves() {
+t_container_short_id_prefix_resolves_to_the_container() {
   local id
   id=$(pg_d run -d --name e2e-pfx "$IMG" sleep 120) || return 1
   eq "$(pg_d inspect -f '{{.Name}}' "${id:0:6}")" /e2e-pfx
@@ -497,7 +497,7 @@ t_prefix_id_resolves() {
   eq "$(insp e2e-pfx '{{.State.Running}}')" false
 }
 
-t_cp_places_into_directories_renames_keeps_modes_and_symlinks() {
+t_container_cp_keeps_directories_renames_modes_and_symlinks() {
   local b; b=$(mkbind)
   sleeper e2e-cpx
   d exec e2e-cpx mkdir -p /dest
@@ -537,7 +537,7 @@ t_cp_places_into_directories_renames_keeps_modes_and_symlinks() {
   d cp e2e-cpx:/dest/renamed "$b/out/"
   eq "$(cat "$b/out/renamed/inner/two.txt")" two
 }
-t_cp_large_binary_keeps_its_hash_in_both_directions() {
+t_container_cp_large_binary_keeps_its_hash_in_both_directions() {
   local b; b=$(mkbind)
   sleeper e2e-cpbig
   dd if=/dev/urandom of="$b/big.bin" bs=1048576 count=48 2>/dev/null
@@ -791,7 +791,7 @@ finally:
 PY
 }
 
-t_account_file_fifos_do_not_wedge_start() { _container_stream_regression fifo; }
-t_attach_closed_stdin_preserves_output_and_exit() { _container_stream_regression attach-pipe; }
-t_attach_closed_tty_preserves_attachment_and_exit() { _container_stream_regression attach-tty; }
-t_exec_tty_uses_namespace_root_after_init_chroot() { _container_stream_regression chroot; }
+t_container_start_is_not_blocked_by_fifos_in_account_files() { _container_stream_regression fifo; }
+t_container_attach_closed_stdin_keeps_output_and_exit_code() { _container_stream_regression attach-pipe; }
+t_container_attach_closed_tty_keeps_attachment_and_exit_code() { _container_stream_regression attach-tty; }
+t_container_exec_tty_uses_the_container_root_after_init_chroot() { _container_stream_regression chroot; }

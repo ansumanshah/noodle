@@ -6,7 +6,7 @@
 tc_api() { curl -s --max-time 20 --unix-socket "$SOCK" -H 'Content-Type: application/json' "$@"; }
 tc_json() { python3 -c 'import json,sys; d=json.load(sys.stdin); print(eval(sys.argv[1]))' "$1"; }
 
-t_testcontainers_version_and_info_shape() {
+t_testcontainers_version_and_info_have_the_expected_shape() {
   local v i
   v=$(tc_api http://localhost/version); i=$(tc_api http://localhost/info)
   for k in Version ApiVersion MinAPIVersion Os Arch KernelVersion; do
@@ -17,7 +17,7 @@ t_testcontainers_version_and_info_shape() {
   done
 }
 
-t_testcontainers_versioned_paths() {
+t_testcontainers_versioned_api_paths_work() {
   local api; api=$(tc_api http://localhost/version | tc_json "d['ApiVersion']")
   local min; min=$(tc_api http://localhost/version | tc_json "d['MinAPIVersion']")
   eq "$(tc_api -o /dev/null -w '%{http_code}' http://localhost/v$api/info)" 200
@@ -27,7 +27,7 @@ t_testcontainers_versioned_paths() {
 }
 
 # Testcontainers creates with only Image (plus labels, ports, healthcheck) and expects the image's own command.
-t_testcontainers_flow() {
+t_testcontainers_create_and_run_flow_works() {
   local ctx img port id body
   ctx=$(mkctx); img=e2e/tc-default:1
   printf 'FROM %s\nCMD ["sleep","600"]\nHEALTHCHECK --interval=1s --retries=3 CMD true\nEXPOSE 8080\n' "$IMG" >"$ctx/Dockerfile"

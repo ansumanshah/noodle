@@ -41,7 +41,7 @@ assert re.fullmatch(r'http://host\.docker\.internal:[0-9]+/model-runner/[0-9a-f]
 PY
 }
 
-t_model_runner_cli() (
+t_model_runner_cli_commands_work() (
   model_runner_prepare || exit 1
   local model=${E2E_DOCKER_MODEL:-hf.co/bartowski/Llama-3.2-1B-Instruct-GGUF:Q4_K_M}
   local ctx
@@ -63,7 +63,7 @@ PY
   d model rm "$model"
 )
 
-t_model_runner_oci_pull() (
+t_model_runner_pulls_a_model_from_an_oci_registry() (
   [[ -n ${E2E_DOCKER_OCI_MODEL:-} ]] || skip 'set E2E_DOCKER_OCI_MODEL to a public single-GGUF Hub ai/* artifact'
   model_runner_prepare || exit 1
   local model=$E2E_DOCKER_OCI_MODEL
@@ -73,7 +73,7 @@ t_model_runner_oci_pull() (
   nonempty "$(d model run "$model" 'hi')"
 )
 
-t_model_runner_compose_models() (
+t_model_runner_works_with_compose_models() (
   model_runner_prepare || exit 1
   local model=${E2E_DOCKER_MODEL:-hf.co/bartowski/Llama-3.2-1B-Instruct-GGUF:Q4_K_M}
   local ctx

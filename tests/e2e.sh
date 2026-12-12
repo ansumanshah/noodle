@@ -26,7 +26,7 @@
 #   E2E_TRACE=1        set -x inside each check (the last lines show in a failure)
 #   E2E_SCAN_TIMEOUT   seconds for each scan-* check (default 1200; the first one downloads Grype and its multi-GB database)
 #   E2E_KEEP=1         keep NOODLE_HOME and logs on exit
-#   k8s checks         `tests/e2e.sh k8s` (E2E_TIMEOUT=900); they need the noodle CLI (NOODLE_BIN) and download k3s and kubectl, both digest pinned
+#   k8s checks         `just e2e-area managed-kubernetes` (E2E_TIMEOUT=900); they need the noodle CLI (NOODLE_BIN) and download k3s and kubectl, both digest pinned
 #   NOODLE_E2E_REAL_TUNNEL=1   enable the public-network link smoke test
 #   E2E_RESULTS        per-check timing file, "name<TAB>seconds<TAB>PASS|FAIL|SKIP" (default build/e2e/results-<timestamp>.tsv;
 #                      build/e2e/results-latest.tsv links to the newest). The summary also lists the 20 slowest as `SLOW` lines.

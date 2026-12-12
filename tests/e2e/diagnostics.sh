@@ -15,7 +15,7 @@ diag_home() { # sets DH; fills daemon and vm logs with a secret, a home path and
   echo "vm booted quietly" >"$DH/vm.log"
 }
 
-t_noodle_logs_tail_filter_and_redaction() {
+t_diagnostics_noodle_logs_tail_filter_and_redact_secrets() {
   local cli=${NOODLE_CLI:-$ROOT/.build/release/noodle}; [ -x "$cli" ] || skip "noodle CLI not found (set NOODLE_CLI)"
   diag_home
   local nl="env NOODLE_HOME=$DH $cli" out
@@ -35,7 +35,7 @@ t_noodle_logs_tail_filter_and_redaction() {
 }
 
 # Component logs stay local. Containers use the real Docker CLI.
-t_noodle_logs_container_passthrough() {
+t_diagnostics_noodle_logs_passes_container_logs_to_docker() {
   local cli=${NOODLE_CLI:-$ROOT/.build/release/noodle}; [ -x "$cli" ] || skip "noodle CLI not found (set NOODLE_CLI)"
   local name=e2e-logs-pass marker=logs-marker-$$ response
   d rm -f "$name" >/dev/null 2>&1 || true
@@ -54,7 +54,7 @@ t_noodle_logs_container_passthrough() {
   d rm -f "$name" >/dev/null 2>&1
 }
 
-t_noodle_diagnostics_archive_is_scrubbed_and_private() {
+t_diagnostics_archive_is_scrubbed_and_private() {
   local cli=${NOODLE_CLI:-$ROOT/.build/release/noodle}; [ -x "$cli" ] || skip "noodle CLI not found (set NOODLE_CLI)"
   diag_home
   local out="$DH/out.tar.gz" x="$DH/x"
@@ -74,10 +74,10 @@ t_noodle_diagnostics_archive_is_scrubbed_and_private() {
 }
 
 # Privacy regression block: real container output, state identity hints, crash reports and preview.
-t_diagnostics_redact() (
+t_diagnostics_redaction_hides_private_data_in_all_outputs() (
   local cli=${NOODLE_CLI:-$ROOT/.build/release/noodle}
-  [ -x "$cli" ] || { echo 'noodle CLI required for diagnostics-redact'; return 1; }
-  local fixture="$WORK/diagnostics-redact" name=e2e-private-container
+  [ -x "$cli" ] || { echo 'noodle CLI required for diagnostics-redaction-hides-private-data-in-all-outputs'; return 1; }
+  local fixture="$WORK/diagnostics-redaction-hides-private-data-in-all-outputs" name=e2e-private-container
   local image=e2e-private-image:privacy project=e2e-private-project
   local token=ghp_PrivacyFixture0123456789abcdefghijkl
   mkdir -p "$fixture/crashes"

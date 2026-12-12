@@ -3,7 +3,7 @@
 # E2E checks: boot console capture. Sourced by tests/e2e.sh; do not run directly.
 
 # Developer console capture uses explicit opt-in and reads only a bounded tail.
-t_debug_boot_console() {
+t_debug_console_shows_nothing_on_first_boot_by_default() {
   local cli=${NOODLE_CLI:-$ROOT/.build/release/noodle}
   [ -x "$cli" ] || skip "noodle CLI not found (set NOODLE_CLI)"
   local dh="$WORK/debug-console-home"
@@ -20,7 +20,7 @@ t_debug_boot_console() {
 }
 
 # The first boot stays silent by default; the next captures real guest boot output.
-t_debug_boot_console_capture_opt_in_and_ring() {
+t_debug_console_captures_boot_output_only_when_opted_in_and_bounded() {
   export NOODLE_BOOT_CONSOLE=0
   imp_up
   DOCKER_HOST=unix://$IMP_SOCK timeout -k 5 120 "$DOCKER" run --rm "$IMG" true

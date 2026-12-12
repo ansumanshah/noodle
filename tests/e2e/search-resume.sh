@@ -4,7 +4,7 @@
 
 # --- docker search and partial blob pull resume (search/resume lane)
 # Search needs the real Docker Hub; a missing network skips instead of failing.
-t_search_hub_limit_and_official_filter() {
+t_search_docker_hub_honors_limit_and_official_filter() {
   local out; out=$(timeout 60 "$DOCKER" search alpine 2>&1) || skip "Docker Hub unreachable: $out"
   has "$out" "NAME"; has "$out" "alpine"
   eq "$(timeout 60 "$DOCKER" search --limit 3 --format '{{.Name}}' alpine | count)" 3
@@ -55,7 +55,7 @@ fault_partials() { find "$NOODLE_HOME/partial" -name '*.part' -size +0c 2>/dev/n
 fault_ranged() { grep -cE 'blobs/sha256:.* range=bytes=[1-9][0-9]*- ' "$FLOG" || true; }
 fault_verify() { eq "$(d run --rm "$FREF" sha256sum /payload 2>/dev/null | cut -d' ' -f1)" "$FSUM" || return 1; d rmi "$FREF" >/dev/null 2>&1 || true; }
 
-t_pull_resumes_after_dropped_connection() {
+t_pull_resumes_after_a_dropped_connection() {
   fault_setup 130
   echo drop-once >"$FCTRL"
   fault_pull || { echo "pull did not survive one dropped connection"; cat "$FLOG"; return 1; }
@@ -64,7 +64,7 @@ t_pull_resumes_after_dropped_connection() {
   [ -z "$(fault_partials)" ] || { echo "partial left behind after a finished pull"; return 1; }
   fault_verify
 }
-t_pull_interrupted_leaves_nothing_visible_then_resumes() {
+t_pull_interrupted_shows_no_partial_image_then_resumes() {
   fault_setup 132
   echo drop-always >"$FCTRL"
   ! fault_pull || { echo "pull succeeded though every download was cut"; return 1; }
@@ -77,7 +77,7 @@ t_pull_interrupted_leaves_nothing_visible_then_resumes() {
   has "$(grep -E 'blobs/sha256:.* range=bytes=[1-9]' "$FLOG" | head -1)" "-> 206"
   fault_verify
 }
-t_pull_server_ignoring_range_restarts_cleanly() {
+t_pull_restarts_cleanly_when_the_server_ignores_range_requests() {
   fault_setup 134
   echo drop-always >"$FCTRL"
   ! fault_pull || return 1
@@ -87,7 +87,7 @@ t_pull_server_ignoring_range_restarts_cleanly() {
   has "$(cat "$FLOG")" "range ignored"
   fault_verify
 }
-t_pull_range_not_satisfiable_discards_partial() {
+t_pull_discards_the_partial_download_on_range_not_satisfiable() {
   fault_setup 136
   echo drop-always >"$FCTRL"
   ! fault_pull || return 1
@@ -96,7 +96,7 @@ t_pull_range_not_satisfiable_discards_partial() {
   has "$(cat "$FLOG")" "-> 416"
   fault_verify
 }
-t_pull_corrupt_partial_is_detected_and_refetched() {
+t_pull_detects_a_corrupt_partial_download_and_refetches() {
   fault_setup 138
   echo drop-always >"$FCTRL"
   ! fault_pull || return 1
@@ -109,7 +109,7 @@ t_pull_corrupt_partial_is_detected_and_refetched() {
   [ "$(grep -c "blobs/sha256:$(basename "$part" .part) range=- " "$FLOG" || true)" -ge 1 ] || { echo "no full refetch after corruption"; cat "$FLOG"; return 1; }
   fault_verify
 }
-t_pull_partials_are_pruned() {
+t_pull_old_partial_downloads_are_pruned() {
   fault_setup 140
   echo drop-always >"$FCTRL"
   ! fault_pull || return 1
@@ -130,7 +130,7 @@ dnsbox_up() { # name [run flags...]: a long-lived dnsbox container
   d run -d --name "$name" "$@" e2e/dnsbox:1 sleep 600 >/dev/null
 }
 cip() { insp "$1" "{{(index .NetworkSettings.Networks \"$2\").IPAddress}}"; }
-t_netdns_tcp_resolves_container_name() {
+t_dns_lookup_by_container_name_works_over_tcp() {
   dnsbox || return 1
   d network create e2e-dt >/dev/null
   sleeper e2e-dtweb --network e2e-dt
@@ -144,7 +144,7 @@ t_netdns_tcp_resolves_container_name() {
   # The UDP path still works beside it.
   eq "$(d exec e2e-dtcli dig +short +notcp @127.0.0.11 e2e-dtweb)" "$ip"
 }
-t_netdns_truncated_answer_falls_back_to_tcp() {
+t_dns_truncated_answer_falls_back_to_tcp() {
   dnsbox || return 1
   d network create e2e-dz >/dev/null
   local txt='' i
@@ -162,7 +162,7 @@ t_netdns_truncated_answer_falls_back_to_tcp() {
   eq "$(d exec e2e-dzcli sh -c 'dig +time=3 +tries=1 @127.0.0.11 big.test TXT +short | grep -o "\" \"" | wc -l' | tr -d ' ')" 7
   eq "$(d exec e2e-dzcli sh -c 'dig +tcp +time=3 +tries=1 @127.0.0.11 big.test TXT +short | grep -o "\" \"" | wc -l' | tr -d ' ')" 7
 }
-t_netdns_burst_of_slow_lookups_all_answered() {
+t_dns_burst_of_slow_lookups_is_all_answered() {
   dnsbox || return 1
   d network create e2e-db >/dev/null
   dnsbox_up e2e-dbsrv --network e2e-db
@@ -175,7 +175,7 @@ t_netdns_burst_of_slow_lookups_all_answered() {
   # 32 at once from one container, as a build fetching 16 hosts (A and AAAA each) sends them. None may get SERVFAIL.
   eq "$(d exec e2e-dbcli sh -c 'for i in $(seq 1 32); do dig +short +time=6 +tries=1 @127.0.0.11 h$i.burst.test & done; wait' | sort | uniq -c | tr -s ' ')" " 32 10.9.8.7"
 }
-t_netdns_container_dns_server_on_port_53() {
+t_dns_container_can_run_its_own_dns_server_on_port_53() {
   dnsbox || return 1
   d network create e2e-do >/dev/null
   dnsbox_up e2e-dopeer --network e2e-do

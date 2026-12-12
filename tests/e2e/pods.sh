@@ -24,7 +24,7 @@ pod_server() {
     exec nc -lk -p 8080 -e /tmp/reply' >/dev/null
 }
 pod_localhost() { d exec "$1" wget -q -T 2 -O - http://127.0.0.1:8080; }
-t_pod_create_inspect_and_validation() {
+t_pod_create_inspect_and_input_validation() {
   pod_cli create --name e2e-pod-meta --label team=containers --share net --json >"$WORK/pod-create.json"
   pod_cli inspect e2e-pod-meta --json >"$WORK/pod-inspect.json"
   python3 - "$WORK/pod-create.json" "$WORK/pod-inspect.json" <<'PYPOD'
@@ -55,7 +55,7 @@ PYPOD
   eq "$(d ps -aq --filter name=e2e-pod-invalid)" ''
   pod_cli rm e2e-pod-meta >/dev/null
 }
-t_pod_localhost_and_shared_publish() {
+t_pod_members_share_localhost_and_published_ports() {
   local hp infra
   hp=$(port 75)
   pod_cli create --name e2e-pod-net --publish "127.0.0.1:$hp:8080" >/dev/null
@@ -78,7 +78,7 @@ t_pod_localhost_and_shared_publish() {
   fails pod_cli run e2e-pod-net -d "$IMG" sleep 600
   pod_cli rm -f e2e-pod-net >/dev/null
 }
-t_pod_restart_shared_network() {
+t_pod_restart_keeps_the_shared_network() {
   local before after infra hp
   hp=$(port 76)
   pod_cli create --name e2e-pod-restart -p "127.0.0.1:$hp:8080" >/dev/null
@@ -108,7 +108,7 @@ t_pod_restart_shared_network() {
   wait_for 20 pod_localhost e2e-pod-restart-client
   pod_cli rm -f e2e-pod-restart >/dev/null
 }
-t_pod_restart_refuses_autoremove() {
+t_pod_restart_refuses_members_that_auto_remove() {
   local infra before
   pod_cli create --name e2e-pod-auto >/dev/null
   pod_member e2e-pod-auto -d --rm --name e2e-pod-auto-member "$IMG" sleep 600 >/dev/null
@@ -125,7 +125,7 @@ t_pod_restart_refuses_autoremove() {
   pod_cli rm -f e2e-pod-auto >/dev/null
   eq "$(d ps -aq --filter label=dev.noodle.pod=e2e-pod-auto)" ''
 }
-t_pod_stop_and_rm() {
+t_pod_stop_and_remove_take_all_members() {
   pod_cli create --name e2e-pod-life >/dev/null
   pod_member e2e-pod-life -d --name e2e-pod-life-member "$IMG" sleep 600 >/dev/null
   # A refused non-force remove must leave every container intact.
@@ -143,7 +143,7 @@ t_pod_stop_and_rm() {
   pod_cli rm -f e2e-pod-force >/dev/null
   eq "$(d ps -aq --filter label=dev.noodle.pod=e2e-pod-force)" ''
 }
-t_pod_logs_and_top() {
+t_pod_logs_and_top_cover_all_members() {
   pod_cli create --name e2e-pod-observe >/dev/null
   pod_server e2e-pod-observe e2e-pod-observe-server
   wait_for 20 pod_localhost e2e-pod-observe-server
@@ -163,14 +163,14 @@ PYPOD
 # =================================================================== end pod checks
 
 # Scan helpers run on the host. This is the supplied alpine:3.10.1 arm64 v8
-# manifest. Grype 0.122.1 reports CVE-2019-14697 for it (verified by scan-known-cve-and-fail-on).
+# manifest. Grype 0.122.1 reports CVE-2019-14697 for it (verified by scan-finds-a-known-cve-and-fail-on-sets-the-exit-code).
 E2E_SCAN_IMAGE=${E2E_SCAN_IMAGE:-docker.io/library/alpine@sha256:b206388a8e17c4a9c8e1c0d8f28dde06632dee48ac8409a6e5460280f978f593}
 scan_cli() { timeout -k 5 "${E2E_SCAN_TIMEOUT:-1200}" "${NOODLE_SCAN_CLI:-$ROOT/.build/release/noodle}" "$@"; }
 scan_fixture() {
   has "$E2E_SCAN_IMAGE" '@sha256:'
   timeout 120 "$DOCKER" pull -q "$E2E_SCAN_IMAGE" >/dev/null
 }
-t_scan_unused_and_missing_image() {
+t_scan_bad_arguments_and_missing_images_fail_clearly() {
   local h="$WORK/scan-unused" msg
   mkdir -p "$h"
   NOODLE_HOME="$h" scan_cli version
@@ -184,7 +184,7 @@ t_scan_unused_and_missing_image() {
   has "$msg" 'No such image'
   NOODLE_HOME="$h" exit_is 2 scan_cli scan --clear-cache unexpected
 }
-t_scan_known_cve_and_fail_on() {
+t_scan_finds_a_known_cve_and_fail_on_sets_the_exit_code() {
   scan_fixture
   scan_cli scan "$E2E_SCAN_IMAGE" --json >"$WORK/scan.json"
   python3 - "$WORK/scan.json" <<'PYCVE'
@@ -196,7 +196,7 @@ PYCVE
   exit_is 0 scan_cli scan "$E2E_SCAN_IMAGE" --json
   exit_is 2 scan_cli scan "$E2E_SCAN_IMAGE" --fail-on invalid
 }
-t_scan_sbom_cyclonedx() {
+t_scan_sbom_output_is_valid_cyclonedx() {
   scan_fixture
   scan_cli sbom "$E2E_SCAN_IMAGE" --output "$WORK/sbom.json"
   python3 - "$WORK/sbom.json" <<'PYSBOM'
@@ -206,7 +206,7 @@ assert r['bomFormat'] == 'CycloneDX'
 assert any(c['name'] == 'musl' for c in r['components'])
 PYSBOM
 }
-t_scan_history_offline_and_clear_cache() {
+t_scan_history_works_offline_and_clear_cache_resets_it() {
   scan_fixture
   scan_cli scan "$E2E_SCAN_IMAGE" --json >/dev/null
   local h="$WORK/scan-offline"
@@ -227,7 +227,7 @@ PYHISTORY
   NOODLE_HOME="$h" scan_cli scan --history "$E2E_SCAN_IMAGE" >"$WORK/history-after.json"
   cmp "$WORK/history.json" "$WORK/history-after.json"
 }
-t_scan_tampered_helper_refused() {
+t_scan_refuses_a_tampered_helper_binary() {
   scan_fixture
   # Seed the real verified helper first, then alter only a private copy.
   scan_cli scan "$E2E_SCAN_IMAGE" --json >/dev/null
@@ -247,7 +247,7 @@ t_scan_tampered_helper_refused() {
   has "$msg" 'Could not verify installed grype'
 }
 
-t_scan_tampered_archive_refused() {
+t_scan_refuses_a_tampered_download_archive() {
   scan_fixture
   local h payload="$WORK/scan-archive-payload" msg
   h="$NOODLE_HOME/sc-$$-$RANDOM"; mkdir -p "$h"   # short and removed with the home: socket paths cap at 104 bytes
@@ -282,7 +282,7 @@ exec nc -lk -p 80 -e /tmp/reply'
 edit_serve() {
   edit_d run -d --name "$1" "$IMG" sh -c "$EDIT_SERVER" >/dev/null
 }
-t_edit_running_port_preserves_pid_and_releases_binding() {
+t_edit_changing_a_running_port_keeps_the_pid_and_frees_the_old_port() {
   local p pid
   p=$(port 110)
   edit_serve e2e-edit-live
@@ -299,7 +299,7 @@ t_edit_running_port_preserves_pid_and_releases_binding() {
   edit_d run -d --name e2e-edit-reuse -p "127.0.0.1:$p:80" "$IMG" sleep 600 >/dev/null
   eq "$(edit_d port e2e-edit-reuse 80/tcp)" "127.0.0.1:$p"
 }
-t_edit_conflict_leaves_all_state_unchanged() {
+t_edit_port_conflict_leaves_all_state_unchanged() {
   local p before pid
   p=$(port 111)
   edit_d run -d --name e2e-edit-holder -p "127.0.0.1:$p:80" "$IMG" sleep 600 >/dev/null
@@ -317,7 +317,7 @@ t_edit_conflict_leaves_all_state_unchanged() {
   # The successfully staged first listener must have been rolled back too.
   edit_d run -d --name e2e-edit-rollback -p "127.0.0.1:$(port 112):80" "$IMG" sleep 600 >/dev/null
 }
-t_edit_ipv6_and_loopback_specs() {
+t_edit_accepts_ipv6_and_loopback_port_specs() {
   local p
   p=$(port 113)
   edit_serve e2e-edit-v6
@@ -329,7 +329,7 @@ t_edit_ipv6_and_loopback_specs() {
   eq "$(edit_d port e2e-edit-v6 80/tcp)" "127.0.0.1:$p"
   eq "$(http_get "http://127.0.0.1:$p")" edit-ok
 }
-t_edit_env_applies_on_restart_and_keeps_writable_layer() {
+t_edit_env_applies_on_restart_and_keeps_the_writable_layer() {
   local id pid
   edit_d run -d --name e2e-edit-env -e EDIT_VALUE=before -e EDIT_REMOVE=yes "$IMG" sleep 600 >/dev/null
   id=$(edit_d inspect -f '{{.Id}}' e2e-edit-env)
@@ -381,7 +381,7 @@ t_edit_dry_run_changes_nothing() {
   eq "$(edit_d inspect -f '{{.State.Pid}}' e2e-edit-dry)" "$pid"
   edit_d run -d --name e2e-edit-dry-reuse -p "127.0.0.1:$(port 114):80" "$IMG" sleep 600 >/dev/null
 }
-t_edit_ports_discovers_unpublished_tcp_udp_and_rejects_stopped() {
+t_edit_ports_finds_unpublished_tcp_udp_and_rejects_stopped_ones() {
   local ports
   edit_serve e2e-edit-discover
   edit_d exec -d e2e-edit-discover nc -u -l -p 5354
@@ -396,7 +396,7 @@ t_edit_ports_discovers_unpublished_tcp_udp_and_rejects_stopped() {
   fails edit_cli edit e2e-edit-discover --env REMOVED=yes
   fails edit_cli edit e2e-edit-missing --publish 'bogus'
 }
-t_edit_compose_container_stays_in_project() {
+t_edit_compose_container_stays_in_its_project() {
   local c id
   c=$(mkctx)
   printf 'services:\n  web:\n    image: %s\n    command: [sleep, "600"]\n' "$IMG" >"$c/compose.yaml"
@@ -408,7 +408,7 @@ t_edit_compose_container_stays_in_project() {
   has "$(edit_d compose -p e2e-edit-compose -f "$c/compose.yaml" ps --format json)" "${id:0:12}"
   edit_d compose -p e2e-edit-compose -f "$c/compose.yaml" down
 }
-t_edit_state_survives_daemon_restart() {
+t_edit_state_survives_a_daemon_restart() {
   # A private daemon avoids disrupting the suite's daemon or an external engine.
   local edit_home edit_pid edit_sock p
   edit_home=$(mktemp -d /tmp/noodle-edit.XXXXXX)
@@ -448,7 +448,7 @@ t_edit_state_survives_daemon_restart() {
 }
 
 # Pod management keeps its finite Docker deadline. Members are launched by Docker directly.
-t_pod_foreground_run_has_no_deadline() {
+t_pod_foreground_run_has_no_time_limit() {
   local shim=$WORK/pod-deadline-shim response
   mkdir -p "$shim"
   printf '#!/bin/sh\nsleep 5\nexec "%s" "$@"\n' "$DOCKER" >"$shim/docker"
@@ -466,7 +466,7 @@ t_pod_foreground_run_has_no_deadline() {
 
 # A Docker client disconnect does not end the exec process inside the container.
 # Exercise explicit SIGHUP cleanup through a per-session PID file.
-t_terminal_close_hangs_up_container_shell() {
+t_exec_closing_the_terminal_hangs_up_the_container_shell() {
   local token="e2e-term-$$-$RANDOM" c=e2e-term-hup out
   local shell_script='echo $$ > /tmp/.noodle-term-$1 2>/dev/null; if command -v bash >/dev/null 2>&1; then exec bash; else exec sh; fi'
   local cleanup_script='f=/tmp/.noodle-term-$1; [ -f "$f" ] && kill -HUP "$(cat "$f")" 2>/dev/null; rm -f "$f"'

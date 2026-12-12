@@ -69,10 +69,10 @@ finder_lifetime() {
   local name=$1 dir=$WORK/finder-lifetime
   if mkdir "$dir" 2>/dev/null; then
     local pids="" n c
-    if selected finder-active-download-survives-connection-cap; then finder_fixture; else finder_start; fi
-    for n in active-request:finder-active-request-survives-connection-cap \
-             active-download:finder-active-download-survives-connection-cap \
-             idle:finder-idle-request-closes; do
+    if selected finder-active-download-survives-the-connection-cap; then finder_fixture; else finder_start; fi
+    for n in active-request:finder-active-request-survives-the-connection-cap \
+             active-download:finder-active-download-survives-the-connection-cap \
+             idle:finder-idle-request-is-closed; do
       c=${n%%:*}; n=${n#*:}
       selected "$n" || continue
       ( set +e; ( set -eo pipefail; "finder_lifetime_${c//-/_}" ) >"$dir/$n.log" 2>&1 </dev/null; echo $? >"$dir/$n.rc" ) &
@@ -84,10 +84,10 @@ finder_lifetime() {
   [ -f "$dir/$name.rc" ] || { echo "no lifetime result recorded for $name"; return 1; }
   if [ "$(cat "$dir/$name.rc")" != 0 ]; then tail -n 20 "$dir/$name.log"; return 1; fi
 }
-t_finder_active_request_survives_connection_cap() { finder_lifetime finder-active-request-survives-connection-cap; }
-t_finder_active_download_survives_connection_cap() { finder_lifetime finder-active-download-survives-connection-cap; }
-t_finder_idle_request_closes() { finder_lifetime finder-idle-request-closes; }
-t_finder_full_file_hashes_and_private_permissions() {
+t_finder_active_request_survives_the_connection_cap() { finder_lifetime finder-active-request-survives-the-connection-cap; }
+t_finder_active_download_survives_the_connection_cap() { finder_lifetime finder-active-download-survives-the-connection-cap; }
+t_finder_idle_request_is_closed() { finder_lifetime finder-idle-request-is-closed; }
+t_finder_full_file_hashes_match_and_files_are_private() {
   finder_fixture
   timeout -k 2 30 "$DOCKER" exec e2e-finder sh -c 'dd if=/dev/urandom of=/finder-dir/small bs=1048576 count=3 2>/dev/null; dd if=/dev/urandom of=/finder-dir/big bs=1048576 count=50 2>/dev/null; chmod 600 /finder-dir/small /finder-dir/big'
   local name expected actual
@@ -99,7 +99,7 @@ t_finder_full_file_hashes_and_private_permissions() {
   done
   rm -f "$WORK/finder-hash"
 }
-t_finder_rewrites_and_namespace_changes_are_live() {
+t_finder_file_rewrites_and_namespace_changes_show_up_live() {
   finder_fixture
   local value
   for value in first second third; do
@@ -115,7 +115,7 @@ t_finder_rewrites_and_namespace_changes_are_live() {
   eq "$(finder_code "${FINDER_URL}containers/e2e-finder/")" 404
 }
 # End leftovers cases.
-t_finder_live_container_and_volume_reads() {
+t_finder_reads_live_container_and_volume_files() {
   finder_fixture
   eq "$(finder_curl -fsS "${FINDER_URL}containers/e2e-finder/finder-dir/live.txt")" initial
   d exec e2e-finder sh -c 'printf changed > /finder-dir/live.txt'
@@ -128,7 +128,7 @@ t_finder_live_container_and_volume_reads() {
   eq "$(finder_header Accept-Ranges)" bytes
   eq "$(finder_code -X OPTIONS "$FINDER_URL")" 200
 }
-t_finder_propfind_depth_and_missing_paths() {
+t_finder_propfind_depth_and_missing_paths_behave() {
   finder_fixture
   eq "$(finder_code -X PROPFIND -H 'Depth: 1' "$FINDER_URL")" 207
   has "$(cat "$WORK/finder-body")" containers
@@ -146,7 +146,7 @@ t_finder_propfind_depth_and_missing_paths() {
   # Named volumes remain browsable without any attached container.
   eq "$(finder_curl -fsS "${FINDER_URL}volumes/e2e-finder-data/value.txt")" volume-data
 }
-t_finder_stopped_container_browsing_does_not_start_it() {
+t_finder_browsing_a_stopped_container_does_not_start_it() {
   finder_fixture
   d stop -t 1 e2e-finder >/dev/null
   eq "$(insp e2e-finder '{{.State.Running}}')" false
@@ -157,7 +157,7 @@ t_finder_stopped_container_browsing_does_not_start_it() {
   eq "$(insp e2e-finder '{{.State.Running}}')" false
   eq "$(insp e2e-finder '{{.State.StartedAt}}')" "$started"
 }
-t_finder_rejects_writes_traversal_and_symlinks() {
+t_finder_rejects_writes_path_traversal_and_symlinks() {
   finder_fixture
   local method path
   for method in PUT DELETE MKCOL MOVE COPY LOCK UNLOCK PROPPATCH; do
@@ -170,7 +170,7 @@ t_finder_rejects_writes_traversal_and_symlinks() {
   local authority=${FINDER_URL#http://}; authority=${authority%%/*}
   eq "$(finder_code "http://$authority/not-the-session-token/containers/e2e-finder/etc/passwd")" 403
 }
-t_finder_symlink_replacement_race_never_leaks_target() {
+t_finder_symlink_swap_race_never_leaks_the_target() {
   finder_fixture
   d exec e2e-finder sh -c 'printf forbidden-race-secret > /finder-race-secret; printf safe > /finder-dir/race'
   eq "$(finder_curl -fsS "${FINDER_URL}containers/e2e-finder/finder-dir/race")" safe
@@ -194,7 +194,7 @@ finder_footprint_bytes() {
   printf '%s\n' "$bytes"
 }
 finder_header() { awk -v key="$1" 'tolower($1)==tolower(key)":" {$1=""; sub(/^ /, ""); sub(/\r$/, ""); print; exit}' "$WORK/finder-headers"; }
-t_finder_range_reads_large_file() {
+t_finder_range_requests_read_a_large_file() {
   finder_fixture
   d exec e2e-finder sh -c 'dd if=/dev/zero of=/finder-dir/large bs=1048576 count=128 2>/dev/null; printf range-end | dd of=/finder-dir/large bs=1 seek=134217719 conv=notrunc 2>/dev/null'
   eq "$(finder_code -H 'Range: bytes=134217719-134217727' "${FINDER_URL}containers/e2e-finder/finder-dir/large")" 206
@@ -233,7 +233,7 @@ t_finder_range_reads_large_file() {
   eq "$(wc -c <"$WORK/finder-range" | tr -d ' ')" 67108864
   rm -f "$WORK/finder-range"
 }
-t_finder_unmount_closes_listener_and_rotates_token() {
+t_finder_unmount_closes_the_listener_and_rotates_the_token() {
   finder_start
   local old=$FINDER_URL
   finder_cli unmount >/dev/null
@@ -250,7 +250,7 @@ t_finder_unmount_closes_listener_and_rotates_token() {
   [ "$old" != "$FINDER_URL" ] || { echo "Finder reused its previous capability URL"; return 1; }
   eq "$(finder_code -X PROPFIND -H 'Depth: 0' "$FINDER_URL")" 207
 }
-t_finder_listener_rejects_non_loopback() {
+t_finder_listener_rejects_non_loopback_connections() {
   finder_start
   local authority=${FINDER_URL#http://} lan out=$WORK/finder-lan-body
   authority=${authority%%/*}
@@ -265,7 +265,7 @@ t_finder_listener_rejects_non_loopback() {
     eq "$(wc -c <"$out" | tr -d ' ')" 0
   fi
 }
-t_finder_propfind_selected_properties_and_xml_boundaries() {
+t_finder_propfind_selected_properties_and_xml_limits() {
   finder_fixture
   local target=${FINDER_URL}containers/e2e-finder/finder-dir/live.txt
   eq "$(finder_code -X PROPFIND -H 'Depth: 0' -H 'Content-Type: application/xml' --data-binary '<d:propfind xmlns:d="DAV:" xmlns:x="urn:finder-test"><d:prop><d:getcontentlength/><x:getcontentlength/><x:missing/></d:prop></d:propfind>' "$target")" 207
@@ -286,7 +286,7 @@ PY
   eq "$(finder_code -X PROPFIND -H 'Depth: 0' --data-binary "@$WORK/finder-utf16" "$target")" 400
   eq "$(finder_code -X PROPFIND -H 'Depth: infinity' "$FINDER_URL")" 403
 }
-t_finder_propfind_escapes_names_and_href() {
+t_finder_propfind_escapes_special_characters_in_names() {
   finder_fixture
   local name='a&<" file.txt' encoded='a%26%3C%22%20file.txt'
   timeout -k 2 30 "$DOCKER" exec e2e-finder sh -c 'printf escaped-data > "/finder-dir/$1"' sh "$name"
@@ -321,7 +321,7 @@ PY
   eq "$(finder_curl -fsS "${FINDER_URL}containers/e2e-finder/finder-many/new-entry")" new
   eq "$(finder_code "${FINDER_URL}containers/e2e-finder/finder-many/f0000")" 404
 }
-t_finder_range_pins_inode_during_replacement() {
+t_finder_range_download_survives_file_replacement() {
   finder_fixture
   timeout -k 2 30 "$DOCKER" exec e2e-finder sh -c 'dd if=/dev/zero bs=1048576 count=8 2>/dev/null | tr "\000" A > /finder-dir/pinned; dd if=/dev/zero bs=1048576 count=8 2>/dev/null | tr "\000" B > /finder-dir/replacement'
   finder_curl -fsS --limit-rate 1m -D "$WORK/finder-pinned-headers" -H 'Range: bytes=1048576-5242879' -o "$WORK/finder-pinned-body" "${FINDER_URL}containers/e2e-finder/finder-dir/pinned" &

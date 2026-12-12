@@ -3,7 +3,7 @@
 # E2E checks: Compose projects. Sourced by tests/e2e.sh; do not run directly.
 
 # --------------------------------------------------- Compose: shared service namespace
-t_compose_network_mode_service() {
+t_compose_service_can_share_another_services_network() {
   [ -x "$ROOT/build/tools/cli-plugins/docker-compose" ] || { echo "compose plugin required (scripts/fetch-tools.sh)"; return 1; }
   local c p=e2e-shared; c=$(mkctx)
   cat >"$c/compose.yaml" <<YML
@@ -60,7 +60,7 @@ YML
   "${dc[@]}" down -t 1 >/dev/null
 }
 
-t_compose_events() {
+t_compose_events_report_container_changes() {
   [ -x "$ROOT/build/tools/cli-plugins/docker-compose" ] || { echo "compose plugin required (scripts/fetch-tools.sh)"; return 1; }
   local c p=e2e-events; c=$(mkctx)
   cat >"$c/compose.yaml" <<YML
@@ -115,7 +115,7 @@ PYTHON
 }
 
 # --------------------------------------------------- Compose: multi-network project
-t_compose_multi_network_project() {
+t_compose_project_with_several_networks_works() {
   [ -x "$ROOT/build/tools/cli-plugins/docker-compose" ] || skip "compose plugin missing (scripts/fetch-tools.sh)"
   local c p=e2e-mn; c=$(mkctx)
   cat >"$c/compose.yaml" <<YML
@@ -245,7 +245,7 @@ YML
   fails d network inspect ${p}_front
 }
 
-t_compose_scale_exec_index_and_run() {
+t_compose_scale_exec_by_index_and_run_work() {
   [ -x "$ROOT/build/tools/cli-plugins/docker-compose" ] || skip "compose plugin missing (scripts/fetch-tools.sh)"
   local c; c=$(mkctx)
   cat >"$c/compose.yaml" <<YML
@@ -271,7 +271,7 @@ YML
   "${dc[@]}" down -t 1 -v >/dev/null
 }
 
-t_compose_up_wait_unhealthy_fails() {
+t_compose_up_wait_fails_when_a_service_is_unhealthy() {
   [ -x "$ROOT/build/tools/cli-plugins/docker-compose" ] || skip "compose plugin missing (scripts/fetch-tools.sh)"
   local c; c=$(mkctx)
   cat >"$c/compose.yaml" <<YML
@@ -290,7 +290,7 @@ YML
 }
 
 # Compose 5.x attached `up` and `logs -f` stream container output; SIGINT is the Ctrl-C equivalent.
-t_compose_up_attached_and_logs_follow_stream() {
+t_compose_attached_up_and_logs_follow_stream_output_until_interrupted() {
   [ -x "$ROOT/build/tools/cli-plugins/docker-compose" ] || skip "compose plugin missing (scripts/fetch-tools.sh)"
   local c out; c=$(mkctx); out=$c/out
   cat >"$c/compose.yaml" <<YML
@@ -312,7 +312,7 @@ YML
 }
 
 # Release acceptance: one project with a built image, health-gated startup, a folder bind and an approved single-file bind.
-t_compose_build_health_approved_mounts() {
+t_compose_project_with_build_health_check_and_approved_mounts_works() {
   [ -x "$ROOT/build/tools/cli-plugins/docker-compose" ] || skip "compose plugin missing (scripts/fetch-tools.sh)"
   local cli=${NOODLE_CLI:-$ROOT/.build/release/noodle}
   [ -x "$cli" ] || skip "noodle CLI not found (set NOODLE_CLI)"

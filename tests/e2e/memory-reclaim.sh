@@ -8,7 +8,7 @@
 cache_mib() { d exec "$1" sh -c 'awk "/^(Cached|Buffers):/{c+=\$2} /^Shmem:/{s=\$2} END{print int((c-s)/1024)}" /proc/meminfo'; }
 reclaim_wait() { sleep 35; }
 
-t_memory_reclaim_drops_page_cache() {
+t_memory_reclaim_drops_the_page_cache() {
   sleeper e2e-rc
   d exec e2e-rc sh -c 'dd if=/dev/zero of=/var/tmp/big bs=1M count=300 2>/dev/null; sync'
   local before after
@@ -21,7 +21,7 @@ t_memory_reclaim_drops_page_cache() {
   eq "$(d exec e2e-rc sh -c 'wc -c </var/tmp/big')" 314572800
 }
 
-t_memory_reclaim_keeps_workload_memory() {
+t_memory_reclaim_keeps_memory_the_workload_uses() {
   # 300 MiB of tmpfs (anonymous-like, never droppable) plus 300 MiB written and then dropped.
   d run -d --name e2e-rk --tmpfs /hold:size=400m "$IMG" sleep 600 >/dev/null
   d exec e2e-rk sh -c 'dd if=/dev/urandom of=/hold/a bs=1M count=300 2>/dev/null; md5sum /hold/a >/hold/sum; dd if=/dev/urandom of=/var/tmp/f bs=1M count=300 2>/dev/null; md5sum /var/tmp/f >/var/tmp/sum; sync'
@@ -31,7 +31,7 @@ t_memory_reclaim_keeps_workload_memory() {
   eq "$(d exec e2e-rk sh -c 'cd /var/tmp && md5sum -c sum >/dev/null && echo file')" file
 }
 
-t_memory_reclaim_burst_after_reclaim() {
+t_memory_reclaim_still_allows_a_memory_burst_afterwards() {
   sleeper e2e-rb
   d exec e2e-rb sh -c 'dd if=/dev/zero of=/var/tmp/x bs=1M count=300 2>/dev/null; sync'
   reclaim_wait
