@@ -1,4 +1,5 @@
 import Darwin
+import NoodleCore
 import Foundation
 
 func processFootprint(_ pid: Int32) -> UInt64? {
@@ -20,7 +21,7 @@ func processGroupFootprint(_ pid: Int32) -> UInt64? {
 
 private func processPath(_ pid: Int32) -> String {
     var buffer = [CChar](repeating: 0, count: 4096)
-    return proc_pidpath(pid, &buffer, UInt32(buffer.count)) > 0 ? String(cString: buffer) : ""
+    return proc_pidpath(pid, &buffer, UInt32(buffer.count)) > 0 ? String(cBuffer: buffer) : ""
 }
 
 /// Footprint of the Virtualization.framework helper that runs noodled's VM; nil while it sleeps.

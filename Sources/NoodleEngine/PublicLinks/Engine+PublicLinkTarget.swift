@@ -64,7 +64,7 @@ extension Engine {
         _ = _NSGetExecutablePath(nil, &size)
         var buffer = [CChar](repeating: 0, count: Int(size))
         guard _NSGetExecutablePath(&buffer, &size) == 0 else { return nil }
-        return linkSupervisorURL(executable: URL(fileURLWithPath: String(cString: buffer)).resolvingSymlinksInPath())
+        return linkSupervisorURL(executable: URL(fileURLWithPath: String(cBuffer: buffer)).resolvingSymlinksInPath())
     }
 
     nonisolated static func linkSupervisorURL(executable exe: URL) -> URL? {

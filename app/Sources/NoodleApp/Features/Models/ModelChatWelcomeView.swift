@@ -117,7 +117,7 @@ private struct ModelChatStepCard: View {
     private func detail(_ model: LocalModel) -> Text {
         let size = Text(ModelLibraryPolicy.size(model.bytes))
         guard let fit = ModelLibraryPolicy.fit(model) else { return size }
-        return size + Text(" · ") + Text(fit.label)
+        return Text("\(size) · \(Text(fit.label))")
     }
 }
 

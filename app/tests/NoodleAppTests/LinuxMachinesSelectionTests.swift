@@ -1,3 +1,4 @@
+import Synchronization
 import Testing
 @testable import NoodleApp
 
@@ -11,20 +12,21 @@ import Testing
     }
 
     @Test func explicitDestinationSurvivesCachedListAndFailedRefresh() async {
-        var names = ["alpha"]
-        var fails = false
+        let names = Mutex(["alpha"])
+        let fails = Mutex(false)
         let store = LinuxMachinesStore { _, _ in
-            CLI.Result(code: fails ? 1 : 0, output: fails ? "List failed" : self.list(names))
+            let failing = fails.withLock { $0 }
+            return CLI.Result(code: failing ? 1 : 0, output: failing ? "List failed" : self.list(names.withLock { $0 }))
         }
         await store.refresh()
         let revision = store.listRevision
         #expect(store.validatedSelection("zeta", after: revision) == "zeta")
-        fails = true
+        fails.withLock { $0 = true }
         await store.refresh()
         #expect(store.listRevision == revision)
         #expect(store.validatedSelection("zeta", after: revision) == "zeta")
-        fails = false
-        names.append("zeta")
+        fails.withLock { $0 = false }
+        names.withLock { $0.append("zeta") }
         await store.refresh()
         #expect(store.validatedSelection("zeta", after: revision) == "zeta")
     }

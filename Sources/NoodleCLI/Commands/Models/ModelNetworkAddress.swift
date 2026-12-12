@@ -1,4 +1,5 @@
 import Darwin
+import NoodleCore
 import Foundation
 import SystemConfiguration
 
@@ -25,7 +26,7 @@ enum ModelNetworkAddress {
             var address = socket.withMemoryRebound(to: sockaddr_in.self, capacity: 1) { $0.pointee.sin_addr }
             var text = [CChar](repeating: 0, count: Int(INET_ADDRSTRLEN))
             guard inet_ntop(AF_INET, &address, &text, socklen_t(INET_ADDRSTRLEN)) != nil else { continue }
-            let value = String(cString: text)
+            let value = String(cBuffer: text)
             if !value.hasPrefix("169.254.") { return value }
         }
         return nil

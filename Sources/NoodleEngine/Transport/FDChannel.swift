@@ -118,7 +118,7 @@ final class FDChannel: @unchecked Sendable {
     deinit {
         close()
         // The cancel handler holds `queue` until pending events drain; free after that.
-        let p = scratch
+        nonisolated(unsafe) let p = scratch
         if p != nil { queue.async { free(p) } }
     }
 }

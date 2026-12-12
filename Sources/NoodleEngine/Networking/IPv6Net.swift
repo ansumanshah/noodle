@@ -1,4 +1,5 @@
 import Foundation
+import NoodleCore
 
 /// One IPv6 address as two big-endian halves, so the arithmetic stays plain.
 struct IPv6Addr: Hashable, Comparable {
@@ -22,7 +23,7 @@ struct IPv6Addr: Hashable, Comparable {
         var raw = (hi.bigEndian, lo.bigEndian)
         var out = [CChar](repeating: 0, count: Int(INET6_ADDRSTRLEN))
         _ = withUnsafeBytes(of: &raw) { inet_ntop(AF_INET6, $0.baseAddress, &out, socklen_t(out.count)) }
-        return String(cString: out)
+        return String(cBuffer: out)
     }
 
     static func < (a: IPv6Addr, b: IPv6Addr) -> Bool { a.hi != b.hi ? a.hi < b.hi : a.lo < b.lo }

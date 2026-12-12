@@ -50,7 +50,7 @@ final class HostFileEvents: @unchecked Sendable {
             found.append(Root(key: key, path: dir, only: isDir.boolValue ? nil : real))
         }
         guard !found.isEmpty else { return }
-        queue.async { [self] in roots[containerID] = found; restream() }
+        queue.async { [self, found] in roots[containerID] = found; restream() }
     }
 
     /// The VM stopped: every share is gone.

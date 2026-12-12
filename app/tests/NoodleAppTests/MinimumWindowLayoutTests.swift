@@ -2,7 +2,7 @@ import SwiftUI
 import Testing
 @testable import NoodleApp
 
-@Suite struct MinimumWindowLayoutTests {
+@MainActor @Suite struct MinimumWindowLayoutTests {
     /// 680 pt window minus the 240 pt sidebar at its widest.
     private let contentAtMinimumWindow: CGFloat = WorkspaceStyle.minWindowSize.width - 240
 

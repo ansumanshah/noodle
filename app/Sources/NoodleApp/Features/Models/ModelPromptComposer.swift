@@ -373,7 +373,7 @@ private struct ModelDraftAudioChip: View {
     }
 }
 
-private func removeButton(_ title: LocalizedStringKey, action: @escaping () -> Void) -> some View {
+@MainActor private func removeButton(_ title: LocalizedStringKey, action: @escaping () -> Void) -> some View {
     Button(title, systemImage: "xmark.circle.fill", action: action)
         .labelStyle(.iconOnly).buttonStyle(.plain)
         .font(.system(size: 16)).foregroundStyle(.white, .black.opacity(0.6))

@@ -105,7 +105,7 @@ struct ModelLibraryView: View {
 
     private func section(_ title: Text, _ models: [LocalModel], selected: LocalModel?, compact: Bool) -> some View {
         VStack(alignment: .leading, spacing: Space.s) {
-            (title + Text(" · \(models.count)")).font(.caption.weight(.medium)).foregroundStyle(.secondary)
+            Text("\(title) · \(models.count)").font(.caption.weight(.medium)).foregroundStyle(.secondary)
                 .accessibilityAddTraits(.isHeader).padding(.horizontal, Space.panel)
             VStack(spacing: 0) {
                 ForEach(models) { model in

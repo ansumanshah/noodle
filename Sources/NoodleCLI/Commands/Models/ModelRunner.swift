@@ -374,7 +374,7 @@ struct ModelRunner {
         let watch = RunnerWatch()
         while !runnerStopping {
             // posix_spawn keeps the child in this process group; Foundation's Process starts its own.
-            var argv = arguments.map { strdup($0) } + [nil]
+            let argv = arguments.map { strdup($0) } + [nil]
             defer { for argument in argv { free(argument) } }
             var childPID: pid_t = 0
             let spawned = posix_spawn(&childPID, arguments[0], nil, nil, argv, environ)
@@ -387,7 +387,8 @@ struct ModelRunner {
             let generation = watch.next()
             nonisolated(unsafe) let runner = self
             Thread.detachNewThread { runner.afterStart(session.id, generation: generation, watch: watch) }
-            Thread.detachNewThread { runner.watchMemory(session, child: childPID, generation: generation, watch: watch) }
+            let child = childPID
+            Thread.detachNewThread { runner.watchMemory(session, child: child, generation: generation, watch: watch) }
             var waitStatus: Int32 = 0
             while waitpid(childPID, &waitStatus, 0) < 0, errno == EINTR {}
             runnerChild = 0

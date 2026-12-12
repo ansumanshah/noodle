@@ -101,7 +101,7 @@ private actor OverviewService: DockerService {
         let attempts = Mutex(0)
         model.track((0..<18).map(String.init), service: service) { _ in attempts.withLock { $0 += 1 }; return nil }
         await until { model.memory.count == 16 }
-        try? await waitUntil { attempts.withLock { $0 } >= 2 }
+        _ = try? await waitUntil { attempts.withLock { $0 } >= 2 }
         #expect(model.total == 160)
         #expect(model.uncounted == 2)
     }

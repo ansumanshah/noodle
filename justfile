@@ -15,7 +15,7 @@ site-shots *names: app
 
 # App tests without the render suite (PageRenderTests, about 4 of the 5 minutes): the inner loop for non-visual changes.
 test-app-fast:
-    NOODLE_NO_ACTIVATE=1 swift test --package-path app --skip PageRenderTests
+    NOODLE_NO_ACTIVATE=1 swift test --package-path app --force-resolved-versions --skip PageRenderTests
 
 # One e2e group from tests/e2e-groups.txt (each under 10 minutes): just e2e-group kube
 e2e-group name: daemon tools
@@ -26,8 +26,9 @@ gate:
     scripts/release-gate.sh
 
 # Run app Swift tests, including offscreen render tests.
+# The lockfile decides versions: CI once re-resolved here and failed the notice pins.
 test-app:
-    NOODLE_NO_ACTIVATE=1 swift test --package-path app
+    NOODLE_NO_ACTIVATE=1 swift test --package-path app --force-resolved-versions
 
 # Real native MLX serving from a repository-owned scratch container. Downloads on first use.
 test-models-mlx-workloads: app tools

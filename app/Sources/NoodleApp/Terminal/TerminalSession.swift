@@ -186,7 +186,7 @@ final class ClipboardBlockingDelegate: TerminalViewDelegate {
     func hostCurrentDirectoryUpdate(source: TerminalView, directory: String?) { view.hostCurrentDirectoryUpdate(source: source, directory: directory) }
     func send(source: TerminalView, data: ArraySlice<UInt8>) { view.send(source: source, data: data) }
     func scrolled(source: TerminalView, position: Double) { view.scrolled(source: source, position: position) }
-    func requestOpenLink(source: TerminalView, link: String, params: [String: String]) { view.requestOpenLink(source: source, link: link, params: params) }
+    func requestOpenLink(source: TerminalView, request: TerminalLinkRequest) { view.requestOpenLink(source: source, request: request) }
     func bell(source: TerminalView) { view.bell(source: source) }
     func iTermContent(source: TerminalView, content: ArraySlice<UInt8>) { view.iTermContent(source: source, content: content) }
     func rangeChanged(source: TerminalView, startY: Int, endY: Int) { view.rangeChanged(source: source, startY: startY, endY: endY) }

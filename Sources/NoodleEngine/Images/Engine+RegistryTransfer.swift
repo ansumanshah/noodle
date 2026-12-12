@@ -62,7 +62,7 @@ extension Engine {
                     try await self.withActivity {
                         _ = try await self.imageStore.push(ref, credential: Self.decodeRegistryAuth(registryAuth)) { cont.yield($0) }
                     }
-                    await self.emit("image", "push", id: ref, attributes: ["name": ref])
+                    self.emit("image", "push", id: ref, attributes: ["name": ref])
                     cont.finish()
                 } catch let e as ImageError {
                     cont.finish(throwing: e.isNotFound ? EngineError.notFound("An image does not exist locally with the tag: \(name)") : EngineError.internalError(e.description))

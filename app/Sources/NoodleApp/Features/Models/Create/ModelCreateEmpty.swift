@@ -33,8 +33,7 @@ struct ModelCreateEmpty: View {
         return HStack(spacing: Space.s) {
             VStack(alignment: .leading, spacing: Space.xxs) {
                 Text(model.name).font(.callout.weight(.medium))
-                (Text(ModelLibraryPolicy.size(model.bytes))
-                    + (fit.map { Text(" · ") + Text($0.label).foregroundStyle($0 == .good ? Color.secondary : Status.warning) } ?? Text("")))
+                Text("\(ModelLibraryPolicy.size(model.bytes))\(fit.map { Text(" · \(Text($0.label).foregroundStyle($0 == .good ? Color.secondary : Status.warning))") } ?? Text(verbatim: ""))")
                     .font(.caption).foregroundStyle(.secondary)
             }
             Spacer(minLength: Space.s)

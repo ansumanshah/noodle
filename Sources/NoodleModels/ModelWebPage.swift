@@ -1,4 +1,5 @@
 import Foundation
+import NoodleCore
 
 /// Web page reads shared by the app's chat and `noodle mcp`: fetch with limits and a private-address guard, then a
 /// small readability pass over the HTML. The app adds pasteboard links and chat documents in an extension.
@@ -28,7 +29,7 @@ public enum ModelWebPage {
                 var next = list
                 while let info = next?.pointee {
                     var name = [CChar](repeating: 0, count: Int(NI_MAXHOST))
-                    if getnameinfo(info.ai_addr, info.ai_addrlen, &name, socklen_t(name.count), nil, 0, NI_NUMERICHOST) == 0, isPrivate(host: String(cString: name)) { return done.resume(returning: true) }
+                    if getnameinfo(info.ai_addr, info.ai_addrlen, &name, socklen_t(name.count), nil, 0, NI_NUMERICHOST) == 0, isPrivate(host: String(cBuffer: name)) { return done.resume(returning: true) }
                     next = info.ai_next
                 }
                 done.resume(returning: false)

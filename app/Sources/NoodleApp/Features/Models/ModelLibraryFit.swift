@@ -1,4 +1,5 @@
 import Foundation
+import NoodleCore
 import NoodleModels
 
 /// How well a model suits this Mac. Mirrors website/src/lib/model-fit.ts so the site and the app agree.
@@ -81,7 +82,7 @@ extension ModelLibraryPolicy {
         guard size > 0 else { return bandwidth(chip: "") }
         var buffer = [CChar](repeating: 0, count: size)
         sysctlbyname("machdep.cpu.brand_string", &buffer, &size, nil, 0)
-        return bandwidth(chip: String(cString: buffer))
+        return bandwidth(chip: String(cBuffer: buffer))
     }
 
     /// usable = RAM - 5 GB (min 3); needed = weights * 1.15 + 0.5; well <= 0.8 usable, tight <= usable.

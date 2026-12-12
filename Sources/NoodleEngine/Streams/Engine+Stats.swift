@@ -40,7 +40,7 @@ extension Engine {
             let task = Task {
                 do {
                     var prev: StatsJSON?
-                    if !stream && !oneShot, await self.containers[id]?.isRunningLike == true {
+                    if !stream && !oneShot, self.containers[id]?.isRunningLike == true {
                         prev = try await self.sample(id, previous: nil)
                         try await Task.sleep(for: .milliseconds(600))
                     }
@@ -49,7 +49,7 @@ extension Engine {
                         cont.yield(s)
                         if !stream { break }
                         prev = s
-                        if await self.containers[id] == nil { break }
+                        if self.containers[id] == nil { break }
                         try await Task.sleep(for: .seconds(1), tolerance: .milliseconds(100))
                     }
                     cont.finish()

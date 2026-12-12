@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Testing
 @testable import NoodleApp
 
@@ -64,9 +65,9 @@ import Testing
     }
 
     @MainActor @Test func refreshReloadsTheSelectedMachinesDiskUse() async {
-        var diskUsed = "1 GiB"
-        var memory = 1024
+        let state = Mutex((diskUsed: "1 GiB", memory: 1024))
         let store = LinuxMachinesStore { args, _ in
+            let (diskUsed, memory) = state.withLock { $0 }
             switch args {
             case ["machine", "list", "--json"]:
                 return CLI.Result(code: 0, output: """
@@ -81,8 +82,7 @@ import Testing
         store.configure(demo: false)
         await store.reload(selected: "alpine-test")
         #expect(store.info["alpine-test"]?.diskUsed == "1 GiB")
-        diskUsed = "2 GiB"
-        memory = 2048
+        state.withLock { $0 = (diskUsed: "2 GiB", memory: 2048) }
         await store.reload(selected: "alpine-test")
         #expect(store.info["alpine-test"]?.diskUsed == "2 GiB")
         #expect(store.items.first { $0.name == "alpine-test" }?.memoryMiB == 2048)

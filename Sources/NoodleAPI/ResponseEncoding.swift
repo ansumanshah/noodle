@@ -1,4 +1,5 @@
 import Foundation
+import NoodleCore
 import NIOConcurrencyHelpers
 import NIOCore
 import NIOHTTP1
@@ -11,7 +12,7 @@ enum HTTPDate {
         gmtime_r(&t, &tmv)
         var buf = [Int8](repeating: 0, count: 64)
         strftime(&buf, buf.count, "%a, %d %b %Y %H:%M:%S GMT", &tmv)
-        return String(cString: buf)
+        return String(cBuffer: buf)
     }
 }
 

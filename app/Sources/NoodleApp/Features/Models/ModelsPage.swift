@@ -36,7 +36,7 @@ struct ModelsPage: View {
     @State private var removal: LocalModel?
     /// Under this content width the toolbar controls and status shrink so nothing falls into overflow.
     @State private var compact = false
-    private static let compactWidth: CGFloat = 640
+    nonisolated private static let compactWidth: CGFloat = 640
 
     init(demo: Bool, section: Route = .chat, windowVisible: Bool = true, open: @escaping (Route) -> Void = { _ in }) {
         self.init(store: Self.sharedStore(demo: demo), section: section,

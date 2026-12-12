@@ -14,7 +14,7 @@ import Testing
         #expect(AIAppsStore.title(forProject: "my-stack") == "my-stack")
     }
 
-    @Test func kubernetesPortsCollapse() {
+    @MainActor @Test func kubernetesPortsCollapse() {
         #expect(KubernetesPorts.summary([80, 443]) == "80, 443")
         #expect(KubernetesPorts.summary(Array(1...21)) == "1, 2, 3, 4 and 17 more")
     }

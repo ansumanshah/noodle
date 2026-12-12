@@ -139,7 +139,7 @@ private struct CopyRow: View {
 
     /// Under this width the label sits above the value, so a long command, address or path gets the full line.
     @State private var stacked = false
-    private static let stackedWidth: CGFloat = 300
+    nonisolated private static let stackedWidth: CGFloat = 300
 
     var body: some View {
         HStack(spacing: 12) {

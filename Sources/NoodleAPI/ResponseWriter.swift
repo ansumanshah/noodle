@@ -166,11 +166,11 @@ public final class ResponseWriter: @unchecked Sendable {
             let pipeline = channel.pipeline
             let raw = RawHandler(inbox: inbox, end: peerEOF?.continuation, onInactive: onDisconnect)
             try pipeline.syncOperations.addHandler(raw, position: .after(parts.decoder))
-            if let handler = parts.handler { pipeline.removeHandler(handler, promise: nil) }
-            pipeline.removeHandler(parts.decoder, promise: nil)
+            if let handler = parts.handler { pipeline.syncOperations.removeHandler(handler, promise: nil) }
+            pipeline.syncOperations.removeHandler(parts.decoder, promise: nil)
             // Docker may half-close immediately on seeing 101. RawHandler must already own inbound EOF.
             let written = channel.writeAndFlush(head)
-            pipeline.removeHandler(parts.encoder, promise: nil)
+            pipeline.syncOperations.removeHandler(parts.encoder, promise: nil)
             _ = channel.setOption(ChannelOptions.autoRead, value: true)
             return written
         }.flatMap { $0 }.get()

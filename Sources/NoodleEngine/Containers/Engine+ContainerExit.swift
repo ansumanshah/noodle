@@ -31,11 +31,11 @@ extension Engine {
         scheduleSave(); refreshBusy()
         Task { [nets] in
             try? await self.withLock(id) {
-                if await self.containers[id]?.status == .exited {
+                if self.containers[id]?.status == .exited {
                     self.hostEvents.remove(containerID: id); await self.runtime(id).vm.removeHostShares(containerID: id)
                 }
             }
-            for n in nets { if let net = await self.networks[n] { await self.syncDNS(net) } }
+            for n in nets { if let net = self.networks[n] { await self.syncDNS(net) } }
             await self.afterExit(id)
         }
     }

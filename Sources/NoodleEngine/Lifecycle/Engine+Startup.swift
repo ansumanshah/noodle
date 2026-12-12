@@ -69,7 +69,7 @@ extension Engine {
             }
             await rt.guest.setStreamCountHandler { n in countFeed.yield(n) }
         }
-        await imageStore.blobs.clearTemp()
+        imageStore.blobs.clearTemp()
         imageStore.blobs.sweepPartials(olderThan: 7 * 24 * 3600)
         if proxy != ProxySettings() { await imageStore.registry.setProxy(proxy) }
         flushState()

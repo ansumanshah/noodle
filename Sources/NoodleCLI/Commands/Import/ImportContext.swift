@@ -131,7 +131,7 @@ final class ImportContext {
                 try copyVolume(source: name, target: staged, helperImage: helper, labels: labels, from: src, to: dst, tmp: tmp, attempts: attempts)
                 do { try dst.call("DELETE", "/volumes/\(urlEscape(target))?force=1", ok: [404]) } catch {
                     // The original is untouched (for example still in use), so the staging copy is not needed.
-                    try? dst.cleanup { try dst.call("DELETE", "/volumes/\(urlEscape(staged))?force=1", ok: [404]) }
+                    _ = try? dst.cleanup { try dst.call("DELETE", "/volumes/\(urlEscape(staged))?force=1", ok: [404]) }
                     throw error
                 }
                 do {
@@ -139,7 +139,7 @@ final class ImportContext {
                 } catch {
                     throw ImportError.fatal("could not rebuild volume \(target); the verified copy is kept as \(staged): \(error)")
                 }
-                try dst.cleanup { try dst.call("DELETE", "/volumes/\(urlEscape(staged))?force=1", ok: [404]) }
+                _ = try dst.cleanup { try dst.call("DELETE", "/volumes/\(urlEscape(staged))?force=1", ok: [404]) }
                 return "copied to \(target), contents, owners and modes verified"
             }
             try copyVolume(source: name, target: target, helperImage: helper, labels: labels, from: src, to: dst, tmp: tmp, attempts: attempts)
