@@ -48,6 +48,17 @@ jobs:
         run: |
           real=$(dscl . -read "/Users/$USER" NFSHomeDirectory | awk '{print $2}')
           echo "$real/.local/share/mise/shims" >> "$GITHUB_PATH"
+          # This Mac also runs builds, VM suites and other repos' work. The timing tests miss their deadlines when
+          # they share it, so tests wait for the VM lock E2E holds and then run alone under build-queue, when present.
+          queue="$real/.local/bin/build-queue"
+          {
+            if [ -x "$queue" ]; then
+              echo "QUEUE_BUILD=$queue --timeout 3000"
+              echo "QUEUE_TEST=/usr/bin/lockf -k /tmp/noodle-vm.lock $queue --solo --timeout 3000"
+            else
+              echo "QUEUE_TEST=/usr/bin/lockf -k /tmp/noodle-vm.lock"
+            fi
+          } >> "$GITHUB_ENV"
           {
             echo "MISE_DATA_DIR=$real/.local/share/mise"
             echo "MISE_CONFIG_DIR=$real/.config/mise"
@@ -94,12 +105,12 @@ jobs:
           done
 
       - name: Build
-        run: swift build
+        run: $QUEUE_BUILD swift build
 
       # Same three checks as the test-unit recipe in the justfile.
       # Hosted runners have three cores; the timing tests miss their deadlines when 760 tests share them.
       - name: Unit tests, guest tests and shellcheck
-        run: just test-unit
+        run: $QUEUE_TEST just test-unit
         env:
           SWIFT_TEST_FLAGS: ${{ runner.environment == 'github-hosted' && '--no-parallel' || '' }}
 
@@ -111,7 +122,7 @@ jobs:
 
       - name: App tests without window activation
         if: runner.environment != 'github-hosted'
-        run: just test-app
+        run: $QUEUE_TEST just test-app
 
       - name: Notices and source packaging contracts
         run: |

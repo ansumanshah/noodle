@@ -16,6 +16,11 @@ extension Handlers {
         t.get("info") { _, w in try await w.json(await engine.info()) }
         t.get("noodle/vm/status") { req, w in try await w.json(await engine.vmStatus(includeUsage: req.bool("usage"))) }
         t.post("noodle/vm/sleep") { _, w in try await w.json(["slept": await engine.sleepVMsIfIdle()]) }
+        // Scan and raw runs read the Mac blob store; layers held only by the VM come back for a while (ADR 0030).
+        t.post("noodle/images/{name}/restore") { req, w in
+            try await engine.restoreImageBlobs(req.params["name"] ?? "")
+            try await w.json(["restored": true])
+        }
         t.post("noodle/disk/reclaim") { _, w in try await w.json(["trimmedBytes": try await engine.reclaimDisk()]) }
         t.get("noodle/names") { _, w in try await w.json(await engine.namesStatus()) }
         t.get("system/df") { _, w in try await w.json(await engine.diskUsage()) }

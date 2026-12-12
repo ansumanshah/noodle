@@ -3,6 +3,7 @@ const std = @import("std");
 const sys = @import("sys.zig");
 const util = @import("util.zig");
 const tarfs = @import("tarfs.zig");
+const tarindex = @import("tarindex.zig");
 const Reader = std.Io.Reader;
 const Writer = std.Io.Writer;
 
@@ -47,6 +48,7 @@ pub const HashSrc = struct {
     hasher: std.crypto.hash.sha2.Sha256 = std.crypto.hash.sha2.Sha256.init(.{}),
     total: u64 = 0,
     failed: bool = false,
+    index: ?*tarindex.Recorder = null,
 
     pub fn read(self: *HashSrc, buf: []u8) usize {
         const n = self.inner.readSliceShort(buf) catch {
@@ -54,6 +56,7 @@ pub const HashSrc = struct {
             return 0;
         };
         self.hasher.update(buf[0..n]);
+        if (self.index) |ix| ix.raw(buf[0..n]);
         self.total += n;
         return n;
     }
@@ -68,7 +71,8 @@ pub fn parseMedia(s: []const u8) ?Media {
     return null;
 }
 
-pub const UnpackResult = struct { diff_id: [71]u8, bytes: u64 };
+/// `exact`: the layer's tar index rebuilt a stream with this diff ID, so the Mac may drop its blob (ADR 0030).
+pub const UnpackResult = struct { diff_id: [71]u8, bytes: u64, exact: bool = false };
 
 const store = util.base ++ "/layers/verified-v1";
 
@@ -80,6 +84,98 @@ pub fn validDigest(d: []const u8) bool {
 
 pub fn layerPath(hex: []const u8) [:0]u8 {
     return util.zf("{s}/{s}/published/root", .{ store, hex });
+}
+
+pub fn indexPath(hex: []const u8) [:0]u8 {
+    return util.zf("{s}/{s}/published/tar-index", .{ store, hex });
+}
+
+/// A published layer whose tar can be given back byte for byte.
+pub fn exact(hex: []const u8) bool {
+    return util.exists(indexPath(hex).ptr);
+}
+
+const FdSrc = struct {
+    fd: isize,
+    failed: bool = false,
+    pub fn read(self: *FdSrc, buf: []u8) usize {
+        while (true) {
+            const n = sys.read(self.fd, buf);
+            if (n == -sys.E.INTR) continue;
+            if (n < 0) {
+                self.failed = true;
+                return 0;
+            }
+            return @intCast(n);
+        }
+    }
+};
+
+pub const RebuildError = error{ BadIndex, Truncated, Missing, Changed, Sys, WriteFailed, OutOfMemory };
+
+/// Writes the exact layer tar, rebuilt from the index at `index_fd` and the tree at `root`, to `sink`
+/// (`writeAll([]const u8) !void`). Returns the SHA-256 of every byte written.
+pub fn rebuild(root: isize, index_fd: isize, sink: anytype) RebuildError![32]u8 {
+    const buf = util.arena().alloc(u8, 64 * 1024) catch return error.OutOfMemory;
+    var src = FdSrc{ .fd = index_fd };
+    var hash = std.crypto.hash.sha2.Sha256.init(.{});
+    var path: [tarindex.max_path + 1]u8 = undefined;
+    while (try tarindex.next(&src, path[0..tarindex.max_path])) |r| switch (r) {
+        .raw => |n| {
+            var left: usize = n;
+            while (left > 0) {
+                const k = try tarindex.readFull(&src, buf[0..@min(left, buf.len)]);
+                if (k == 0) return error.Truncated;
+                hash.update(buf[0..k]);
+                sink.writeAll(buf[0..k]) catch return error.WriteFailed;
+                left -= k;
+            }
+        },
+        .file => |f| {
+            path[f.path.len] = 0;
+            const fd = sys.openat2(root, @ptrCast(&path), sys.O.RDONLY | sys.O.NOFOLLOW | sys.O.CLOEXEC, 0, sys.RESOLVE_IN_ROOT);
+            if (fd < 0) return error.Missing;
+            defer sys.close(fd);
+            var file = FdSrc{ .fd = fd };
+            var left = f.size;
+            while (left > 0) {
+                const k = file.read(buf[0..@intCast(@min(left, buf.len))]);
+                if (k == 0) return error.Changed;
+                hash.update(buf[0..k]);
+                sink.writeAll(buf[0..k]) catch return error.WriteFailed;
+                left -= k;
+            }
+            var extra: [1]u8 = undefined;
+            if (file.read(&extra) != 0 or file.failed) return error.Changed;
+        },
+    };
+    if (src.failed) return error.Sys;
+    return hash.finalResult();
+}
+
+const NullSink = struct {
+    pub fn writeAll(_: *NullSink, _: []const u8) !void {}
+};
+
+/// True when the index under `dir` rebuilds a tar whose SHA-256 is `diff_id`.
+fn rebuildMatches(dir: []const u8, diff_id: []const u8) bool {
+    const index = sys.open(util.zf("{s}/tar-index", .{dir}).ptr, sys.O.RDONLY | sys.O.NOFOLLOW | sys.O.CLOEXEC, 0);
+    if (index < 0) return false;
+    defer sys.close(index);
+    const root = sys.open(util.zf("{s}/root", .{dir}).ptr, sys.O.RDONLY | sys.O.DIRECTORY | sys.O.NOFOLLOW | sys.O.CLOEXEC, 0);
+    if (root < 0) return false;
+    defer sys.close(root);
+    var sink = NullSink{};
+    const got = rebuild(root, index, &sink) catch return false;
+    var id: [71]u8 = undefined;
+    _ = std.fmt.bufPrint(&id, "sha256:{x}", .{&got}) catch return false;
+    return std.mem.eql(u8, &id, diff_id);
+}
+
+fn putFd(ctx: *anyopaque, bytes: []const u8) bool {
+    const sink: *tarfs.FdSink = @ptrCast(@alignCast(ctx));
+    sink.writeAll(bytes) catch return false;
+    return true;
 }
 
 fn verified(base_dir: []const u8, hex: []const u8, expected: ?[]const u8) bool {
@@ -105,12 +201,15 @@ pub fn matches(hex: []const u8, diff: []const u8) bool {
 
 pub const UnpackError = error{ BadLayer, Sys, Unsafe, OutOfMemory };
 
-pub fn unpack(fd: isize, size: u64, media: Media, digest: []const u8, expected_diff: []const u8) UnpackError!UnpackResult {
-    return unpackAt(store, fd, size, media, digest, expected_diff);
+/// `from_tar`: the stream is the layer's uncompressed tar, sent by the host from another VM's copy because the
+/// compressed blob no longer exists (ADR 0030). The diff ID is then the only content check; the layer keeps its key.
+pub fn unpack(fd: isize, size: u64, media: Media, digest: []const u8, expected_diff: []const u8, from_tar: bool) UnpackError!UnpackResult {
+    return unpackAt(store, fd, size, media, digest, expected_diff, from_tar);
 }
 
-fn unpackAt(base_dir: []const u8, fd: isize, size: u64, media: Media, digest: []const u8, expected_diff: []const u8) UnpackError!UnpackResult {
+fn unpackAt(base_dir: []const u8, fd: isize, size: u64, media: Media, digest: []const u8, expected_diff: []const u8, from_tar: bool) UnpackError!UnpackResult {
     if (!validDigest(digest) or !validDigest(expected_diff) or size == 0) return error.BadLayer;
+    if (from_tar and media != .tar) return error.BadLayer;
     const hex = digest[7..];
     const layer = util.zf("{s}/{s}", .{ base_dir, hex });
     if (util.mkdirp(layer, 0o700) < 0) return error.Sys;
@@ -156,7 +255,20 @@ fn unpackAt(base_dir: []const u8, fd: isize, size: u64, media: Media, digest: []
         },
     }
 
-    tarfs.extractAll(&src, root, true) catch |e| {
+    // The tar index is written beside the tree and published with it, or dropped (ADR 0030).
+    const index_path = util.zf("{s}/tar-index", .{tmp});
+    const index_fd = sys.open(index_path.ptr, sys.O.WRONLY | sys.O.CREAT | sys.O.TRUNC | sys.O.CLOEXEC, 0o600);
+    if (index_fd < 0) return error.Sys;
+    var index_sink = tarfs.FdSink{ .fd = index_fd };
+    var recorder = tarindex.Recorder{ .ctx = &index_sink, .put = putFd };
+    src.index = &recorder;
+    var index_ok = false;
+    defer if (!index_ok) {
+        sys.close(index_fd);
+        _ = sys.unlinkat(sys.AT_FDCWD, index_path.ptr, 0);
+    };
+
+    tarfs.extractIndexed(&src, root, &recorder) catch |e| {
         return switch (e) {
             error.Sys => error.Sys,
             error.Unsafe => error.Unsafe,
@@ -173,8 +285,26 @@ fn unpackAt(base_dir: []const u8, fd: isize, size: u64, media: Media, digest: []
     var blob_id: [71]u8 = undefined;
     _ = std.fmt.bufPrint(&blob_id, "sha256:{x}", .{&blob_hash.finalResult()}) catch unreachable;
     _ = std.fmt.bufPrint(&res.diff_id, "sha256:{x}", .{&src.hasher.finalResult()}) catch unreachable;
-    if (!std.mem.eql(u8, &blob_id, digest) or !std.mem.eql(u8, &res.diff_id, expected_diff)) return error.BadLayer;
-    if (verified(base_dir, hex, expected_diff)) return res;
+    if ((!from_tar and !std.mem.eql(u8, &blob_id, digest)) or !std.mem.eql(u8, &res.diff_id, expected_diff)) return error.BadLayer;
+
+    // Rebuild the tar once from the index and the tree; only a match makes the layer exact.
+    if (recorder.finish() and index_sink.flush() != error.WriteFailed and !index_sink.failed and sys.fsync(index_fd) >= 0) {
+        sys.close(index_fd);
+        index_ok = true;
+        res.exact = rebuildMatches(tmp, expected_diff);
+        if (!res.exact) _ = sys.unlinkat(sys.AT_FDCWD, index_path.ptr, 0);
+    }
+
+    if (verified(base_dir, hex, expected_diff)) {
+        // An older bundle without an index gains this one; the tree it describes is the same verified layer.
+        const have = util.zf("{s}/tar-index", .{dest});
+        if (util.exists(have.ptr)) {
+            res.exact = true;
+        } else if (res.exact) {
+            if (sys.renameat(sys.AT_FDCWD, index_path.ptr, sys.AT_FDCWD, have.ptr) < 0 or sys.syncfs(lock) < 0) res.exact = false;
+        }
+        return res;
+    }
     if (util.writeFile(util.zf("{s}/diff-id", .{tmp}).ptr, &res.diff_id, 0o600) < 0) return error.Sys;
 
     // Readers see a complete bundle even if a damaged verification record must be replaced.
@@ -249,7 +379,7 @@ test "verified layer bundles reject mismatched streams and permit retry" {
             if (fd < 0) return error.Sys;
             defer sys.close(fd);
             if (sys.writeAll(fd, data) < 0 or sys.lseek(fd, 0, 0) < 0) return error.Sys;
-            return unpackAt(base_dir_, fd, size, media, blob, diff);
+            return unpackAt(base_dir_, fd, size, media, blob, diff, false);
         }
     };
     const diff = check.id(&plain);

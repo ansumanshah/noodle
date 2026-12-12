@@ -10,10 +10,13 @@ extension ImageStore {
         let digests = imgs.flatMap { [$0.id] + $0.layers.map(\.digest) }
         pin(digests)
         defer { unpin(digests) }
-        try await Self.writeArchive(imgs, to: url, blobs: blobs)
+        let vmTar = vmLayerTar
+        try await Self.writeArchive(imgs, to: url, blobs: blobs, vmTar: vmTar)
     }
 
-    @concurrent static func writeArchive(_ imgs: [LocalImage], to url: URL, blobs: BlobStore) async throws {
+    /// A VM-only layer (ADR 0030) is written as its exact uncompressed tar from the VM, which is what Docker writes.
+    @concurrent static func writeArchive(_ imgs: [LocalImage], to url: URL, blobs: BlobStore,
+                                         vmTar: (@Sendable (LayerRef) async throws -> URL)? = nil) async throws {
         let w = try TarWriter(url: url)
         var written = Set<String>()
         var manifest: [[String: Any]] = []
@@ -28,7 +31,14 @@ extension ImageStore {
                 layerPaths.append(path)
                 if written.insert(path).inserted {
                     try w.addDirectory(dir)
-                    try w.addFile(path, from: blobs.url(l.digest))
+                    if l.isVMOnly, !blobs.has(l.digest) {
+                        guard let vmTar else { throw ImageError.io("layer \(Digest.short(l.digest)) is stored in the Noodle VM, which is not available") }
+                        let tar = try await vmTar(l)
+                        defer { try? FileManager.default.removeItem(at: tar) }
+                        try w.addFile(path, from: tar)
+                    } else {
+                        try w.addFile(path, from: blobs.url(l.digest))
+                    }
                 }
             }
             manifest.append(["Config": String(cfgName), "RepoTags": img.repoTags, "Layers": layerPaths])
@@ -177,6 +187,7 @@ extension ImageStore {
                     lf = f; digest = try Digest.sha256(file: f)
                 }
                 await pin([digest]); pinned.append(digest)
+                if known != nil, !blobs.has(digest) { try await restoreVMOnly(digest) }   // a base layer only the VM holds
                 if known != nil, !blobs.has(digest) { throw ImageError.invalid("missing layer \(ln)") }
                 let gz = Gzip.isGzip(lf)
                 let size = (try FileManager.default.attributesOfItem(atPath: lf.path)[.size] as? NSNumber)?.int64Value ?? 0

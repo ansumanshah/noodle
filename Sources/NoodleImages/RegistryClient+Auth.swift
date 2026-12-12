@@ -134,7 +134,8 @@ extension RegistryClient {
                 + [URLQueryItem(name: "scope", value: scope)]
             req.httpBody = Data((form.percentEncodedQuery ?? "").utf8)
         } else {
-            if !scope.isEmpty { items.append(URLQueryItem(name: "scope", value: scope)) }
+            // A cross-repository mount asks for two scopes, space separated; token servers take one parameter each.
+            items += scope.split(separator: " ").map { URLQueryItem(name: "scope", value: String($0)) }
             comps.queryItems = items
             guard let url = comps.url else { throw ImageError.unauthorized("invalid token realm") }
             req = URLRequest(url: url, timeoutInterval: 30)

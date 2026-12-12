@@ -15,6 +15,10 @@ extension Engine {
         try VMSettings.validateFile(paths: paths)
         try paths.ensureDirectories()
         try loadState()
+        await imageStore.setVMLayerTar { [weak self] layer in
+            guard let self else { throw EngineError.internalError("engine stopped") }
+            return try await self.vmLayerTar(layer)
+        }
         try await imageStore.validateCatalog()
         started = true
         ensureBuiltinNetworks()

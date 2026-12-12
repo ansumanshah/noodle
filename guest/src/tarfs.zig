@@ -4,6 +4,7 @@ const std = @import("std");
 const sys = @import("sys.zig");
 const util = @import("util.zig");
 const tar = @import("tar");
+const tarindex = @import("tarindex.zig");
 
 pub const Err = error{ Sys, Unsafe };
 pub var last_errno: i32 = 0;
@@ -25,6 +26,8 @@ pub const Extractor = struct {
     root: isize, // directory fd (not O_PATH required)
     overlay: bool, // convert OCI whiteouts to overlayfs form
     root_owner: bool = false, // ignore tar owners: docker cp without -a creates files as root
+    /// Layer unpacks: file bodies become path references in the tar index (ADR 0030).
+    index: ?*tarindex.Recorder = null,
     pc_path: [1024]u8 = undefined,
     pc_len: usize = 0,
     pc_fd: isize = -1,
@@ -201,6 +204,8 @@ pub const Extractor = struct {
                 const fd = sys.openat(parent, name, sys.O.WRONLY | sys.O.CREAT | sys.O.EXCL | sys.O.NOFOLLOW, 0o600);
                 if (fd < 0) return fail("create file", fd);
                 defer sys.close(fd);
+                if (self.index) |ix| ix.content(clean, e.size);
+                defer if (self.index) |ix| ix.endContent();
                 while (true) {
                     const n = rd.readBody(&self.copy_buf) catch return error.Unsafe;
                     if (n == 0) break;
@@ -252,6 +257,11 @@ var scratch_mem: [2 << 20]u8 = undefined; // per-entry strings and PAX records; 
 
 pub fn extractAll(src: anytype, root: isize, overlay: bool) !void {
     return extractWith(src, Extractor{ .root = root, .overlay = overlay });
+}
+
+/// A layer unpack that also records the tar index. `src` must feed every byte it hands out to `index.raw`.
+pub fn extractIndexed(src: anytype, root: isize, index: *tarindex.Recorder) !void {
+    return extractWith(src, Extractor{ .root = root, .overlay = true, .index = index });
 }
 
 pub fn extractAs(src: anytype, root: isize, root_owner: bool) !void {

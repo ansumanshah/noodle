@@ -83,6 +83,15 @@ import Testing
         #expect(mount.noCopy == nil)
     }
 
+    @Test func fastJSONMatchesCodable() throws {
+        let text = #"{"n":null,"t":true,"f":false,"i":-7,"big":9007199254740993,"d":1.5,"e":1e300,"s":"a\/b","a":[1,"x",{"k":[]}],"o":{}}"#
+        let fast = try JSONValue(json: Data(text.utf8))
+        #expect(fast == (try JSONDecoder().decode(JSONValue.self, from: Data(text.utf8))))
+        #expect(fast["t"] == .bool(true) && fast["i"] == .int(-7) && fast["big"] == .int(9_007_199_254_740_993))
+        #expect(fast["d"] == .double(1.5) && fast["e"]?.int == nil && fast["s"] == .string("a/b"))
+        #expect(try JSONValue(json: fast.jsonData()) == fast)
+    }
+
     @Test func specUsesProtocolKeys() throws {
         var spec = ContainerSpec()
         spec.argv = ["sh"]; spec.readOnly = true; spec.pidsLimit = 5; spec.`init` = true

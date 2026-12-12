@@ -43,8 +43,11 @@ extension ImageStore {
         let diffIDs = cfg.rootfs?.diffIDs ?? []
         guard diffIDs.count == layerDescs.count else { throw ImageError.invalid("layer count does not match config") }
 
+        // A layer already held only by the VM is not downloaded again (ADR 0030).
+        let vmOnly = Set(images.values.flatMap { $0.layers.filter(\.isVMOnly).map(\.digest) })
         let layers: [LayerRef] = zip(layerDescs, diffIDs).map {
-            LayerRef(digest: $0.digest, diffID: $1, mediaType: $0.mediaType, size: $0.size)
+            LayerRef(digest: $0.digest, diffID: $1, mediaType: $0.mediaType, size: $0.size,
+                     vmOnly: vmOnly.contains($0.digest) ? true : nil, source: ref.name)
         }
 
         // Download with bounded parallelism, unpack hook per layer as each finishes.
@@ -57,7 +60,9 @@ extension ImageStore {
                 guard let layer = iterator.next() else { return false }
                 let short = Digest.short(layer.digest)
                 g.addTask {
-                    if blobs.has(layer.digest) {
+                    if layer.isVMOnly {
+                        progress(ProgressEvent(id: short, status: "Already exists"))
+                    } else if blobs.has(layer.digest) {
                         try Self.requireCachedSize(blobs, layer.digest, layer.size)
                         progress(ProgressEvent(id: short, status: known.contains(layer.digest) ? "Already exists" : "Already downloaded"))
                     } else {
@@ -94,6 +99,7 @@ extension ImageStore {
             os: cfg.os ?? "linux", architecture: cfg.architecture ?? platform.architecture, variant: cfg.variant,
             parent: "", comment: "")
         img.manifestDigest = resolved.digest
+        for i in img.layers.indices where img.layers[i].source == nil { img.layers[i].source = ref.name }
         if let tag = ref.tag { Self.setTag(&images, familiar: ref.withTag(tag).familiar, on: &img) }
         let repoDigest = ref.familiarName + "@" + top.digest
         if !img.repoDigests.contains(repoDigest) { img.repoDigests.append(repoDigest) }
@@ -118,7 +124,7 @@ extension ImageStore {
         let repoDigest = ref.familiarName + "@" + top
         guard var img = images.values.first(where: {
             $0.repoDigests.contains(repoDigest) && platform.matches(os: $0.os, architecture: $0.architecture, variant: $0.variant)
-        }), blobs.has(img.id), img.layers.allSatisfy({ blobs.has($0.digest) }) else { return nil }
+        }), blobs.has(img.id), img.layers.allSatisfy({ $0.isVMOnly || blobs.has($0.digest) }) else { return nil }
         // The callback awaits VM work; keep the blobs from collection meanwhile, and fall back to a full pull if the image was removed.
         let held = [img.id] + img.layers.map(\.digest) + [img.manifestDigest].compactMap { $0 }
         pin(held)

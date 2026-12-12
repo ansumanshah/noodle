@@ -244,6 +244,7 @@ fn dispatch(r: *Resp, req: Value, op: []const u8, payload: []const u8) container
     } else if (eq(op, "layer_has")) {
         b.raw(",\"present\":[") catch {};
         var first = true;
+        var exact: std.ArrayList([]const u8) = .empty;
         const digests = req.list("digests");
         const diffs = req.list("diff_ids");
         if (digests.len != diffs.len) return container.fail("missing layer diff IDs", .{}, sys.E.INVAL);
@@ -261,7 +262,13 @@ fn dispatch(r: *Resp, req: Value, op: []const u8, payload: []const u8) container
                 if (!first) b.byte(',') catch {};
                 first = false;
                 b.str(d.str) catch {};
+                if (layers.exact(d.str[7..])) exact.append(util.arena(), d.str) catch {};
             }
+        }
+        b.raw("],\"exact\":[") catch {};
+        for (exact.items, 0..) |d, i| {
+            if (i > 0) b.byte(',') catch {};
+            b.str(d) catch {};
         }
         b.byte(']') catch {};
     } else if (eq(op, "layer_remove")) {

@@ -70,7 +70,7 @@ pub fn build(b: *std.Build) void {
 
     // Host-independent logic tests run natively (macOS) with `zig build test`.
     const test_step = b.step("test", "Run host-independent unit tests");
-    inline for (.{ "src/tar.zig", "src/frame.zig", "src/json.zig", "src/dnsmsg.zig", "src/netlink.zig", "src/bpf.zig", "src/devcg.zig", "src/dnsredir.zig", "src/util.zig", "src/mount_path.zig", "src/sys.zig", "src/fspoke.zig", "src/meminfo.zig", "src/net.zig" }) |f| {
+    inline for (.{ "src/tar.zig", "src/frame.zig", "src/json.zig", "src/dnsmsg.zig", "src/netlink.zig", "src/bpf.zig", "src/devcg.zig", "src/dnsredir.zig", "src/util.zig", "src/mount_path.zig", "src/sys.zig", "src/fspoke.zig", "src/meminfo.zig", "src/net.zig", "src/tarindex.zig" }) |f| {
         const t = b.addTest(.{
             .root_module = b.createModule(.{
                 .root_source_file = b.path(f),

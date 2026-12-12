@@ -25,7 +25,11 @@ extension Engine {
         if let local { imageLastUsed[local.id] = Date() }   // a `FROM` is a use (ADR 0027)
         // Before the credential lookup, which can start a credential helper. A digest pin whose manifest the Mac
         // never stored (it pulled one platform of an index) falls through to the registry as before.
-        if let image = local, preferLocal, !pull, let base = try? baseDescriptor(for: image, pinned: ref.digest) { return base }
+        if let image = local, preferLocal, !pull {
+            // The builder reads blobs from the Mac store, so VM-only layers come back for the build (ADR 0030).
+            try? await imageStore.restoreBlobs(image.id, lease: .seconds(3600))
+            if let base = try? baseDescriptor(for: image, pinned: ref.digest) { return base }
+        }
         let hostOnly = await imageStore.registry.isHostOnly(ref)
         if let image = local {
             if pull {
@@ -44,6 +48,7 @@ extension Engine {
             local = await imageStore.buildBase(matching: ref)
         }
         guard let image = local else { throw EngineError.notFound("base image \(reference)") }
+        try await imageStore.restoreBlobs(image.id, lease: .seconds(3600))
         return try baseDescriptor(for: image, pinned: ref.digest)
     }
 

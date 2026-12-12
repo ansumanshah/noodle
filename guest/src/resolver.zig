@@ -362,7 +362,7 @@ const Pending = struct {
     seq: u64,
 };
 
-const max_pending_per_source = 16; // one container cannot churn out the others' in-flight queries
+const max_pending_per_source = 16; // with the table full, one container cannot churn out the others' in-flight queries
 var pending_seq: u64 = 0;
 
 var pending: [64]Pending = std.mem.zeroes([64]Pending);
@@ -432,7 +432,9 @@ fn forwardEx(reply_fd: i32, tcp: bool, client: sys.SockaddrIn, q: []const u8, qu
             if (oldest == null or p.seq < oldest.?.seq) oldest = p;
         }
     }
-    if (mine >= max_pending_per_source) slot = oldest.? else if (free) |f| slot = f;
+    // The cap only applies once the table is full: a source is a client IP (the whole container), and one build
+    // resolving ten hosts at once (A and AAAA each) must not lose lookups while slots sit free.
+    if (free) |f| slot = f else if (mine >= max_pending_per_source) slot = oldest.?;
     if (slot.used) {
         servfail(slot); // the evicted query gets an answer instead of silence
         dropUp(slot);

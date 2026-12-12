@@ -33,6 +33,24 @@ extension RegistryClient {
         guard presp.statusCode == 201 || presp.statusCode == 204 else { throw fail(presp, body, what: "upload \(digest)") }
     }
 
+    /// Cross-repository mount: the registry links a blob it already holds under `from` (same registry, `path` form)
+    /// into `ref`'s repository, so nothing is uploaded. False when the registry declines and wants an upload instead.
+    public func mountBlob(_ ref: ImageReference, digest: String, from: String, credential: RegistryCredential? = nil) async throws -> Bool {
+        let (scheme, host) = await base(for: ref)
+        var comps = URLComponents(string: "\(scheme)://\(host)/v2/\(ref.path)/blobs/uploads/")
+        comps?.queryItems = [URLQueryItem(name: "mount", value: digest), URLQueryItem(name: "from", value: from)]
+        guard let url = comps?.url else { return false }
+        let (_, resp) = try await authorized({ auth in
+            var q = URLRequest(url: url, timeoutInterval: 60); q.httpMethod = "POST"
+            q.setValue("0", forHTTPHeaderField: "Content-Length")
+            if let auth { q.setValue(auth, forHTTPHeaderField: "Authorization") }
+            return q
+        }, scheme: scheme, host: host, scope: "repository:\(ref.path):pull,push repository:\(from):pull", credential: credential,
+           send: { try await self.transport.data($0) })
+        // 202 opened an upload session instead; it expires unused.
+        return resp.statusCode == 201
+    }
+
     public func pushManifest(_ ref: ImageReference, reference: String, data: Data, mediaType: String, credential: RegistryCredential? = nil) async throws -> String {
         let (scheme, host) = await base(for: ref)
         guard let url = URL(string: "\(scheme)://\(host)/v2/\(ref.path)/manifests/\(reference)") else { throw ImageError.invalid("bad url") }

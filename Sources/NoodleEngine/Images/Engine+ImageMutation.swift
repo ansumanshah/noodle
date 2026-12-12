@@ -74,6 +74,7 @@ extension Engine {
         let gone = Array(before.subtracting(after))
         guard !gone.isEmpty else { return }
         scheduleTrim()
+        await imageStore.forgetExact(gone)
         for rt in cleanupRuntimes() {
             rt.layers.subtract(gone)
             if await rt.vm.isRunning { _ = try? await rt.guest.call(GuestOp.layerRemove, ["digests": .strings(gone)], boot: false) }

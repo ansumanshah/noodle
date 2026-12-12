@@ -76,8 +76,44 @@ extension JSONValue: ExpressibleByStringLiteral, ExpressibleByIntegerLiteral, Ex
 public extension JSONValue {
     static func strings(_ s: [String]) -> JSONValue { .array(s.map { .string($0) }) }
     init<T: Encodable>(encoding value: T) throws {
-        let data = try JSONEncoder().encode(value)
-        self = try JSONDecoder().decode(JSONValue.self, from: data)
+        self = try JSONValue(json: JSONEncoder().encode(value))
+    }
+
+    /// Parses with JSONSerialization. The Codable `init(from:)` tries each type in turn and throws on every miss,
+    /// which cost about 70 µs per container spec on the start path.
+    init(json data: Data) throws {
+        self = try Self(any: JSONSerialization.jsonObject(with: data, options: .fragmentsAllowed))
+    }
+
+    /// The same bytes `JSONEncoder` would give, up to key order and number spelling, without its per-node containers.
+    func jsonData() throws -> Data {
+        try JSONSerialization.data(withJSONObject: any, options: .fragmentsAllowed)
+    }
+
+    private init(any: Any) throws {
+        switch any {
+        case is NSNull: self = .null
+        case let n as NSNumber:
+            if CFGetTypeID(n) == CFBooleanGetTypeID() { self = .bool(n.boolValue) }
+            else if CFNumberIsFloatType(n) || n is NSDecimalNumber { self = .double(n.doubleValue) }
+            else { self = .int(n.int64Value) }
+        case let s as String: self = .string(s)
+        case let a as [Any]: self = .array(try a.map(Self.init(any:)))
+        case let o as [String: Any]: self = .object(try o.mapValues(Self.init(any:)))
+        default: throw DecodingError.dataCorrupted(.init(codingPath: [], debugDescription: "unsupported JSON"))
+        }
+    }
+
+    private var any: Any {
+        switch self {
+        case .null: NSNull()
+        case .bool(let v): v
+        case .int(let v): NSNumber(value: v)
+        case .double(let v): v
+        case .string(let v): v
+        case .array(let v): v.map(\.any)
+        case .object(let v): v.mapValues(\.any)
+        }
     }
     func decode<T: Decodable>() throws -> T {
         try JSONDecoder().decode(T.self, from: JSONEncoder().encode(self))

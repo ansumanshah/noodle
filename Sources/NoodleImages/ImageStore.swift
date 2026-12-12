@@ -10,11 +10,18 @@ public actor ImageStore {
     /// Digests an in-flight pull or commit has written but not yet registered; `collectBlobs` must keep them.
     var pinned: [String: Int] = [:]
     var catalogError: String?
+    /// Layers the main VM reported it can give back byte for byte; their blobs go once nothing holds them (ADR 0030).
+    var exactInVM: Set<String> = []
+    var offloading = false
+    /// Gives the exact tar of a VM-only layer as a temporary file, checked against its diff ID. Set by the engine.
+    public var vmLayerTar: (@Sendable (LayerRef) async throws -> URL)?
+    public func setVMLayerTar(_ f: @escaping @Sendable (LayerRef) async throws -> URL) { vmLayerTar = f }
     public var defaultPlatform: Platform = .arm64
 
     public func pin(_ digests: [String]) { for d in digests { pinned[d, default: 0] += 1 } }
     public func unpin(_ digests: [String]) {
         for d in digests { if let n = pinned[d], n > 1 { pinned[d] = n - 1 } else { pinned[d] = nil } }
+        try? offloadReady()
     }
 
     public init(paths: NoodlePaths, registry: RegistryClient? = nil) {
@@ -57,6 +64,7 @@ public actor ImageStore {
             catalogError = "image catalog durability is uncertain: \(error)"
             throw error
         }
+        if !exactInVM.isEmpty { try? offloadReady() }
     }
 
     public func search(term: String, limit: Int = 25, officialOnly: Bool = false) async throws -> [SearchResult] {

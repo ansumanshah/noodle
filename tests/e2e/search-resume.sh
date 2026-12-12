@@ -162,6 +162,19 @@ t_netdns_truncated_answer_falls_back_to_tcp() {
   eq "$(d exec e2e-dzcli sh -c 'dig +time=3 +tries=1 @127.0.0.11 big.test TXT +short | grep -o "\" \"" | wc -l' | tr -d ' ')" 7
   eq "$(d exec e2e-dzcli sh -c 'dig +tcp +time=3 +tries=1 @127.0.0.11 big.test TXT +short | grep -o "\" \"" | wc -l' | tr -d ' ')" 7
 }
+t_netdns_burst_of_slow_lookups_all_answered() {
+  dnsbox || return 1
+  d network create e2e-db >/dev/null
+  dnsbox_up e2e-dbsrv --network e2e-db
+  d exec -d e2e-dbsrv dnsmasq -k --no-hosts --no-resolv --user=root --address=/burst.test/10.9.8.7
+  dnsbox_up e2e-dbmute --network e2e-db
+  local sip mip; sip=$(cip e2e-dbsrv e2e-db); mip=$(cip e2e-dbmute e2e-db)
+  wait_for 20 d exec e2e-dbsrv dig +short +time=1 +tries=1 @127.0.0.1 burst.test
+  # The first server never answers, so every lookup stays in flight about 1.5 s before the second one answers.
+  dnsbox_up e2e-dbcli --network e2e-db --dns "$mip" --dns "$sip"
+  # 32 at once from one container, as a build fetching 16 hosts (A and AAAA each) sends them. None may get SERVFAIL.
+  eq "$(d exec e2e-dbcli sh -c 'for i in $(seq 1 32); do dig +short +time=6 +tries=1 @127.0.0.11 h$i.burst.test & done; wait' | sort | uniq -c | tr -s ' ')" " 32 10.9.8.7"
+}
 t_netdns_container_dns_server_on_port_53() {
   dnsbox || return 1
   d network create e2e-do >/dev/null

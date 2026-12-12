@@ -149,15 +149,50 @@ t_pull_warm_path_restores_a_removed_blob() {
     "http://127.0.0.1:$p/v2/e2e/blob/manifests/1" | python3 -c 'import json,sys; print(json.load(sys.stdin)["layers"][-1]["digest"].split(":")[1])')
   config=$(d image inspect -f '{{.Id}}' "$ref:1"); config=${config#sha256:}
   local blobs=$NOODLE_HOME/blobs/sha256
-  [ -f "$blobs/$layer" ] || { echo "layer blob $layer is not in the store"; return 1; }
-  rm -f "$blobs/$layer"
+  # ADR 0030: the VM holds the only copy once it unpacked the layer exactly; a warm pull must not download it again.
+  [ ! -f "$blobs/$layer" ] || { echo "layer blob $layer stayed on the Mac after an exact unpack"; return 1; }
   d pull -q "$ref:1" >/dev/null
-  [ -f "$blobs/$layer" ] || { echo "a pull after the layer blob was removed did not fetch it again"; return 1; }
+  [ ! -f "$blobs/$layer" ] || { echo "a warm pull downloaded a layer the VM holds"; return 1; }
   rm -f "$blobs/$config"
   d pull -q "$ref:1" >/dev/null
   [ -f "$blobs/$config" ] || { echo "a pull after the config blob was removed did not restore it"; return 1; }
   d rmi "$ref:1" >/dev/null; d pull -q "$ref:1" >/dev/null
   eq "$(d run --rm "$ref:1" sha256sum /payload)" "$sum"
+}
+
+# ADR 0030: one copy of each layer. The Mac blob goes once the VM unpacked it exactly; save, push to another repository,
+# and a reader of the blob store (a build FROM it) still get the same bytes.
+t_single_copy_layers_keep_save_push_and_build_working() {
+  local p; p=$(port 13)
+  d run -d --name e2e-screg -p "$p:5000" registry:2 >/dev/null
+  wait_for 30 curl -s -o /dev/null --max-time 2 "http://127.0.0.1:$p/v2/"
+  local ref=127.0.0.1:$p/e2e/sc blobs=$NOODLE_HOME/blobs/sha256 accept='Accept: application/vnd.docker.distribution.manifest.v2+json'
+  d run --name e2e-scsrc "$IMG" sh -c 'head -c 300000 /dev/urandom >/payload' >/dev/null
+  d commit e2e-scsrc e2e/sc-local:1 >/dev/null; d rm e2e-scsrc >/dev/null
+  local sum; sum=$(d run --rm e2e/sc-local:1 sha256sum /payload)
+  # a layer made here is a plain tar the VM gives back byte for byte
+  local diff; diff=$(d image inspect -f '{{json .RootFS.Layers}}' e2e/sc-local:1 | python3 -c 'import json,sys; print(json.load(sys.stdin)[-1].split(":")[1])')
+  [ ! -f "$blobs/$diff" ] || { echo "committed layer blob stayed on the Mac after an exact unpack"; return 1; }
+  d save -o "$WORK/sc-local.tar" e2e/sc-local:1
+  d tag e2e/sc-local:1 "$ref:1"; d push -q "$ref:1" >/dev/null
+  d rmi e2e/sc-local:1 "$ref:1" >/dev/null
+  d load -i "$WORK/sc-local.tar" >/dev/null
+  eq "$(d run --rm e2e/sc-local:1 sha256sum /payload)" "$sum"
+  d rmi e2e/sc-local:1 >/dev/null    # same config: a pull would reuse this record and its plain-tar layers
+
+  # a pulled layer: pushed to another repository by mount, with no upload
+  d pull -q "$ref:1" >/dev/null
+  local layer; layer=$(curl -s -H "$accept" "http://127.0.0.1:$p/v2/e2e/sc/manifests/1" | python3 -c 'import json,sys; print(json.load(sys.stdin)["layers"][-1]["digest"].split(":")[1])')
+  [ ! -f "$blobs/$layer" ] || { echo "pulled layer blob stayed on the Mac after an exact unpack"; return 1; }
+  d tag "$ref:1" "127.0.0.1:$p/e2e/sc-other:1"
+  has "$(d push "127.0.0.1:$p/e2e/sc-other:1")" "Mounted from e2e/sc"
+  has "$(curl -s -H "$accept" "http://127.0.0.1:$p/v2/e2e/sc-other/manifests/1")" "$layer"
+
+  # a build FROM the pulled image reads its layers from the Mac store
+  printf 'FROM %s\nRUN sha256sum /payload > /sum\n' "$ref:1" > "$WORK/sc.Dockerfile"
+  d build -q -t e2e/sc-built:1 -f "$WORK/sc.Dockerfile" "$WORK" >/dev/null
+  eq "$(d run --rm e2e/sc-built:1 cat /sum)" "$sum"
+  d rmi e2e/sc-built:1 "$ref:1" "127.0.0.1:$p/e2e/sc-other:1" >/dev/null
 }
 
 t_pull_warm_path_keeps_platforms_apart() {

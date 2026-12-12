@@ -25,6 +25,11 @@ func scanExport(_ image: String, to layout: URL) throws -> String {
     guard let info = try JSONSerialization.jsonObject(with: reply.body) as? [String: Any], let id = info["Id"] as? String else {
         throw CLIError("invalid image inspection response")
     }
+    // Layers held only by the VM come back to the blob store for a while (ADR 0030).
+    let restored = try DockerHTTP(socketPath: socketPath).request("POST", "/noodle/images/\(urlEscape(id))/restore")
+    guard restored.status == 200 else {
+        throw CLIError("cannot restore image layers (HTTP \(restored.status)): \(String(decoding: restored.body, as: UTF8.self))")
+    }
     let records = try JSONDecoder().decode([String: ScanImageRecord].self, from: Data(contentsOf: paths.imagesFile))
     guard let record = records[id] else { throw CLIError("image disappeared from the host store: \(image)") }
     let blobs = layout.appendingPathComponent("blobs/sha256")

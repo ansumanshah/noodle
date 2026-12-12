@@ -53,6 +53,10 @@ func debugRawRun(_ args: [String]) -> Never {
         die("signed VM executable not found next to noodle; reinstall Noodle", code: 127)
     }
     guard let resources = paths.resourcesDirectory else { die("cannot locate Noodle resources; reinstall Noodle") }
+    // A stored image's layers may live only in the Noodle VM (ADR 0030); best effort, raw-run reports a missing blob.
+    if !FileManager.default.fileExists(atPath: args[0]) {
+        _ = try? DockerHTTP(socketPath: socketPath).request("POST", "/noodle/images/\(urlEscape(args[0]))/restore")
+    }
     let arguments = [helper.path, "raw-run", "--home", paths.root.path, "--resources", resources.path,
                      "--kernel", paths.kernel.path, "--initramfs", paths.initramfs.path, "--"] + args
     var pointers = arguments.map { strdup($0) }

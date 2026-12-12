@@ -10,9 +10,16 @@ public struct LayerRef: Codable, Sendable, Equatable, Hashable {
     public var size: Int64
     /// Uncompressed size reported by the guest after unpack.
     public var unpackedBytes: Int64?
-    public init(digest: String, diffID: String, mediaType: String, size: Int64, unpackedBytes: Int64? = nil) {
+    /// The Mac blob was deleted: the main VM holds the only copy and gives back its exact tar (ADR 0030).
+    public var vmOnly: Bool?
+    /// Repository the blob came from (`domain/path`), to pull it again if the VM loses the layer.
+    public var source: String?
+    public init(digest: String, diffID: String, mediaType: String, size: Int64, unpackedBytes: Int64? = nil,
+                vmOnly: Bool? = nil, source: String? = nil) {
         self.digest = digest; self.diffID = diffID; self.mediaType = mediaType; self.size = size; self.unpackedBytes = unpackedBytes
+        self.vmOnly = vmOnly; self.source = source
     }
+    public var isVMOnly: Bool { vmOnly == true }
     public var guestMedia: String { MediaType.guestMedia(forLayer: mediaType) }
 }
 

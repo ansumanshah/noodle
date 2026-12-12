@@ -42,12 +42,12 @@ kind: 0 stdin (host->guest), 1 stdout, 2 stderr, 3 exit (`i32` code, guest->host
 | `exec` | `exec`, `container`, `argv[]`, `env[]`, `cwd`, `user`, `tty`, `stdin`, `privileged` | multiplexed |
 | `logs` | `container`, `follow`, `tail` (-1 = all), `since` (unix s), `until` (unix s), `timestamps` | multiplexed, then close |
 | `build_image` | `layers[]` (pinned builder layers, top first), `size` (context tar bytes), `dockerfile`, `options[]` (Dockerfile frontend key=value), optional `base_size` (bytes of a second tar, an OCI layout of base images the Mac resolved, sent after the context tar) | host sends plain context tar, guest returns multiplexed stderr build log, stdout Docker image archive, and mandatory exit status |
-| `unpack_layer` | `digest` (`sha256:hex`), `diff_id` (expected SHA-256 of the unpacked tar), `media` (`gzip`,`zstd`,`tar`), `size` | host sends raw blob, half-closes after exactly `size` bytes; agent answers JSON frame `{"ok":true,"diff_id":"sha256:..","bytes":N}` |
+| `unpack_layer` | `digest` (`sha256:hex`), `diff_id` (expected SHA-256 of the unpacked tar), `media` (`gzip`,`zstd`,`tar`), `size`, optional `from_tar` (the stream is the uncompressed tar given by another VM's `layer_get`; `media` must be `tar` and only `diff_id` is checked) | host sends raw blob, half-closes after exactly `size` bytes; agent answers JSON frame `{"ok":true,"diff_id":"sha256:..","bytes":N,"exact":bool}` |
 | `archive_get` | `container`, `path` | guest sends tar, closes |
 | `finder_read` | exactly one of `container` or `volume`, `path` (relative, empty is root) | read-only metadata, directory records or selected file bytes; see below |
 | `archive_put` | `container`, `path`, `size`, optional `copy_uid_gid` | host sends tar of exactly `size` bytes; JSON result frame |
 | `export` | `container` | tar of merged rootfs |
-| `layer_get` | `digest` | uncompressed layer tar |
+| `layer_get` | `digest` | the exact original uncompressed layer tar, rebuilt from the tar index; refused (ENOENT) for a layer without one |
 | `commit` | `container` | tar of upper dir with whiteouts in OCI form, then the 16 bytes `NOODLE-TAR-DONE\n`; the host drops the trailer and fails the commit when the stream ends without it |
 | `relay_tcp` | `ip` (IPv4 or IPv6 literal), `port` | raw bytes both ways, for published ports. The host may send raw bytes right after the request without waiting for the acknowledgement; they wait in the socket until the guest has connected. The host also keeps a few connections open with no request yet, so the next published-port connection skips the connect and the fork; the guest child just blocks reading the request |
 | `relay_mux` | `ip` (IPv4 or IPv6 literal), `port` | one long-lived stream per published TCP port carrying many connections; frames below |
@@ -80,7 +80,7 @@ The host bounds concurrent connections and requests. Closing the stream cancels 
 | op | args | result |
 |---|---|---|
 | `ping` | | `version`, `uptime_ms` |
-| `layer_has` | `digests[]`, matching `diff_ids[]` | `present[]` |
+| `layer_has` | `digests[]`, matching `diff_ids[]` | `present[]`, `exact[]` (present layers that `layer_get` can give back) |
 | `layer_remove` | `digests[]` | |
 | `create` | `container` (id), `spec` (below), `start` (boolean, optional) | With `start` true, `pid`: the agent creates and then starts in the same call. |
 | `start` | `container` | `pid` |
@@ -141,7 +141,7 @@ The privileged containers VM (privileged and unconfined containers) boots the sa
 3. Mount virtiofs tag `host` at `/mnt/host`. Mount virtiofs tag `rosetta` at `/mnt/rosetta` when present and register `rosetta` in binfmt_misc for x86-64 ELF (flags `CF`).
 4. Bring up `eth0` with built-in DHCP client (the NAT device), then `lo`; ip_forward=1; nftables masquerade for container subnets. The host gives each data disk a fixed MAC address (locally administered, derived from the disk path), so the Mac's DHCP server keeps one lease per disk. The agent stores the last lease in `/var/lib/noodle/dhcp-lease` (MAC, address, prefix, router, resolver); when the MAC matches at the next boot it installs that lease at once and confirms it with an INIT-REBOOT request in the background. An ACK for another address or a NAK drops the reused address and runs a normal DISCOVER.
 5. Listen on vsock 1032 and 1033, then connect to the host on vsock 1031 and close. That connection carries no data and only says the listeners exist, so the host does not poll during a boot.
-Layout: `/var/lib/noodle/{layers/verified-v1/<hex>/published/{root,diff-id},containers/<id>/{upper,work,merged,log},volumes/<name>}`.
+Layout: `/var/lib/noodle/{layers/verified-v1/<hex>/published/{root,diff-id,tar-index},containers/<id>/{upper,work,merged,log},volumes/<name>}`.
 
 ## Log format
 `containers/<id>/log`: frames `u8 stream` (1|2), `i64 unix_nanos`, `u32 length`, bytes.
@@ -154,6 +154,7 @@ The host validates the Docker `json-file` and `local` options (`max-size`, `max-
 ## Clarifications fixed by NoodleGuest (Zig, `guest`)
 These pin down points the tables above leave open. Host code should rely on them.
 - **Layer keys.** The agent hashes all blob bytes against `digest` and all decompressed tar bytes against `diff_id`. The compressed stream must end exactly at its declared size. Only then does it atomically publish a bundle containing the overlay lowerdir and a sibling verification record beneath `layers/verified-v1/<hex>`. Older directories have no verification record and require unpacking again. OCI whiteouts remain inside the lowerdir.
+- **Tar index** ([ADR 0030](../decisions/0030-single-copy-image-layers.md)). While unpacking, the agent records every tar byte except regular file bodies, which become path references. Before publishing it rebuilds the tar from the index and the tree and keeps the index only when the rebuilt stream hashes to `diff_id`; the reply's `exact` says so. A layer unpacked again into a verified bundle without an index gains one. The host may delete its blob only for a layer reported exact.
 - **`layer_has`** returns `present` for matching verified blob/diff-ID pairs. A digest paired with a different diff ID is a miss. The arrays must have equal length and repeated digests must have the same diff ID.
 - **`kill`** `signal` is an integer or a name (`"KILL"`, `"SIGTERM"`); default 15.
 - **`remove`** on an id the agent no longer tracks (left on disk by an earlier boot) still deletes its directory; on a running container it fails with `container is running`.

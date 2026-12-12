@@ -13,6 +13,7 @@ extension Engine {
         if trustCache, image.layers.allSatisfy({ rt.layers.contains($0.digest) }) { return true }
         let r = try await rt.guest.call(GuestOp.layerHas, ["digests": .strings(image.layers.map(\.digest)), "diff_ids": .strings(image.layers.map(\.diffID))])
         let present = Set(r["present"]?.array?.compactMap(\.string) ?? [])
+        if rt === main, let exact = r["exact"]?.array?.compactMap(\.string), !exact.isEmpty { try? await imageStore.noteExact(exact) }
         for layer in image.layers where !present.contains(layer.digest) {
             try await unpackLayerOnce(layer, imageID: image.id, in: rt)
         }
@@ -73,6 +74,8 @@ extension Engine {
         let r = try await rt.guest.call(GuestOp.layerHas, ["digests": .strings([layer.digest]), "diff_ids": .strings([layer.diffID])])
         if r["present"]?.array?.compactMap(\.string).contains(layer.digest) != true {
             try await unpackLayerOnce(layer, imageID: nil, in: rt)
+        } else if rt === main, r["exact"]?.array?.compactMap(\.string).contains(layer.digest) == true {
+            try? await imageStore.noteExact([layer.digest])
         }
         rt.layers.insert(layer.digest)
     }
@@ -81,18 +84,33 @@ extension Engine {
         let rt = rt ?? main
         let key = layer.digest + "|" + layer.diffID
         if let t = rt.unpacking[key] { try await t.value; return }
-        let blobs = imageStore.blobs
+        let isMain = rt === main
         let t = Task { [guest = rt.guest, imageStore] in
-            let stream = try await guest.openStream(StreamOp.unpackLayer, [
-                "digest": .string(layer.digest), "diff_id": .string(layer.diffID), "media": .string(layer.guestMedia), "size": .int(layer.size)])
-            defer { stream.close() }
-            try await stream.send(file: blobs.url(layer.digest))
-            stream.finishWriting()
-            let r = try await stream.readResult()
+            // The blob must outlive the send: a concurrent offload would delete it once the VM reports it exact.
+            await imageStore.pin([layer.digest])
+            let src = try await unpackSource(layer, for: rt)
+            defer { if src.temporary { try? FileManager.default.removeItem(at: src.file) } }
+            var args: [String: JSONValue] = [
+                "digest": .string(layer.digest), "diff_id": .string(layer.diffID), "media": .string(src.media), "size": .int(src.size)]
+            if src.fromTar { args["from_tar"] = .bool(true) }
+            let r: [String: JSONValue]
+            do {
+                let stream = try await guest.openStream(StreamOp.unpackLayer, args)
+                defer { stream.close() }
+                try await stream.send(file: src.file)
+                stream.finishWriting()
+                r = try await stream.readResult()
+            } catch {
+                await imageStore.unpin([layer.digest])
+                throw error
+            }
             guard r["diff_id"]?.string == layer.diffID else {
+                await imageStore.unpin([layer.digest])
                 throw EngineError.internalError("layer \(layer.digest) did not verify as \(layer.diffID)")
             }
             if imageID != nil, let bytes = r["bytes"]?.int { await imageStore.setUnpackedBytes(layerDigest: layer.digest, bytes: bytes) }
+            if isMain, r["exact"]?.bool == true { try? await imageStore.noteExact([layer.digest]) }
+            await imageStore.unpin([layer.digest])
         }
         rt.unpacking[key] = t
         defer { rt.unpacking[key] = nil }

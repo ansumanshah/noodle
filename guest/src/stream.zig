@@ -118,12 +118,12 @@ fn opUnpack(conn: isize, req: Value) i32 {
         return 1;
     };
     if (!ackOk(conn)) return 1;
-    const res = layers.unpack(conn, @intCast(size), media, digest, diff) catch |e| {
+    const res = layers.unpack(conn, @intCast(size), media, digest, diff, req.boolOr("from_tar", false)) catch |e| {
         ackErr(conn, util.sf("unpack failed: {s} ({s}, errno {d})", .{ @errorName(e), tarfs.last_what, tarfs.last_errno }), tarfs.last_errno);
         return 1;
     };
     var b = json.Buf.init(util.arena());
-    b.print("{{\"ok\":true,\"diff_id\":\"{s}\",\"bytes\":{d}}}", .{ res.diff_id, res.bytes }) catch return 1;
+    b.print("{{\"ok\":true,\"diff_id\":\"{s}\",\"bytes\":{d},\"exact\":{}}}", .{ res.diff_id, res.bytes, res.exact }) catch return 1;
     _ = sendFrame(conn, b.bytes());
     return 0;
 }
@@ -158,12 +158,24 @@ fn opLayerGet(conn: isize, req: Value) i32 {
         ackErr(conn, "layer not found", sys.E.NOENT);
         return 1;
     }
-    const fd = sys.open(layers.layerPath(hex).ptr, sys.O.RDONLY | sys.O.DIRECTORY, 0);
-    if (fd < 0) {
-        ackErr(conn, "open layer", @intCast(-fd));
+    // Only the exact original tar is given out (ADR 0030); the host checks its diff ID as it reads.
+    const index = sys.open(layers.indexPath(hex).ptr, sys.O.RDONLY | sys.O.NOFOLLOW | sys.O.CLOEXEC, 0);
+    if (index < 0) {
+        ackErr(conn, "layer has no tar index", sys.E.NOENT);
         return 1;
     }
-    return streamDirAsTar(conn, fd, .{ .oci_whiteouts = true }, false);
+    defer sys.close(index);
+    const root = sys.open(layers.layerPath(hex).ptr, sys.O.RDONLY | sys.O.DIRECTORY | sys.O.NOFOLLOW | sys.O.CLOEXEC, 0);
+    if (root < 0) {
+        ackErr(conn, "open layer", @intCast(-root));
+        return 1;
+    }
+    defer sys.close(root);
+    if (!ackOk(conn)) return 1;
+    var sink = tarfs.FdSink{ .fd = conn };
+    _ = layers.rebuild(root, index, &sink) catch return 1;
+    sink.flush() catch return 1;
+    return 0;
 }
 
 /// Sent after a complete tar when the host asked to verify it (`commit`); a stream that ends without it failed.

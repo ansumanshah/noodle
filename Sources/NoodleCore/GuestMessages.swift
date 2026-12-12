@@ -13,7 +13,7 @@ public struct GuestRequest: Sendable {
         var obj = args
         obj["id"] = .int(Int64(id))
         obj["op"] = .string(op)
-        let data = try JSONEncoder().encode(JSONValue.object(obj))
+        let data = try JSONValue.object(obj).jsonData()
         return LengthPrefixed.encode(data)
     }
 }
@@ -41,7 +41,7 @@ public enum GuestMessage: Sendable {
     }
 
     public static func parse(_ payload: Data) throws -> GuestMessage {
-        let v = try JSONDecoder().decode(JSONValue.self, from: payload)
+        let v = try JSONValue(json: payload)
         guard case .object(var o) = v else { throw FrameError.malformed("control frame is not an object") }
         if let ev = o["event"]?.string {
             switch ev {
