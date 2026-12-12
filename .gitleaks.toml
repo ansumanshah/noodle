@@ -12,3 +12,11 @@ paths = [
   '''tests/e2e/diagnostics\.sh''',
   '''tests/e2e/host-development-processes-and-shared-names\.sh''',
 ]
+
+[[allowlists]]
+description = "Public values that look like keys: GGUF tensor names and the Cloudflare Web Analytics beacon token (sent to every visitor's browser)"
+regexTarget = "match"
+regexes = [
+  '''per_layer_token_embd''',
+  '''token": "[0-9a-f]{32}"''',
+]
