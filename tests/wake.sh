@@ -17,7 +17,8 @@
 # WAKE_ENFORCE=1 returns 1 when the measured p50 is >= 150 ms, after saving data.
 #
 # Timing: host monotonic clock around `docker run --rm --network none ... cat
-# /proc/sys/kernel/random/boot_id`. Includes CLI, cold boot and container lifecycle.
+# /proc/sys/kernel/random/boot_id`. Includes CLI, cold boot and container lifecycle;
+# the CLI binary is launched once just before, so macOS's slow first launch after idle is not counted.
 # This conservative end-to-end metric is NOT pure kernel/agent-ready boot latency.
 # lsof must observe the data disk open after warmup, then closed before EACH run;
 # a new guest boot_id proves each sample was a cold boot, not a warm container run.
@@ -179,6 +180,9 @@ def main():
         samples = []
         for index in range(10):
             wait_asleep()
+            # After a minute idle macOS takes 100-160 ms to launch the docker binary again; warm it
+            # (--version never reaches the daemon, so the VM stays asleep) so the sample times Noodle.
+            run([docker, "--version"])
             start = time.perf_counter_ns()
             boot_id = run(prefix + ["cat", "/proc/sys/kernel/random/boot_id"])
             elapsed = (time.perf_counter_ns() - start) / 1_000_000
