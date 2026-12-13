@@ -6,7 +6,9 @@ import NoodleCore
 /// data when its menu opens.
 @MainActor @Observable
 final class SyncController {
-    private unowned let env: AppEnvironment
+    /// Weak: a task still running after its environment went away (tests drop one per case) stops instead of
+    /// reading a freed object.
+    private weak var owner: AppEnvironment?
     private var eventTask: Task<Void, Never>?
     private var debounce: Task<Void, Never>?
     private var dirty: Set<String> = []
@@ -15,9 +17,10 @@ final class SyncController {
     private var initialRefresh: Task<Void, Never>?
     private(set) var windowVisible = false
 
-    init(env: AppEnvironment) { self.env = env }
+    init(env: AppEnvironment) { owner = env }
 
     func setWindowVisible(_ visible: Bool) {
+        guard let env = owner else { return }
         let visible = visible && !env.nav.uninstallRunning && !env.nav.uninstallFinished
         if !env.demo { env.macMachine.setWindowVisible(visible) }
         guard visible != windowVisible || (visible && eventTask == nil) else { return }
@@ -43,6 +46,7 @@ final class SyncController {
     }
 
     func refreshNow() async {
+        guard let env = owner else { return }
         async let dockerTarget: Void = refreshDockerTarget()
         do { try await refreshAll(); markUp() } catch { markDown(error) }
         await dockerTarget
@@ -57,12 +61,14 @@ final class SyncController {
     }
 
     func refreshWorkspace() async {
+        guard let env = owner else { return }
         env.reloadVMSettings()
         await refreshNow()
         NotificationCenter.default.post(name: .overviewRefresh, object: nil)
     }
 
     func retryConnection() async {
+        guard let env = owner else { return }
         let connection = env.connection
         guard case .down = connection.phase, connection.transition == nil, !connection.retryingConnection else { return }
         connection.retryingConnection = true
@@ -71,10 +77,12 @@ final class SyncController {
     }
 
     private func markUp() {
+        guard let env = owner else { return }
         env.connection.reconnecting = false
         if env.connection.phase != .up { env.connection.phase = .up }
     }
     private func markDown(_ error: Error) {
+        guard let env = owner else { return }
         if env.connection.isUp && env.connection.transition == nil { env.connection.reconnecting = true }
         readinessRevision += 1
         env.connection.vmReadiness = nil
@@ -85,6 +93,7 @@ final class SyncController {
     }
 
     private func refreshAll() async throws {
+        guard let env = owner else { throw CancellationError() }
         let svc = env.service
         try await svc.ping()
         async let readiness: Void = refreshVMReadiness()
@@ -98,6 +107,7 @@ final class SyncController {
     }
 
     func refreshVMReadiness() async {
+        guard let env = owner else { return }
         readinessRevision += 1
         let revision = readinessRevision
         let status = try? await env.service.vmStatus()
@@ -114,13 +124,14 @@ final class SyncController {
     }
 
     private func updateUsagePolling() {
+        guard let env = owner else { return }
         guard windowVisible, !env.demo, let status = env.connection.vmReadiness, status.state != "stopped" else {
             usageTask?.cancel(); usageTask = nil
             return
         }
         guard usageTask == nil else { return }
         usageTask = Task {
-            while !Task.isCancelled {
+            while !Task.isCancelled, owner != nil {
                 do {
                     try await ContinuousClock().sleep(for: .seconds(2), tolerance: .milliseconds(400))
                 } catch { return }
@@ -130,6 +141,7 @@ final class SyncController {
     }
 
     func refreshDockerTarget() async {
+        guard let env = owner else { return }
         if env.demo {
             env.connection.dockerTarget = "Noodle"
             return
@@ -148,12 +160,13 @@ final class SyncController {
 
     private func eventLoop() async {
         var backoff = 1.0
-        while !Task.isCancelled {
+        while !Task.isCancelled, owner != nil {
             do {
                 try await refreshAll()
                 try Task.checkCancellation()
                 markUp()
-                let stream = try await env.service.events()
+                guard let service = owner?.service else { return }
+                let stream = try await service.events()
                 backoff = 1
                 for try await e in stream { note(e) }
                 try Task.checkCancellation()
@@ -170,6 +183,7 @@ final class SyncController {
     }
 
     private func note(_ e: DockerEvent) {
+        guard let env = owner else { return }
         if !env.demo { env.starAsk.observe(e) }
         dirty.insert(e.type)
         guard debounce == nil else { return }
