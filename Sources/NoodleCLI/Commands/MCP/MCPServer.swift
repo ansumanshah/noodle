@@ -75,7 +75,9 @@ struct MCPServer: Sendable {
     /// Runs `work` and gives up on it after `limit`, cancelling it (the search loop checks). Work stuck in a blocking call is left behind, not waited on.
     static func within(_ limit: Duration, tool: String, _ work: @escaping @Sendable () async throws -> [[String: Any]]) async throws -> [[String: Any]] {
         let (stream, results) = AsyncStream<Result<Content, Error>>.makeStream()
-        let job = Task { results.yield(await Result { Content(value: try await work()) }) }
+        let job = Task {
+            do { results.yield(.success(Content(value: try await work()))) } catch { results.yield(.failure(error)) }
+        }
         let timer = Task {
             try await Task.sleep(for: limit)
             results.yield(.failure(ModelToolError("\(tool) took longer than \(limit.components.seconds) s and was stopped.")))

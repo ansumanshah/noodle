@@ -277,6 +277,8 @@ export NOODLE_RESOURCES=$RES
 
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/noodle-e2e-work.XXXXXX")
 mkdir -p "$WORK/log" "$WORK/dockercfg" "$E2E_BASE"
+# A config with no auths makes docker pick the macOS keychain helper, which prompts the user (or fails on a runner). One placeholder auth keeps logins in this file.
+printf '{"auths":{"e2e.invalid":{}}}\n' >"$WORK/dockercfg/config.json"
 [ -d "$ROOT/build/tools/cli-plugins" ] && ln -sfn "$ROOT/build/tools/cli-plugins" "$WORK/dockercfg/cli-plugins"
 
 SOCK=${E2E_SOCKET:-$NOODLE_HOME/run/docker.sock}
