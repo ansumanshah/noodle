@@ -1,10 +1,10 @@
 {
   "arch" : "arm64",
-  "build" : 16,
-  "length" : 21468754,
+  "build" : 17,
+  "length" : 23093540,
   "minimumSystem" : "26.0",
-  "sha256" : "82751a72c7c23d91660d2e9b7ceaa0223a4e7b7927dddda29db71bd01c1449c9",
-  "signature" : "vLJI37Pd8FlSZaVfJeOSQVKIHSIhbVc9LncRa2OiEtXHZ0FtaoT9X1kM5JTlvvrdEyuDH3hztLewLaxl5pBoAg==",
-  "url" : "https:\/\/github.com\/ansumanshah\/noodle\/releases\/download\/v26.12.7\/Noodle-26.12.7-arm64.zip",
-  "version" : "26.12.7"
+  "sha256" : "6038ebe36ce81cb8ad154a4abd27b2d1cbf10cbed655ef0ca09d9ede785d8060",
+  "signature" : "huWcNW8xRzNdHU4DUwp26gFNP3mYvARd6bUiyeWji\/pc6IhSY1e1LTJtePT7kSF3jBCBZgrLHBvN19XKEZpbDw==",
+  "url" : "https:\/\/github.com\/ansumanshah\/noodle\/releases\/download\/v26.12.8\/Noodle-26.12.8-arm64.zip",
+  "version" : "26.12.8"
 }
