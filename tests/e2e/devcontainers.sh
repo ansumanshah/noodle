@@ -6,8 +6,8 @@ DEVCONTAINERS_CLI=${DEVCONTAINERS_CLI:-@devcontainers/cli@0.92.0}
 
 devc() { # subcommand workspace [args...]
   local sub=$1 ws=$2; shift 2
-  # The workspaces live inside this repository, so the git root must not become the mount.
-  [ "$sub" = up ] && set -- --mount-workspace-git-root false "$@"
+  # The workspaces live inside this repository, so the git root must not become the mount. exec needs it too, or in a plain clone (not a worktree) it runs in the git root, where the workspace files are not.
+  set -- --mount-workspace-git-root false "$@"
   timeout -k 5 170 bunx "$DEVCONTAINERS_CLI" "$sub" --docker-path "$DOCKER" --workspace-folder "$ws" "$@"
 }
 dc_workspace() { local w; w=$(mkctx); mkdir "$w/.devcontainer"; echo from-the-mac >"$w/marker"; echo "$w"; }
