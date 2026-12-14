@@ -31,15 +31,13 @@ else:
             files.add((pathlib.Path(directory) / name).relative_to(root).as_posix())
 prefixes = ('Sources/', 'guest/', 'tools/', 'tests/', 'Resources/', 'scripts/',
             'app/Sources/', 'app/Resources/', 'app/tests/', 'website/', 'release/source/', '.github/', '.claude-plugin/', 'packaging/')
-agent_paths = ('tools/agent-sandbox/', 'Sources/NoodleAgent/', 'Sources/NoodleCLI/Commands/Agent/',
-               'tests/NoodleEngineTests/AgentSandboxTests.swift')
 extras = {'Package.swift', 'Package.resolved', 'app/Package.swift', 'app/Package.resolved',
           'LICENSE', 'NOTICE', 'CONTRIBUTING.md', 'SECURITY.md', 'README.zh-CN.md', '.gitleaks.toml', 'justfile', 'engine.just', 'mise.toml',
           'docs/third-party.json', 'docs/notice-extra.txt', 'docs/first-use-downloads.md', 'docs/security.md', 'CHANGELOG.md',
-          'docs/releases/26.11.1.md', 'docs/releases/26.11.2.md', 'docs/releases/26.11.3.md', 'docs/releases/26.11.4.md', 'docs/releases/26.11.5.md', 'docs/releases/26.11.6.md', 'docs/releases/26.11.7.md', 'docs/releases/26.11.8.md', 'docs/releases/26.11.9.md', 'docs/releases/26.12.1.md', 'docs/releases/26.12.2.md', 'docs/releases/26.12.3.md', 'docs/releases/26.12.4.md', 'docs/releases/26.12.5.md', 'docs/releases/26.12.6.md', 'docs/releases/26.12.7.md',
+          'docs/releases/26.11.1.md', 'docs/releases/26.11.2.md', 'docs/releases/26.11.3.md', 'docs/releases/26.11.4.md', 'docs/releases/26.11.5.md', 'docs/releases/26.11.6.md', 'docs/releases/26.11.7.md', 'docs/releases/26.11.8.md', 'docs/releases/26.11.9.md', 'docs/releases/26.12.1.md', 'docs/releases/26.12.2.md', 'docs/releases/26.12.3.md', 'docs/releases/26.12.4.md', 'docs/releases/26.12.5.md', 'docs/releases/26.12.6.md', 'docs/releases/26.12.7.md', 'docs/releases/26.12.8.md',
           'docs/decisions/0021-awake-memory-reclaim.md', 'docs/decisions/0025-llama-cpp-second-engine.md', 'docs/decisions/0026-disk-space-returns-to-the-mac.md',
           'docs/decisions/0027-unused-images-are-removed-after-a-window.md',
-          'docs/decisions/0028-mcp-server.md', 'docs/decisions/0030-single-copy-image-layers.md', 'docs/decisions/0031-public-link-passwords.md', 'docs/decisions/0032-socks5-proxy.md', 'docs/performance/builds.md',
+          'docs/decisions/0028-mcp-server.md', 'docs/decisions/0030-single-copy-image-layers.md', 'docs/decisions/0031-public-link-passwords.md', 'docs/decisions/0032-socks5-proxy.md', 'docs/decisions/0010-agent-sandbox.md', 'docs/decisions/0011-host-loopback-access.md', 'docs/decisions/0019-github-runners.md', 'docs/architecture/macos-machines.md', 'docs/decisions/0034-worktree-stacks.md', 'docs/decisions/0035-computer-use-in-machines.md', 'docs/decisions/0036-macos-runner-vms.md', 'docs/verification/agent-proxy-review.md', 'docs/performance/builds.md', 'docs/performance/16gb-big-models.md',
           'docs/architecture/protocol.md', 'docs/architecture/engine-api.md', 'docs/ci.md',
           'docs/architecture/guest-kernel-networking.md', 'docs/architecture/models.md',
           'docs/provenance/tini-LICENSE', 'docs/provenance/mlx-serve-LICENSE', 'docs/provenance/e2fsprogs.md',
@@ -57,8 +55,6 @@ for name in sorted(files):
     if excluded & set(parts) or any(private_part(part) for part in parts):
         continue
     if not (name.startswith(prefixes) or name in extras): continue
-    # The agent sandbox is not part of this release: its sources, command, tests and image context stay out.
-    if name.startswith(agent_paths): continue
     source = root / original
     if source.is_symlink() or not source.is_file(): raise SystemExit('unsafe source input: ' + name)
     target = dest / name
@@ -67,20 +63,6 @@ for name in sorted(files):
 for source, target in [('README.md', 'README.md'),
                        ('release/source/gitignore', '.gitignore')]:
     shutil.copy2(root / source, dest / target)
-# Package.swift without the agent target, so the exported package builds from the files it has.
-package = dest / 'Package.swift'
-text = package.read_text()
-# An exported tree has no agent target left, so there is nothing to remove.
-for old, new in [] if 'NoodleAgent' not in text else [
-    ('        // The agent sandbox ships in a later release: tested here, not linked into noodle.\n'
-     '        .target(name: "NoodleAgent", dependencies: ["NoodleCore"]),\n'
-     "        // Commands/Agent holds `noodle agent`, kept out of this release's build until the sandbox ships.\n", ''),
-    ('dependencies: ["NoodleCore", "NoodleModels", "NoodleRunners"], exclude: ["Commands/Agent"]),', 'dependencies: ["NoodleCore", "NoodleModels", "NoodleRunners"]),'),
-    ('"NoodleCLI", "NoodleAgent"], path:', '"NoodleCLI"], path:'),
-]:
-    if old not in text: raise SystemExit('Package.swift changed: update the agent removal in preview-source.sh')
-    text = text.replace(old, new)
-package.write_text(text)
 PY
 bash "$dest/scripts/gen-notice.sh" --check
 bash "$dest/scripts/check-doc-refs.sh" "$dest"

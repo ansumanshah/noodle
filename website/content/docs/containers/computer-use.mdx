@@ -1,0 +1,46 @@
+---
+title: "Computer use in machines"
+description: "Let an MCP agent see and drive a desktop inside a macOS machine, never your own."
+---
+
+Agents that drive your Mac fight you for the mouse and can see your windows. Noodle gives them a desktop of their own: a macOS machine. The agent reads and clicks inside that machine, and your screen, mouse and keyboard stay yours. Noodle ships no agent loop. Your MCP client brings its own model.
+
+## Tools
+
+`noodle mcp` offers two read-only tools for machines that offer their desktop:
+
+| Tool | What it does |
+| --- | --- |
+| `machine_tree` | lists an app's accessibility tree, one line per element with a ref and position |
+| `machine_screenshot` | returns the machine's display as a PNG; its pixels are the click coordinates |
+
+Start the server as `noodle mcp --machines` to add the input tools. They are off otherwise, and a call to one returns an error that says so.
+
+| Tool | What it does |
+| --- | --- |
+| `machine_click` | clicks an element by ref, or a point; right click and double click work |
+| `machine_type` | types text into the focused field |
+| `machine_key` | presses a key or shortcut such as `return` or `cmd+shift+t` |
+| `machine_scroll` | scrolls at an element or point |
+
+Use `machine_tree` first: it is faster and cheaper than a screenshot, and a click on a ref presses the element through accessibility. An optional `machine` argument names the machine; with one machine offering its desktop it is the default.
+
+`noodle mcp install` adds plain `noodle mcp`. To allow input, start your agent's server entry as `noodle mcp --machines`.
+
+## Start a machine for an agent
+
+A macOS machine made in the app is a `.noodlemac` folder. Boot it without a window:
+
+```sh
+noodle-runner-vm mac-run --dir ~/Machines/agent.noodlemac
+```
+
+`--name` sets the machine's name (letters, digits, `-` and `_`); it defaults to the folder name. The desktop is served at `~/.noodle/computer/<name>.sock`, readable only by you. The command refuses a suspended machine and takes the same lock the app takes, so the app and `mac-run` cannot run one machine at once.
+
+The guest needs Noodle's helper installed and Accessibility and Screen Recording turned on for it, once, in the base machine. The helper listens on the VM's socket only, never on its network.
+
+## Limits
+
+- Computer use inside macOS machines was not run on a real macOS machine for the release that added it.
+- A guest that is not logged in has no desktop session, so calls report that the helper closed the connection.
+- A `mac-run` machine has no window. Use `machine_screenshot` to look, or stop it and open the folder in the app.

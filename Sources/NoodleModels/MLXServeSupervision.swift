@@ -36,19 +36,28 @@ public enum LocalModelMemoryRefusal {
     }
 
     /// A load refused by the memory preflight: mlx-serve answers 503 with error type "out_of_memory".
-    public static func loadRefused(_ body: String) -> Bool { body.contains(#""type":"out_of_memory""#) }
+    public static func loadRefused(_ body: String) -> Bool {
+        body.contains(#""type":"out_of_memory""#) || body.contains(#""type": "out_of_memory""#)
+    }
 
-    /// The friendly line plus the engine's own detail, or nil when the body is another error.
-    /// The body may follow curl's own error line, so the JSON is read from the first line that starts with "{".
-    public static func userMessage(for body: String) -> String? {
+    /// The engine's own readable reason from a memory refusal JSON body, or nil when absent.
+    /// The body may follow curl's own error line, so the JSON is read from the first "{".
+    public static func reason(in body: String) -> String? {
         guard matches(body) || loadRefused(body) else { return nil }
         struct Reply: Decodable {
             struct Failure: Decodable { let message: String? }
             let error: Failure?
         }
-        let json = body.split(whereSeparator: \.isNewline).first { $0.hasPrefix("{") }.map(String.init) ?? body
-        let detail = (try? JSONDecoder().decode(Reply.self, from: Data(json.utf8)))?.error?.message
-            ?? body.trimmingCharacters(in: .whitespacesAndNewlines)
+        let json = body.firstIndex(of: "{").map { String(body[$0...]) } ?? body
+        guard let detail = (try? JSONDecoder().decode(Reply.self, from: Data(json.utf8)))?.error?.message?
+            .trimmingCharacters(in: .whitespacesAndNewlines), !detail.isEmpty else { return nil }
+        return String(detail.prefix(300))
+    }
+
+    /// The friendly line plus the engine's own detail, or nil when the body is another error.
+    public static func userMessage(for body: String) -> String? {
+        guard matches(body) || loadRefused(body) else { return nil }
+        let detail = reason(in: body) ?? body.trimmingCharacters(in: .whitespacesAndNewlines)
         return message + "\n" + detail
     }
 }

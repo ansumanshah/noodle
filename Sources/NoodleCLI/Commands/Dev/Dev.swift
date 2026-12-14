@@ -8,6 +8,11 @@ func cmdDev(_ args: [String]) {
         return
     }
     do {
+        // `noodle dev up npm start` still names a host server "up".
+        var isFolder: ObjCBool = false
+        if args.first == "up", args.count == 1 || (args.count == 2 && FileManager.default.fileExists(atPath: args[1], isDirectory: &isFolder) && isFolder.boolValue) {
+            exit(try DevContainerUp.run(folder: args.count == 2 ? args[1] : "."))
+        }
         exit(try DevCommand.run(args))
     } catch {
         die(error)

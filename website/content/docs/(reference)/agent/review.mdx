@@ -1,0 +1,39 @@
+---
+title: Review and apply
+description: Read the patch and the event log, apply the change to your folder, and clean up run records.
+---
+
+<Callout type="warn" title="Command line only">
+Noodle Agent has no page in the Mac app yet, and its flags may still change.
+</Callout>
+
+Each run writes a record to `~/.noodle/agent-runs/<id>/`:
+
+- `changes.patch`, a binary-safe git diff against the folder as it was copied.
+- `events.ndjson`, every command and message from the agent, plus the proxy's egress and spend lines.
+- `meta.json`, with status, metered spend, changed files, blocked egress hosts and the agent's own summary of what passed and what it could not verify.
+
+A killed or timed-out run still writes the patch, so partial work comes back for review.
+
+## Commands
+
+```sh
+noodle agent list [--json]
+noodle agent show <id>
+noodle agent diff <id>
+noodle agent apply <id> [--allow-risky]
+noodle agent rm <id>
+```
+
+`apply` runs `git apply --check`, then `git apply --3way`. It never commits. Inside a git repository the change is left staged.
+
+## What apply refuses
+
+Unless you pass `--allow-risky`, `apply` refuses a patch that adds a symlink or touches files that tools on your Mac execute or trust: `.claude/`, `.codex/`, `.cursor/`, `.vscode/`, `.idea/`, `.github/workflows/`, `.husky/`, `.githooks/`, `.envrc`, `.mcp.json`, `hk.pkl`, pre-commit and lefthook configs, `AGENTS.md` and `CLAUDE.md`. Read those parts of the diff yourself before you override.
+
+## Notes
+
+- `.git` is read-only in the sandbox, so the agent cannot commit or rewrite history.
+- Dependency folders such as `node_modules` and `target` are excluded from the copy's tracking, so install output never lands in the patch.
+- Test results are not parsed. They are in the event log and the summary.
+- To keep the copied workspace for inspection, add `--keep` to `run`.

@@ -175,21 +175,22 @@ extension EmbeddedTerminalView {
 /// running program, which is dropped. The view keeps the strong reference; SwiftTerm holds it weakly.
 @MainActor
 final class ClipboardBlockingDelegate: TerminalViewDelegate {
-    private unowned let view: EmbeddedTerminalView
+    // Weak, not unowned: SwiftTerm can deliver a queued callback after the view is gone (a crash in CI).
+    private weak var view: EmbeddedTerminalView?
     init(view: EmbeddedTerminalView) { self.view = view }
 
     func clipboardCopy(source: TerminalView, content: Data) {}
     func clipboardRead(source: TerminalView) -> Data? { nil }
 
-    func sizeChanged(source: TerminalView, newCols: Int, newRows: Int) { view.sizeChanged(source: source, newCols: newCols, newRows: newRows) }
-    func setTerminalTitle(source: TerminalView, title: String) { view.setTerminalTitle(source: source, title: title) }
-    func hostCurrentDirectoryUpdate(source: TerminalView, directory: String?) { view.hostCurrentDirectoryUpdate(source: source, directory: directory) }
-    func send(source: TerminalView, data: ArraySlice<UInt8>) { view.send(source: source, data: data) }
-    func scrolled(source: TerminalView, position: Double) { view.scrolled(source: source, position: position) }
-    func requestOpenLink(source: TerminalView, request: TerminalLinkRequest) { view.requestOpenLink(source: source, request: request) }
-    func bell(source: TerminalView) { view.bell(source: source) }
-    func iTermContent(source: TerminalView, content: ArraySlice<UInt8>) { view.iTermContent(source: source, content: content) }
-    func rangeChanged(source: TerminalView, startY: Int, endY: Int) { view.rangeChanged(source: source, startY: startY, endY: endY) }
+    func sizeChanged(source: TerminalView, newCols: Int, newRows: Int) { view?.sizeChanged(source: source, newCols: newCols, newRows: newRows) }
+    func setTerminalTitle(source: TerminalView, title: String) { view?.setTerminalTitle(source: source, title: title) }
+    func hostCurrentDirectoryUpdate(source: TerminalView, directory: String?) { view?.hostCurrentDirectoryUpdate(source: source, directory: directory) }
+    func send(source: TerminalView, data: ArraySlice<UInt8>) { view?.send(source: source, data: data) }
+    func scrolled(source: TerminalView, position: Double) { view?.scrolled(source: source, position: position) }
+    func requestOpenLink(source: TerminalView, request: TerminalLinkRequest) { view?.requestOpenLink(source: source, request: request) }
+    func bell(source: TerminalView) { view?.bell(source: source) }
+    func iTermContent(source: TerminalView, content: ArraySlice<UInt8>) { view?.iTermContent(source: source, content: content) }
+    func rangeChanged(source: TerminalView, startY: Int, endY: Int) { view?.rangeChanged(source: source, startY: startY, endY: endY) }
     func kittyClipboardCapabilities(source: TerminalView) -> KittyClipboardCapabilities { [] }
     func kittyClipboardAvailableMimeTypes(source: TerminalView, location: KittyClipboardLocation) -> [String]? { [] }
     func kittyClipboardRead(source: TerminalView, location: KittyClipboardLocation, mimeType: String) -> KittyClipboardReadResult? { .denied }

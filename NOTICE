@@ -33,7 +33,7 @@ Licence: Apache-2.0
 Source: https://github.com/apple/swift-system
 Use: Linked host dependency
 
-linux 6.18.63
+linux 6.18.67
 Licence: GPL-2.0-only
 Source: https://www.kernel.org/
 Use: Guest kernel

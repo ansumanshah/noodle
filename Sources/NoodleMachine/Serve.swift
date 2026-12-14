@@ -1,17 +1,24 @@
 import Foundation
 
-private let agentPort: UInt32 = 1030
+let agentPort: UInt32 = 1030
+/// noodle-computer, the desktop helper inside a machine (ADR 0035).
+let computerPort: UInt32 = 1040
 
 enum Host {
     nonisolated(unsafe) static var socketPath = ""
+    nonisolated(unsafe) static var computerSocketPath = ""
     static func finish(_ code: Int32) -> Never {
         unlink(socketPath)
+        if !computerSocketPath.isEmpty { unlink(computerSocketPath) }
         exit(code)
     }
 }
 
+/// Dials a guest vsock port and hands back an owned descriptor, or nil.
+typealias GuestDialer = @Sendable (UInt32, @escaping @Sendable (Int32?) -> Void) -> Void
+
 /// Accept loop on its own thread: no event loop is involved, blocking calls are fine here.
-func serve(machine: MachineVM, path: String) {
+func serve(path: String, port: UInt32 = agentPort, dial: @escaping GuestDialer) {
     let fd = socket(AF_UNIX, SOCK_STREAM, 0)
     var addr = sockaddr_un()
     addr.sun_family = sa_family_t(AF_UNIX)
@@ -34,7 +41,7 @@ func serve(machine: MachineVM, path: String) {
                 if errno != EINTR { usleep(100_000) } // EMFILE and friends: do not spin
                 continue
             }
-            machine.connect(port: agentPort) { guest in
+            dial(port) { guest in
                 guard let guest else { close(client); return }
                 bridge(client, guest)
             }

@@ -307,7 +307,7 @@ t_host_access_mac_loopback_flood_recovers() { # finding 5: the agent stays respo
   d rm -f e2e-hostlo-flood >/dev/null || return 1
   kill "$HOSTLO_HOLD_PID" 2>/dev/null; HOSTLO_HOLD_PID=""
   parity_gaps_mac_service 127.0.0.1 "$(port 182)" || return 1
-  wait_for 75 sh -c "[ \"\$(\"$DOCKER\" run --rm \"$IMG\" wget -q -T 5 -O- http://host.docker.internal:$PG_MAC_PORT/index.html 2>&1)\" = mac-service ]" \
+  wait_until 75 0.5 sh -c "[ \"\$(\"$DOCKER\" run --rm \"$IMG\" wget -q -T 5 -O- http://host.docker.internal:$PG_MAC_PORT/index.html 2>&1)\" = mac-service ]" \
     || { echo "relay slots did not come back after the flood"; return 1; }
 }
 
@@ -320,16 +320,17 @@ t_host_access_mac_loopback_relay_does_not_pin_container_logs() { # finding 7: a 
   hostlo_holder "$hold" || return 1
   d run -d --name e2e-hostlo-log "$IMG" sh -c \
     'dd if=/dev/zero bs=1048576 count=200 2>/dev/null | tr "\0" a; echo; echo LOG-DONE; exec sleep 600' >/dev/null || return 1
-  wait_for 90 sh -c "[ \"\$(\"$DOCKER\" logs --tail 1 e2e-hostlo-log 2>/dev/null)\" = LOG-DONE ]" || return 1
+  wait_until 90 0.25 sh -c "[ \"\$(\"$DOCKER\" logs --tail 1 e2e-hostlo-log 2>/dev/null)\" = LOG-DONE ]" || return 1
   # Opened while the 200 MB log is open in the agent, so the relay child is forked with it.
   d run -d --name e2e-hostlo-hold "$IMG" sh -c "sleep 300 | nc host.docker.internal $hold" >/dev/null || return 1
   sleep 3
   before=$(hostlo_used_kb) || return 1
   d rm -f e2e-hostlo-log >/dev/null || return 1
-  for _ in $(seq 1 15); do
+  local end=$((SECONDS + 15))
+  while [ "$SECONDS" -lt "$end" ]; do
     after=$(hostlo_used_kb) || return 1
     [ $((before - after)) -ge 150000 ] && return 0
-    sleep 1
+    sleep 0.25
   done
   echo "removing a 200 MB log freed $((before - after)) KB while a relay stayed open"
   return 1

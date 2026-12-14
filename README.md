@@ -1,8 +1,26 @@
-# Noodle
+<p align="center">
+  <img src="website/public/brand/icon/noodle-app-icon-256.png" width="128" height="128" alt="Noodle app icon">
+</p>
 
-Docker-compatible containers, local AI models, and GitHub Actions runners on Apple silicon, in one small native Mac app. ~7 MB idle, 0 wakeups, no account, no telemetry.
+<h1 align="center">Noodle</h1>
 
-[Website](https://getnoodle.dev) · [Benchmarks](https://getnoodle.dev/docs/benchmarks/) · [Releases](https://github.com/ansumanshah/noodle/releases) · [简体中文](README.zh-CN.md)
+<h3 align="center">Your <code>docker</code> commands and your local models, on a 7 MB engine</h3>
+
+<p align="center">
+Docker-compatible containers, local AI models and GitHub Actions runners on Apple silicon, in one small native Mac app. It idles at about 7 MB with zero wakeups, works with the <code>docker</code> CLI, Compose and buildx you already use, and needs no account. No telemetry.
+</p>
+
+<p align="center">
+  <a href="https://github.com/ansumanshah/noodle/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/ansumanshah/noodle/ci.yml?branch=main&label=CI&style=flat-square"></a>
+  <a href="https://github.com/ansumanshah/noodle/releases"><img alt="Release" src="https://img.shields.io/github/v/release/ansumanshah/noodle?include_prereleases&label=release&style=flat-square"></a>
+  <a href="LICENSE"><img alt="License: Apache 2.0" src="https://img.shields.io/badge/license-Apache%202.0-blue?style=flat-square"></a>
+  <img alt="macOS 26 or later on Apple silicon" src="https://img.shields.io/badge/macOS%2026%2B-Apple%20silicon-111111?style=flat-square&logo=apple">
+  <a href="https://getnoodle.dev/docs/benchmarks/"><img alt="Benchmarks" src="https://img.shields.io/badge/benchmarks-same%20Mac%2C%20raw%20data-8a4fff?style=flat-square"></a>
+</p>
+
+<p align="center">
+  <a href="https://getnoodle.dev">Website</a> · <a href="https://getnoodle.dev/docs/benchmarks/">Benchmarks</a> · <a href="https://github.com/ansumanshah/noodle/releases">Releases</a> · <a href="README.zh-CN.md">简体中文</a>
+</p>
 
 <img alt="The Noodle window listing Compose projects and containers" src="website/public/media/containers-dark.webp">
 
@@ -13,7 +31,7 @@ docker run --rm alpine echo hello
 noodle model run qwen3.5-4b
 ```
 
-Apple silicon, macOS 26 or later (beta). Or download `Noodle-26.12.7.dmg` from [GitHub Releases](https://github.com/ansumanshah/noodle/releases). Homebrew 7 asks you to trust a third-party tap first (`brew trust ansumanshah/tap`).
+Apple silicon, macOS 26 or later (beta). Or download `Noodle-26.12.8.dmg` from [GitHub Releases](https://github.com/ansumanshah/noodle/releases). Homebrew 7 asks you to trust a third-party tap first (`brew trust ansumanshah/tap`).
 
 ## Against other engines, on the same Mac
 
@@ -37,7 +55,10 @@ Where another engine is faster: reads and small-file creates on bind mounts (App
 
 - **Noodle Containers:** SwiftNIO Docker Engine API over a unix socket, one Linux VM via Virtualization.framework, and a 361 KB static Zig PID 1 inside the guest (no containerd or runc). `docker`, Compose, Buildx, amd64 via Rosetta, `*.localhost` names with local HTTPS, single-node Kubernetes, and Linux machines. The VM sleeps when idle (~7 MB daemon footprint, 0 wakeups).
 - **Noodle Models:** GGUF and MLX models served through one pinned [mlx-serve](https://github.com/ddalcu/mlx-serve) process on an OpenAI and Anthropic compatible endpoint (`noodle model endpoint`). Native chat with image, video and audio input, a Create tab for images, speech and clips, Control-Option-Space global chat, external drive storage, and `docker model`. See [docs/architecture/models.md](docs/architecture/models.md).
+- **Noodle Agent** (command line): runs headless Claude Code on a copy of a folder in a throwaway container, with egress limited to the model gateway and read-only package registries (enforced in the Linux VM) and a hard spend cap. `noodle agent run FOLDER --task "..."`, then `noodle agent diff ID` before `apply`.
 - **Noodle Runners:** Ephemeral GitHub Actions self-hosted runners on your Mac, in Linux containers or (opt-in, trusted repos only) directly on macOS.
+- **Dev containers and stacks:** `noodle dev up` starts a repository's `devcontainer.json`, `noodle stacks` runs one Compose stack per git worktree without name or port clashes, and the app's Compose view draws the service graph. Testcontainers suites for Java and Python run against it.
+- **macOS machines:** snapshots, undo of the last run, suspend and duplicate in the app. Agents can read and drive a desktop inside a machine over MCP (`noodle mcp --machines` for input), and macOS runner jobs can run in a throwaway VM (experimental).
 
 ### Local names, no ports
 
@@ -80,7 +101,7 @@ Noodle needs no root and edits no system files (no `/etc/resolver`, no `/etc/hos
 
 </details>
 
-## Status and limits (v26.12.7 beta)
+## Status and limits (v26.12.8 beta)
 
 - Verified on a Mac mini M4 running macOS 27.2 against 599 Docker CLI end-to-end cases. macOS 26 (the stated minimum) has not been tested yet.
 - The privileged-container VM device policy has had no independent security review. Do not use Noodle as a sandbox for untrusted code.

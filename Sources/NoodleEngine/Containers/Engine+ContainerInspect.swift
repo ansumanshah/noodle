@@ -64,7 +64,14 @@ extension Engine {
         var out: [PortSummary] = []
         for (key, binds) in c.ports.sorted(by: { $0.key < $1.key }) {
             guard let spec = PortSpec.parse(key) else { continue }
-            for b in binds { out.append(PortSummary(IP: b.HostIp.isEmpty ? "0.0.0.0" : b.HostIp, PrivatePort: spec.port, PublicPort: Int(b.HostPort), Type: spec.proto)) }
+            let asked = (c.hostConfig.PortBindings?[key] ?? nil)?
+                .compactMap { $0.HostPort.split(separator: "-").first.flatMap { Int($0) } }.filter { $0 != 0 } ?? []
+            let moved = asked.first { port in !binds.contains { Int($0.HostPort) == port } }
+            for b in binds {
+                let real = Int(b.HostPort)
+                out.append(PortSummary(IP: b.HostIp.isEmpty ? "0.0.0.0" : b.HostIp, PrivatePort: spec.port, PublicPort: real,
+                                       Type: spec.proto, RequestedPort: real.map { asked.contains($0) } == true ? nil : moved))
+            }
         }
         for key in (c.config.ExposedPorts ?? [:]).keys.sorted() where c.ports[key] == nil {
             guard let spec = PortSpec.parse(key) else { continue }

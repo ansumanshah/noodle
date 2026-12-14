@@ -58,6 +58,53 @@ import Testing
         #expect(layers(16 * gib, available: 16 * gib, model: 11 * gib) == 99)
     }
 
+    @Test func expertsSplitByLayerWhenOnlyPartOfTheModelFits() {
+        let gib: UInt64 = 1 << 30
+        func layers(available: UInt64, pressure: Int32 = 1, model: UInt64 = 10 << 30) -> Int? {
+            LlamaServer.cpuMoELayers(physicalMemory: 16 * gib, availableMemory: available, pressure: pressure, modelBytes: model,
+                                     expertBytes: Array(repeating: gib, count: 8))
+        }
+        #expect(layers(available: 13 * gib, model: 9 * gib) == 0)
+        // 1 GiB under the two-thirds cap stays free for KV and compute buffers.
+        #expect(layers(available: 13 * gib) == 1)
+        #expect(layers(available: 10 * gib) == 3)
+        #expect(layers(available: 10 * gib - 1) == 4)
+        #expect(layers(available: 5 * gib) == 8)
+        #expect(layers(available: 5 * gib - 1) == 99)
+        // Plenty free, but the GPU part stays under two thirds of RAM.
+        #expect(layers(available: 16 * gib, model: 12 * gib) == 3)
+        // Nothing fits on 24 GB: every expert layer on the CPU, never the tier's 4.
+        #expect(LlamaServer.cpuMoELayers(physicalMemory: 24 * gib, availableMemory: 4 * gib, pressure: 1,
+                                         modelBytes: 10 * gib, expertBytes: Array(repeating: gib, count: 8)) == 8)
+        #expect(layers(available: 13 * gib, pressure: 2) == 99)
+        #expect(layers(available: 13 * gib, model: 0) == 99)
+    }
+
+    @Test func expertBytesComeFromTheTensorList() throws {
+        var data = Data("GGUF".utf8)
+        func append<T: FixedWidthInteger>(_ value: T) { withUnsafeBytes(of: value.littleEndian) { data.append(contentsOf: $0) } }
+        func string(_ text: String) { append(UInt64(text.utf8.count)); data.append(contentsOf: text.utf8) }
+        let tensors = [("token_embd.weight", 64), ("blk.0.ffn_up_exps.weight", 320), ("blk.0.attn_q.weight", 32),
+                       ("blk.1.ffn_down_exps.weight", 96), ("blk.1.ffn_gate_exps.weight", 32), ("output.weight", 64)]
+        append(UInt32(3)); append(UInt64(tensors.count)); append(UInt64(2))
+        // Array metadata before the tensors, with a string longer than a key may be.
+        string("tokenizer.ggml.tokens"); append(UInt32(9)); append(UInt32(8)); append(UInt64(1)); string(String(repeating: "a", count: 5000))
+        string("tokenizer.ggml.scores"); append(UInt32(9)); append(UInt32(6)); append(UInt64(2)); append(UInt64(0))
+        var offset: UInt64 = 0
+        for (name, size) in tensors { string(name); append(UInt32(1)); append(UInt64(8)); append(UInt32(0)); append(offset); offset += UInt64(size) }
+        data.append(Data(count: Int(offset)))
+        let url = root.appendingPathComponent("experts.gguf")
+        try data.write(to: url)
+        #expect(LlamaServer.expertBytes(ofGGUF: url) == [320, 128])
+        try data.prefix(5100).write(to: url)
+        #expect(LlamaServer.expertBytes(ofGGUF: url).isEmpty)
+        // No tensors, and a metadata value cut off before its end.
+        data = Data("GGUF".utf8)
+        append(UInt32(3)); append(UInt64(0)); append(UInt64(1)); string("general.file_type"); append(UInt32(4))
+        try data.write(to: url)
+        #expect(LlamaServer.expertBytes(ofGGUF: url).isEmpty)
+    }
+
     @Test func splitModelsCountEveryShard() throws {
         let shards = [("q-00001-of-00002.gguf", 3), ("q-00002-of-00002.gguf", 5), ("other-00001-of-00002.gguf", 7),
                       ("q-extra-00002-of-00002.gguf", 13), ("q-00002-of-00009.gguf", 17), ("single.gguf", 11)]
@@ -122,6 +169,7 @@ import Testing
     @Test func contextGrowsWithMemorySoCodingAgentsFit() {
         #expect(LlamaServer.contextTokens(physicalMemory: 16 << 30, architecture: "qwen4exp") == 32768)
         #expect(LlamaServer.contextTokens(physicalMemory: 16 << 30) == 8192)
+        #expect(LlamaServer.contextTokens(physicalMemory: 16 << 30, architecture: "inkling2_loop") == 16384)
         #expect(LlamaServer.contextTokens(physicalMemory: 24 << 30, architecture: "qwen4exp") == 32768)
         #expect(LlamaServer.contextTokens(physicalMemory: 48 << 30, architecture: "qwen4exp") == 131_072)
         // Architectures with a cache in every layer stay at 32K.
@@ -132,6 +180,8 @@ import Testing
         #expect(args.argument(after: "-c") == "131072")
         #expect(args.argument(after: "--top-k") == "20" && args.argument(after: "--temp") == "1.0")
         #expect(LlamaServer.sampling(architecture: "inkling2_loop").isEmpty)
+        #expect(args.argument(after: "--ctx-checkpoints") == "8")
+        #expect(LlamaServer.checkpoints(architecture: "inkling2_loop") == ["--ctx-checkpoints", "2"])
     }
 
     @Test func multiTokenPredictionOnlyFromTwentyFourGigabytes() throws {
@@ -163,9 +213,9 @@ import Testing
 
     @Test func pinIsTheOfficialRelease() {
         let pin = LlamaServer.pin
-        #expect(pin.url == "https://github.com/ggml-org/llama.cpp/releases/download/b13007/llama-b13007-bin-macos-arm64.tar.gz")
-        #expect(pin.size == 17_078_784)
-        #expect(pin.sha256 == "sha256:0b1f700ab0f40d4f147078c601a772503c4b70c02e93bff38b697917c6bbb60d")
+        #expect(pin.url == "https://github.com/ggml-org/llama.cpp/releases/download/b13171/llama-b13171-bin-macos-arm64.tar.gz")
+        #expect(pin.size == 17_281_988)
+        #expect(pin.sha256 == "sha256:2aabc6be47f7287c30c734c6af2118a765b8e1db17bde84af3a34c134561d84b")
         #expect(Digest.isValid(pin.sha256))
         #expect(pin.folder != MLXServeRuntime.pin.folder)
     }

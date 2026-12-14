@@ -21,7 +21,8 @@ pod_server() {
     printf "%s\n" "#!/bin/sh" '\''printf "HTTP/1.1 200 OK\r\nContent-Length: 14\r\nConnection: close\r\n\r\npod-localhost\n"'\'' > /tmp/reply
     chmod +x /tmp/reply
     echo pod-ready
-    exec nc -lk -p 8080 -e /tmp/reply' >/dev/null
+    trap "kill \$p 2>/dev/null; exit 0" TERM INT
+    nc -lk -p 8080 -e /tmp/reply & p=$!; wait $p' >/dev/null
 }
 pod_localhost() { d exec "$1" wget -q -T 2 -O - http://127.0.0.1:8080; }
 t_pod_create_inspect_and_input_validation() {
@@ -83,18 +84,18 @@ t_pod_restart_keeps_the_shared_network() {
   hp=$(port 76)
   pod_cli create --name e2e-pod-restart -p "127.0.0.1:$hp:8080" >/dev/null
   pod_server e2e-pod-restart e2e-pod-restart-server
-  pod_member e2e-pod-restart -d --name e2e-pod-restart-client "$IMG" sleep 600 >/dev/null
+  pod_member e2e-pod-restart -d --name e2e-pod-restart-client "$IMG" sh -c 'trap "exit 0" TERM INT; sleep 600 & wait' >/dev/null
   infra=$(d ps -aq --filter label=dev.noodle.pod=e2e-pod-restart --filter label=dev.noodle.pod.role=infra)
-  wait_for 20 pod_localhost e2e-pod-restart-client
+  wait_until 20 0.2 pod_localhost e2e-pod-restart-client
   before=$(d exec "$infra" readlink /proc/self/ns/net)
   pod_cli restart e2e-pod-restart --json >"$WORK/pod-restart.json"
   after=$(d exec "$infra" readlink /proc/self/ns/net)
   [ "$before" != "$after" ] || { echo 'infra network namespace did not change'; return 1; }
   eq "$(d exec e2e-pod-restart-server readlink /proc/self/ns/net)" "$after"
   eq "$(d exec e2e-pod-restart-client readlink /proc/self/ns/net)" "$after"
-  wait_for 20 pod_localhost e2e-pod-restart-client
+  wait_until 20 0.2 pod_localhost e2e-pod-restart-client
   eq "$(pod_localhost e2e-pod-restart-client)" pod-localhost
-  wait_for 20 http_get "http://127.0.0.1:$hp"
+  wait_until 20 0.2 http_get "http://127.0.0.1:$hp"
   eq "$(http_get "http://127.0.0.1:$hp")" pod-localhost
   # start also recovers members left in the old namespace after an external
   # infra stop. Skipping already-running members here would strand localhost.
@@ -102,10 +103,10 @@ t_pod_restart_keeps_the_shared_network() {
   pod_cli start e2e-pod-restart >/dev/null
   after=$(d exec "$infra" readlink /proc/self/ns/net)
   eq "$(d exec e2e-pod-restart-client readlink /proc/self/ns/net)" "$after"
-  wait_for 20 pod_localhost e2e-pod-restart-client
+  wait_until 20 0.2 pod_localhost e2e-pod-restart-client
   pod_cli stop e2e-pod-restart >/dev/null
   pod_cli start e2e-pod-restart >/dev/null
-  wait_for 20 pod_localhost e2e-pod-restart-client
+  wait_until 20 0.2 pod_localhost e2e-pod-restart-client
   pod_cli rm -f e2e-pod-restart >/dev/null
 }
 t_pod_restart_refuses_members_that_auto_remove() {
@@ -166,9 +167,29 @@ PYPOD
 # manifest. Grype 0.122.1 reports CVE-2019-14697 for it (verified by scan-finds-a-known-cve-and-fail-on-sets-the-exit-code).
 E2E_SCAN_IMAGE=${E2E_SCAN_IMAGE:-docker.io/library/alpine@sha256:b206388a8e17c4a9c8e1c0d8f28dde06632dee48ac8409a6e5460280f978f593}
 scan_cli() { timeout -k 5 "${E2E_SCAN_TIMEOUT:-1200}" "${NOODLE_SCAN_CLI:-$ROOT/.build/release/noodle}" "$@"; }
+scan_cache_dir() {
+  echo "${E2E_SCAN_CACHE:-${E2E_IMAGE_CACHE:-$ROOT/build/e2e-cache}/scans}"
+}
 scan_fixture() {
   has "$E2E_SCAN_IMAGE" '@sha256:'
   timeout 120 "$DOCKER" pull -q "$E2E_SCAN_IMAGE" >/dev/null
+  local sc; sc=$(scan_cache_dir)
+  if [ -f "$sc/READY" ] && [ -f "$sc/SHA256SUMS" ] && ( cd "$sc" && shasum -a 256 -c SHA256SUMS >/dev/null 2>&1 ); then
+    mkdir -p "$NOODLE_HOME/tools" "$NOODLE_HOME/cache"
+    [ -d "$sc/tools/scanners" ] && { cp -cR "$sc/tools/scanners" "$NOODLE_HOME/tools/scanners" 2>/dev/null || cp -R "$sc/tools/scanners" "$NOODLE_HOME/tools/scanners"; }
+    [ -d "$sc/cache/scans" ] && { cp -cR "$sc/cache/scans" "$NOODLE_HOME/cache/scans" 2>/dev/null || cp -R "$sc/cache/scans" "$NOODLE_HOME/cache/scans"; }
+  fi
+}
+scan_cache_save() {
+  local sc tmp; sc=$(scan_cache_dir)
+  [ -f "$sc/READY" ] && return 0
+  [ -d "$NOODLE_HOME/tools/scanners" ] && [ -d "$NOODLE_HOME/cache/scans" ] || return 0
+  mkdir -p "$(dirname "$sc")"
+  tmp="$sc.tmp.$$"; rm -rf "$tmp"; mkdir -p "$tmp/tools" "$tmp/cache"
+  cp -cR "$NOODLE_HOME/tools/scanners" "$tmp/tools/scanners" 2>/dev/null || cp -R "$NOODLE_HOME/tools/scanners" "$tmp/tools/scanners"
+  cp -cR "$NOODLE_HOME/cache/scans" "$tmp/cache/scans" 2>/dev/null || cp -R "$NOODLE_HOME/cache/scans" "$tmp/cache/scans"
+  ( cd "$tmp" && find tools cache -type f | sort | xargs shasum -a 256 > SHA256SUMS )
+  mv "$tmp" "$sc" 2>/dev/null && touch "$sc/READY" || rm -rf "$tmp"
 }
 t_scan_bad_arguments_and_missing_images_fail_clearly() {
   local h="$WORK/scan-unused" msg
@@ -187,6 +208,7 @@ t_scan_bad_arguments_and_missing_images_fail_clearly() {
 t_scan_finds_a_known_cve_and_fail_on_sets_the_exit_code() {
   scan_fixture
   scan_cli scan "$E2E_SCAN_IMAGE" --json >"$WORK/scan.json"
+  scan_cache_save
   python3 - "$WORK/scan.json" <<'PYCVE'
 import json, sys
 r = json.load(open(sys.argv[1]))

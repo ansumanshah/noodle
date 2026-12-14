@@ -42,7 +42,7 @@ cleanup() {
   [ -n "$SAMPLER" ] && kill "$SAMPLER" 2>/dev/null
   if [ -n "$DPID" ]; then
     kill -TERM "$DPID" 2>/dev/null
-    for _ in $(seq 1 20); do kill -0 "$DPID" 2>/dev/null || break; sleep 0.5; done
+    for _ in $(seq 1 100); do kill -0 "$DPID" 2>/dev/null || break; sleep 0.1; done
     kill -KILL "$DPID" 2>/dev/null
   fi
   rm -rf "$HOME_DIR"
@@ -55,10 +55,10 @@ before=$(vm_pids)
 "$NOODLED" >"$HOME_DIR/noodled.log" 2>&1 &
 DPID=$!
 ok=0
-for _ in $(seq 1 60); do
+for _ in $(seq 1 300); do
   curl -sf --max-time 2 --unix-socket "$HOME_DIR/run/docker.sock" http://localhost/_ping >/dev/null 2>&1 && { ok=1; break; }
   kill -0 "$DPID" 2>/dev/null || break
-  sleep 0.5
+  sleep 0.1
 done
 [ "$ok" = 1 ] || { echo "io-bench: daemon did not answer" >&2; exit 1; }
 timeout 300 "$DOCKER" pull -q "$IMG" >/dev/null 2>&1 || { echo "io-bench: pull failed" >&2; exit 1; }

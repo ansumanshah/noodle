@@ -10,6 +10,8 @@ struct ModelChatTranscriptView: NSViewRepresentable {
     let fallbackText: String
     let receiving: Bool
     var tools = ModelToolState()
+    var reasoning = ModelLiveReasoning()
+    var onThink: (String) -> Void = { _ in }
     var onAction: (ModelMessageAction, ModelChatMessage) -> Void = { _, _ in }
     var onTool: (ModelToolAction, ModelToolCall) -> Void = { _, _ in }
 
@@ -18,8 +20,9 @@ struct ModelChatTranscriptView: NSViewRepresentable {
     func updateNSView(_ view: ModelChatScrollView, context: Context) {
         view.onAction = onAction
         view.onTool = onTool
+        view.onThink = onThink
         view.apply(conversationID: conversationID, messages: messages, liveText: liveText,
-                   fallbackText: fallbackText, receiving: receiving, tools: tools)
+                   fallbackText: fallbackText, receiving: receiving, tools: tools, reasoning: reasoning)
     }
 }
 
@@ -64,6 +67,8 @@ final class ModelChatScrollView: NSScrollView {
     var onAction: (ModelMessageAction, ModelChatMessage) -> Void = { _, _ in }
     var onTool: (ModelToolAction, ModelToolCall) -> Void = { _, _ in }
     var tools = ModelToolState()
+    var onThink: (String) -> Void = { _ in }
+    var liveReasoning = ModelLiveReasoning()
     private var savedTools: [[ModelToolCall]] = []
     private let spinner: NSProgressIndicator = {
         let spinner = NSProgressIndicator()
@@ -155,12 +160,16 @@ final class ModelChatScrollView: NSScrollView {
     override func setFrameSize(_ newSize: NSSize) { super.setFrameSize(newSize); sizeDocument() }
 
     func apply(conversationID: UUID?, messages: [ModelChatMessage], liveText: String,
-               fallbackText: String, receiving: Bool, tools: ModelToolState = .init()) {
+               fallbackText: String, receiving: Bool, tools: ModelToolState = .init(), reasoning: ModelLiveReasoning = .init()) {
         let changedConversation = initialized && self.conversationID != conversationID
         let ids = messages.map(\.id)
         let contents = messages.map(\.content)
         let saved = messages.map { $0.tools ?? [] }
         let historyChanged = messageIDs != ids || messageContents != contents || savedTools != saved || self.tools != tools
+            || liveReasoning != reasoning
+        // A block opening or closing changes the height at once; a crossfade carries it.
+        let folds = initialized && !changedConversation
+            && (self.tools.expanded != tools.expanded || liveReasoning.isOpen(tools.expanded) != reasoning.isOpen(self.tools.expanded))
         let width = containerWidth
         let changed = !initialized || changedConversation || historyChanged || self.liveText != liveText
             || self.fallbackText != fallbackText || self.receiving != receiving || abs(builtForWidth - width) > 0.5
@@ -188,12 +197,14 @@ final class ModelChatScrollView: NSScrollView {
             messageRanges = ranges
             if receiving {
                 document.append(heading("Noodle"))
+                document.append(ModelReasoningText.live(reasoning, expanded: tools.expanded))
                 document.append(ModelToolCardText.cards(tools.live, expanded: tools.expanded, undoable: tools.undoable))
                 document.append(NSAttributedString(string: liveText, attributes: bodyAttributes))
             } else if messages.isEmpty, !fallbackText.isEmpty {
                 document.append(heading("Noodle"))
                 document.append(ModelChatMarkdown.render(fallbackText, font: bodyFont))
             }
+            if folds { crossfade() }
             storage.setAttributedString(document)
             let retained = Set(ids)
             cachedMessages = cachedMessages.filter { retained.contains($0.key) }
@@ -203,6 +214,7 @@ final class ModelChatScrollView: NSScrollView {
         self.messageContents = contents
         self.savedTools = saved
         self.tools = tools
+        liveReasoning = reasoning
         self.liveText = liveText
         let live = liveText as NSString
         liveLength = live.length; liveTail = live.substring(from: max(0, live.length - 32))
@@ -241,7 +253,7 @@ final class ModelChatScrollView: NSScrollView {
     private func rebuildForWidth() {
         guard initialized, abs(builtForWidth - containerWidth) > 0.5 else { return }
         apply(conversationID: conversationID, messages: messages, liveText: liveText,
-              fallbackText: fallbackText, receiving: receiving, tools: tools)
+              fallbackText: fallbackText, receiving: receiving, tools: tools, reasoning: liveReasoning)
         // Bubbles are drawn by the view from glyph bounds. A partial redraw after a width change left the old
         // bubble edge behind for a frame while a reply streamed, so repaint the whole transcript.
         transcript.needsDisplay = true
@@ -297,6 +309,7 @@ extension ModelChatScrollView {
     @discardableResult
     func runTool(_ value: String) -> Bool {
         let parts = value.split(separator: ":", maxSplits: 1).map(String.init)
+        if parts.count == 2, parts[0] == "think" { onThink(value); return true }
         guard parts.count == 2, let call = allTools.first(where: { $0.id == parts[1] }) else { return false }
         onTool(parts[0] == "undo" ? .undo : .toggle, call)
         return true

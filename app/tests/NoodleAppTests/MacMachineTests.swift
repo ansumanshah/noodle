@@ -104,6 +104,136 @@ import Testing
         #expect(first.coreFraction(since: second) == nil)
     }
 
+    private func machine(in home: URL) throws -> MacMachineFiles {
+        let files = try MacMachineFiles.stage(in: home)
+        try Data("disk v1".utf8).write(to: files.disk)
+        try Data("aux v1".utf8).write(to: files.auxiliaryStorage)
+        try files.save(profile)
+        return files
+    }
+
+    private func text(_ url: URL) throws -> String { String(decoding: try Data(contentsOf: url), as: UTF8.self) }
+
+    @Test func snapshotNamesDoNotRepeatAndOnlyTheLastAutomaticOneIsKept() throws {
+        let home = try temporaryHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let files = try machine(in: home)
+        let first = try files.commitSnapshot(files.draftSnapshot())
+        let second = try files.commitSnapshot(files.draftSnapshot())
+        #expect([first.name, second.name] == ["Snapshot 1", "Snapshot 2"] && !first.hasState)
+        try files.delete(first.id)
+        #expect(try files.commitSnapshot(files.draftSnapshot()).name == "Snapshot 3")
+        try files.commitSnapshot(files.draftSnapshot(), automatic: true)
+        let latest = try files.commitSnapshot(files.draftSnapshot(), automatic: true)
+        #expect(files.snapshots().filter(\.automatic).map(\.id) == [latest.id])
+        #expect(latest.name == "Before last run" && files.snapshots().count == 3)
+    }
+
+    @Test func restoreRollsBackTheDiskAndTheSavedState() throws {
+        let home = try temporaryHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let files = try machine(in: home)
+        let off = try files.commitSnapshot(files.draftSnapshot())
+        let draft = try files.draftSnapshot()
+        try Data("state v1".utf8).write(to: draft.appendingPathComponent(files.savedState.lastPathComponent))
+        let running = try files.commitSnapshot(draft)
+        #expect(running.hasState)
+        try Data("disk v2".utf8).write(to: files.disk)
+        try files.restore(running.id)
+        #expect(try text(files.disk) == "disk v1" && text(files.savedState) == "state v1")
+        try files.restore(off.id)
+        #expect(!FileManager.default.fileExists(atPath: files.savedState.path))
+    }
+
+    @Test func aRestoreThatFailsHalfwayLeavesTheMachineAsItWas() throws {
+        let home = try temporaryHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let files = try machine(in: home)
+        let snapshot = try files.commitSnapshot(files.draftSnapshot())
+        try Data("disk v2".utf8).write(to: files.disk)
+        try Data("aux v2".utf8).write(to: files.auxiliaryStorage)
+        try Data("state v2".utf8).write(to: files.savedState)
+        var cloned = 0
+        #expect(throws: POSIXError.self) {
+            try files.restore(snapshot.id, clone: { source, target in
+                cloned += 1
+                if cloned == 2 { throw POSIXError(.ENOSPC) }
+                try MacMachineFiles.clone(source, to: target)
+            })
+        }
+        #expect(try text(files.disk) == "disk v2" && text(files.auxiliaryStorage) == "aux v2" && text(files.savedState) == "state v2")
+        #expect(try FileManager.default.contentsOfDirectory(atPath: files.directory.path).filter { $0.hasPrefix(".restore") } == [])
+    }
+
+    @Test func aRestoreCutShortAfterCommittingIsFinishedOnTheNextOpen() throws {
+        let home = try temporaryHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let files = try machine(in: home)
+        try Data("state v2".utf8).write(to: files.savedState)
+        // What a crash leaves after the commit: the disk already moved, the rest still waiting.
+        let ready = files.directory.appendingPathComponent(".restore-ready", isDirectory: true)
+        try FileManager.default.createDirectory(at: ready, withIntermediateDirectories: false)
+        try Data("aux old".utf8).write(to: ready.appendingPathComponent("AuxiliaryStorage"))
+        try Data().write(to: ready.appendingPathComponent("NoState"))
+        _ = try files.load()
+        #expect(try text(files.auxiliaryStorage) == "aux old")
+        #expect(!FileManager.default.fileExists(atPath: files.savedState.path) && !FileManager.default.fileExists(atPath: ready.path))
+    }
+
+    @Test func snapshotRestoreAndDuplicateRefuseAVolumeWithoutClones() throws {
+        let home = try temporaryHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let files = try machine(in: home)
+        let snapshot = try files.commitSnapshot(files.draftSnapshot())
+        let exFAT: (URL) -> String = { _ in "exfat" }
+        #expect(throws: MacMachineError.needsAPFS("exfat")) { try files.draftSnapshot(type: exFAT) }
+        #expect(throws: MacMachineError.needsAPFS("exfat")) { try files.restore(snapshot.id, type: exFAT) }
+        #expect(throws: MacMachineError.needsAPFS("exfat")) { try files.duplicate(identifier: Data(), macAddress: "", type: exFAT) }
+        #expect(MacMachineError.needsAPFS("exfat").errorDescription?.contains("EXFAT") == true)
+        #expect(MacMachineFiles.volumeType(of: home) == "apfs")
+    }
+
+    @Test func duplicateSharesTheDiskButNotTheIdentityOrSavedState() throws {
+        let home = try temporaryHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let files = try machine(in: home)
+        try Data("state".utf8).write(to: files.savedState)
+        let copy = try files.duplicate(identifier: Data([9]), macAddress: "02:00:00:00:00:01")
+        #expect(copy.directory.lastPathComponent == "Noodle Mac 2.noodlemac")
+        #expect(try copy.load().machineIdentifier == Data([9]) && text(copy.disk) == "disk v1")
+        #expect(!FileManager.default.fileExists(atPath: copy.savedState.path))
+        #expect(try files.duplicate(identifier: Data([8]), macAddress: "").directory.lastPathComponent == "Noodle Mac 3.noodlemac")
+    }
+
+    @Test func sizesSeparateSharedFromUniqueBlocks() throws {
+        let home = try temporaryHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let files = try machine(in: home)
+        try Data(repeating: 7, count: 4 << 20).write(to: files.disk)
+        let snapshot = try files.commitSnapshot(files.draftSnapshot())
+        #expect(files.uniqueBytes(of: snapshot.id) < 1 << 20)
+        try Data(repeating: 8, count: 4 << 20).write(to: files.disk)
+        #expect(files.uniqueBytes(of: snapshot.id) >= 4 << 20)
+        #expect(files.allocatedBytes >= 4 << 20)
+    }
+
+    @Test func disksSnapshotsAndCopiesStayOutOfBackups() throws {
+        let home = try temporaryHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let files = try machine(in: home)
+        func excluded(_ url: URL) throws -> Bool? {
+            // A fresh URL, so a cached value can't answer.
+            try URL(fileURLWithPath: url.path).resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup
+        }
+        let snapshot = try files.commitSnapshot(files.draftSnapshot())
+        let copy = try files.duplicate(identifier: Data([9]), macAddress: "")
+        let folder = files.directory.appendingPathComponent("Snapshots")
+        for url in [files.disk, files.auxiliaryStorage, folder, copy.disk, copy.auxiliaryStorage] {
+            #expect(try excluded(url) == true, "\(url.path)")
+        }
+        #expect(try excluded(folder.appendingPathComponent("\(snapshot.id.uuidString)/Disk.img")) == true)
+    }
+
     private func temporaryHome() throws -> URL {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("noodle-mac-test-\(UUID())", isDirectory: true)
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: false)

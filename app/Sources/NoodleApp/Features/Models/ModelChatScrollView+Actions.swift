@@ -14,14 +14,19 @@ extension ModelChatScrollView {
                     self?.runTool("undo:\(call.id)") ?? false
                 }] : [])
         }
-        guard !receiving, let last = messages.last else { transcript.setAccessibilityCustomActions(toolActions); return }
+        let thoughts = messages.suffix(2).filter { !ModelReasoning($0.content).reasoning.isEmpty }.map { message in
+            NSAccessibilityCustomAction(name: String(localized: "Show or hide reasoning")) { [weak self] in
+                self?.runTool(ModelReasoningText.key(message.id)) ?? false
+            }
+        }
+        guard !receiving, let last = messages.last else { transcript.setAccessibilityCustomActions(toolActions + thoughts); return }
         let name = last.role == .user ? String(localized: "message") : String(localized: "reply")
         transcript.setAccessibilityCustomActions(
             ModelMessageAction.available(role: last.role, isLast: true).map { action in
                 NSAccessibilityCustomAction(name: "\(action.title) \(name)") { [weak self] in
                     self?.run(action, on: last); return true
                 }
-            } + toolActions)
+            } + toolActions + thoughts)
     }
 
     func updateActions() {
@@ -53,7 +58,7 @@ extension ModelChatScrollView {
     func run(_ action: ModelMessageAction, on message: ModelChatMessage) {
         if action == .copy {
             NSPasteboard.general.clearContents()
-            NSPasteboard.general.setString(message.content, forType: .string)
+            NSPasteboard.general.setString(message.role == .assistant ? ModelReasoning(message.content).answer : message.content, forType: .string)
             actions.copied = true
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in self?.actions.copied = false }
         } else {

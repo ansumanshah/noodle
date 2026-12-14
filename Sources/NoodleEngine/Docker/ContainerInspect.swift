@@ -104,6 +104,8 @@ public struct PortSummary: Codable, Sendable, Equatable {
     public var PrivatePort: Int
     public var PublicPort: Int?
     public var `Type`: String
+    /// Noodle only, and only when the asked host port was taken and `PublicPort` replaced it.
+    public var RequestedPort: Int?
 }
 
 public struct ContainerSummary: Codable, Sendable, Equatable {

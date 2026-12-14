@@ -4,6 +4,12 @@ import Testing
 @testable import NoodleCore
 
 @Suite struct EngineLifecycleTests {
+    @Test func testcontainersReaperIsRecognisedByRepository() {
+        for image in ["testcontainers/ryuk:0.14.0", "docker.io/testcontainers/ryuk", "localhost:5000/testcontainers/ryuk:1",
+                      "testcontainers/ryuk@sha256:abc"] { #expect(Engine.isTestcontainersReaper(image), "\(image)") }
+        for image in ["alpine", "testcontainers/ryuk-other:1", "evil/ryuk", "localhost:5000/alpine"] { #expect(!Engine.isTestcontainersReaper(image), "\(image)") }
+    }
+
     @Test func dockerDefaultEndpointUsesBridge() async throws {
         let paths = tempPaths(); defer { try? FileManager.default.removeItem(at: paths.root) }
         let engine = Engine(paths: paths)
@@ -121,6 +127,18 @@ import Testing
         var r3 = r1; r3.config.Entrypoint = ["/other"]               // entrypoint override drops the image cmd
         let ic = try await engine.inspectContainer(try await engine.createContainer(name: nil, request: r3).id)
         #expect(ic.Path == "/other"); #expect(ic.Args.isEmpty)
+
+        var r4 = r1; r4.config.Cmd = []   // docker-java sends "Cmd": [] for "unset": the image's entrypoint and cmd stay
+        let empty = try await engine.inspectContainer(try await engine.createContainer(name: nil, request: r4).id)
+        #expect(empty.Path == "/entry"); #expect(empty.Args == ["--default"])
+
+        var r6 = r1; r6.config.Entrypoint = []                       // an empty entrypoint clears the image's, keeps its cmd
+        let cleared = try await engine.inspectContainer(try await engine.createContainer(name: nil, request: r6).id)
+        #expect(cleared.Path == "--default"); #expect(cleared.Args.isEmpty)
+
+        var r5 = r1; r5.config.Entrypoint = [""]; r5.config.Cmd = ["/run"]   // [""] clears the image's entrypoint
+        let ie = try await engine.inspectContainer(try await engine.createContainer(name: nil, request: r5).id)
+        #expect(ie.Path == "/run")
 
         var missing = ContainerCreateRequest(); missing.config.Image = "ghost:1"
         await #expect(throws: EngineError.self) { try await engine.createContainer(name: nil, request: missing) }

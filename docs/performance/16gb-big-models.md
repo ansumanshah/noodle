@@ -1,0 +1,62 @@
+# Big models on a 16 GB Mac
+
+Mac mini M4, 16 GB, macOS 26. Each run goes through `noodle model serve` in a temporary `NOODLE_HOME` with the pinned weights cloned in, wrapped in `build-queue --solo mem-guard`. A run starts only when the pressure level is 1 and swap is at most 1 GB. The weights were read from an external SSD, so cold page-ins are slower than they would be from the internal disk.
+
+Every request is a chat completion: a 4-token warm-up, then 400 and 200 tokens, then a 2,115-token prompt for prompt speed. Speeds are llama-server's own `timings`. Footprint is `footprint`'s peak for llama-server and leaves out the weights it reads through mmap, which macOS can drop under pressure.
+
+## Qwen 4 35B-A3B, UD-IQ1_S, llama.cpp b13007
+
+All runs below had other apps and build jobs open: 8.0-9.7 GiB available at start (installed memory minus app, wired and compressed memory), swap 0.9-1.0 GB. No run reached a quiet Mac (swap 0): swap stayed above 1 GB for three hours afterwards.
+
+| Setup | Load s | Decode tok/s (400 / 200) | Prompt tok/s (2,115 tokens) | Peak footprint | Lowest available | Stable |
+|---|---|---|---|---|---|---|
+| 99 expert layers on the CPU (default) | 57.7 * | 12.9 / 12.0 | 125 | 1,183 MB | 7.55 GiB | yes |
+| 10 on the CPU | 18.3 | 5.9 / 12.1 | 137 | 1,173 MB | 6.77 GiB | yes |
+| 10 on the CPU, MTP | 8.2 | 10.1 / 10.9 | 103 | 1,955 MB | 6.97 GiB | yes |
+| 99 on the CPU, `--moe-cache-mib 2048` | 15.7 | 10.5 / 8.3 | 79 | 3,237 MB | 5.46 GiB | yes |
+| All on the GPU, MTP | 15.4 | 8.9 / 9.2 | 73 | 1,939 MB | 6.23 GiB | yes |
+
+\* First run in the home: includes downloading the 17 MB llama.cpp runtime and a cold page cache.
+
+MTP accepted 194 of 610 drafted tokens on the 400-token answer, too few to pay for the extra pass. The GPU expert cache cost 2 GB of footprint and lost speed.
+
+At this much free memory nothing beats 99 layers on the CPU, so 16 GB keeps it. Launch now puts every expert on the GPU only when the model's GPU part plus 3 GiB fits in memory available at launch, stays under two thirds of RAM (the Metal working-set cap) and pressure is normal. The 11.5 GB n-gram shard stays on disk and is not counted, so Qwen 4 UD-IQ1_S (9.75 GB on the GPU) goes all-GPU on a quiet 16 GB Mac with 12.75 GB free.
+
+### All on the GPU, quieter Mac (2026-12-06)
+
+Same argv as Noodle's launch, `-c 16384`, Qwen's sampling (temperature 1.0, top_p 0.95, top_k 20, min_p 0), thinking off. The first run started at swap 0, the second at 76% free.
+
+| Quant | GPU part | Load s | Decode tok/s | Prompt tok/s (2,672 tokens) | Result |
+|---|---|---|---|---|---|
+| UD-IQ1_S | 9.75 GB | 27 | 29.2-30.4 | 281 | stable, no swap growth; code answer right except one hand-written assert, recall question right |
+| UD-IQ1_S, `-c 32768` | 9.75 GB | 28 | 29.7-32.6 | 279 (26,270 tokens) | stable, swap +44 MB; recall over the 26K prompt right |
+| UD-IQ2_XXS | 11.88 GB | - | - | - | swap +1.7 GB during load, mem-guard stopped it |
+| UD-IQ2_XXS, 99 expert layers on the CPU | 11.88 GB | 23 | 7.8-8.7 | 103 | stable; all three answers right (functional check for the 24 GB pin) |
+
+IQ1_S all-GPU matches the 30-35 tok/s others report on a 16 GB M4. IQ2_XXS is past the Metal working set (two thirds of RAM, 10.67 GiB) with this Mac's usual apps open; reports of it at 32 tok/s are on a Mac with nothing else open. Launch's fit rule already keeps it off the GPU here, so 16 GB stays on IQ1_S. Launch gives Qwen 4 a 32K context here, enough for Claude Code's system prompt and tools.
+
+Claude Code against `noodle model serve` (UD-IQ1_S, settings as the app's Set Up writes them, tools Bash, Edit and Read): given a small invoice module that charged VAT on the pre-discount amount, it fixed the cause, added a discounted-invoice test and ran the tests in 8 turns and 197 s. Raw result: `qwen4-iq1s-claude-code-2026-12-06.json`.
+
+### An app opening mid-chat
+
+Same default setup. Eight seconds into the 400-token answer, a process allocated 4 GiB of incompressible memory and held it, a harsher stand-in for a browser starting. The 400-token answer finished at 9.3 tok/s and the 200-token one at 6.1 tok/s, then pressure reached warning with swap 1.16 GB above the start, and mem-guard stopped the run. The model's own watchdog uses the same rule, so it would also have stopped the model here rather than let the Mac swap. Smaller or compressible allocations were not tried.
+
+## Inkling 2 Mini
+
+UD-IQ2_XXS (8.49 GB, one file) through llama.cpp b13007 on the 16 GB Mac mini M4, 8K context, all layers on the GPU (`--n-cpu-moe 0`), 2026-12-06. Loaded in 18 s. Swap stayed at 1.48 GB, no growth. Thinking is on by default and the answer comes after the reasoning.
+
+| prompt tokens | prompt tok/s | generated tokens | decode tok/s | answer |
+| ---: | ---: | ---: | ---: | --- |
+| 16 | 35.5 | 4 | 15.5 | cut by the 4-token cap, inside the reasoning |
+| 40 | 63.6 | 862 | 10.7 | correct duration parser with three passing asserts |
+| 2,549 | 65.8 | 159 | 9.3 | "61", correct needle in a 2.5K-token list |
+
+An earlier run with the experts on the CPU (`--n-cpu-moe 99`) loaded in 18 s and decoded 2.4 tok/s while VM tests ran. The catalog pins UD-IQ2_XXS for 16 GB and up. Raw JSON: `/Volumes/Vault/Developer/Noodle/models/model-bench/16gb/inkling-gpu2.json`.
+
+Earlier notes: the pinned GGUFs (`unsloth/Inkling-2-Mini-GGUF` at `8078d149286eec7193795413b9e0643da6d11fa1`: UD-IQ2_XXS, UD-Q2_K_XL, the dspark drafter and mmproj-F16) and the MLX 2.5-bit pack are verified on the external disk, but the swap gate never opened again. The model is a 128-expert, 8-active MoE with 24 layers (GGUF architecture `inkling2_loop`, which b13007 loads), so `LlamaServer.handles` routes it to llama.cpp.
+
+## nanoattention 0.3.7
+
+Cannot run either model on 16 GB. It accepts only 4- and 8-bit MLX weights (`src/weights.zig` infers bits per tensor and rejects others; `config.zig` `supportedBits` is 4 or 8). It maps each whole safetensors file into one Metal buffer (`src/metal.m`, `fm_wrap`) rather than streaming experts, and the smallest 4-bit checkpoints are about 17 GB (Inkling) and 19 GB (Qwen 4).
+
+Raw JSON per run: `/Volumes/Vault/Developer/Noodle/models/model-bench/16gb/`.

@@ -10,7 +10,7 @@ imp_down() {
   set +e
   if [ -n "$IMP_PID" ]; then
     kill -TERM "$IMP_PID" 2>/dev/null
-    for _ in $(seq 1 20); do kill -0 "$IMP_PID" 2>/dev/null || break; sleep 0.5; done
+    for _ in $(seq 1 100); do kill -0 "$IMP_PID" 2>/dev/null || break; sleep 0.1; done
     kill -KILL "$IMP_PID" 2>/dev/null
   fi
   [ -n "${IMP_HOME:-}" ] && rm -rf "$IMP_HOME"

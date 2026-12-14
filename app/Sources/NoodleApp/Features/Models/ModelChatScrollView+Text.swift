@@ -19,13 +19,15 @@ extension ModelChatScrollView {
             document.append(userBubble(message.content, width: width))
         } else {
             document.append(heading("Noodle", status: status))
+            let parsed = ModelReasoning(message.content)
+            document.append(ModelReasoningText.saved(parsed, message: message, expanded: tools.expanded))
             if let calls = message.tools {
                 document.append(ModelToolCardText.cards(calls, expanded: tools.expanded, undoable: tools.undoable))
             }
             if let cached = cachedMessages[message.id], cached.content == message.content {
                 document.append(cached.rendered)
             } else {
-                let rendered = ModelChatMarkdown.render(message.content, font: bodyFont)
+                let rendered = ModelChatMarkdown.render(parsed.answer, font: bodyFont)
                 cachedMessages[message.id] = (message.content, rendered)
                 document.append(rendered)
             }

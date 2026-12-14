@@ -67,7 +67,7 @@ fi
 for pid in "${pids[@]}"; do wait "$pid"; done
 [[ -z ${build_engine:-} ]] || engine_bin=$(swift build -c release --show-bin-path)
 [[ -z ${build_app:-} ]] || app_bin=$(swift build --package-path "$root/app" -c release --show-bin-path)
-for b in noodled noodle noodle-machine; do
+for b in noodled noodle noodle-machine noodle-runner-vm; do
   [[ -x $engine_bin/$b ]] || { echo "make-app: missing $engine_bin/$b" >&2; exit 1; }
 done
 [[ -x $app_bin/NoodleApp ]] || { echo "make-app: missing $app_bin/NoodleApp" >&2; exit 1; }
@@ -79,6 +79,7 @@ mkdir -p "$app/Contents/MacOS" "$app/Contents/Helpers" "$app/Contents/Resources"
 cp -c "$app_bin/NoodleApp" "$app/Contents/MacOS/Noodle"
 cp -c "$engine_bin/noodled" "$app/Contents/MacOS/noodled"
 cp -c "$engine_bin/noodle-machine" "$app/Contents/MacOS/noodle-machine"
+cp -c "$engine_bin/noodle-runner-vm" "$app/Contents/MacOS/noodle-runner-vm"
 cp -c "$engine_bin/noodle" "$app/Contents/Helpers/noodle"
 cp -c "$root/build/resources/BuildKitAdapter-Licenses.txt" "$app/Contents/Resources/"
 if [[ ${NOODLE_BUILDKIT_ADAPTER:-bundle} == bundle ]]; then
@@ -134,7 +135,7 @@ printf 'APPL????' >"$app/Contents/PkgInfo"
 # Symbols are dead weight in shipped binaries. Full strip (what Xcode does for app targets) also drops the
 # global symbol table: 2.2 MB across the app, noodled and CLI. Swift metadata lives in sections, not the symtab.
 # Do this before signing.
-for b in "$app/Contents/MacOS/noodle-machine" "$app/Contents/MacOS/noodled" "$app/Contents/MacOS/Noodle" "$app/Contents/Helpers/noodle"; do strip "$b" 2>/dev/null; done
+for b in "$app/Contents/MacOS/noodle-machine" "$app/Contents/MacOS/noodle-runner-vm" "$app/Contents/MacOS/noodled" "$app/Contents/MacOS/Noodle" "$app/Contents/Helpers/noodle"; do strip "$b" 2>/dev/null; done
 # The e2fsprogs tools are built without a strip step; the bundle copies lose their local symbols too.
 for t in mke2fs e2fsck tune2fs; do strip "$app/Contents/Resources/$t" 2>/dev/null; done
 
@@ -147,6 +148,8 @@ codesign "${sign_flags[@]}" \
   --entitlements "$root/Resources/noodled.entitlements" "$app/Contents/MacOS/noodled"
 codesign "${sign_flags[@]}" \
   --entitlements "$root/Resources/noodled.entitlements" "$app/Contents/MacOS/noodle-machine"
+codesign "${sign_flags[@]}" \
+  --entitlements "$root/Resources/noodled.entitlements" "$app/Contents/MacOS/noodle-runner-vm"
 codesign "${sign_flags[@]}" "$app/Contents/Helpers/noodle"
 if [[ ${NOODLE_BUILDKIT_ADAPTER:-bundle} == bundle ]]; then
   codesign "${sign_flags[@]}" "$app/Contents/Helpers/noodle-buildkit-adapter"
@@ -156,7 +159,7 @@ codesign "${sign_flags[@]}" \
 codesign "${sign_flags[@]}" --entitlements "$root/Resources/noodled.entitlements" "$app"
 
 codesign --verify --strict --verbose=1 "$app"
-for executable in Noodle noodled noodle-machine; do
+for executable in Noodle noodled noodle-machine noodle-runner-vm; do
   if ! grep -q 'com.apple.security.virtualization' <<<"$(codesign -d --entitlements - "$app/Contents/MacOS/$executable" 2>/dev/null)"; then
     echo "make-app: $executable lost its virtualization entitlement" >&2
     exit 1

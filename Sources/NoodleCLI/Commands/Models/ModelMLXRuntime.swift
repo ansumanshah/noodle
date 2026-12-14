@@ -37,15 +37,20 @@ enum ModelMLXRuntime {
         }
     }
 
-    static func llamaArguments(_ session: ModelRunner.Session, store: ModelStore) throws -> [String] {
+    /// Also returns how many layers have experts and the mapped weight bytes, for status.
+    static func llamaArguments(_ session: ModelRunner.Session, store: ModelStore) throws
+        -> (arguments: [String], expertLayers: Int, weightBytes: UInt64) {
         let memory = ProcessInfo.processInfo.physicalMemory
         let model = try store.path(for: session.model)
+        let experts = LlamaServer.expertBytes(ofGGUF: model)
+        let weights = LlamaServer.gpuBytes(ofGGUF: model)
         guard let layers = LlamaServer.cpuMoELayers(physicalMemory: memory, availableMemory: ModelMemoryWatchdog.availableMemory(),
                                                     pressure: ModelMemoryWatchdog.pressureLevel(),
-                                                    modelBytes: LlamaServer.gpuBytes(ofGGUF: model)) else {
+                                                    modelBytes: weights,
+                                                    expertBytes: experts) else {
             throw CLIError(LlamaServer.tooLittleMemory)
         }
-        return LlamaServer.arguments(executable: session.executable, model: (url: model, alias: MLXServeLaunch.modelID(session.model)),
+        return (LlamaServer.arguments(executable: session.executable, model: (url: model, alias: MLXServeLaunch.modelID(session.model)),
                                      endpoint: (host: session.host, port: session.port),
                                      keyFile: ModelAPIKey.keyFile(in: store.directory), cpuMoELayers: layers,
                                      idleSeconds: try ModelPinSetting.idleEvictSeconds(
@@ -54,19 +59,30 @@ enum ModelMLXRuntime {
                                      multiTokenPrediction: LlamaServer.multiTokenPrediction(physicalMemory: memory),
                                      network: ModelNetworkSetting.enabled(root: store.directory.deletingLastPathComponent()),
                                      physicalMemory: memory, architecture: LlamaServer.architecture(ofGGUF: model),
-                                     parallel: ModelParallelSetting.saved(root: store.directory.deletingLastPathComponent()))
+                                     parallel: ModelParallelSetting.saved(root: store.directory.deletingLastPathComponent())),
+                experts.count, weights)
+    }
+
+    /// The integer after `flag` in a launch argv.
+    static func value(of flag: String, in arguments: [String]) -> Int? {
+        arguments.firstIndex(of: flag).flatMap { arguments.indices.contains($0 + 1) ? Int(arguments[$0 + 1]) : nil }
     }
 
     static func arguments(_ session: ModelRunner.Session, store: ModelStore, pinned: Bool = false) throws -> [String] {
         try prepareModels(store: store)
+        let total = ProcessInfo.processInfo.physicalMemory
         return MLXServeLaunch.arguments(executable: session.executable, modelDirectories: MLXServeLaunch.modelDirectories(in: store.directory),
                                         endpoint: (host: session.host, port: session.port),
                                         idleEvictSeconds: try ModelPinSetting.idleEvictSeconds(session.keepAlive ?? .default, pinned: pinned),
-                                        physicalMemory: ProcessInfo.processInfo.physicalMemory,
+                                        physicalMemory: total,
                                         network: ModelNetworkSetting.enabled(root: store.directory.deletingLastPathComponent()),
                                         backend: session.backend ?? .llamaCPP,
                                         freeDiskBytes: MLXServeLaunch.freeDiskBytes(at: MLXServeLaunch.cacheDirectory(in: store.directory)),
-                                        parallel: ModelParallelSetting.saved(root: store.directory.deletingLastPathComponent()))
+                                        parallel: ModelParallelSetting.saved(root: store.directory.deletingLastPathComponent()),
+                                        contextTokens: session.contextTokens,
+                                        // Never above the GPU working set, the runtime's own default cap.
+                                        maxResidentBytes: modelBudgetEnforced
+                                            ? min(ModelMemoryBudget.bytes(totalMemory: total), total / 3 * 2) : nil)
     }
 
     /// Call right before exec, after anything in this process has read the real HOME.

@@ -76,6 +76,28 @@ Noodle loses on bind-mount file reads and small-file creates against OrbStack (A
 
 Idle, after its VM slept, Noodle's daemon used 6.5 to 7.1 MB of physical memory and nothing else stayed resident ([raw samples](/data/daemon-footprint.json)).
 
+<span id="daily-work"></span>
+
+## Daily work, three engines
+
+The same rules, run again on the release build against the two engines closest on the table above: Noodle, Kiri and OrbStack at 4 vCPUs and 2 GiB, three passes each. Storage rows are operations or MB per second, higher is better; the rest are p50 times. The Mac ran other builds during these passes, so ties are common.
+
+| Test | Noodle | Kiri | OrbStack | Result |
+| --- | ---: | ---: | ---: | --- |
+| `docker build`, uncached | 226 ms | 588 ms | 682 ms | Noodle, 2.6× |
+| `docker build`, cached | 136 ms | 499 ms | 235 ms | Noodle, 1.7× |
+| One-line change, rebuild | 160 ms | 522 ms | 330 ms | Noodle, 2.1× |
+| Compose service swap | 290 ms | 1051 ms | 723 ms | Noodle, 2.5× |
+| API lifecycle, no network | 1.35 ms | 2.03 ms | 101 ms | Noodle, 1.5× |
+| `docker run --network none` | 15.61 ms | 14.43 ms | 123 ms | Kiri, 1.08× |
+| `docker exec` | 13.77 ms | 12.93 ms | 27.41 ms | Kiri, 1.07× |
+| `npm install` on a bind mount | 757 ms | 719 ms | 484 ms | OrbStack, 1.48× |
+| Bind mount, small-file stat | 33,218/s | 14,824/s | 169,084/s | OrbStack, 5.1× |
+| Bind mount, small-file create | 4,367/s | 4,883/s | 11,999/s | OrbStack, 2.5× |
+| Save to file-watch event | 11.93 ms | 11.93 ms | 47.26 ms | tie |
+
+Clear wins across all 29 rows: OrbStack 7, Noodle 5, Kiri 2. OrbStack's file sharing is faster on bind-mounted folders; Noodle leads on builds and the edit loop.
+
 <span id="models"></span>
 
 ## Models against Ollama

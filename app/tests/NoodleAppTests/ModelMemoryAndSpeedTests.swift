@@ -136,4 +136,39 @@ import NoodleModels
             #expect(app.snippet(baseURL: url, key: "K", model: "m").contains("http://127.0.0.1:11345/v1"))
         }
     }
+
+    @Test func loadRefusalReasonIsParsedAndCarriedToModelsPage() async throws {
+        let curlAndJSON = """
+        curl: (22) The requested URL returned error: 503
+        {"error":{"message":"Not enough free memory to load model","type":"out_of_memory","param":null,"code":503}}
+        """
+        #expect(LocalModelMemoryRefusal.reason(in: curlAndJSON) == "Not enough free memory to load model")
+        #expect(LocalModelMemoryRefusal.reason(in: #"{"error": {"message": "Need 18 GB, 12 GB free", "type": "out_of_memory"}}"#) == "Need 18 GB, 12 GB free")
+        #expect(LocalModelMemoryRefusal.reason(in: #"{"error":{"message":"bad request","type":"invalid_request_error"}}"#) == nil)
+        #expect(ModelMemoryRefusal.matches(status: 503, body: curlAndJSON))
+        #expect(!ModelMemoryRefusal.matches(status: 503, body: "Service Unavailable"))
+
+        let store = ModelsPageStore(demo: false, chatHistory: ModelChatHistory(), assistantStore: ModelAssistantStore())
+        store.runCommand = { arguments, _ in
+            if arguments == ["model", "serve", "m"] {
+                return CLI.Result(code: 1, output: "noodle: \(LocalModelMemoryRefusal.message)\nNot enough free memory to load model")
+            }
+            if arguments == ["model", "catalog", "--json"] { return CLI.Result(code: 0, output: "[]") }
+            if arguments == ["model", "status", "--json"] { return CLI.Result(code: 0, output: #"{"phase":"stopped"}"#) }
+            return CLI.Result(code: 0, output: "")
+        }
+        await store.perform(.start("m"))
+        let problem = try #require(store.problem)
+        #expect(problem.title == "Couldn’t start the model")
+        #expect(problem.detail.contains("Not enough free memory to load model"))
+        #expect(problem.retry == .start("m"))
+
+        await store.runPrompt("hi", modelID: "m") { _, _, _ in
+            throw ModelMemoryRefusal(reason: LocalModelMemoryRefusal.reason(in: curlAndJSON))
+        }
+        #expect(store.memoryRefused)
+        #expect(store.memoryRefusalReason == "Not enough free memory to load model")
+        store.dismissMemoryRefusal()
+        #expect(!store.memoryRefused && store.memoryRefusalReason == nil)
+    }
 }

@@ -37,6 +37,7 @@ final class ModelCreateStore {
     private(set) var progress: Progress?
     private(set) var problem: String?
     private(set) var memoryShort = false
+    private(set) var memoryReason: String?
     @ObservationIgnored private var job: Task<Void, Never>?
 
     init(models: ModelsPageStore, creations: ModelCreations? = nil) {
@@ -70,7 +71,7 @@ final class ModelCreateStore {
         return choices.first { $0.id == modelID } ?? choices.first
     }
 
-    func dismissProblem() { problem = nil; memoryShort = false }
+    func dismissProblem() { problem = nil; memoryShort = false; memoryReason = nil }
     func cancel() { job?.cancel() }
 
     func create() {
@@ -79,6 +80,7 @@ final class ModelCreateStore {
         guard !text.isEmpty else { return }
         problem = nil
         memoryShort = false
+        memoryReason = nil
         // The same rule the library labels use: a model this Mac cannot hold is refused before anything loads.
         guard ModelMemoryFit(modelBytes: model.bytes) != .tooBig else {
             problem = String(localized: "\(model.name) needs more memory than this Mac has. Pick a smaller model.")
@@ -100,8 +102,9 @@ final class ModelCreateStore {
                 progress?.stage = String(localized: "Saving")
                 try await save(output, kind: kind, prompt: text, model: model.id)
             } catch is CancellationError {
-            } catch is ModelMemoryRefusal {
+            } catch let refusal as ModelMemoryRefusal {
                 memoryShort = true
+                memoryReason = refusal.reason
             } catch let error as URLError where error.code == .cancelled {
             } catch {
                 problem = error.localizedDescription

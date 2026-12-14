@@ -34,6 +34,10 @@ extension RenderTests {
             ("setup-sheet", CGSize(width: 480, height: 360), nil, { AnyView(SetupSheet(env: $0)) }),
             ("kubernetes", CGSize(width: 900, height: 900), .kubernetes, { _ in AnyView(KubernetesPage(store: KubernetesStore())) }),
             ("machines", CGSize(width: 900, height: 560), .machines, { AnyView(MachinesPage(env: $0)) }),
+            ("compose", CGSize(width: 900, height: 560), .compose, { env in
+                env.nav.selectedProject = "shop"
+                return AnyView(ComposePage(env: env))
+            }),
             ("builds", CGSize(width: 900, height: 560), .builds, { AnyView(BuildsPage(env: $0)) }),
             ("images", CGSize(width: 900, height: 560), .images, { AnyView(ImagesPage(env: $0)) }),
             ("volumes", CGSize(width: 900, height: 560), .volumes, { AnyView(VolumesPage(env: $0)) }),
@@ -62,6 +66,26 @@ extension RenderTests {
             let compositeAppKit = !page.name.hasPrefix("models-")
             let r = await RenderHarness.render(styled, name: page.name, size: page.size, compositeAppKitControls: compositeAppKit)
             #expect(r.inkRatio > 0.02, "\(page.name) rendered blank: \(r.png.path)")
+        }
+
+        /// The Compose project view: the service graph, then the services' logs interleaved and side by side.
+        @Test(arguments: ["graph", "logs", "columns"], [false, true]) func composeProjectViewDraws(_ view: String, dark: Bool) async {
+            let env = await Fixture.loaded()
+            env.nav.route = .compose
+            env.nav.selectedProject = "shop"
+            guard let project = ComposeProjects.group(env.containers.items).first(where: { $0.name == "shop" }) else {
+                Issue.record("the demo has no shop project"); return
+            }
+            let content = Group {
+                if view == "graph" { ComposeGraphView(env: env, project: project) }
+                else { LogsTab(env: env, project: project, sideBySide: view == "columns") }
+            }
+            let r = await RenderHarness.render(content.environment(\.productTone, WorkspaceStyle.containers).buttonStyle(.neutralAction),
+                                               name: "compose-\(view)", size: CGSize(width: 900, height: 520), dark: dark)
+            #expect(r.inkRatio > 0.02, "compose-\(view) rendered blank: \(r.png.path)")
+            guard view == "graph" else { return }
+            let tint = RenderHarness.tint(r.image)
+            #expect(tint.red > 200 && tint.green > 100, "compose graph needs red stops and the stopped worker's green start: \(tint)")
         }
 
         /// The composer's stats line with sample metrics.

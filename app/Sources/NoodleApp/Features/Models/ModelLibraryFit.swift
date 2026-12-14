@@ -61,6 +61,13 @@ extension ModelLibraryPolicy {
         return "Needs \(String(format: "%.1f", fit.neededGB)) GB of memory; this Mac can give models about \(usable) GB"
     }
 
+    /// With no containers holding memory, only "too big" is worth a label: the tier sections say the rest.
+    static func budgetLabel(_ model: LocalModel, totalMemory: UInt64, containerBytes: UInt64) -> String? {
+        guard model.bytes > 0 else { return nil }
+        let fit = ModelMemoryBudget.fit(model, totalMemory: totalMemory, containerBytes: containerBytes)
+        return containerBytes > 0 || fit == .tooBig ? fit.label : nil
+    }
+
     /// GB per second by chip (website `bandwidth`).
     private static let chipBandwidth: [String: Double] = [
         "m1": 68, "m1 pro": 200, "m1 max": 400, "m1 ultra": 800,
@@ -76,13 +83,16 @@ extension ModelLibraryPolicy {
         return chipBandwidth[key] ?? 120
     }
 
-    static func thisMacBandwidth() -> Double {
+    static func thisMacBandwidth() -> Double { bandwidth(chip: chipName()) }
+
+    /// "Apple M4"; empty when the Mac does not say.
+    static func chipName() -> String {
         var size = 0
         sysctlbyname("machdep.cpu.brand_string", nil, &size, nil, 0)
-        guard size > 0 else { return bandwidth(chip: "") }
+        guard size > 0 else { return "" }
         var buffer = [CChar](repeating: 0, count: size)
         sysctlbyname("machdep.cpu.brand_string", &buffer, &size, nil, 0)
-        return bandwidth(chip: String(cBuffer: buffer))
+        return String(cBuffer: buffer)
     }
 
     /// usable = RAM - 5 GB (min 3); needed = weights * 1.15 + 0.5; well <= 0.8 usable, tight <= usable.

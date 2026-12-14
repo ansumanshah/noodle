@@ -1,13 +1,22 @@
 import AppKit
+import NoodleCore
 import SwiftUI
 
-/// One project: actions, its services, and every container's log merged into one view.
+/// One project: stack actions, then its service graph or its services' logs.
 struct ComposeDetail: View {
+    enum Tab: String, CaseIterable {
+        case graph, logs
+        var title: String { self == .graph ? String(localized: "Services") : String(localized: "Logs") }
+    }
+
     let env: AppEnvironment
     let project: ComposeProjectInfo
+    let checkout: GitCheckout?
     let close: () -> Void
     @State private var confirmDown = DemoFlags.has("--demo-compose-down")
     @State private var removeVolumes = false
+    /// `--demo-compose=logs` or `columns` opens straight on the logs, for captures.
+    @State private var tab: Tab = ["logs", "columns"].contains(DemoFlags.value("--demo-compose=")) ? .logs : .graph
 
     private var store: ComposeStore { env.compose }
 
@@ -21,6 +30,10 @@ struct ComposeDetail: View {
                     Button("Close", systemImage: "xmark", action: close).labelStyle(.iconOnly).buttonStyle(.borderless).hoverFill()
                         .foregroundStyle(.secondary)
                 }
+                if let checkout, let branch = checkout.branch {
+                    Label(checkout.worktree.map { String(localized: "\(branch), worktree \($0)") } ?? branch, systemImage: "arrow.triangle.branch")
+                        .font(.callout).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                }
                 if let progress = store.progress[project.name] {
                     HStack(spacing: 6) { ProgressView().controlSize(.small); Text(progress).font(.callout) }
                         .transition(.opacity)
@@ -30,55 +43,51 @@ struct ComposeDetail: View {
                     Text("Noodle can't find this project's compose file, so Up and Pull are off.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
-                HStack {
+                HStack(spacing: Space.s) {
+                    FilterChips(items: Tab.allCases, selection: $tab, title: \.title).fixedSize()
+                    Spacer(minLength: 0)
                     Button("Open Folder", systemImage: "folder") { open(project.directory) }
                         .disabled(project.directory == nil)
                     Button("Open Compose File", systemImage: "doc.text") { open(project.configFiles.first) }
                         .disabled(project.configFiles.isEmpty)
                 }
-                .buttonStyle(.borderless).hoverFill().controlSize(.small).foregroundStyle(.secondary)
+                .labelStyle(.iconOnly).buttonStyle(.iconAction)
             }
             .padding(Space.m)
             Divider()
-            services
-            Divider()
-            LogsTab(env: env, project: project).frame(minHeight: 200)
+            ZStack {
+                switch tab {
+                case .graph: ComposeGraphView(env: env, project: project).transition(.opacity)
+                case .logs:
+                    LogsTab(env: env, project: project, sideBySide: DemoFlags.value("--demo-compose=") == "columns")
+                        .transition(.opacity)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        .motion(Motion.standard, value: tab)
         .motion(Motion.snappy, value: store.progress[project.name])
         .sheet(isPresented: $confirmDown) { downSheet }
     }
 
+    /// Start and Stop keep the containers; Up and Down go through `docker compose` and the project's files.
     private func actions(busy: Bool) -> some View {
-        HStack(spacing: Space.s) {
-            Button("Up", systemImage: "play.fill") { run(.up) }
-                .foregroundStyle(Status.running).disabled(!project.canRunFromFiles)
-            Button("Down", systemImage: "stop.fill") { removeVolumes = false; confirmDown = true }
-                .foregroundStyle(Status.stopped)
-            Button("Restart", systemImage: "arrow.clockwise") { run(.restart) }
+        let pending = project.containers.contains { env.containers.pending[$0.id] != nil }
+        return WrapRow(spacing: Space.s) {
+            Button("Start", systemImage: "play.fill") { perform(.start) }
+                .buttonStyle(ControlButtonStyle(tint: Status.running)).disabled(project.runningCount == project.containers.count)
+            Button("Stop", systemImage: "stop.fill") { perform(.stop) }
+                .buttonStyle(ControlButtonStyle(tint: Status.stopped)).disabled(project.runningCount == 0)
+            Button("Restart", systemImage: "arrow.clockwise") { perform(.restart) }
+            Button("Up", systemImage: "arrow.up.circle") { run(.up) }.disabled(!project.canRunFromFiles)
             Button("Pull", systemImage: "arrow.down.circle") { run(.pull) }.disabled(!project.canRunFromFiles)
+            Button("Down", systemImage: "trash") { removeVolumes = false; confirmDown = true }
         }
-        .buttonStyle(.neutralAction).controlSize(.regular).disabled(busy)
+        .buttonStyle(.neutralAction).controlSize(.regular).disabled(busy || pending)
     }
 
-    private var services: some View {
-        VStack(spacing: 0) {
-            ForEach(project.containers) { c in
-                HStack(spacing: 8) {
-                    Circle().fill(c.isRunning ? Status.running : c.hasFailed ? Status.error : .secondary.opacity(0.5)).frame(width: Tile.dot, height: Tile.dot)
-                        .accessibilityHidden(true)
-                    Text(c.service ?? c.name).lineLimit(1)
-                    Text(c.image).font(.callout).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
-                    Spacer(minLength: 4)
-                    ForEach(c.openablePorts) { port in
-                        if let url = port.url { Link(destination: url) { Text(verbatim: ":\(port.publicPort ?? 0)") }.font(.callout.monospacedDigit()) }
-                    }
-                    Text(c.state.capitalized).font(.callout).foregroundStyle(.secondary)
-                }
-                .padding(.horizontal, Space.m)
-                .frame(minHeight: RowSize.height)
-            }
-        }
-        .padding(.vertical, Space.xxs)
+    private func perform(_ action: ContainersModel.Action) {
+        Task { await env.containers.perform(action, project: project.name) }
     }
 
     private var downSheet: some View {

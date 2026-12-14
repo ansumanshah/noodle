@@ -39,7 +39,7 @@ extension VMController {
             let reclaim = ReclaimWindow(due: reclaimDue, lastActivity: lastActivity, notBefore: reclaimNotBefore)
             if let wait = Self.busyWait(now: now, reclaim: reclaim, secondLookAt: secondLookAt,
                                         balloon: BalloonState(inflated: balloonInflated, quietChecks: quietChecks)) {
-                timer.arm(after: max(.seconds(1), wait), leeway: .seconds(5))
+                timer.arm(after: max(.seconds(1), wait), leeway: Self.reclaimLeeway)
             } else {
                 timer.disarm()
             }
@@ -142,6 +142,14 @@ extension VMController {
     }
 
     // MARK: balloon
+
+    /// Give memory back now, for a model about to load or a Mac under pressure. A busy guest keeps it.
+    public func reclaimNow() async -> Bool {
+        guard state == .running, await guestIsBusy() != true else { return false }
+        _ = await reclaimMemory()
+        armTimer()
+        return balloonInflated
+    }
 
     /// Inflate the balloon down to what the guest uses plus headroom; any API call deflates it again.
     /// Returns true when the guest held enough cache that one more look later is worth it.

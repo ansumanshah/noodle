@@ -20,12 +20,16 @@ struct ModelChatMessage: Identifiable, Codable, Equatable, Sendable {
     var tools: [ModelToolCall]?
     /// What the audio clip said, kept so a retry does not transcribe it again; nil without audio or before it was heard.
     var transcript: String?
+    /// How long a reply's reasoning took; nil without reasoning and in chats saved before it was timed.
+    var thinkingSeconds: Double?
 
     /// What the model reads for this message: the document blocks, then the prompt.
     var requestText: String { ModelDocumentText.layout(prompt: content, documents: documents ?? []) }
 
     init(id: UUID = UUID(), role: Role, content: String, state: State? = nil, attachments: [String]? = nil,
-         documents: [ModelChatDocument]? = nil, tools: [ModelToolCall]? = nil, transcript: String? = nil) {
+         documents: [ModelChatDocument]? = nil, tools: [ModelToolCall]? = nil, transcript: String? = nil,
+         thinkingSeconds: Double? = nil) {
+        self.thinkingSeconds = thinkingSeconds
         self.id = id
         self.transcript = transcript
         self.tools = tools?.isEmpty == false ? tools : nil
@@ -115,10 +119,11 @@ struct ModelConversation: Identifiable, Codable, Equatable, Sendable {
             if message.role == .user {
                 pending = message.state == .truncated ? nil : message
             } else {
+                let answer = ModelReasoning(message.content).answer
                 if let user = pending, message.state == .completed,
                    !user.requestText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-                   !message.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    result.append(Exchange(user: user.requestText, answer: message.content,
+                   !answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    result.append(Exchange(user: user.requestText, answer: answer,
                                            tools: (message.tools ?? []).filter { $0.state != .running }, asText: asText))
                 }
                 pending = nil
@@ -212,12 +217,14 @@ final class ModelChatHistory {
         return conversation.id
     }
 
-    func appendAssistant(_ content: String, state: ModelChatMessage.State, conversationID: UUID, tools: [ModelToolCall] = []) {
+    func appendAssistant(_ content: String, state: ModelChatMessage.State, conversationID: UUID, tools: [ModelToolCall] = [],
+                         thinkingSeconds: Double? = nil) {
         guard !content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !tools.isEmpty,
               let conversation = conversations.first(where: { $0.id == conversationID }),
               conversation.messages.last?.role == .user else { return }
         replace(conversation, title: conversation.title, modelID: conversation.modelID,
-                messages: conversation.messages + [.init(role: .assistant, content: content, state: state, tools: tools)])
+                messages: conversation.messages + [.init(role: .assistant, content: content, state: state, tools: tools,
+                                                        thinkingSeconds: thinkingSeconds)])
     }
 
     /// Keeps the transcript on the chat's last (user) message.
@@ -346,7 +353,8 @@ final class ModelChatHistory {
             let text = String(decoding: prefix, as: UTF8.self)
             bounded[bounded.count - 1] = .init(
                 id: last.id, role: last.role, content: text + marker, state: .truncated, attachments: last.attachments,
-                documents: last.documents, tools: last.tools, transcript: last.transcript)
+                documents: last.documents, tools: last.tools, transcript: last.transcript,
+                thinkingSeconds: last.thinkingSeconds)
         }
         var bytes = bounded.reduce(0) { $0 + $1.content.utf8.count }
         while bounded.count > 1 && bytes > maximumConversationBytes {

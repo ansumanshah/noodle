@@ -12,6 +12,10 @@ final class LogsModel {
     var query = "" { didSet { scheduleRefilter() } }
     var minLevel: LogLevel? { didSet { refilter() } }
     var follow = true
+    /// While paused new lines wait off screen; resuming shows them all.
+    var paused = false { didSet { if !paused { flush() } } }
+    /// Services switched off in a merged log.
+    var hidden: Set<String> = [] { didSet { refilter() } }
     private var merged = false
 
     private var all: [LogEntry] = []
@@ -22,7 +26,7 @@ final class LogsModel {
 
     func clear() { all = []; pending = []; refilter() }
 
-    /// One container's log, or a project's containers merged (each line then starts with its service name).
+    /// One container's log, or a project's containers merged (each line then carries its service name).
     func run(sources: [(id: String, label: String?)], service: any DockerService) async {
         merged = sources.count > 1
         all = []; pending = []; nextID = 0; failure = nil; streaming = false; refilter()
@@ -43,7 +47,7 @@ final class LogsModel {
                 guard !Task.isCancelled else { return }
                 e.id = nextID; nextID += 1
                 if e.text.utf8.count > Self.maxLineBytes { e.text = String(decoding: e.text.utf8.prefix(Self.maxLineBytes), as: UTF8.self) + "…" }
-                if let label { e.text = label + " | " + e.text }
+                e.source = label
                 pending.append(e)
                 scheduleFlush()
             }
@@ -68,6 +72,10 @@ final class LogsModel {
 
     private func flush() {
         guard !pending.isEmpty else { return }
+        if paused {
+            if pending.count > cap { pending.removeFirst(pending.count - cap) }
+            return
+        }
         let lastBatch = pending.count
         all.append(contentsOf: pending)
         pending.removeAll(keepingCapacity: true)
@@ -99,7 +107,9 @@ final class LogsModel {
 
     private func matches(_ e: LogEntry) -> Bool {
         guard minLevel.map({ e.level >= $0 }) ?? true else { return false }
+        if let source = e.source, hidden.contains(source) { return false }
         return cachedQuery.isEmpty || e.text.range(of: cachedQuery, options: .caseInsensitive) != nil
+            || e.source?.range(of: cachedQuery, options: .caseInsensitive) != nil
     }
 
     /// Applies the current query at once; the debounce calls this, and so do tests.
@@ -114,5 +124,5 @@ final class LogsModel {
     func append(_ entries: [LogEntry]) { pending.append(contentsOf: entries); flush() }
 
     /// What "Copy All" puts on the pasteboard: the lines passing the current text and level filters.
-    var plainText: String { visible.map(\.text).joined(separator: "\n") }
+    var plainText: String { visible.map { e in e.source.map { "\($0) | \(e.text)" } ?? e.text }.joined(separator: "\n") }
 }

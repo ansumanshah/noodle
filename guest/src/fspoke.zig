@@ -17,6 +17,7 @@ const STATX_TYPE = 0x1;
 const STATX_MODE = 0x2;
 const STATX_UID = 0x8;
 const STATX_GID = 0x10;
+const STATX_INO = 0x100;
 const AT_STATX_DONT_SYNC = 0x4000;
 const RESOLVE_CACHED = 0x20;
 
@@ -35,7 +36,7 @@ pub const Result = enum { poked, missing, stale };
 
 /// `stale`: the guest still holds a dentry for a name the Mac has since deleted or replaced (atomic save). virtiofs
 /// keeps answering from that dentry for about a second, so a container reading the file right after the event
-/// would see ENOENT. The caller drops the unused dentries so the next lookup asks the Mac.
+/// would see ENOENT. The caller revalidates it and pokes again.
 pub fn poke(host_dir: isize, rel: []const u8) Result {
     if (!validRel(rel)) return .missing;
     // virtiofs shows a node as owned by whoever last asked the Mac about it and checks access against that, so a
@@ -49,7 +50,9 @@ pub fn poke(host_dir: isize, rel: []const u8) Result {
     }
     const key = rel[0..mount_path.key_len];
     var fd = sys.openat2(host_dir, util.zf("{s}", .{rel}).ptr, sys.O.PATH | sys.O.NOFOLLOW, 0, at | RESOLVE_CACHED);
-    if (fd == -sys.E.AGAIN) {
+    // A name the guest did not hold was just looked up on the Mac, so it cannot be stale.
+    const fresh = fd == -sys.E.AGAIN;
+    if (fresh) {
         const kfd = sys.openat2(host_dir, util.zf("{s}", .{key}).ptr, sys.O.PATH | sys.O.NOFOLLOW, 0, at | RESOLVE_CACHED);
         actAs(key, if (kfd >= 0) cachedOwner(kfd) else null);
         if (kfd >= 0) sys.close(kfd);
@@ -64,8 +67,9 @@ pub fn poke(host_dir: isize, rel: []const u8) Result {
     // The root of a share rejects a forced getattr; its mode comes from the cache then.
     if (rc != 0) rc = sys.sc(.statx, @bitCast(fd), @intFromPtr(""), sys.AT_EMPTY_PATH, STATX_MODE | STATX_TYPE, @intFromPtr(&stx), 0);
     if (rc != 0) return .missing;
-    // A replaced file still answers getattr through its old node but fails to open: that is the stale case.
-    if (stx.mode & sys.S.IFMT == sys.S.IFREG) {
+    // A replaced file still answers getattr through its old node but fails to open: that is the stale case. The
+    // probe open reaches a watcher as open and close events, so a file just looked up skips it.
+    if (!fresh and stx.mode & sys.S.IFMT == sys.S.IFREG) {
         const probe = sys.openat2(host_dir, util.zf("{s}", .{rel}).ptr, sys.O.RDONLY | sys.O.NOFOLLOW | sys.O.NONBLOCK, 0, RESOLVE_BENEATH | RESOLVE_NO_SYMLINKS | sys.RESOLVE_NO_MAGICLINKS);
         if (probe == -sys.E.NOENT or probe == -116) return .stale;
         if (probe >= 0) sys.close(probe);
@@ -116,32 +120,84 @@ fn actAs(key: []const u8, seen: ?Owner) void {
     _ = sys.setfsuid(o.uid);
 }
 
+const RENAME_NOREPLACE = 1;
+
+/// What the guest already holds for `path`, read without asking the Mac.
+fn cachedStat(host_dir: isize, path: [*:0]const u8) ?std.os.linux.Statx {
+    const fd = sys.openat2(host_dir, path, sys.O.PATH | sys.O.NOFOLLOW, 0, RESOLVE_BENEATH | RESOLVE_NO_SYMLINKS | sys.RESOLVE_NO_MAGICLINKS | RESOLVE_CACHED);
+    if (fd < 0) return null;
+    defer sys.close(fd);
+    var stx: std.os.linux.Statx = undefined;
+    if (sys.sc(.statx, @bitCast(fd), @intFromPtr(""), sys.AT_EMPTY_PATH | AT_STATX_DONT_SYNC, STATX_INO | STATX_UID | STATX_GID, @intFromPtr(&stx), 0) != 0) return null;
+    return stx;
+}
+
+/// Make the guest ask the Mac again about one name: looking up a rename target always revalidates its dentry.
+/// Renaming a path onto itself with NOREPLACE does that and is harmless on disk (for a deleted name the guest may
+/// send FUSE_RENAME2 name->name, which the Mac refuses). Acts as the owner the guest already holds for the name,
+/// so the lookup does not hand it to someone else. False when the lookup could not be made (EACCES).
+fn revalidate(host_dir: isize, rel: []const u8) bool {
+    const path = util.zf("{s}", .{rel}).ptr;
+    defer {
+        _ = sys.setfsuid(0);
+        _ = sys.setfsgid(0);
+    }
+    const held = cachedStat(host_dir, path);
+    actAs(rel[0..mount_path.key_len], if (held) |s| .{ .uid = s.uid, .gid = s.gid } else null);
+    const dir: usize = @bitCast(host_dir);
+    const rc = sys.sc(.renameat2, dir, @intFromPtr(path), dir, @intFromPtr(path), RENAME_NOREPLACE, 0);
+    return rc == 0 or rc == -sys.E.EXIST or rc == -sys.E.NOENT or rc == -116; // 116 = ESTALE
+}
+
+/// Revalidates the folders above `rel`, top down. True if any of them now is a different node (swapped on the Mac).
+fn revalidateParents(host_dir: isize, rel: []const u8, ok: *bool) bool {
+    var changed = false;
+    var end: usize = mount_path.key_len;
+    while (std.mem.indexOfScalarPos(u8, rel, end + 1, '/')) |slash| {
+        end = slash;
+        const path = util.zf("{s}", .{rel[0..end]}).ptr;
+        const before = cachedStat(host_dir, path);
+        if (!revalidate(host_dir, rel[0..end])) ok.* = false;
+        const after = cachedStat(host_dir, path);
+        if (before == null or after == null or before.?.ino != after.?.ino) changed = true;
+    }
+    return changed;
+}
+
 var last_drop_ns: u64 = 0;
 const drop_interval_ns = 100 * std.time.ns_per_ms;
 
 pub const Outcome = struct { poked: usize = 0, stale: usize = 0 };
 
-/// Poke every path. `stale` counts paths that stayed stale because a cache drop ran too recently; the host retries them.
+/// Poke every path, revalidating the ones the guest holds an outdated dentry for. Where that fails, drop the
+/// dentry cache (rate limited); `stale` counts paths still outdated, which the host sends again.
 pub fn pokeAll(paths: []const []const u8) Outcome {
     const dir = sys.open("/mnt/host", sys.O.PATH | sys.O.DIRECTORY, 0);
     if (dir < 0) return .{};
     defer sys.close(dir);
     var n: usize = 0;
-    var stale: [max_paths][]const u8 = undefined;
-    var stale_n: usize = 0;
+    var failed: [max_paths][]const u8 = undefined;
+    var failed_n: usize = 0;
     for (paths[0..@min(paths.len, max_paths)]) |p| {
-        switch (poke(dir, p)) {
-            .poked => n += 1,
-            .stale => {
-                stale[stale_n] = p;
-                stale_n += 1;
-            },
-            .missing => {},
+        var result = poke(dir, p);
+        var ok = true;
+        if (result == .stale) {
+            ok = revalidate(dir, p);
+            result = poke(dir, p);
+            // The name itself was not enough: a folder above it may have been swapped.
+            if (result != .poked and revalidateParents(dir, p, &ok)) {
+                if (!revalidate(dir, p)) ok = false;
+                result = poke(dir, p);
+            }
         }
+        if (result == .stale or !ok) {
+            failed[failed_n] = p;
+            failed_n += 1;
+        } else if (result == .poked) n += 1;
     }
-    if (stale_n == 0) return .{ .poked = n };
-    // Rate limited: dropping dentries also cools the caches of unrelated trees. Then poke again so watchers on
-    // the replaced file hear about it too.
+    if (failed_n == 0) return .{ .poked = n };
+    util.log("fs_poke: {d} paths could not be revalidated", .{failed_n});
+    // Rate limited: dropping dentries also cools the caches of unrelated trees.
     const now = sys.boottime_ns();
     if (now -% last_drop_ns > drop_interval_ns) {
         last_drop_ns = now;
@@ -150,7 +206,7 @@ pub fn pokeAll(paths: []const []const u8) Outcome {
         _ = util.writeSys("/proc/sys/vm/drop_caches", "2");
     }
     var still: usize = 0;
-    for (stale[0..stale_n]) |p| {
+    for (failed[0..failed_n]) |p| {
         switch (poke(dir, p)) {
             .poked => n += 1,
             .stale => still += 1,

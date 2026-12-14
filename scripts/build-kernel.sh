@@ -4,7 +4,11 @@
 # an uncompressed arm64 Image that Virtualization.framework boots.
 #
 #   just kernel                      # = scripts/build-kernel.sh
-#   KERNEL_VERSION=6.18.63 scripts/build-kernel.sh
+#   KERNEL_VERSION=6.18.67 scripts/build-kernel.sh
+#   scripts/build-kernel.sh --check  # exit 0 when build/kernel/vmlinux matches its key
+#
+# The key (build/kernel/key) is the SHA-256 of the version, Resources/kernel (config and
+# patches) and this script. A matching key skips the build; KERNEL_FORCE=1 builds anyway.
 #
 # Prerequisite: the container service is running (`containerctl start`, then
 # `containerctl stop` when finished). The script never starts or stops it.
@@ -16,11 +20,28 @@
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/.." && pwd)
-version=${KERNEL_VERSION:-6.18.63}
+version=${KERNEL_VERSION:-6.18.67}
 major=${version%%.*}
 out=$root/build/kernel
-cache=$root/build/kernel-src
+cache_root=${NOODLE_CACHE:-$HOME/Library/Caches/noodle}
+cache=$cache_root/kernel-src
 cpus=${KERNEL_JOBS:-$(sysctl -n hw.performancecores 2>/dev/null || echo 4)}
+
+key=$( { echo "$version"; cd "$root" && shasum -a 256 Resources/kernel/noodle.config Resources/kernel/patches/*.patch scripts/build-kernel.sh; } | shasum -a 256 | cut -d' ' -f1)
+kcache=$cache_root/kernel/$key
+fresh() { [[ -f $out/vmlinux && $(cat "$out/key" 2>/dev/null) == "$key" ]]; }
+if [[ ${1:-} == --check ]]; then fresh; exit; fi
+if [[ ${KERNEL_FORCE:-0} != 1 ]] && fresh; then echo "build-kernel: $out/vmlinux is up to date (key $key)"; exit 0; fi
+if [[ ${KERNEL_FORCE:-0} != 1 && -f $kcache/vmlinux ]]; then
+  mkdir -p "$out"
+  cp -c -f "$kcache/vmlinux" "$out/vmlinux" 2>/dev/null || cp -f "$kcache/vmlinux" "$out/vmlinux"
+  if [[ -f $kcache/config ]]; then
+    cp -c -f "$kcache/config" "$out/config" 2>/dev/null || cp -f "$kcache/config" "$out/config"
+  fi
+  echo "$key" >"$out/key"
+  echo "build-kernel: cache hit $kcache -> $out/vmlinux (key $key)"
+  exit 0
+fi
 
 runner=${KERNEL_RUNNER:-container}
 if [ "$runner" = container ]; then
@@ -29,8 +50,22 @@ if [ "$runner" = container ]; then
 fi
 mkdir -p "$out" "$cache"
 
+rm -f "$out/key" # a failed build must not leave a matching key beside an old vmlinux
+bq=""
+if [[ -z ${BUILD_QUEUE_HELD:-} ]]; then
+  if command -v build-queue >/dev/null 2>&1; then bq=build-queue
+  elif [[ -x $HOME/.local/bin/build-queue ]]; then bq=$HOME/.local/bin/build-queue
+  fi
+fi
+run_build() {
+  if [[ -n $bq ]]; then
+    /usr/bin/lockf -k "$cache/.lock" "$bq" --solo "$@"
+  else
+    /usr/bin/lockf -k "$cache/.lock" "$@"
+  fi
+}
 # shellcheck disable=SC2016  # the script body is for the guest shell
-"$runner" run --rm --cpus "$cpus" --memory 6g \
+run_build "$runner" run --rm --cpus "$cpus" --memory 6g \
   --volume "$out:/out" \
   --volume "$cache:/cache" \
   --volume "$root/Resources/kernel:/cfg:ro" \
@@ -87,5 +122,24 @@ PY
     ls -l /out/vmlinux
   '
 
+echo "$key" >"$out/key"
+mkdir -p "$cache_root/kernel"
+tmp=$(mktemp -d "$cache_root/kernel/.tmp.$key.XXXXXX")
+cp -c "$out/vmlinux" "$tmp/vmlinux" 2>/dev/null || cp "$out/vmlinux" "$tmp/vmlinux"
+if [[ -f $out/config ]]; then
+  cp -c "$out/config" "$tmp/config" 2>/dev/null || cp "$out/config" "$tmp/config"
+fi
+/usr/bin/lockf -k "$cache_root/kernel/.publish.lock" bash -c '
+  if [[ -d $2 ]]; then
+    if [[ $3 == 1 ]]; then
+      old="$2.old.$$"
+      mv "$2" "$old" && mv "$1" "$2" && rm -rf "$old"
+    else
+      rm -rf "$1"
+    fi
+  else
+    mv "$1" "$2"
+  fi
+' _ "$tmp" "$kcache" "${KERNEL_FORCE:-0}"
 echo "build-kernel: $out/vmlinux ($(wc -c <"$out/vmlinux" | tr -d ' ') bytes)"
 echo "build-kernel: 'just app' and tests pick it up automatically (build/kernel/vmlinux wins over the Apple kernel)."

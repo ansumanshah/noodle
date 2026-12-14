@@ -88,6 +88,7 @@ pub const MS = struct {
     pub const PRIVATE = 1 << 18;
     pub const SLAVE = 1 << 19;
     pub const SHARED = 1 << 20;
+    pub const LAZYTIME = 1 << 25;
 };
 
 pub const CLONE = struct {
@@ -638,6 +639,10 @@ pub fn getpid() isize {
 pub fn setsid() isize {
     return sc(.setsid, 0, 0, 0, 0, 0, 0);
 }
+pub fn pidfd_open(pid: isize) isize {
+    return sc(.pidfd_open, u(pid), 0, 0, 0, 0, 0);
+}
+
 pub fn setns(fd: isize, nstype: usize) isize {
     return sc(.setns, u(fd), nstype, 0, 0, 0, 0);
 }

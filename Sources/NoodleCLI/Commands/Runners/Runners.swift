@@ -8,7 +8,7 @@ import NoodleRunners
 let runnerStore = RunnerStore(paths: paths)
 let runnersUsage = "usage: noodle runners add [owner/repo] [--macos] [--allow-public] | remove <owner/repo> | list [--json] | pause <owner/repo> | resume " +
     "<owner/repo> | cache [--json] | cache clear <owner/repo> | cache path [<folder> | --reset] | clean [--dry-run] [--older-than DAYS] [--json] | repos [--json] | " +
-    "check <owner/repo> [--json] | doctor [--json] | toolchains [--json] | start | stop | status [--json]"
+    "macos-vm [<machine> [--xcode N] | prepare <machine> | --reset] | check <owner/repo> [--json] | doctor [--json] | toolchains [--json] | start | stop | status [--json]"
 
 /// No arguments, or only `--json`; anything else is a usage error.
 private func onlyJSONFlag(_ rest: [String]) -> Bool {
@@ -82,6 +82,7 @@ func cmdRunners(_ args: [String]) {
     case "clean":
         let o = runnersCleanArgs(rest)
         runnersClean(dryRun: o.dryRun, json: o.json, days: o.days)
+    case "macos-vm": runnersMacVM(rest)
     case "repos": requireNoArguments(rest); runnersRepos(json: json)
     case "check": runnersCheck(singleRepo(rest), json: json)
     case "doctor": runnersDoctor(json: onlyJSONFlag(rest))
@@ -122,8 +123,12 @@ private func runnersAdd(_ repo: String, macos: Bool, allowPublic: Bool) {
     } catch { die(error is RunnerStoreError ? error.localizedDescription : "cannot save: " + error.localizedDescription) }
     out("Added \(repo). Use runs-on: [self-hosted, noodle] for Linux jobs." + (macos ? " Use [self-hosted, noodle-macos] for macOS jobs." : ""))
     if macos {
-        note("Warning: a macOS job runs directly on this Mac as you, in a fresh folder that is deleted afterwards. It is not a sandbox. A workflow can read your " +
-            "files, so enable this only for repos you trust.")
+        if (try? runnerStore.vmSettings()) != nil {
+            out("macOS jobs run in a throwaway VM cloned from your base machine.")
+        } else {
+            note("Warning: a macOS job runs directly on this Mac as you, in a fresh folder that is deleted afterwards. It is not a sandbox. A workflow can read your " +
+                "files, so enable this only for repos you trust.")
+        }
     }
     if runnerStore.helperActive() { return }
     if token != nil { runnersStart(signedIn: true) } else { out("Runners are off. Sign in to GitHub, then run `noodle runners start`.") }

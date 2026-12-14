@@ -2,37 +2,6 @@ import NoodleModels
 
 extension ModelCatalog {
     static let largeEntries: [String: Entry] = [
-        // 276B parameters; needs 128 GB or more.
-        "inkling-small": Entry(name: "Inkling Small · 2-bit", backend: .mlx,
-            baseURL: "https://huggingface.co/mlx-community/Inkling-Small-mlx-2bit/resolve/f8a0af554e168077bdaf48e1fb6682fb395c807c/",
-            files: [
-                File(name: "THIRD_PARTY_NOTICES.md", bytes: 414, sha256: "sha256:fc1d8a79e6591cf83b2395d645bf55a735f533f921e33f85c555417920dceb12"),
-                File(name: "chat_template.jinja", bytes: 6294, sha256: "sha256:0aa1aa0c729d90176dcaa00c440c8faffca2957ffb2cc4b79456ee6d02bcf43b"),
-                File(name: "config.json", bytes: 2304, sha256: "sha256:8612130b1c0f0ea76d2d222bb67cc8cb7fc9107ae6f3527f571ce911f2984bf2"),
-                File(name: "model-00001-of-00018.safetensors", bytes: 5360658578, sha256: "sha256:573eee6b2583fcd0e9cd10877b4567aa09e7987407de56aa4054a716905df919"),
-                File(name: "model-00002-of-00018.safetensors", bytes: 5004967016, sha256: "sha256:c5ef7176b35bab8fc2b18de41b0d694a861f42654c82e8753cc6e73f68c5cf33"),
-                File(name: "model-00003-of-00018.safetensors", bytes: 5045107817, sha256: "sha256:1d646cda0307483e0e19e498ebc54a70c2ab911f8d71bdb825115fc320391064"),
-                File(name: "model-00004-of-00018.safetensors", bytes: 5098803039, sha256: "sha256:f4f6290b26d586db3dfc03b4d0b7c897c003cfdac94c1d1365d2bb7f4ec9c687"),
-                File(name: "model-00005-of-00018.safetensors", bytes: 5039323229, sha256: "sha256:c1d0d645db95b5b6584a791e3a40fd22a3ea4bc2cd536043f4cb25d46e770ad2"),
-                File(name: "model-00006-of-00018.safetensors", bytes: 5000984124, sha256: "sha256:5e0eca5a3bdaeef222a5c758ea72141bd36df85ea4dfb220f59d637bea5e4917"),
-                File(name: "model-00007-of-00018.safetensors", bytes: 5034458662, sha256: "sha256:f87a4a46cadb5deb0bbd61d1d9995477e3330df33645634b7466457565775318"),
-                File(name: "model-00008-of-00018.safetensors", bytes: 5457982524, sha256: "sha256:093c23b600cf665e75f308ddd626dd6b899a7939c1a5428248b43781577b3699"),
-                File(name: "model-00009-of-00018.safetensors", bytes: 5084032623, sha256: "sha256:5fa588cc54e423325030c0921b92b9f3b3e72d0177160a55181b63cbc45f46b5"),
-                File(name: "model-00010-of-00018.safetensors", bytes: 5117043381, sha256: "sha256:95b17a79fed80dc43f4cf190e0c8f241009cc046a355d34184287f1490ee39a4"),
-                File(name: "model-00011-of-00018.safetensors", bytes: 5098455235, sha256: "sha256:ede84ef2cd7664176f6ef36f08d51c154ae45cbabd7254a5cf4070aab52521f9"),
-                File(name: "model-00012-of-00018.safetensors", bytes: 5077742740, sha256: "sha256:0bf247cdb99449582c17d90b55bbc349537fad98823ffba81a9031962d9993bf"),
-                File(name: "model-00013-of-00018.safetensors", bytes: 5507461109, sha256: "sha256:529a167655c9d8c171271187bd6a75ab5836b2a3ae981cafa687bf0dbadc4c5c"),
-                File(name: "model-00014-of-00018.safetensors", bytes: 5082881853, sha256: "sha256:1b851f4ab6ccd4dabdac97f5cc6bf7d569d6e4a6236ce0f19a6a7e16e0fe8916"),
-                File(name: "model-00015-of-00018.safetensors", bytes: 5058580671, sha256: "sha256:d2664a5993f3d40449bdbe703e32bec4c346efcbef0382e93bbcb59f7a3677a5"),
-                File(name: "model-00016-of-00018.safetensors", bytes: 5050767371, sha256: "sha256:c6978a7e4265cbf4fe92aeb0e18c759a04dd3047b2d494cb33763edc1e09a7a2"),
-                File(name: "model-00017-of-00018.safetensors", bytes: 5312283118, sha256: "sha256:f8d7fef1c9a74ef92969951d39586ea035b910ea6cc5f462350aeba2a21ed1e7"),
-                File(name: "model-00018-of-00018.safetensors", bytes: 958466456, sha256: "sha256:bf14ce0c2208b8a46fd6dec6aac95b18aa44cd7f8dde20ca7649c249abfdc01a"),
-                File(name: "model.safetensors.index.json", bytes: 129023, sha256: "sha256:d9eaa8db5cf64870c93bcfc7786ed6fcd5ebfa3c02af2733a97b3749415e8dbc"),
-                File(name: "processor_config.json", bytes: 1110, sha256: "sha256:b4a3962ea5f7ec39f40b5cf14e57ce99776c3dcce4756a110f7a169809e3a04c"),
-                File(name: "special_tokens_map.json", bytes: 517, sha256: "sha256:abc97715b4b3b30eb65ea6895afd7b529c32bd10c28901f9ddae7edc39723b0f"),
-                File(name: "tokenizer.json", bytes: 27875797, sha256: "sha256:9fb6333a7db8fe5da90728e741e4a3ee4ac2ae12c5dd4958cc6f31688787d3c2"),
-                File(name: "tokenizer_config.json", bytes: 12111, sha256: "sha256:2e36c9748a2081abb935b2e745ee22e82efa32589c2500df7e5bc0f93145cd77"),
-            ], license: "Apache-2.0"),
         // Needs 24 GB or more; 16 GB Macs see it as too big. Community license: free under $10M yearly revenue.
         "ltx-2.5-video": Entry(name: "LTX 2.5 · video with sound", backend: .mlx,
             baseURL: "https://huggingface.co/ddalcu/LTX-2.5-MLX-Serve-4bit/resolve/e8f8c97cd6e4ff9c997e0d382c027ad9b61776bb/",

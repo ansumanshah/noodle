@@ -20,10 +20,7 @@ enum ComposeProject {
         while !remaining.isEmpty {
             let services = Set(remaining.compactMap(\.service))
             guard let index = remaining.firstIndex(where: { container in
-                let dependencies = (container.labels["com.docker.compose.depends_on"] ?? "")
-                    .split(separator: ",")
-                    .map { String($0.prefix { $0 != ":" }).trimmingCharacters(in: .whitespaces) }
-                return services.isDisjoint(with: dependencies)
+                services.isDisjoint(with: container.dependencies)
             }) else { throw OrderingError.cycle }
             ordered.append(remaining.remove(at: index))
         }

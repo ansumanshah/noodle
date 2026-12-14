@@ -76,6 +76,8 @@ public enum GuestEvent: Sendable {
     case execExit(exec: String, code: Int32)
     case dnsQuery(id: Int64, query: Data)
     case unknown(String, [String: JSONValue])
+    /// Made by the host, never parsed from the wire: a `remove` it did not wait for was refused or not delivered.
+    case removeFailed(container: String, reason: String)
 }
 
 /// Names of control ops.

@@ -1558,6 +1558,11 @@ def render_compare(runs, margin=0.05):
                 if beaten and len(contenders) > 1:
                     best = engine
             leader = best
+        if name.startswith("correct."):
+            # One untimed-by-design sample per pass that can land on a VM wake: a pass/fail check, not a race.
+            row = ["pass" if e in medians else cell for e, cell in zip(engines, row)]
+            lines.append(f"| `{name}` | " + " | ".join(row) + " | check |")
+            continue
         if leader:
             wins[leader] += 1
             others = [medians[e] for e in contenders if e != leader and e in medians]

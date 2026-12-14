@@ -38,6 +38,7 @@ description: "Find Noodle commands for setup, diagnostics, Docker commands, logs
 | `noodle model import <file.gguf\|mlx-folder> <id>` | add a local model file or folder |
 | `noodle model run <id> [prompt] [--keep-alive DURATION]` | chat with a model; reads the prompt from stdin when none is given |
 | `noodle model serve <id> [--port PORT] [--workloads IPV4] [--keep-alive DURATION]` | serve a model over HTTP |
+| `noodle memory budget [--json]` | memory left for models beside running containers (`--json`) |
 | `noodle memory reclaim [--idle] [--json]` | unload an idle model and sleep the idle VM (`--json`) |
 | `noodle disk autoprune [DAYS\|off]` | remove images no container has used for DAYS days; `off` stops it, no argument shows the setting |
 | `noodle disk reclaim [--json]` | shrink the Linux disk file after images, containers or volumes were removed (`--json`) |
@@ -60,7 +61,11 @@ description: "Find Noodle commands for setup, diagnostics, Docker commands, logs
 | `noodle names ca [localhost\|noodle.local]` | print the local CA path |
 | `noodle names trust [localhost\|noodle.local]` | trust the local CA (macOS asks for a password) |
 | `noodle names untrust [localhost\|noodle.local]` | remove trust for the local CA |
+| `noodle stacks [--json]` | running Compose stacks with worktree, branch and URLs (`--json`) |
+| `noodle stacks isolate [--remap-ports]` | give this worktree its own Compose project name; --remap-ports lets taken ports move |
+| `noodle stacks down [project\|path] [--volumes]` | remove this worktree's stacks, or the named project |
 | `noodle dev [name] [--] <command...>` | run a host dev server at a named localhost URL |
+| `noodle dev up [folder]` | start a folder's dev container (devcontainer.json) |
 | `noodle share list` | approved folders |
 | `noodle share add <absolute-folder>` | approve a folder |
 | `noodle share remove <absolute-folder> [--restart]` | revoke a folder |
@@ -74,6 +79,7 @@ description: "Find Noodle commands for setup, diagnostics, Docker commands, logs
 | `noodle runners resume <owner/repo>` | resume a repository |
 | `noodle runners cache [--json]` | cache sizes (`--json`) |
 | `noodle runners cache clear <owner/repo>` | clear a repository cache |
+| `noodle runners macos-vm [<machine> \| prepare <machine>] [--xcode] [--reset]` | run macOS jobs in throwaway VMs |
 | `noodle runners repos [--json]` | repositories you can add (`--json`) |
 | `noodle runners check <owner/repo> [--json]` | check a repository's setup (`--json`) |
 | `noodle runners start` | start the runner helper |
@@ -88,6 +94,13 @@ description: "Find Noodle commands for setup, diagnostics, Docker commands, logs
 | `noodle diagnostics [--list] [-o FILE] [--output FILE] [--json]` | write a scrubbed archive (`--json`) |
 | `noodle migrate-disk [--dry-run]` | back up and convert an old data disk |
 | `noodle import <source> [--list] [--images] [--volumes] [--containers] [--all] [--only a,b] [--on-conflict skip\|overwrite\|rename] [--retries N] [--dry-run] [--json]` | copy from another engine (`--json`) |
+| `noodle agent build` | build the sandbox image |
+| `noodle agent run <folder> --task TEXT [--task-file FILE] [--budget USD] [--timeout DUR] [--model ID] [--effort LEVEL] [--cpus N] [--memory SIZE] [--allow-host NAME] [--no-registries] [--no-project-settings] [--keep] [--allow-large-budget] [--json]` | run a task on a copy of a folder (`--json`) |
+| `noodle agent list [--json]` | list runs (`--json`) |
+| `noodle agent show <id>` | a run's record |
+| `noodle agent diff <id>` | a run's patch |
+| `noodle agent apply <id> [--allow-risky]` | apply a run's patch to its folder (staged, not committed) |
+| `noodle agent rm <id>` | delete a run's record |
 | `noodle pod create [--name NAME] [--publish SPEC] [-p SPEC] [--label KEY=VALUE] [-l KEY=VALUE] [--share net] [--json]` | create a pod (`--json`) |
 | `noodle pod ps [--json]` | list pods (`--json`) |
 | `noodle pod inspect <pod> [--json]` | show a pod (`--json`) |

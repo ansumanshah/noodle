@@ -28,14 +28,17 @@ finder_fixture() {
 # each client's status and log under $WORK/finder-lifetime. Every case still reports its own PASS or FAIL from its
 # own client. The server is unmounted only after the last client has finished, so no client loses its server early.
 finder_lifetime_active_request() {
-  timeout -k 2 155 python3 - "$FINDER_URL" <<'PYTHON'
+  local idle=${NOODLE_TEST_FINDER_IDLE_SECONDS:-120}
+  timeout -k 2 $((idle + 35)) python3 - "$FINDER_URL" "$idle" <<'PYTHON'
 import socket, sys, time, urllib.parse
 u = urllib.parse.urlsplit(sys.argv[1])
+idle = float(sys.argv[2])
+step = idle / 2.0 + (0.3 if idle <= 10 else 5.0)
 with socket.create_connection((u.hostname, u.port), timeout=10) as s:
     s.sendall(('OPTIONS ' + u.path + ' HTTP/1.1\r\nHost: ' + u.netloc + '\r\nX-Activity: ').encode())
     # Each byte arrives within the idle budget; total connection age exceeds it.
     for _ in range(2):
-        time.sleep(65)
+        time.sleep(step)
         s.sendall(b'x')
     s.sendall(b'\r\n\r\n')
     reply = s.recv(4096)
@@ -43,25 +46,31 @@ with socket.create_connection((u.hostname, u.port), timeout=10) as s:
 PYTHON
 }
 finder_lifetime_active_download() {
-  timeout -k 2 30 "$DOCKER" exec e2e-finder sh -c 'dd if=/dev/urandom of=/finder-dir/slow bs=1048576 count=32 2>/dev/null'
+  local idle=${NOODLE_TEST_FINDER_IDLE_SECONDS:-120} mb=32 rate=224k
+  if [ "$idle" -le 10 ]; then mb=2; rate=340k; fi
+  timeout -k 2 30 "$DOCKER" exec e2e-finder sh -c "dd if=/dev/urandom of=/finder-dir/slow bs=1048576 count=$mb 2>/dev/null"
   local expected actual
   expected=$(timeout -k 2 30 "$DOCKER" exec e2e-finder sha256sum /finder-dir/slow | awk '{print $1}')
-  timeout -k 2 160 curl --noproxy '*' --max-time 155 --limit-rate 224k -fsS \
+  timeout -k 2 $((idle + 40)) curl --noproxy '*' --max-time $((idle + 35)) --limit-rate "$rate" -fsS \
     -o "$WORK/finder-slow" "${FINDER_URL}containers/e2e-finder/finder-dir/slow"
   actual=$(shasum -a 256 "$WORK/finder-slow" | awk '{print $1}')
   eq "$actual" "$expected"
   rm -f "$WORK/finder-slow"
 }
 finder_lifetime_idle() {
-  timeout -k 2 145 python3 - "$FINDER_URL" <<'PYTHON'
+  local idle=${NOODLE_TEST_FINDER_IDLE_SECONDS:-120}
+  timeout -k 2 $((idle + 25)) python3 - "$FINDER_URL" "$idle" <<'PYTHON'
 import socket, sys, time, urllib.parse
 u = urllib.parse.urlsplit(sys.argv[1])
+idle = float(sys.argv[2])
 with socket.create_connection((u.hostname, u.port), timeout=10) as s:
     s.sendall(b'OPTIONS ')
-    s.settimeout(135)
+    s.settimeout(idle + 15)
     start = time.monotonic()
     assert s.recv(1) == b'', 'idle connection remained open'
-    assert time.monotonic() - start >= 115, 'connection closed before idle budget'
+    elapsed = time.monotonic() - start
+    min_elapsed = max(1.0, idle - 1.0) if idle <= 10 else 115.0
+    assert elapsed >= min_elapsed, f'connection closed before idle budget ({elapsed:.2f}s < {min_elapsed}s)'
 PYTHON
 }
 # finder_lifetime <case-name> <client>: run the group if this is the first lifetime case, then report this case's client.

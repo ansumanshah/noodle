@@ -9,7 +9,7 @@ import NoodleEngine
 struct NoodleDaemon {
     static func main() async {
         let args = CommandLine.arguments.dropFirst()
-        if args.contains("--version") { print("noodled 26.12.7"); return }
+        if args.contains("--version") { print("noodled 26.12.8"); return }
         if args.contains("--help") || args.contains("-h") {
             print("usage: noodled [--socket PATH]\nenv: NOODLE_HOME (default ~/.noodle), NOODLE_CPUS, NOODLE_MEMORY_MIB")
             return
@@ -27,6 +27,7 @@ struct NoodleDaemon {
         }
         _ = lock   // held for the life of the process
 
+        BackupExclusion.excludeExistingDisks(paths)
         let engine = Engine(paths: paths)
         do { try await engine.start() } catch { fail("engine start failed: \(error)") }
         let server = DockerServer(engine: engine, socketPath: socket, guestSocketPath: paths.guestSocket.path, threads: 1)

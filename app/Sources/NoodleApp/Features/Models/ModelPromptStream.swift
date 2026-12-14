@@ -30,13 +30,22 @@ enum ModelPromptStream {
         var roundStart = start
         var priorTokens = 0
         var priorSeconds = 0.0
+        var priorDecodeTokens = 0
+        var priorDecodeSeconds = 0.0
+        func roundDecode() -> (tokens: Int, seconds: Double) {
+            guard let prefill else { return (0, 0) }
+            return (decoder.outputTokens ?? 0, max(0, seconds(roundStart.duration(to: clock.now)) - prefill))
+        }
         func metrics() -> ModelGenerationMetrics {
             ModelGenerationMetrics(timeToFirstToken: firstToken,
                                    elapsed: priorSeconds + seconds(roundStart.duration(to: clock.now)),
                                    outputTokens: decoder.outputTokens.map { $0 + priorTokens } ?? (priorTokens > 0 ? priorTokens : nil),
                                    cachedTokens: decoder.cachedTokens, promptTokens: decoder.promptTokens, streamedChunks: chunks,
                                    contextTokens: decoder.promptTokens.map { $0 + (decoder.outputTokens ?? 0) },
-                                   prefillSeconds: prefill)
+                                   prefillSeconds: prefill, serverPromptPerSecond: decoder.promptPerSecond,
+                                   serverDecodePerSecond: decoder.predictedPerSecond,
+                                   decodeTokens: priorDecodeTokens + roundDecode().tokens,
+                                   decodeSeconds: priorDecodeSeconds + roundDecode().seconds)
         }
         defer { onMetrics(metrics()) }
         let session = URLSession(configuration: sessionConfiguration())
@@ -55,8 +64,10 @@ enum ModelPromptStream {
                 let (bytes, response) = try await session.bytes(for: request, delegate: ModelPromptRedirectPolicy())
                 guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
                     let status = (response as? HTTPURLResponse)?.statusCode
-                    let text = try await errorBody(bytes, wanted: status == 400 || !offered.isEmpty)
-                    if status == 400, ModelMemoryRefusal.matches(status: 400, body: text) { throw ModelMemoryRefusal() }
+                    let text = try await errorBody(bytes, wanted: status == 400 || status == 503 || !offered.isEmpty)
+                    if let status, ModelMemoryRefusal.matches(status: status, body: text) {
+                        throw ModelMemoryRefusal(reason: LocalModelMemoryRefusal.reason(in: text))
+                    }
                     // The server may not take tools at all: ask again without them, once, before anything streamed.
                     if !offered.isEmpty, round == 0 { offered = []; continue }
                     if status == 400 { throw ModelPromptError("The conversation is too long for the model. Start a new chat.") }
@@ -81,6 +92,8 @@ enum ModelPromptStream {
                 }
                 try Task.checkCancellation()
                 if !decoder.isDone { try decoder.finish() }
+                // A round that only thought (then called a tool, or hit the length limit) closes its block here.
+                if let close = decoder.closeReasoning() { said += close; onText(close) }
                 let calls = decoder.toolCalls
                 guard let runTool, !calls.isEmpty, round < ModelTools.maximumRounds, !offered.isEmpty else {
                     if decoder.finishReason == "length" { onText(Self.lengthNotice) }
@@ -89,6 +102,9 @@ enum ModelPromptStream {
                 round += 1
                 priorTokens += decoder.outputTokens ?? 0
                 priorSeconds += seconds(roundStart.duration(to: clock.now))
+                let decoded = roundDecode()
+                priorDecodeTokens += decoded.tokens
+                priorDecodeSeconds += decoded.seconds
                 extra.append(assistantMessage(said: said, calls: calls))
                 for call in calls {
                     let result = await runTool(call)
@@ -118,7 +134,7 @@ enum ModelPromptStream {
     }
 
     private static func assistantMessage(said: String, calls: [ModelToolRequest]) -> [String: Any] {
-        ["role": "assistant", "content": said, "tool_calls": calls.map {
+        ["role": "assistant", "content": ModelReasoning(said).answer, "tool_calls": calls.map {
             ["id": $0.id, "type": "function", "function": ["name": $0.name, "arguments": $0.arguments]] as [String: Any]
         }]
     }
@@ -187,7 +203,12 @@ struct ModelPromptDecoder {
     private(set) var outputTokens: Int?
     private(set) var cachedTokens: Int?
     private(set) var promptTokens: Int?
+    /// llama-server's own prompt and generation rates; mlx-serve sends none.
+    private(set) var promptPerSecond: Double?
+    private(set) var predictedPerSecond: Double?
     private(set) var finishReason: String?
+    /// A `reasoning_content` block is open in the text handed out so far.
+    private var reasoning = false
     /// Calls streamed in `delta.tool_calls`, joined by index.
     private var calls: [Int: (id: String?, name: String, arguments: String)] = [:]
     private var line: [UInt8] = []
@@ -212,6 +233,23 @@ struct ModelPromptDecoder {
             ModelToolRequest(id: $0.value.id ?? "call_\($0.key)", name: $0.value.name,
                              arguments: $0.value.arguments.isEmpty ? "{}" : $0.value.arguments)
         }
+    }
+
+    mutating func closeReasoning() -> String? {
+        guard reasoning else { return nil }
+        reasoning = false
+        return ModelReasoning.close
+    }
+
+    /// Reasoning arrives beside the content; both leave as one string so history and views carry a single value.
+    private mutating func text(reasoning thought: String?, content: String?) -> String? {
+        var out = ""
+        if let thought, !thought.isEmpty {
+            if !reasoning { out += ModelReasoning.open; reasoning = true }
+            out += thought
+        }
+        if let content, !content.isEmpty { out += (closeReasoning() ?? "") + content }
+        return out.isEmpty ? content : out
     }
 
     mutating func finish() throws {
@@ -253,6 +291,8 @@ struct ModelPromptDecoder {
         if let tokens = chunk.usage?.completion_tokens, tokens >= 0 { outputTokens = tokens }
         if let tokens = chunk.usage?.prompt_tokens, tokens >= 0 { promptTokens = tokens }
         if let cached = chunk.usage?.prompt_tokens_details?.cached_tokens ?? chunk.timings?.cache_n, cached >= 0 { cachedTokens = cached }
+        if let rate = chunk.timings?.prompt_per_second { promptPerSecond = rate }
+        if let rate = chunk.timings?.predicted_per_second { predictedPerSecond = rate }
         let choice = chunk.choices?.first(where: { ($0.index ?? 0) == 0 })
         if let reason = choice?.finish_reason { finishReason = reason }
         for (position, call) in (choice?.delta?.tool_calls ?? []).enumerated() {
@@ -264,13 +304,15 @@ struct ModelPromptDecoder {
             guard entry.arguments.utf8.count <= 1_048_576 else { throw ModelPromptError("The model returned an oversized tool request.") }
             calls[index] = entry
         }
-        return choice?.delta?.content
+        return text(reasoning: choice?.delta?.reasoning_content ?? choice?.delta?.reasoning, content: choice?.delta?.content)
     }
 
     private struct Chunk: Decodable {
         struct Choice: Decodable {
             struct Delta: Decodable {
                 let content: String?
+                let reasoning_content: String?
+                let reasoning: String?
                 let tool_calls: [ModelPromptToolCallDelta]?
             }
             let index: Int?
@@ -287,7 +329,7 @@ struct ModelPromptDecoder {
         let choices: [Choice]?
         let error: Failure?
         let message: String?
-        struct Timings: Decodable { let cache_n: Int? }
+        struct Timings: Decodable { let cache_n: Int?; let prompt_per_second: Double?; let predicted_per_second: Double? }
         let usage: Usage?
         /// llama-server reports reused prompt tokens here.
         let timings: Timings?

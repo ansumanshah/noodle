@@ -33,7 +33,7 @@ px_down() {
   if [ -n "${PX_PID:-}" ]; then
     kill -TERM "$PX_PID" 2>/dev/null
     local n
-    for n in $(seq 1 20); do kill -0 "$PX_PID" 2>/dev/null || break; sleep 0.5; done
+    for n in $(seq 1 100); do kill -0 "$PX_PID" 2>/dev/null || break; sleep 0.1; done
     kill -KILL "$PX_PID" 2>/dev/null
     wait "$PX_PID" 2>/dev/null
   fi

@@ -125,6 +125,7 @@ public enum DiskMigration {
         do {
             progress("copying \(mib(allocated)) MiB of data (disk is \(mib(logical)) MiB, sparse)")
             let copied = try sparseCopy(from: source, to: staging, mode: before.st_mode & 0o777, progress: progress)
+            BackupExclusion.exclude(staging)
             try requireUnchanged(source, before)
             try checkpoint(.copied)
 

@@ -88,6 +88,11 @@ extension Engine {
         case .execExit(let eid, let code):
             guard let e = execs[eid], owns(e.containerID) else { return }
             execFinished(eid, code: Int(code))
+        case .removeFailed(let id, _):
+            // The guest still holds the overlay: the next VM boot removes it (`prepareGuest`).
+            guard !pendingLists(rt).containers.contains(id) else { return }
+            updatePending(rt) { $0.containers.append(id) }
+            scheduleSave()
         case .dnsQuery, .unknown: break
         }
     }

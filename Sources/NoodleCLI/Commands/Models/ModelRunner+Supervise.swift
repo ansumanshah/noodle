@@ -16,6 +16,7 @@ extension ModelRunner {
         // The environment hook lets tests use short backoff.
         var policy = MLXServeCrashPolicy(baseDelay: env["NOODLE_MODEL_RESTART_BASE_DELAY"].flatMap(Double.init) ?? 1)
         let watch = RunnerWatch()
+        var reloadAfterRestart = true
         while !runnerStopping {
             // posix_spawn keeps the child in this process group; Foundation's Process starts its own.
             let argv = arguments.map { strdup($0) } + [nil]
@@ -29,14 +30,20 @@ extension ModelRunner {
             runnerChild = childPID
             if runnerStopping { kill(childPID, SIGTERM) }
             let generation = watch.next()
+            let shouldReload = generation > 1 && reloadAfterRestart
+            reloadAfterRestart = true
             nonisolated(unsafe) let runner = self
-            Thread.detachNewThread { runner.afterStart(session.id, generation: generation, watch: watch) }
+            Thread.detachNewThread { runner.afterStart(session.id, generation: generation, reload: shouldReload, watch: watch) }
             let child = childPID
             Thread.detachNewThread { runner.watchMemory(session, child: child, generation: generation, watch: watch) }
             var waitStatus: Int32 = 0
             while waitpid(childPID, &waitStatus, 0) < 0, errno == EINTR {}
             runnerChild = 0
             guard !runnerStopping, readSession()?.id == session.id else { return }
+            if watch.takeMemoryRestart() {
+                reloadAfterRestart = false
+                continue
+            }
             let status = waitStatus & 0x7f == 0 ? "exit \((waitStatus >> 8) & 0xff)" : "signal \(waitStatus & 0x7f)"
             guard watch.everReady else {
                 fail(session.id, "the model runtime exited (\(status)) before it answered")
@@ -68,8 +75,19 @@ extension ModelRunner {
             session.ownsProcessGroup = true
             try save(session)
             let key = try String(contentsOf: keyFile, encoding: .utf8).trimmingCharacters(in: .newlines)
-            let arguments = session.llamaServer == true ? try ModelMLXRuntime.llamaArguments(session, store: store)
-                : try ModelMLXRuntime.arguments(session, store: store, pinned: isPinned(session.model))
+            let arguments: [String]
+            if session.llamaServer == true {
+                let llama = try ModelMLXRuntime.llamaArguments(session, store: store)
+                arguments = llama.arguments
+                session.contextTokens = ModelMLXRuntime.value(of: "-c", in: arguments)
+                session.cpuMoELayers = ModelMLXRuntime.value(of: "--n-cpu-moe", in: arguments)
+                session.expertLayers = llama.expertLayers
+                session.mappedWeightBytes = llama.weightBytes
+            } else {
+                arguments = try ModelMLXRuntime.arguments(session, store: store, pinned: isPinned(session.model))
+                session.contextTokens = ModelMLXRuntime.value(of: "--ctx-size", in: arguments)
+            }
+            try save(session)
             // The runtime retains this pid after exec. The Mac loopback relay refuses its owned port.
             NoodleOwnedPorts.shared.claim(session.port, forProcess: getpid())
             try ModelMLXRuntime.applyEnvironment(key: key, store: store)
@@ -84,29 +102,41 @@ nonisolated(unsafe) private var runnerStopping = false
 nonisolated(unsafe) private var runnerChild: pid_t = 0
 
 /// Which runtime start is current, and whether any start has answered yet. Shared with the watcher threads.
-private final class RunnerWatch: @unchecked Sendable {
+final class RunnerWatch: @unchecked Sendable {
     private let lock = NSLock()
     private var current = 0
     private var answered = false
+    private var memoryRestart = false
+    private var memoryRestartedGeneration: Int?
     var generation: Int { lock.withLock { current } }
     var everReady: Bool { lock.withLock { answered } }
     func next() -> Int { lock.withLock { current += 1; return current } }
     func markReady() { lock.withLock { answered = true } }
+    func requestMemoryRestart(generation: Int) -> Bool {
+        lock.withLock {
+            guard memoryRestartedGeneration != generation else { return false }
+            memoryRestartedGeneration = generation
+            memoryRestart = true
+            return true
+        }
+    }
+    func takeMemoryRestart() -> Bool { lock.withLock { defer { memoryRestart = false }; return memoryRestart } }
 }
 
 extension ModelRunner {
     /// Marks the runtime ready and, after a restart, reloads the selected model. A newer generation retires this thread.
-    fileprivate func afterStart(_ id: String, generation: Int, watch: RunnerWatch) {
+    fileprivate func afterStart(_ id: String, generation: Int, reload: Bool, watch: RunnerWatch) {
         let stale = { watch.generation != generation || runnerStopping }
         let answered = waitFor({ stale() || (readSession().map { ready($0) } ?? false) }, seconds: 180)
         guard !stale() else { return }
         guard answered else { return fail(id, "the restarted model runtime did not become ready") }
         watch.markReady()
-        guard generation > 1 else { return }
+        guard reload else { return }
         do {
             try store.withLock("launch") {
-                guard !stale(), let session = liveSession(), session.id == id else { return }
-                try preload(session.model, session: session)
+                guard !stale(), var session = liveSession(), session.id == id else { return }
+                try preload(session.model, session: &session)
+                try save(session)
             }
         } catch { fail(id, "reloading the model after a restart failed: \(error.localizedDescription)") }
     }
@@ -127,6 +157,7 @@ extension ModelRunner {
         var baseline = ModelMemoryGuard.SwapBaseline(swap: ModelMemoryWatchdog.swapUsed(), now: Date())
         var logOffset: UInt64 = 0
         var unloadedLog: Date?
+        var pressed = false
         while watch.generation == generation, !runnerStopping, runnerChild == child {
             let lastActivity = logModified()
             if !ModelMemoryWatchdog.mayBeLoaded(lastActivity: lastActivity, idleSeconds: idleSeconds, now: Date())
@@ -142,6 +173,15 @@ extension ModelRunner {
             guard watch.generation == generation, !runnerStopping, runnerChild == child else { continue }
             let level = ModelMemoryWatchdog.pressureLevel(), swap = ModelMemoryWatchdog.swapUsed()
             baseline.update(swapUsed: swap, newLog: logAppended(since: &logOffset), now: Date())
+            // Once per episode, off this thread so the watchdog keeps its timing.
+            if level >= ModelMemoryWatchdog.warning, !pressed {
+                pressed = true
+                nonisolated(unsafe) let runner = self
+                Thread.detachNewThread { runner.reclaimForPressure(session) }
+            } else if level < ModelMemoryWatchdog.warning, pressed {
+                pressed = false
+                updateSession(session.id) { $0.budgetNote = nil }
+            }
             let name = store.list(includeCatalog: false).first { $0.id == session.model }?.name ?? session.model
             // llama-server sleeps by itself (--sleep-idle-seconds) and has no in-place unload, so only mlx-serve is guarded.
             if session.llamaServer != true,
@@ -153,6 +193,7 @@ extension ModelRunner {
                 err("\(ModelMemoryGuard.message) (\(name): memory pressure \(level), swap \(swap >> 20) MB)")
                 // Let the server write its own unload line first, or that line would look like a new request.
                 Thread.sleep(forTimeInterval: 1)
+                if restartAfterUnloadIfNeeded(session, child: child, name: name, generation: generation, watch: watch) { return }
                 unloadedLog = logModified()
                 recordCrash(session.id, restarting: false, unloadedLog: unloadedLog?.timeIntervalSince1970)
                 continue
@@ -168,6 +209,32 @@ extension ModelRunner {
         guard let base = URL(string: "http://\(session.host):\(session.port)"),
               let data = try? request("metrics.json", session: session, at: base, timeout: 3) else { return false }
         return ModelMemoryGuard.isIdle(metrics: data)
+    }
+
+    func restartAfterUnloadIfNeeded(_ session: Session, child: pid_t, name: String, generation: Int, watch: RunnerWatch,
+                                      terminate: ((pid_t) -> Void)? = nil) -> Bool {
+        let afterUnload = session.process.flatMap { self.footprint($0.pid) }
+        let beforeLoad = readSession()?.footprintBeforeLoad ?? session.footprintBeforeLoad
+        let otherLoaded = (try? records(session).contains { $0.loaded == true }) ?? true
+        guard ModelMemoryGuard.shouldRestartAfterUnload(
+            footprintAfter: afterUnload,
+            footprintBeforeLoad: beforeLoad,
+            otherModelLoaded: otherLoaded
+        ) else { return false }
+        let stillOtherLoaded = (try? records(session).contains { $0.loaded == true }) ?? true
+        guard !stillOtherLoaded, isIdle(session) else { return false }
+        guard watch.requestMemoryRestart(generation: generation) else { return false }
+        err("\(ModelMemoryGuard.restartedAfterUnloadMessage) (\(name))")
+        updateSession(session.id) { $0.unloadRestartNote = ModelMemoryGuard.restartedAfterUnloadMessage }
+        if let terminate {
+            terminate(child)
+        } else {
+            kill(child, SIGTERM)
+            let deadline = Date().addingTimeInterval(5)
+            while runnerChild == child, Date() < deadline { Thread.sleep(forTimeInterval: 0.05) }
+            if runnerChild == child { kill(child, SIGKILL) }
+        }
+        return true
     }
 
     private func stopForMemory(_ session: Session, child: pid_t, note: String) {
@@ -207,6 +274,15 @@ extension ModelRunner {
     private func recordCrash(_ id: String, note: String? = nil, restarting: Bool, unloadedLog: Double? = nil) {
         guard !runnerStopping else { return }
         let detail = unloadedLog != nil ? "" : ([note].compactMap { $0 } + [logTail()]).joined(separator: "\n")
+        updateSession(id) { session in
+            if let unloadedLog { session.memoryUnloadedLog = unloadedLog; return }
+            if restarting { session.restarts = (session.restarts ?? 0) + 1 }
+            session.lastCrash = detail
+        }
+    }
+
+    func updateSession(_ id: String, _ change: (inout Session) -> Void) {
+        guard !runnerStopping else { return }
         let fd = open(store.directory.appendingPathComponent("launch.lock").path, O_CREAT | O_RDWR | O_CLOEXEC | O_NOFOLLOW, 0o600)
         guard fd >= 0 else { return }
         defer { close(fd) }
@@ -217,9 +293,7 @@ extension ModelRunner {
             Thread.sleep(forTimeInterval: 0.1)
         }
         guard var session = readSession(), session.id == id else { return }
-        if let unloadedLog { session.memoryUnloadedLog = unloadedLog; try? save(session); return }
-        if restarting { session.restarts = (session.restarts ?? 0) + 1 }
-        session.lastCrash = detail
+        change(&session)
         try? save(session)
     }
 

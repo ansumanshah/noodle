@@ -4,6 +4,8 @@ import Foundation
 // machine, gone when the machine stops. Not linked into noodled.
 //   noodle-machine run --dir D --kernel K --initramfs I --cpus N --memory MIB --user U --uid N --host H [--share PATH] [--seed] [--systemd]
 // Clients (the CLI) connect to D/s, a unix socket; every connection is bridged byte for byte to NoodleGuest.
+// D/computer is bridged the same way to the desktop helper on vsock 1040, only when D/desktop exists: the user
+// creates that file after installing the helper in the machine (guest/computer/README.md, ADR 0035).
 
 func fail(_ s: String) -> Never {
     FileHandle.standardError.write(Data(("noodle-machine: " + s + "\n").utf8))
@@ -44,7 +46,9 @@ guard lockFD >= 0, flock(lockFD, LOCK_EX | LOCK_NB) == 0 else { fail("machine is
 _ = ftruncate(lockFD, 0)
 _ = "\(getpid())\n".withCString { write(lockFD, $0, strlen($0)) }   // `noodle machine stop` reads the pid from here
 Host.socketPath = dir.appendingPathComponent("s").path
+Host.computerSocketPath = dir.appendingPathComponent("computer").path
 unlink(Host.socketPath)
+unlink(Host.computerSocketPath)
 
 let machine = MachineVM(spec: spec) { error in
     if let error { FileHandle.standardError.write(Data("noodle-machine: VM stopped: \(error)\n".utf8)) }
@@ -55,7 +59,11 @@ let machine = MachineVM(spec: spec) { error in
 signal(SIGPIPE, SIG_IGN)
 Task {
     do { try await machine.start() } catch { unlink(Host.socketPath); fail("\(error)") }
-    serve(machine: machine, path: Host.socketPath)
+    let dial: GuestDialer = { port, done in machine.connect(port: port, done) }
+    serve(path: Host.socketPath, dial: dial)
+    if FileManager.default.fileExists(atPath: dir.appendingPathComponent("desktop").path) {
+        serve(path: Host.computerSocketPath, port: computerPort, dial: dial)
+    }
 }
 
 // SIGTERM from `noodle machine stop` after a graceful poweroff timed out: hard stop.

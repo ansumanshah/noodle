@@ -15,6 +15,7 @@ extension Handlers {
         t.get("version") { _, w in try await w.json(await engine.version()) }
         t.get("info") { _, w in try await w.json(await engine.info()) }
         t.get("noodle/vm/status") { req, w in try await w.json(await engine.vmStatus(includeUsage: req.bool("usage"))) }
+        t.post("noodle/vm/reclaim") { _, w in try await w.json(["reclaimed": await engine.reclaimVMMemory()]) }
         t.post("noodle/vm/sleep") { _, w in try await w.json(["slept": await engine.sleepVMsIfIdle()]) }
         // Scan and raw runs read the Mac blob store; layers held only by the VM come back for a while (ADR 0030).
         t.post("noodle/images/{name}/restore") { req, w in

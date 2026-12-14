@@ -47,7 +47,7 @@
     },
     {
       "id": "linux",
-      "version": "6.18.63",
+      "version": "6.18.67",
       "license": "GPL-2.0-only",
       "source": "https://www.kernel.org/",
       "use": "Guest kernel",
@@ -125,7 +125,7 @@
     },
     {
       "id": "docker-model",
-      "version": "1.2.9",
+      "version": "1.2.10",
       "license": "Apache-2.0",
       "source": "https://github.com/docker/model-runner",
       "use": "On-demand upstream Docker Model Runner CLI plugin",
@@ -138,7 +138,7 @@
     },
     {
       "id": "mlx-serve/llama.cpp",
-      "version": "26.12.2",
+      "version": "26.12.3",
       "license": "MIT",
       "source": "https://github.com/ggml-org/llama.cpp",
       "use": "Embedded GGUF engine in the unmodified mlx-serve release",
@@ -326,14 +326,14 @@
     },
     {
       "id": "github.com/containerd/containerd/v2",
-      "version": "v2.4.2",
+      "version": "v2.4.3",
       "license": "Apache-2.0",
       "source": "https://github.com/containerd/containerd",
       "use": "On-demand BuildKit adapter dependency",
       "pin": {
         "kind": "go"
       },
-      "licenseVerification": "Confirmed 2026-11-07 against LICENSE in the module zip at v2.4.2 (proxy.golang.org); sha256 4bbe3b885e8cd1907ab4cf9a41e862e74e24b5422297a4f2fe524e6a30ada2b4.",
+      "licenseVerification": "Confirmed 2026-12-13 against LICENSE in the module zip at v2.4.3 (proxy.golang.org); sha256 b6dd4ce3d5850ebce821675ae24f4d9a82b24c8f7d3bac11df665a004fd15ba2.",
       "ships": "adapter"
     },
     {
@@ -769,7 +769,7 @@
     },
     {
       "id": "mlx-serve",
-      "version": "26.12.2",
+      "version": "26.12.3",
       "license": "MIT",
       "source": "https://github.com/ddalcu/mlx-serve",
       "use": "On-demand macOS MLX model runtime; the upstream release binary, downloaded on first use and run unmodified",
@@ -782,9 +782,9 @@
     },
     {
       "id": "mlx-serve/apache-2.0-notice",
-      "version": "26.12.2",
+      "version": "26.12.3",
       "license": "Apache-2.0",
-      "source": "https://github.com/ddalcu/mlx-serve/blob/v26.12.2/NOTICE",
+      "source": "https://github.com/ddalcu/mlx-serve/blob/v26.12.3/NOTICE",
       "use": "Apache-2.0 Metal kernels and jinja.cpp inside the mlx-serve release; its LICENSE, LICENSE-APACHE-2.0 and NOTICE stay beside the installed binary",
       "pin": {
         "kind": "regex",
@@ -795,7 +795,7 @@
     },
     {
       "id": "llama.cpp",
-      "version": "b13007",
+      "version": "b13171",
       "license": "MIT",
       "source": "https://github.com/ggml-org/llama.cpp",
       "use": "llama-server for the few GGUF models mlx-serve cannot run; the upstream release binary, downloaded on first use and run unmodified",
@@ -1052,19 +1052,6 @@
         "kind": "regex",
         "path": "Sources/NoodleCLI/Commands/Models/ModelCatalog+Media.swift",
         "pattern": "huggingface\\.co/mlx\\-community/Inkling\\-2\\-Mini\\-oQ4e\\-mtp/resolve/([a-f0-9]{40})/"
-      },
-      "ships": "download"
-    },
-    {
-      "id": "inkling-small",
-      "version": "f8a0af554e168077bdaf48e1fb6682fb395c807c",
-      "license": "Apache-2.0",
-      "source": "https://huggingface.co/mlx-community/Inkling-Small-mlx-2bit",
-      "use": "On-demand chat model for Macs with 128 GB or more",
-      "pin": {
-        "kind": "regex",
-        "path": "Sources/NoodleCLI/Commands/Models/ModelCatalog+Large.swift",
-        "pattern": "huggingface\\.co/mlx\\-community/Inkling\\-Small\\-mlx\\-2bit/resolve/([a-f0-9]{40})/"
       },
       "ships": "download"
     },

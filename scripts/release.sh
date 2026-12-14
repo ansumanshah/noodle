@@ -122,7 +122,7 @@ cmd_source() (
     [[ $recorded == "$kernel_hash" ]] || { echo "release: source provenance does not match bundled kernel" >&2; return 1; }
     cp -R "$NOODLE_KERNEL_SOURCE_DIR/." "$stage/"
   else
-    local kver=${KERNEL_VERSION:-6.18.63} archive
+    local kver=${KERNEL_VERSION:-6.18.67} archive
     archive=$root/build/kernel-src/linux-$kver.tar.xz
     for required in "$archive" "$root/build/kernel/config" "$root/build/kernel/vmlinux"; do
       [[ -s $required ]] || { echo "release: missing $required; build the custom kernel or set NOODLE_KERNEL_SOURCE_DIR" >&2; return 1; }
@@ -232,6 +232,9 @@ cmd_verify() {
   else echo "noodled virtualization entitlement: NO"; status=1; fi
   if entitlements=$(codesign -d --entitlements - "$app/Contents/MacOS/noodle-machine" 2>/dev/null) && grep -q com.apple.security.virtualization <<<"$entitlements"; then :; else
     echo "noodle-machine virtualization entitlement: NO"; status=1
+  fi
+  if entitlements=$(codesign -d --entitlements - "$app/Contents/MacOS/noodle-runner-vm" 2>/dev/null) && grep -q com.apple.security.virtualization <<<"$entitlements"; then :; else
+    echo "noodle-runner-vm virtualization entitlement: NO"; status=1
   fi
   if entitlements=$(codesign -d --entitlements - "$app" 2>/dev/null) && grep -q com.apple.security.virtualization <<<"$entitlements"; then
     echo "Noodle app virtualization entitlement: yes"

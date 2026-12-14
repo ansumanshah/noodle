@@ -21,8 +21,12 @@ struct ModelLibraryRow: View {
     let selected: Bool
     let compact: Bool
     var fit: ModelFit?
+    /// Measured on this Mac; replaces the estimate.
+    var measured: Double?
     /// Set for a model that does not fit this Mac, shown where the fit is.
     var fitReason: String?
+    /// The memory budget verdict: always when too big, otherwise while containers hold memory.
+    var budgetLabel: String?
     var remove: () -> Void = {}
     let select: () -> Void
     let perform: (ModelsPageStore.Command) -> Void
@@ -57,12 +61,17 @@ struct ModelLibraryRow: View {
         if compact {
             parts.append(ModelLibraryPolicy.size(model.bytes))
             if let fit { parts.append("needs \(ModelLibraryPolicy.memory(fit))") }
-            if let words = fit?.wordsPerSecond { parts.append("~\(words) words/s") }
+            if let speedText { parts.append(speedText) }
         }
         if let kindLabel { parts.append(kindLabel) }
         if let note = ModelLibraryPolicy.notes[model.id] { parts.append(note) }
-        if let fitReason { parts.append(fitReason) }
+        if let fitReason { parts.append(fitReason) } else if let budgetLabel { parts.append(budgetLabel) }
         return Text(parts.joined(separator: " · "))
+    }
+
+    private var speedText: String? {
+        if let measured { return "\(measured.formatted(.number.precision(.fractionLength(0)))) tok/s" }
+        return fit?.wordsPerSecond.map { "~\($0) words/s" }
     }
 
     private func metric(_ text: String) -> some View {
@@ -83,7 +92,7 @@ struct ModelLibraryRow: View {
                     if !compact {
                         metric(ModelLibraryPolicy.size(model.bytes))
                         metric(fit.map { "needs " + ModelLibraryPolicy.memory($0) } ?? "")
-                        metric(fit?.wordsPerSecond.map { "~\($0) words/s" } ?? "")
+                        metric(speedText ?? "")
                     }
                 }
                 .padding(.vertical, Space.m).contentShape(Rectangle())
@@ -146,6 +155,7 @@ struct ModelLibrarySelection: View {
     let remove: () -> Void
     let importModel: () -> Void
     let chat: () -> Void
+    var record: ModelSpeeds.Record?
     @State private var moreOptions = false
     @State private var pinned: Bool?
 
@@ -192,6 +202,9 @@ struct ModelLibrarySelection: View {
                         Task { _ = await CLI.run(["model", value ? "pin" : "unpin", model.id], timeout: 60) }
                     }))
                     .help("A pinned model is never unloaded for being idle. Noodle unloads it only when memory is critical.")
+            }
+            if model.installed, model.kind == .chat {
+                ModelBestSetupView(setup: .make(model, live: status, record: record))
             }
             if inUse, let note = status.memoryNote {
                 Text(note).font(.callout).foregroundStyle(.secondary)

@@ -40,6 +40,8 @@ extension ImageStore {
         let manifestData = try enc.encode(Out(config: Descriptor(mediaType: MediaType.dockerConfig, digest: img.id, size: Int64(cfgData.count)), layers: descriptors))
         let digest = try await registry.pushManifest(ref, reference: tag, data: manifestData, mediaType: MediaType.dockerManifest, credential: credential)
         progress(ProgressEvent(status: "\(tag): digest: \(digest) size: \(manifestData.count)"))
+        // Keep the pushed manifest, so a build pinned to `name@digest` finds it here (prune keeps repo digests' blobs).
+        _ = try? blobs.put(manifestData)
         var images = images
         var updated = img
         let rd = ref.familiarName + "@" + digest

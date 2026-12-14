@@ -20,3 +20,18 @@ names_of() { sort | tr '\n' ' '; }
 parity_d() { timeout -k 5 40 "$DOCKER" "$@"; }
 
 pg_d() { timeout -k 5 40 "$DOCKER" "$@"; }
+
+# wait_until <timeout_seconds> [interval_seconds] <cmd...>
+# Polls <cmd...> until it succeeds or <timeout_seconds> elapses (wall-clock deadline).
+wait_until() {
+  local timeout=$1 interval=0.2; shift
+  case ${1:-} in
+    [0-9]*|.[0-9]*) interval=$1; shift ;;
+  esac
+  local end=$((SECONDS + timeout))
+  while :; do
+    "$@" >/dev/null 2>&1 && return 0
+    [ "$SECONDS" -ge "$end" ] && { echo "timed out after ${timeout}s waiting for: $*"; return 1; }
+    sleep "$interval"
+  done
+}

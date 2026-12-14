@@ -43,6 +43,8 @@ enum Control {
     static let switchSize = CGSize(width: 38, height: 22)
     /// A floating notice card, such as the star ask.
     static let noticeWidth: CGFloat = 340
+    /// A scrolling list in a popover.
+    static let listPopover = CGSize(width: 520, height: 320)
 }
 
 /// Icon tiles and status dots, so the same glyph is the same size on every page.
@@ -56,6 +58,31 @@ enum Tile {
     static let spark = CGSize(width: 36, height: 12)
     /// The status footer's disk capacity bar.
     static let meter = CGSize(width: 24, height: 4)
+}
+
+/// Colours that tell Compose services apart in logs. Red, green and orange are left to state and warnings.
+enum ServicePalette {
+    static let colors: [Color] = [.systemBlue, .systemPurple, .systemTeal, .systemPink, .systemIndigo, .systemBrown]
+        .map { Color(nsColor: $0) }
+    /// A service keeps its colour for as long as the project keeps the same services.
+    static func color(_ service: String, in services: [String]) -> Color {
+        colors[(services.firstIndex(of: service) ?? 0) % colors.count]
+    }
+}
+
+/// The Compose project view: a service card in the graph, and a log column when logs sit side by side.
+enum ComposeMetrics {
+    static let nodeWidth: CGFloat = 220
+    /// The project list: its narrowest, and its width beside an open project; then the open project's narrowest.
+    static let listMinWidth: CGFloat = 170
+    static let listBesideWidth: CGFloat = 230
+    static let detailMinWidth: CGFloat = 260
+    /// Room between dependency columns for the connecting lines.
+    static let edgeRun: CGFloat = 48
+}
+
+enum LogColumn {
+    static let minWidth: CGFloat = 260
 }
 
 /// Start and Stop colours. Everything else neutral; orange only for semantic warnings, red for Stop and errors.

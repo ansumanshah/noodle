@@ -1,0 +1,52 @@
+---
+title: Sandbox and limits
+description: What the agent container can reach, how the API key stays out of it, and the three layers that cap spend.
+---
+
+<Callout type="warn" title="Command line only">
+Noodle Agent has no page in the Mac app yet, and its flags may still change.
+</Callout>
+
+Five things must never happen, and each has a mechanism.
+
+| Must never happen | How it is held |
+| --- | --- |
+| The agent writes to your live folder | It gets an APFS copy-on-write clone. `.git` is mounted read-only. The only host write is `apply`, run by you. |
+| The API key leaks | The key reaches a proxy container over stdin. The agent container holds a placeholder that the gateway discards. |
+| Spend runs away | Claude Code's own cap, a gateway cap and a host watchdog each stop the run. |
+| Data leaves over the network | The agent sits on an internal network and may reach only the proxy's ports. The proxy allows exact hostnames, and the Linux VM lets it reach only the addresses those names had when the run started. |
+| Leftovers stay behind | Containers, the network and the copy are removed on every exit path, including kills. |
+
+## Network
+
+The agent container is attached only to an `--internal` network, so it has no route out. A second container from the same image runs the proxy and joins both networks. It serves:
+
+- An HTTP CONNECT proxy on port 3128, for HTTPS to an exact-hostname allow list. The TLS server name must match the host that was asked for. The default list is read-only package hosts: PyPI (`pypi.org`, `files.pythonhosted.org`) and the crates.io index and downloads. Every denial is logged as an event.
+- A read-only npm registry on port 4873. It passes `GET` and `HEAD` to `registry.npmjs.org` and refuses everything else, so nothing can be published or logged in to. The agent's npm points at it.
+- A model gateway on port 8080. It forwards only the Messages API to `api.anthropic.com`, drops the client's credentials, adds the real key and meters usage. It refuses server tools such as web search and MCP toolsets, and images or documents given by URL, so the agent cannot route around the allow list through the model API.
+
+The Linux VM enforces this too, inside each container's own network namespace. The agent may send only to the proxy's three ports. The proxy may send only to the addresses Noodle resolved for its hosts when the run started, on port 443. A bug in the proxy therefore cannot open a path anywhere else.
+
+Hosts that accept uploads on the same name, such as `crates.io` and the Go module proxy, which fetches from any server a request names, are left off the default list. Add one with `--allow-host` when a task needs it, knowing it is a way out for data. `--no-registries` closes all of them.
+
+## Caps
+
+| Container | CPUs | Memory | Processes | Hardening |
+| --- | --- | --- | --- | --- |
+| Agent | 2 | 2 GiB | 512 | All capabilities dropped, `no-new-privileges`, read-only root filesystem, tmpfs for `/tmp` and the home folder |
+| Proxy | 0.5 | 128 MiB | 64 | Same, with no mounts |
+
+One run at a time per host, enforced with a lock. Spend has three layers: Claude Code's `--max-budget-usd`, a hard cap in the gateway that refuses new requests once spend plus in-flight reservations reach the budget, and a host watchdog that removes the container on a breach or a timeout. A model missing from the gateway's price table is refused, not metered at zero.
+
+## Compared with a git worktree
+
+| | Worktree on the Mac | Noodle Agent |
+| --- | --- | --- |
+| Uncommitted files | Missing | Included |
+| Commands and package scripts | Run as you | Run in a container with only the copy |
+| Network | Anything | Gateway plus allow list |
+| API key | In the agent's environment | Never in the container |
+| Result | A branch of commits | One patch you review |
+| Cost | Free, instant | A 400 MB image once, 2 GiB RAM while running |
+
+The design record is ADR 0010, `docs/decisions/0010-agent-sandbox.md` in the source tree.

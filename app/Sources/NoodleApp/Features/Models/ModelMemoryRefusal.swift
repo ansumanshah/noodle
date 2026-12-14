@@ -7,9 +7,13 @@ struct ModelMemoryRefusal: LocalizedError {
     static let title = String(localized: "Your Mac is short on memory right now")
     static let detail = String(localized: "Close a few apps or pick a smaller model.")
     var transient = true
+    var reason: String? = nil
     var errorDescription: String? { Self.title }
 
-    static func matches(status: Int, body: String) -> Bool { status == 400 && LocalModelMemoryRefusal.matches(body) }
+    static func matches(status: Int, body: String) -> Bool {
+        (status == 400 && LocalModelMemoryRefusal.matches(body))
+            || (status == 503 && LocalModelMemoryRefusal.loadRefused(body))
+    }
 
     /// The runner's own message when generation runs out of GPU memory after the reply has started.
     static func matchesMidStream(_ message: String) -> Bool { message.contains("ran out of GPU memory") }

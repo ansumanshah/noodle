@@ -17,13 +17,15 @@ final class HostFileEvents: @unchecked Sendable {
         var only: String?        // single-file bind: only this path is forwarded
     }
 
-    /// More distinct files than this in one burst (npm install, git checkout) are reported as folder changes only.
+    /// More distinct files than this in one batch (npm install, git checkout) are reported as folder changes only.
     static let fileLimit = 200
     static let flagMask = FSEventStreamEventFlags(kFSEventStreamEventFlagItemCreated | kFSEventStreamEventFlagItemRemoved
         | kFSEventStreamEventFlagItemRenamed | kFSEventStreamEventFlagItemModified)
 
-    private let queue = DispatchQueue(label: "app.noodle.hostevents", qos: .utility)
-    private let sink: @Sendable ([String]) -> Void
+    private let queue = DispatchQueue(label: "app.noodle.hostevents", qos: .userInitiated)
+    private let sink: @Sendable ([String]) async -> Void
+    private var pendingFiles = Set<String>(), pendingFolders = Set<String>()   // guarded by queue
+    private var poking = false                                                // guarded by queue
     private var roots: [String: [Root]] = [:]      // container id -> roots (guarded by queue)
     private var stream: FSEventStreamRef?
     private var streamPaths: [String] = []
@@ -33,7 +35,7 @@ final class HostFileEvents: @unchecked Sendable {
     private var seen: [String: Signature] = [:]
     private static let seenLimit = 8192
 
-    init(sink: @escaping @Sendable ([String]) -> Void) { self.sink = sink }
+    init(sink: @escaping @Sendable ([String]) async -> Void) { self.sink = sink }
 
     /// Register a started container's writable binds. `mounts` are the original (host path) mounts and
     /// `mapped` the same list after `setHostShares` rewrote their sources to `/mnt/host/<key>[/file]`.
@@ -55,7 +57,7 @@ final class HostFileEvents: @unchecked Sendable {
 
     /// The VM stopped: every share is gone.
     func removeAll() {
-        queue.async { [self] in roots = [:]; seen = [:]; restream() }
+        queue.async { [self] in roots = [:]; seen = [:]; pendingFiles = []; pendingFolders = []; restream() }
     }
 
     func remove(containerID: String) {
@@ -85,10 +87,42 @@ final class HostFileEvents: @unchecked Sendable {
             let list = unsafeBitCast(rawPaths, to: CFArray.self) as? [String] ?? []
             me.handle(list, Array(UnsafeBufferPointer(start: eventFlags, count: count)))
         }
-        guard let s = FSEventStreamCreate(nil, callback, &ctx, paths as CFArray, FSEventStreamEventId(kFSEventStreamEventIdSinceNow), 0.02, flags) else { return }
+        guard let s = FSEventStreamCreate(nil, callback, &ctx, paths as CFArray, FSEventStreamEventId(kFSEventStreamEventIdSinceNow), 0, flags) else { return }
         FSEventStreamSetDispatchQueue(s, queue)
         FSEventStreamStart(s)
         stream = s
+    }
+
+    // MARK: delivery
+
+    /// Files first, so the guest revalidates a replaced file before a folder watcher stats it. Above `fileLimit`
+    /// only their folders go.
+    static func batch(files: Set<String>, folders: Set<String>) -> [String] {
+        if files.count <= fileLimit { return files.sorted() + folders.sorted() }
+        return folders.union(files.map { ($0 as NSString).deletingLastPathComponent }).sorted()
+    }
+
+    func forward(files: Set<String>, folders: Set<String> = []) {
+        queue.async { [self] in enqueue(files: files, folders: folders) }
+    }
+
+    /// One poke is in flight at a time; whatever changes meanwhile leaves together as the next batch.
+    private func enqueue(files: Set<String>, folders: Set<String>) {
+        pendingFiles.formUnion(files)
+        pendingFolders.formUnion(folders)
+        flush()
+    }
+
+    private func flush() {
+        guard !poking else { return }
+        let out = Self.batch(files: pendingFiles, folders: pendingFolders)
+        guard !out.isEmpty else { return }
+        pendingFiles = []; pendingFolders = []
+        poking = true
+        Task(priority: .userInitiated) { [self] in
+            for start in stride(from: 0, to: out.count, by: 256) { await sink(Array(out[start..<min(start + 256, out.count)])) }
+            queue.async { [self] in poking = false; flush() }
+        }
     }
 
     // MARK: events (on queue)
@@ -124,12 +158,12 @@ final class HostFileEvents: @unchecked Sendable {
                 if dropped { folders.insert(guest("")); continue }
                 if r.only != nil { files.insert(guest(rel)); continue }
                 if structural || !isFile { folders.insert(guest(parent)) }
+                // A folder created or renamed in place: poke it too, so a watcher on its parent hears its name even
+                // when the parent is the share root, which refuses the attribute change a parent poke relies on.
+                if structural, !isFile, !rel.isEmpty { folders.insert(guest(rel)) }
                 if isFile { files.insert(guest(rel)) }
             }
         }
-        var out = Array(folders).sorted()
-        if files.count <= Self.fileLimit { out += files.sorted() }
-        guard !out.isEmpty else { return }
-        for start in stride(from: 0, to: out.count, by: 256) { sink(Array(out[start..<min(start + 256, out.count)])) }
+        enqueue(files: files, folders: folders)
     }
 }

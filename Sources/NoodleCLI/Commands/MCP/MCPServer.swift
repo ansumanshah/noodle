@@ -14,6 +14,8 @@ struct MCPServer: Sendable {
     var readPage: @Sendable (URL) async throws -> String = MCPServer.page
     /// A call that runs past this answers with an error instead of holding the agent. Tests shorten it.
     var timeout: @Sendable (String) -> Duration = MCPServer.timeout
+    /// `NOODLE_HOME`, where running machines leave their desktop sockets. Nil turns the `machine_*` tools off.
+    var machines: MCPMachineTools?
     /// Images up to this size go back as image content; larger ones are refused.
     static let maximumImageBytes = 5_000_000
 
@@ -21,6 +23,7 @@ struct MCPServer: Sendable {
         switch tool {
         case "read_web_page": .seconds(20)
         case "search_folder": .seconds(10)
+        case _ where tool.hasPrefix("machine_"): .seconds(20)
         default: .seconds(5)
         }
     }
@@ -48,13 +51,15 @@ struct MCPServer: Sendable {
                 "protocolVersion": Self.protocolVersions.contains(asked) ? asked : Self.protocolVersions[0],
                 "capabilities": ["tools": [String: Any]()],
                 "serverInfo": ["name": "noodle", "version": version],
-                "instructions": "Noodle's read-only tools. File tools work inside the folders the user shared with `noodle mcp folders add`.",
+                "instructions": "Noodle's tools. File tools are read-only and work inside the folders the user shared with `noodle mcp folders add`. "
+                    + "machine_* tools drive the desktop inside a Noodle machine, never the Mac's own screen: call machine_tree first, "
+                    + "machine_screenshot only when the tree is not enough.",
             ])
         case "ping": return Self.result(id, [:])
-        case "tools/list": return Self.result(id, ["tools": Self.tools])
+        case "tools/list": return Self.result(id, ["tools": tools])
         case "tools/call":
             let name = params["name"] as? String ?? ""
-            guard Self.tools.contains(where: { $0["name"] as? String == name }) else { return Self.error(id, -32602, "Unknown tool: \(name)") }
+            guard tools.contains(where: { $0["name"] as? String == name }) else { return Self.error(id, -32602, "Unknown tool: \(name)") }
             let arguments = params["arguments"] as? [String: Any] ?? [:]
             do {
                 let boxed = Content(value: [arguments])
@@ -102,6 +107,9 @@ struct MCPServer: Sendable {
 
     // MARK: - Tools
 
+    /// The file and web tools, then the machine tools this server has.
+    var tools: [[String: Any]] { Self.tools + (machines?.tools ?? []) }
+
     static var tools: [[String: Any]] {
         func tool(_ name: String, _ description: String, _ properties: [String: String], required: [String]) -> [String: Any] {
             ["name": name, "description": description, "annotations": ["readOnlyHint": true],
@@ -124,6 +132,10 @@ struct MCPServer: Sendable {
         func argument(_ key: String) throws -> String {
             guard let value = arguments[key] as? String, !value.isEmpty else { throw ModelToolError("The request has no \(key).") }
             return value
+        }
+        if name.hasPrefix("machine_") {
+            guard let machines else { throw ModelToolError("Machine tools are off in this server.") }
+            return try machines.call(name, arguments)
         }
         if name == "read_web_page" {
             guard let url = URL(string: try argument("url")), url.host?.isEmpty == false else { throw ModelToolError("That is not a web address.") }

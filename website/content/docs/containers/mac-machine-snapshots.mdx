@@ -1,0 +1,30 @@
+---
+title: "macOS machine snapshots"
+description: "Snapshot, restore, undo the last run, suspend and duplicate a macOS machine. App only."
+---
+
+Open **Machines**, choose the **macOS** chip and select your machine. Snapshots, undo and duplicate need the machine on an APFS volume. On another volume the page says so, and the machine still starts.
+
+## Snapshots
+
+**Snapshots** in the toolbar opens the list.
+
+- **Take Snapshot** clones the disk and hardware identity into the machine's folder. It takes no extra space until the machine changes. Each snapshot shows the space only it holds, and "resumes where it was" when it kept the running state.
+- **Restore** puts the machine back to a snapshot. Everything changed since then is lost, so the button asks first.
+- **Delete** removes one snapshot.
+
+## Undo Last Run
+
+Every start takes an automatic snapshot, and only the last one is kept. **Undo Last Run** restores it. Use it after a session you want to throw away.
+
+## Suspend
+
+**Suspend** saves the running machine's state and stops it. The next start resumes where it was.
+
+## Duplicate
+
+**Duplicate** clones a powered-off machine into a new `.noodlemac` folder with its own machine identity and network address, and without saved state.
+
+## Not tested on real hardware
+
+Snapshot restore was not run on a real macOS machine for the release that added it. Take a snapshot before relying on it.

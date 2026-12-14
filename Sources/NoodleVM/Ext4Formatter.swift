@@ -23,7 +23,8 @@ public enum Ext4Formatter {
         let status: Int32, message: String
         do {
             (status, message) = try runCapturing(
-                tool, ["-F", "-q", "-t", "ext4", "-b", "4096", "-J", "size=16", "-E", "nodiscard,lazy_itable_init=1,lazy_journal_init=0", temporary.path],
+                tool, ["-F", "-q", "-t", "ext4", "-b", "4096", "-J", "size=64", "-O", "^metadata_csum,^metadata_csum_seed,uninit_bg",
+                 "-E", "nodiscard,lazy_itable_init=1,lazy_journal_init=0", temporary.path],
                 environment: environment)
         } catch { throw Ext4Error.io("could not start disk formatter: \(error)") }
         guard status == 0, let sb = readSuperblock(at: temporary), sb.compat & 0x4 != 0 else {

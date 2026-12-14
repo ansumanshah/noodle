@@ -21,8 +21,12 @@ extension ModelsPageStore {
             downloadProgress = nil
             activity = nil
         }
+        let watch = loadWatch(command)
+        defer { watch?.cancel(); polledLoad = nil }
         do {
             let result = await runCommand(["model"] + command.arguments, command.timeout)
+            watch?.cancel()
+            polledLoad = nil
             try Task.checkCancellation()
             _ = try checked(result)
         } catch is CancellationError {
@@ -36,6 +40,20 @@ extension ModelsPageStore {
         } catch {
             if problem == nil {
                 problem = Problem(title: String(localized: "Couldn’t refresh Models"), detail: error.localizedDescription)
+            }
+        }
+    }
+
+    /// Reads the load stage while Start runs; the status poll of the page waits for the command to end.
+    private func loadWatch(_ command: Command) -> Task<Void, Never>? {
+        guard case .start = command else { return nil }
+        return Task {
+            while !Task.isCancelled {
+                guard (try? await Task.sleep(for: .milliseconds(700))) != nil else { return }
+                let result = await runCommand(["model", "status", "--json"], 10)
+                guard !Task.isCancelled, result.code == 0,
+                      let next = try? JSONDecoder().decode(LocalModelStatus.self, from: Data(result.output.utf8)) else { continue }
+                polledLoad = next.load
             }
         }
     }

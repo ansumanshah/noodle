@@ -25,7 +25,7 @@ for name in ['docs/' + n + '.md' for n in ('backlog', 'ideas', 'test-gaps', 'rel
     assert not (tree / name).exists(), 'exported private file: ' + name
 assert not (tree / '.claude').exists() and not (tree / '.agents').exists()
 # Internal docs stay private: only licence texts, notice inputs, release notes, security and architecture ship.
-public_docs = {'third-party.json', 'notice-extra.txt', 'first-use-downloads.md', 'security.md', 'releases/26.11.1.md', 'releases/26.11.2.md', 'releases/26.11.3.md', 'releases/26.11.4.md', 'releases/26.11.5.md', 'releases/26.11.6.md', 'releases/26.11.7.md', 'releases/26.11.8.md', 'releases/26.11.9.md', 'releases/26.12.1.md', 'releases/26.12.2.md', 'releases/26.12.3.md', 'releases/26.12.4.md', 'releases/26.12.5.md', 'releases/26.12.6.md', 'releases/26.12.7.md', 'decisions/0021-awake-memory-reclaim.md', 'decisions/0025-llama-cpp-second-engine.md', 'decisions/0026-disk-space-returns-to-the-mac.md', 'decisions/0027-unused-images-are-removed-after-a-window.md', 'decisions/0028-mcp-server.md', 'decisions/0030-single-copy-image-layers.md', 'decisions/0031-public-link-passwords.md', 'decisions/0032-socks5-proxy.md', 'performance/builds.md', 'ci.md',
+public_docs = {'third-party.json', 'notice-extra.txt', 'first-use-downloads.md', 'security.md', 'releases/26.11.1.md', 'releases/26.11.2.md', 'releases/26.11.3.md', 'releases/26.11.4.md', 'releases/26.11.5.md', 'releases/26.11.6.md', 'releases/26.11.7.md', 'releases/26.11.8.md', 'releases/26.11.9.md', 'releases/26.12.1.md', 'releases/26.12.2.md', 'releases/26.12.3.md', 'releases/26.12.4.md', 'releases/26.12.5.md', 'releases/26.12.6.md', 'releases/26.12.7.md', 'releases/26.12.8.md', 'decisions/0021-awake-memory-reclaim.md', 'decisions/0025-llama-cpp-second-engine.md', 'decisions/0026-disk-space-returns-to-the-mac.md', 'decisions/0027-unused-images-are-removed-after-a-window.md', 'decisions/0028-mcp-server.md', 'decisions/0030-single-copy-image-layers.md', 'decisions/0031-public-link-passwords.md', 'decisions/0032-socks5-proxy.md', 'decisions/0010-agent-sandbox.md', 'decisions/0011-host-loopback-access.md', 'decisions/0019-github-runners.md', 'decisions/0034-worktree-stacks.md', 'decisions/0035-computer-use-in-machines.md', 'decisions/0036-macos-runner-vms.md', 'verification/agent-proxy-review.md', 'architecture/macos-machines.md', 'performance/builds.md', 'performance/16gb-big-models.md', 'ci.md',
                'architecture/protocol.md', 'architecture/engine-api.md',
                'architecture/guest-kernel-networking.md', 'architecture/models.md',
                'provenance/tini-LICENSE', 'provenance/mlx-serve-LICENSE', 'provenance/e2fsprogs.md',
@@ -39,10 +39,9 @@ for optional in ['CHANGELOG.md', 'docs/releases/' + '26.11.1.md', '.github/pull_
     if (root / optional).exists(): assert (tree / optional).is_file(), 'missing public input: ' + optional
 assert not any(path.is_symlink() for path in tree.rglob('*'))
 for source in [*(root / 'tests/NoodleCoreTests').glob('*.swift'), *(root / 'tests/NoodleEngineTests').glob('*.swift')]:
-    if source.name == 'AgentSandboxTests.swift': continue  # stays out with the agent sources
     assert (tree / source.relative_to(root)).is_file(), 'missing engine regression: ' + source.name
 assert (tree / 'tests/source-preview.sh').is_file()
-assert not (tree / 'Sources/NoodleAgent').exists() and 'NoodleAgent' not in (tree / 'Package.swift').read_text()
+assert (tree / 'Sources/NoodleAgent').is_dir() and 'NoodleAgent' in (tree / 'Package.swift').read_text()
 pins = json.loads((tree / 'app/Package.resolved').read_text())['pins']
 swiftterm = next(pin for pin in pins if pin['identity'] == 'swiftterm')
 assert 'swiftterm ' + swiftterm['state']['version'] in (tree / 'NOTICE').read_text()

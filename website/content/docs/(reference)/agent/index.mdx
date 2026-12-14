@@ -1,0 +1,31 @@
+---
+title: Noodle Agent
+description: Run a coding agent against a copy of your folder inside a disposable container, then review the patch it hands back.
+---
+
+<Callout type="warn" title="Command line only">
+Noodle Agent has no page in the Mac app yet, and its flags may still change.
+</Callout>
+
+A coding agent runs code it just wrote, installs packages that run their own install scripts, and reads repository text that can talk it into doing something else. On a Mac it does all of that as you, next to `~/.ssh`, the keychain and every other checkout.
+
+Noodle Agent moves that work into a throwaway Linux container.
+
+```sh
+noodle agent run ~/code/shop --task "Upgrade every dependency, then make the tests pass"
+```
+
+The folder is copied, headless Claude Code runs in the container under network, resource and spend limits, and you get one patch back. Your folder changes only when you run `noodle agent apply`.
+
+Noodle Agent uses the same Docker-compatible engine as [Noodle Containers](/docs/containers/). It needs an Anthropic API key. It is built for two jobs:
+
+- **Unfamiliar code.** A cloned repository or a pull request from a stranger, where tests and `postinstall` hooks would otherwise run with access to your home directory.
+- **Risky, dependency-heavy changes.** A framework upgrade or a codemod that needs `npm install` or `pip install` to finish.
+
+For code you trust and are steering yourself, a git worktree is simpler and free. See [the sandbox](/docs/agent/sandbox/) for the comparison.
+
+## Where to go next
+
+- [Quickstart](/docs/agent/quickstart/) builds the image and runs a first task.
+- [Sandbox and limits](/docs/agent/sandbox/) covers the network policy, the key path and the caps.
+- [Review and apply](/docs/agent/review/) covers the patch, the event log and what `apply` refuses.

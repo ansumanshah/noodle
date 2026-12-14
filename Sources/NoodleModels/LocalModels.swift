@@ -100,10 +100,34 @@ public struct LocalModelStatus: Codable, Sendable, Equatable {
     public let pinned: Bool?
     /// Plain-words reason the memory guard unloaded the model, until the next request reloads it.
     public let memoryNote: String?
+    /// The launch's context window in tokens (`-c` or `--ctx-size`). Absent in older output.
+    public let contextTokens: Int?
+    /// llama.cpp only: layers whose MoE experts run on the CPU (`--n-cpu-moe`), and how many layers have experts.
+    public let cpuMoELayers: Int?
+    public let expertLayers: Int?
+    /// Memory the runner holds: its process group's footprint, plus llama-server's mapped weights. A live reading, so
+    /// equality leaves it out and a status poller does not republish every tick.
+    public let residentBytes: UInt64?
+    /// Set while the model's weights are loading. Absent in older output.
+    public let load: LocalModelLoad?
+
+    public static func == (a: Self, b: Self) -> Bool {
+        a.phase == b.phase && a.model == b.model && a.baseURL == b.baseURL && a.workloadBaseURL == b.workloadBaseURL
+            && a.namedBaseURL == b.namedBaseURL && a.backend == b.backend && a.restarts == b.restarts
+            && a.lastCrash == b.lastCrash && a.pinned == b.pinned && a.memoryNote == b.memoryNote
+            && a.contextTokens == b.contextTokens && a.cpuMoELayers == b.cpuMoELayers && a.expertLayers == b.expertLayers
+    }
 
     public init(phase: Phase, model: String? = nil, baseURL: URL? = nil, workloadBaseURL: URL? = nil,
                 backend: LocalModelBackend? = nil, namedBaseURL: URL? = nil,
-                restarts: Int? = nil, lastCrash: String? = nil, pinned: Bool? = nil, memoryNote: String? = nil) {
+                restarts: Int? = nil, lastCrash: String? = nil, pinned: Bool? = nil, memoryNote: String? = nil,
+                contextTokens: Int? = nil, cpuMoELayers: Int? = nil, expertLayers: Int? = nil, residentBytes: UInt64? = nil,
+                load: LocalModelLoad? = nil) {
+        self.load = load
+        self.contextTokens = contextTokens
+        self.cpuMoELayers = cpuMoELayers
+        self.expertLayers = expertLayers
+        self.residentBytes = residentBytes
         self.pinned = pinned
         self.memoryNote = memoryNote
         self.restarts = restarts

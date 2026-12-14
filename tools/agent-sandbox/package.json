@@ -1,0 +1,9 @@
+{
+  "name": "noodle-agent-sandbox",
+  "private": true,
+  "type": "module",
+  "description": "Egress proxy and headless Claude Code for Noodle agent sandboxes",
+  "dependencies": {
+    "@anthropic-ai/claude-code": "2.1.322"
+  }
+}

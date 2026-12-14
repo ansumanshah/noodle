@@ -4,6 +4,39 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [26.12.8]
+
+### Added
+
+- `noodle agent` runs Claude Code in a sandbox on a copy of a folder, with egress limited in the guest, and you review the patch before `apply`.
+- `noodle dev up` starts a repository's `devcontainer.json` with the official devcontainers CLI.
+- Testcontainers suites for Java and Python run in the end-to-end tests; an empty `Cmd` or `Entrypoint` keeps the image's command.
+- The app's Compose view shows a service graph with per-service logs.
+- `noodle stacks`, `stacks isolate [--remap-ports]` and `stacks down [--volumes]`: one Compose stack per git worktree.
+- macOS machines take snapshots, undo the last run, suspend and duplicate (app only).
+- `noodle mcp` offers `machine_tree` and `machine_screenshot` inside machines; `noodle mcp --machines` adds click, type, key and scroll.
+- `noodle runners macos-vm` runs macOS jobs in a throwaway VM (`noodle-runner-vm`, experimental).
+- Containers and models share one memory budget (`noodle memory budget`).
+- The Models page shows staged load progress, a reasoning block and mlx-serve's memory refusal reason.
+- `noodle link --password` and `--password-stdin` put a login page in front of a public link.
+- SOCKS5 proxy for pulls, pushes, builds and downloads, from the macOS setting or `ALL_PROXY`.
+- `docker ps` filters `publish`, `expose`, `before`, `since` and `is-task`; `--mount` `volume-subpath`; `docker update` takes `-1` for unlimited.
+
+### Changed
+
+- Each image layer is stored once, on the VM disk.
+- Repeat builds skip registry lookups for bases already on the Mac, and the builder stays up five minutes after a build.
+- New volume disks use 72 MB instead of 1,149 MB.
+- Compose and Testcontainers create requests with an empty `Cmd` keep the image's command.
+- Testcontainers for Java starts: its privileged Ryuk reaper runs as an ordinary container, so it can reach the Docker socket.
+
+### Fixed
+
+- A failed `exec` names its errno.
+- An idle mlx-serve whose memory stays resident after an unload is restarted once.
+- Linux runner jobs no longer drop HTTPS requests during bursts of DNS lookups.
+- The app's background sync no longer crashes when its environment goes away.
+
 ## [26.12.7]
 
 ### Fixed

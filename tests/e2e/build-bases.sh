@@ -88,7 +88,8 @@ t_build_can_start_from_a_digest_pinned_image() {
   d tag "$IMG" "$REG/e2e/pin:1"
   d login -u "$RUSER" -p "$RPASS" "$REG" >/dev/null
   d push -q "$REG/e2e/pin:1" >/dev/null
-  local digest; digest=$(d image inspect --format '{{index .RepoDigests 0}}' "$REG/e2e/pin:1")
+  # The pushed repository's digest: RepoDigests also lists the base image's own (docker.io), in no fixed order.
+  local digest; digest=$(d image inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$REG/e2e/pin:1" | grep -F "$REG/e2e/pin@" | head -1)
   has "$digest" "@sha256:"
   d rmi "$REG/e2e/pin:1" >/dev/null
   local c; c=$(mkctx)

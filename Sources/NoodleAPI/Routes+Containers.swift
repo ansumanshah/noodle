@@ -64,7 +64,7 @@ extension Handlers {
             struct ErrBody: Encodable { var Message: String }
             struct Out: Encodable { var StatusCode: Int; var Error: ErrBody? }
             let id = req.param("id")
-            _ = try await engine.inspectContainer(id)   // 404 before the stream starts
+            try await engine.requireContainer(id)   // 404 before the stream starts
             try await w.beginStream(contentType: Self.jsonStream)
             let r = try await engine.waitContainer(id, condition: req.string("condition") ?? "not-running")
             try await w.writeJSON(Out(StatusCode: r.StatusCode, Error: r.Error.map { ErrBody(Message: $0) }))

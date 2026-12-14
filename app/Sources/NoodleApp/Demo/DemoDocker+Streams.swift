@@ -20,8 +20,10 @@ extension DemoDocker {
                     ("INFO", "worker: processed 14 jobs"), ("DEBUG", "gc pause 3.2ms"), ("INFO", "GET /api/products/42 200 6ms"),
                 ]
                 var n = 0
+                // Each container starts somewhere else in the samples, so side-by-side logs differ.
+                let offset = id.unicodeScalars.prefix(6).reduce(0) { $0 + Int($1.value) }
                 func line() -> LogEntry {
-                    let s = samples[(n * 7 + n / 3) % samples.count]; n += 1
+                    let s = samples[(n * 7 + n / 3 + offset) % samples.count]; n += 1
                     let text = "\(s.0) \(s.1)"
                     return LogEntry(stderr: s.0 == "ERROR", time: Date().addingTimeInterval(Double(n - 60)), text: text, level: LogLevel.detect(text, stderr: s.0 == "ERROR"))
                 }

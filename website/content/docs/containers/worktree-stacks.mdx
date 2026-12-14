@@ -1,0 +1,46 @@
+---
+title: "Compose stacks per worktree"
+description: "Run the same Compose file in several git worktrees at once without name or port clashes."
+---
+
+Two git worktrees of one repository often run the same `compose.yaml`. Their stacks then fight over the project name, container names, volumes and published host ports. `noodle stacks` gives each worktree its own stack without changing the compose file.
+
+## Isolate a worktree
+
+Run this once in each worktree, in the folder that has the compose file:
+
+```sh
+noodle stacks isolate
+docker compose up -d
+```
+
+It writes `COMPOSE_PROJECT_NAME=<repo>-<worktree>` into the `.env` beside the compose file. Compose reads that itself, and it beats a `name:` in the file. Plain `docker compose` then works.
+
+- A `.env` that git tracks is never written. Noodle prints an `export COMPOSE_PROJECT_NAME=...` line to run in your shell instead.
+- A `COMPOSE_PROJECT_NAME` you set yourself is left as it is.
+- Add `.env` to `.gitignore` to keep the name out of commits. Noodle reminds you when it is not ignored.
+
+## Let taken ports move
+
+```sh
+noodle stacks isolate --remap-ports
+```
+
+This sets `git config noodle.ports auto` in the repository's shared `.git/config`, so it covers every worktree and is never committed. When a published port is already taken by another stack, the container binds a free port instead of failing. `docker compose port` and `docker ps` show the port that was bound. The next start tries the requested port again.
+
+Without `--remap-ports`, a port that another stack holds still fails, as in Docker. To undo: `git config --unset noodle.ports`.
+
+## See and remove stacks
+
+```sh
+noodle stacks            # running stacks, with worktree, branch and URLs
+noodle stacks --json
+noodle stacks down       # remove this worktree's stacks
+noodle stacks down <project|path> [--volumes]
+```
+
+`noodle stacks` lists every Compose project with its running count, the worktree and branch, and the `http://localhost:PORT` of each published port. A moved port shows `(PORT was taken)`. `down` finds a project by its labels, so it works after the worktree folder is gone. `--volumes` removes the stack's volumes too.
+
+## Limits
+
+Only Compose projects are listed or removed. The app's own projects are skipped.

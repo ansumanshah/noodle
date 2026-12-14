@@ -118,7 +118,7 @@ mlx-serve --model-dir <home>/models/mlx-home/models \
   --model-dir <home>/models/mlx-home/huggingface --serve --host <host> --port <port> \
   --api-key-env NOODLE_MODEL_API_KEY --api-key-strict \
   --prefix-cache-mem <RAM/32, 256 MB to 2 GB> --prefix-cache-disk 2GB \
-  --llama-cache-entries 1 --ctx-size <4096 for GGUF, 32768 for MLX> --no-plugins --log-file off \
+  --llama-cache-entries 1 --ctx-size <32768; 16384 for GGUF below 16 GB> --no-plugins --log-file off \
   [--idle-evict-secs <keep-alive seconds>]
 ```
 
@@ -142,9 +142,9 @@ plugins and providers are untouched. `MLX_SERVE_*` overrides are cleared.
 The MLX prefix cache gets RAM/32, clamped to 256 MB through 2 GB, plus a 2 GB
 SSD tier for supported pure-attention models. GGUF uses the embedded engine's
 sequence cache, limited to one entry to bound its per-model KV allocation.
-Noodle passes `--ctx-size 4096` when the session starts with a GGUF model (upstream defaults to the model
-maximum, 8192 for GGUF) and `--ctx-size 32768` when it starts with an MLX model, whose KV grows with use; coding
-agents send 15,000 to 25,000 tokens before the first word. mlx-serve 26.11.2 ignores `--llama-cache-entries` for models it loads from
+On mlx-serve, Noodle passes `--ctx-size 32768` (16384 for a GGUF model on a Mac under 16 GB; upstream
+defaults to the model maximum, 8192 for GGUF), because coding agents send 15,000 to 25,000 tokens before
+the first word. mlx-serve 26.11.2 ignores `--llama-cache-entries` for models it loads from
 the model folders, so GGUF still reserves 4 sequences of that size; the flag only
 takes effect for a model named with `--model` at startup. No KV quantization
 override is passed. Resident memory and model admission use runtime defaults;
@@ -157,9 +157,47 @@ one `llama-server` per model, the key from `--api-key-file`, readiness from `/he
 and no rescan, load or unload calls. Only one engine runs at a time. While either
 engine runs, its supervisor polls `kern.memorystatus_vm_pressure_level` once a second
 and stops the server after 4 s critical, or at warning with over 1 GB of swap growth.
-On 16 GB every expert layer stays on the CPU (`--n-cpu-moe 99`); experts move to the GPU only
-when the model's GPU part (every shard but the on-disk n-gram table) plus 3 GiB fits in memory
-available at launch and under two thirds of RAM.
+
+Expert split, decided at each launch: `--n-cpu-moe` is the fewest layers whose experts must stay on
+the CPU for the rest of the GPU part (every shard but the on-disk n-gram table) to fit in memory
+available at launch with 3 GiB spare, and under two thirds of RAM with 1 GiB spare for KV and compute
+buffers. Per-layer expert sizes come from the GGUF
+tensor list. Under memory pressure or with an unreadable size it is the tier: 99 (every layer) at
+16 GB, 4 from 24 GB. When nothing fits, it is the tier or every expert layer, whichever is larger. Partial splits have not been benched for speed beyond the
+10-layer rows in [16gb-big-models.md](../performance/16gb-big-models.md).
+
+Context (`-c`, shared by llama-server's slots): Qwen 4 32K, 128K from 48 GB. Inkling 2 16K at 16 GB,
+32K from 24 GB. Both KV caches are q8_0.
+
+### Prompt reuse on llama.cpp
+
+From the b13007 source, not yet measured. Paths are in llama.cpp at that tag. The pin is now b13171: the flags
+Noodle passes and both architectures were checked in its source (2026-12-13), not run. Its one related change:
+older checkpoints are thinned by the min-step spacing before the `--ctx-checkpoints` limit is reached.
+
+- Qwen 4 is a hybrid model: 30 recurrent layers and 10 attention layers with an indexer
+  (`src/llama-model.cpp:3444-3458`). The recurrent state cannot be partly rewound, and M-RoPE turns off
+  KV shifting (`src/llama-kv-cache.cpp:1249`), so `--cache-reuse` is disabled
+  (`tools/server/server-context.cpp:1451-1461`).
+- A repeated system prompt and tools are still reused. The server saves context checkpoints at user
+  message starts and just before the end of each prompt (`server-context.cpp:4366-4565`). A new
+  request takes the common token prefix and restores the newest checkpoint inside it
+  (`server-context.cpp:4103`, `:4243`; `server-slot-sched.cpp:13-72`). A prompt that diverges before
+  every checkpoint is read again in full.
+- A conversation whose slot is wanted by another request moves to the `--cache-ram` prompt cache with
+  its checkpoints, and comes back on a similar prompt (`server-context.cpp:1841-1893`,
+  `server-slot-sched.cpp:221-280`). With the unified KV pool, idle slots are saved and cleared on each
+  new task (`server-context.cpp:3078`).
+- An entry larger than the whole cache is skipped, and the slot is cleared anyway
+  (`server-slot-sched.cpp:100-107`, `server-context.cpp:1849-1857`). A Qwen 4 checkpoint is about
+  63 MiB (30 layers x 548,864 F32 of recurrent state, `src/llama-hparams.cpp:236-275`) and up to 32 are
+  kept, about 2 GiB against `--cache-ram 1024`. A long agent chat would then be lost to a side request.
+  Noodle passes `--ctx-checkpoints 8`: 425 MiB of KV and indexer at 32K, 63 of state and 8 x 63 is 992 MiB.
+- Inkling 2 checkpoints also hold the 40 sliding-window layers, 85 to 210 MiB each, so it gets
+  `--ctx-checkpoints 2`: 272 MiB of full-window KV at 16K, plus 85 to 210 MiB of window state in the
+  entry and in each of 2 checkpoints, is 527 to 902 MiB. At 32K the worst case is 1,174 MiB, over the limit.
+- `--slot-save-path` would not help. It only enables the manual `/slots/{id}?action=save|restore`
+  endpoint (`server-context.cpp:5858`), which agents do not call.
 
 Before preloading, Noodle refreshes the discovery links and calls
 `POST /v1/models/rescan`, then `POST /v1/load-model` with `default: true`.
@@ -228,8 +266,7 @@ while generating and has no in-place unload, so it is not guarded: its own
 `--sleep-idle-seconds` frees the model when idle, and the watchdog still stops a
 busy server that stays critical for 4 s or grows swap over 1 GB. Pressure, swap
 and the in-flight answer are inputs to a pure function, so the unit tests need
-no real pressure. Not done: a shared budget with the VM (`--max-resident-mem`),
-tracked in the backlog.
+no real pressure.
 
 `noodle model stop` unloads the selected model through `/v1/unload-model`. If
 other models remain loaded, the process and key stay live and status selects a
@@ -237,6 +274,17 @@ remaining model. If none remain loaded, Noodle stops the process and removes its
 session and key. `status` describes the selected model; `list` describes weights
 installed in the store. Removing the selected or another resident model is
 refused until it has been stopped. For imports, `rm` deletes only Noodle's copy.
+
+## One memory budget with the VM
+
+`ModelMemoryBudget` (`NoodleModels`) holds the one figure: installed memory minus 3 GiB for macOS and 2 GiB of headroom, in decimal GB (11 GB at 16 GB, never under 3 GB). Running containers keep what the guest uses plus the balloon's headroom, capped at the VM helper's footprint; with none running they keep nothing. A model needs weights x 1.15 + 0.5 GB.
+
+- Before a download (`pull`, catalog or Hugging Face): refused only when too big for this Mac, with the reason and the largest catalog chat model that fits. A download needs no memory, so containers are not counted.
+- Before a load (`serve`, `run`): the VM first gives memory back (`POST /noodle/vm/reclaim`: an idle VM sleeps, a VM with containers balloons unless its guest is busy; no container is stopped). If the model still does not fit, an mlx-serve model that fits without the 15% margin loads with half the context; otherwise it is refused. `NOODLE_MODEL_BUDGET=off` skips both checks.
+- Containers growing: at memory warning the loaded model's watcher reclaims once per episode, and if the model no longer fits beside the containers, `noodle model status` says so. No timer runs for this; it rides the watcher that already polls while a model is loaded.
+- mlx-serve gets `--max-resident-mem`: the budget, never above two thirds of memory.
+
+Not checked: models with `residentBytes` (streamed from disk, measured beside a VM) and image and video models.
 
 `noodle memory reclaim` stops the model the same way once the runner's log has been quiet for `--idle` seconds. The log is written by every request, so it stands in for the last request time that `noodle status --json` reports.
 
@@ -404,11 +452,11 @@ available according to the selected upstream server's API.
 
 ## Upstream files
 
-- mlx-serve `26.12.2` is MIT licensed, with Apache-2.0 Metal kernels and jinja.cpp
+- mlx-serve `26.12.3` is MIT licensed, with Apache-2.0 Metal kernels and jinja.cpp
   inside; its `LICENSE-APACHE-2.0` and `NOTICE` ship in the archive. The pin (URL,
-  99,060,437 bytes, SHA-256 `1a512669…c01689`) is in `Sources/NoodleModels/MLXServeRuntime.swift`.
+  98,355,792 bytes, SHA-256 `e50c47e6…47af0e`) is in `Sources/NoodleModels/MLXServeRuntime.swift`.
   Inkling 2 Mini (`inkling2_loop`) needs this release or later.
-  [Release](https://github.com/ddalcu/mlx-serve/releases/tag/v26.12.2)
+  [Release](https://github.com/ddalcu/mlx-serve/releases/tag/v26.12.3)
 - The MLX entry is `mlx-community/Qwen3-0.6B-4bit`, revision
   `73e3e38d981303bc594367cd910ea6eb48349da8`, licensed Apache-2.0.
   [Pinned model](https://huggingface.co/mlx-community/Qwen3-0.6B-4bit/tree/73e3e38d981303bc594367cd910ea6eb48349da8)
@@ -448,6 +496,10 @@ Run it with `just test-models-mlx-workloads`.
 It downloads the pinned model and runtime on first use, then removes its own VM/home.
 This does not replace a Compose or k3s pod acceptance test for MLX.
 
+Pin 26.12.3 (archive 98,355,792 bytes, SHA-256 `e50c47e6a0929af277bfd253fcca515332a48a55d23217db6aeb691c4347af0e`, downloaded and hashed 2026-12-13): every flag in
+`MLXServeLaunch` is still parsed by its `main.zig`, checked in source only. `MLXServeRealBinaryTests` and the
+`model-workloads` e2e file have not run on it.
+
 Pin 26.12.2 verification (archive 99,060,437 bytes, SHA-256 `1a51266901f533323d1167437d9bbc1c26b1b83beb55b8c3347eee6b11c01689`, matching `MLXServeRuntime.pin`; GGUF check used a Qwen 3 0.6B Q4_K_M file): `MLXServeRealBinaryTests` passed. Every flag in `MLXServeLaunch` is still accepted by `--help`. The `model-workloads` e2e file did not run to completion: the host model port 11345 was held by another Noodle home's model server, so the new runner exited before it answered. Rerun it with that port free. The release adds `--mlx-gguf` (experimental: serve supported GGUF files on MLX, used for Qwen4 GGUFs); Noodle does not pass it.
 
 Pin 26.11.4 verification (archive 98,362,127 bytes, SHA-256 `2079e8649b4a25aed267bf43117ef23b026c833453f0cdd0eff2d328aa1e0832`, matching `MLXServeRuntime.pin`; GGUF check used a Qwen 3 0.6B Q4_K_M file): `MLXServeRealBinaryTests` passed and the `model-workloads` e2e file passed. `bonsai2-27b` on a 16 GB M4: refused by the memory check with normal apps open (needs about 10.0 GB free, 7.2 GB available); with the check skipped it answered at 17.5 tokens per second, footprint 8.3 GB, peak 9.5 GB, and the Mac swapped 4.6 GB. The Inkling packs were not loaded: on a 16 GB M4 the 2.5-bit Inkling 2 Mini pack was refused before load (needs about 12.4 GB free, 6.3 GB available).
@@ -480,7 +532,7 @@ Compose service and managed k3s pod, including rejection without a key.
 
 ## Docker Model Runner compatibility
 
-The daemon serves Docker Model Runner routes on its Unix socket and an authenticated model-only HTTP facade. Noodle installs Docker's upstream v1.2.9 plugin through the existing pinned lazy-tools path. Its managed stub follows the active Docker context and sets upstream's standard host/proxy variables. Explicit runner settings and foreign plugins are preserved.
+The daemon serves Docker Model Runner routes on its Unix socket and an authenticated model-only HTTP facade. Noodle installs Docker's upstream v1.2.10 plugin through the existing pinned lazy-tools path. Its managed stub follows the active Docker context and sets upstream's standard host/proxy variables. Explicit runner settings and foreign plugins are preserved.
 
 Compose `models:` receives a URL containing a private capability and the model name through Docker's own plugin. Containers call that URL at `host.docker.internal`; no separate key variable is needed. The facade binds Mac loopback and explicit VM bridge addresses, claims its port so the Mac loopback relay cannot reach it, and restricts guest callers to inference and read-only metadata. The strict-key backend remains private.
 

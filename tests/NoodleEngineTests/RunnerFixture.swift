@@ -50,6 +50,8 @@ struct RunnerFixture {
         values.removeValue(forKey: "NOODLE_MODEL_KEEP_ALIVE")
         values["NOODLE_HOME"] = home.path
         values["NOODLE_LOCAL_NAMES"] = "0"
+        // The budget asks the live daemon what containers hold; tests must not depend on it.
+        values["NOODLE_MODEL_BUDGET"] = "off"
         values.merge(environment) { _, new in new }
         process.environment = values
         let pipe = Pipe()
@@ -151,6 +153,7 @@ struct RunnerFixture {
         var values = ProcessInfo.processInfo.environment
         values["NOODLE_HOME"] = home.path
         values["NOODLE_LOCAL_NAMES"] = "0"
+        values["NOODLE_MODEL_BUDGET"] = "off"
         launcher.environment = values
         launcher.standardOutput = FileHandle.nullDevice
         launcher.standardError = FileHandle.nullDevice

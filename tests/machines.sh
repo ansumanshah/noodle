@@ -40,7 +40,7 @@ cleanup() {
   done
   if [ -n "$NOODLED_PID" ]; then
     kill -TERM "$NOODLED_PID" 2>/dev/null
-    for _ in $(seq 1 20); do kill -0 "$NOODLED_PID" 2>/dev/null || break; sleep 0.5; done
+    for _ in $(seq 1 100); do kill -0 "$NOODLED_PID" 2>/dev/null || break; sleep 0.1; done
     kill -KILL "$NOODLED_PID" 2>/dev/null
   fi
   if [ "${E2E_KEEP:-0}" != 1 ]; then rm -rf "$NOODLE_HOME" "$SHARE"; else echo "kept $NOODLE_HOME" >&2; fi
@@ -74,9 +74,9 @@ LIMIT_PID=$!
 
 "$NOODLED" >"$NOODLE_HOME/noodled.log" 2>&1 &
 NOODLED_PID=$!
-for _ in $(seq 1 120); do
+for _ in $(seq 1 600); do
   curl -sf --max-time 2 --unix-socket "$NOODLE_HOME/run/docker.sock" http://localhost/_ping >/dev/null 2>&1 && break
-  sleep 0.5
+  sleep 0.1
 done
 curl -sf --max-time 2 --unix-socket "$NOODLE_HOME/run/docker.sock" http://localhost/_ping >/dev/null 2>&1 || { echo "daemon did not start"; exit 2; }
 

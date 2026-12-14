@@ -36,12 +36,12 @@ public enum MLXServeRuntime {
         }
     }
 
-    public static let version = "26.12.2"
+    public static let version = "26.12.3"
     public static let pin = Pin(
         version: version,
         url: "https://github.com/ddalcu/mlx-serve/releases/download/v\(version)/mlx-serve-bin-macos-arm64.tar.gz",
-        size: 99_060_437,
-        sha256: "sha256:1a51266901f533323d1167437d9bbc1c26b1b83beb55b8c3347eee6b11c01689")
+        size: 98_355_792,
+        sha256: "sha256:e50c47e6a0929af277bfd253fcca515332a48a55d23217db6aeb691c4347af0e")
 
     private static let stagePrefix = ".install-"
     /// The retired Python virtualenv that earlier builds installed beside the model weights.

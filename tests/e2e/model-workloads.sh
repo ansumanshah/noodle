@@ -11,7 +11,8 @@ t_model_workloads() (
   set +x
   umask 077
   ctx=$(mkctx)
-  model=gemma4
+  model=qwen3-0.6b-mlx
+  model_cache=${E2E_MODEL_CACHE:-${E2E_IMAGE_CACHE:-$ROOT/build/e2e-cache}/models}/$model
   cluster_started=0
   bridge_container=
   dc=("$DOCKER" compose -p e2e-model -f "$ctx/compose.yaml")
@@ -27,12 +28,23 @@ t_model_workloads() (
   if [[ -n ${NOODLE_MODELS_GGUF:-} ]]; then
     mkdir -p "$NOODLE_HOME/models/weights"
     cp -c "$NOODLE_MODELS_GGUF" "$NOODLE_HOME/models/weights/$model.gguf"
-    "$K8S_NOODLE" model pull "$model"   # validate the same SHA-256 before serving the seed
+  elif [[ -f "$model_cache/READY" ]]; then
+    mkdir -p "$NOODLE_HOME/models"
+    cp -cR "$model_cache/models/." "$NOODLE_HOME/models/" 2>/dev/null || cp -R "$model_cache/models/." "$NOODLE_HOME/models/"
   fi
+  "$K8S_NOODLE" model pull "$model"   # validates catalog SHA-256 before serving
+  if [[ -z ${NOODLE_MODELS_GGUF:-} && ! -f "$model_cache/READY" ]]; then
+    mkdir -p "$(dirname "$model_cache")"
+    local tmp_cache="$model_cache.tmp.$$"
+    rm -rf "$tmp_cache" && mkdir -p "$tmp_cache/models"
+    cp -cR "$NOODLE_HOME/models/." "$tmp_cache/models/" 2>/dev/null || cp -R "$NOODLE_HOME/models/." "$tmp_cache/models/"
+    mv "$tmp_cache" "$model_cache" 2>/dev/null && touch "$model_cache/READY" || rm -rf "$tmp_cache"
+  fi
+  # Cold run (starts its own server) followed by stop, then one warm server for Compose and k3s.
   reply=$("$K8S_NOODLE" model run "$model" "Say hello in one sentence.")
   nonempty "$reply"
   "$K8S_NOODLE" model stop
-  echo "Gemma replied through 'noodle model run'"
+  echo "Model replied through 'noodle model run'"
 
   bridge_container=$(d run -d --name e2e-model-bridge "$IMG" sleep 900)
   gateway=$(d exec "$bridge_container" awk '$2 == "host.docker.internal" { print $1; exit }' /etc/hosts)
@@ -53,6 +65,7 @@ with socket.socket() as listener:
 PY
   )
   "$K8S_NOODLE" model serve "$model" --port "$model_port" --workloads "$gateway"
+
   "$K8S_NOODLE" model endpoint --json >"$ctx/endpoint.json"
   listeners=$(lsof -nP -iTCP:"$model_port" -sTCP:LISTEN | awk 'NR>1 {print $9}' | sort -u)
   eq "$listeners" "$gateway:$model_port"
@@ -65,17 +78,17 @@ for path, url in [("connection.env", f"http://host.docker.internal:{sys.argv[2]}
                   ("kube.env", endpoint["workloadBaseURL"])]:
     (root / path).write_text(f"MODEL_URL={url}\nMODEL_KEY={endpoint['apiKey']}\n")
 PY
-  cat >"$ctx/probe.sh" <<'SH'
+  cat >"$ctx/probe.sh" <<SH
 set -eu
-body='{"model":"gemma4","messages":[{"role":"user","content":"Say hello in one sentence."}],"chat_template_kwargs":{"enable_thinking":false},"stream":true,"max_tokens":32,"temperature":0}'
-if denied=$(wget -SO- -T 10 --header 'Content-Type: application/json' \
-  --post-data "$body" "$MODEL_URL/chat/completions" 2>&1); then
+body='{"model":"$model","messages":[{"role":"user","content":"Say hello in one sentence."}],"chat_template_kwargs":{"enable_thinking":false},"stream":true,"max_tokens":32,"temperature":0}'
+if denied=\$(wget -SO- -T 10 --header 'Content-Type: application/json' \\
+  --post-data "\$body" "\$MODEL_URL/chat/completions" 2>&1); then
   echo 'unauthenticated inference succeeded' >&2
   exit 1
 fi
-printf '%s\n' "$denied" | grep -q '401'
-wget -qO- -T 40 --header "Authorization: Bearer $MODEL_KEY" --header 'Content-Type: application/json' \
-  --post-data "$body" "$MODEL_URL/chat/completions"
+printf '%s\n' "\$denied" | grep -q '401'
+wget -qO- -T 40 --header "Authorization: Bearer \$MODEL_KEY" --header 'Content-Type: application/json' \\
+  --post-data "\$body" "\$MODEL_URL/chat/completions"
 SH
   cat >"$ctx/compose.yaml" <<YAML
 services:

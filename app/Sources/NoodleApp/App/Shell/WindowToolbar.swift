@@ -133,6 +133,7 @@ private struct ToolbarTrailing: View {
                     ModelWorkspaceHeader(store: store, selected: store.selectedModel, select: { store.selectedModelID = $0 },
                                          compact: compact)
                         .toolbarPicker
+                    if store.status.phase == .ready { ModelUsageButton(store: store, env: env) }
                 }
             }
             Button("Terminal", systemImage: "terminal") { terminal.toggle() }

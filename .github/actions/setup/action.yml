@@ -25,20 +25,24 @@ runs:
           echo "MISE_STATE_DIR=$real/.local/state/mise"
           echo "MISE_CACHE_DIR=$real/Library/Caches/mise"
         } >> "$GITHUB_ENV"
+        # One Noodle runner per Mac: the cache below is shared by repository, not by runner.
         # Build folders live outside the throwaway job folder, so a run rebuilds only what changed instead of
         # unpacking a cache. One lock per folder: two runs never build in the same one at once.
         cache="$real/.noodle/ci-cache/${GITHUB_REPOSITORY//\//-}"
         mkdir -p "$cache/tools"
         rm -rf build/tools && mkdir -p build && ln -s "$cache/tools" build/tools
+        # The guest kernel rebuilds only when its key changes (scripts/build-kernel.sh), so keep it between runs too.
+        mkdir -p "$cache/kernel" && rm -rf build/kernel && ln -s "$cache/kernel" build/kernel
         locks=""
         case "$BUILD_CACHE" in
-          engine) mkdir -p "$cache/engine"; rm -rf .build; ln -s "$cache/engine" .build; locks="/usr/bin/lockf -k $cache/engine.lock" ;;
+          engine) mkdir -p "$cache/engine"; rm -rf .build; ln -s "$cache/engine" .build; locks="/usr/bin/lockf -k $cache/engine.lock"; echo "ENGINE_LOCK=$locks" >> "$GITHUB_ENV" ;;
           app) mkdir -p "$cache/app"; rm -rf app/.build; ln -s "$cache/app" app/.build; locks="/usr/bin/lockf -k $cache/app.lock" ;;
         esac
         # This Mac also runs builds, VM suites and other repos' work. Timing tests miss their deadlines when they
         # share it, so tests wait for the VM lock E2E holds and then run alone under build-queue.
         queue="$real/.local/bin/build-queue"
-        if [ -x "$queue" ]; then queue="$queue --solo --timeout 3000"; else queue=""; fi
+        # The E2E job's gate calls build-queue itself, so it goes on PATH.
+        if [ -x "$queue" ]; then dirname "$queue" >> "$GITHUB_PATH"; queue="$queue --solo --timeout 3000"; else queue=""; fi
         echo "QUEUE_TEST=$locks /usr/bin/lockf -k /tmp/noodle-vm.lock $queue" >> "$GITHUB_ENV"
 
     - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b # v5.2.7
@@ -47,13 +51,21 @@ runs:
         # Zig builds NoodleGuest. Go is only needed for the BuildKit adapter, which CI does not build.
         install_args: zig
 
-    # Neither just nor shellcheck is in mise.toml.
-    - name: Install just and shellcheck
+    # None of just, gitleaks (the release checks' secret scan) or shellcheck is in mise.toml.
+    - name: Install just, gitleaks and shellcheck
       if: runner.environment == 'github-hosted'
       shell: bash
       run: |
-        mise use -g just
+        mise use -g just@1.59.0 gitleaks@8.30.1
         command -v shellcheck >/dev/null || brew install shellcheck
+
+    - name: Cache Zig
+      if: runner.environment == 'github-hosted' && inputs.build-cache == 'engine'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/Library/Caches/noodle/zig
+        key: zig-${{ hashFiles('mise.toml') }}-${{ hashFiles('guest/**') }}
+        restore-keys: zig-${{ hashFiles('mise.toml') }}-
 
     - name: Cache e2fsprogs
       if: runner.environment == 'github-hosted' && inputs.build-cache == 'engine'
@@ -67,5 +79,9 @@ runs:
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ inputs.build-cache == 'app' && 'app/.build' || '.build' }}
-        key: swiftpm-${{ inputs.build-cache }}-${{ hashFiles('Package.swift', 'Package.resolved', 'app/Package.swift', 'app/Package.resolved') }}
-        restore-keys: swiftpm-${{ inputs.build-cache }}-
+        # A cache entry is never overwritten, so a fixed key would keep the first build forever. One entry per commit,
+        # restored from the newest one with the same pins: SwiftPM then rebuilds only what changed.
+        key: swiftpm-${{ inputs.build-cache }}-${{ hashFiles('Package.swift', 'Package.resolved', 'app/Package.swift', 'app/Package.resolved', 'mise.toml') }}-${{ github.sha }}
+        restore-keys: |
+          swiftpm-${{ inputs.build-cache }}-${{ hashFiles('Package.swift', 'Package.resolved', 'app/Package.swift', 'app/Package.resolved', 'mise.toml') }}-
+          swiftpm-${{ inputs.build-cache }}-

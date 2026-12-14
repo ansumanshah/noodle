@@ -1,12 +1,13 @@
 import Foundation
 import NoodleCore
 
-private let mcpUsage = "usage: noodle mcp | noodle mcp install --client claude-code|codex|cursor [--remove] | noodle mcp folders list|add|rm <absolute-folder>"
+private let mcpUsage = "usage: noodle mcp [--machines] | noodle mcp install --client claude-code|codex|cursor [--remove] | noodle mcp folders list|add|rm <absolute-folder>"
 
 func cmdMCP(_ args: [String]) {
     let folders = MCPFolders(file: paths.root.appendingPathComponent("mcp.json"), home: home)
     switch args.first {
-    case nil: serveMCP(folders)
+    case nil: serveMCP(folders, input: false)
+    case "--machines" where args.count == 1: serveMCP(folders, input: true)
     case "folders": mcpFolders(Array(args.dropFirst()), folders)
     case "install":
         var rest = Array(args.dropFirst())
@@ -35,8 +36,9 @@ private func mcpFolders(_ args: [String], _ folders: MCPFolders) {
 
 // shortcut: one request at a time, so a slow web read delays the next call; upgrade if clients send in parallel.
 /// Reads one JSON-RPC message per line until the client closes stdin. Stdout carries only replies.
-private func serveMCP(_ folders: MCPFolders) -> Never {
-    let server = MCPServer(version: version, folders: { folders.usable })
+/// `--machines` adds click, type, key and scroll inside machines (ADR 0035); without it every tool only reads.
+private func serveMCP(_ folders: MCPFolders, input: Bool) -> Never {
+    let server = MCPServer(version: version, folders: { folders.usable }, machines: MCPMachineTools(home: paths.root, input: input))
     while let line = readLine(strippingNewline: true) {
         guard !line.trimmingCharacters(in: .whitespaces).isEmpty,
               let reply = try? blocking({ await server.reply(to: Data(line.utf8)) }) else { continue }

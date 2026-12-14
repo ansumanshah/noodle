@@ -1,4 +1,5 @@
 import Foundation
+import NoodleModels
 
 /// What a finished job hands back, decoded from the `complete` event.
 enum ModelCreateOutput: Equatable, Sendable {
@@ -87,7 +88,7 @@ enum ModelCreateStream {
                 let text = String(decoding: body, as: UTF8.self)
                 // mlx-serve 26.11.3 tags a memory refusal with `"reason":"memory_refused"`; the text match covers older runtimes.
                 if text.contains(#""reason":"memory_refused""#) || ModelMemoryRefusal.matches(status: status, body: text) {
-                    throw ModelMemoryRefusal()
+                    throw ModelMemoryRefusal(reason: LocalModelMemoryRefusal.reason(in: text))
                 }
                 throw ModelPromptError("The model could not make this (\(status)). Check the model and try again.")
             }

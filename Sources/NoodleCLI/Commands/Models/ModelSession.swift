@@ -26,6 +26,17 @@ extension ModelRunner {
         /// Log modification time (seconds since 1970) right after the memory guard unloaded the model. Status reports the
         /// unload while the log is still unchanged; the next request writes it and the model reloads.
         var memoryUnloadedLog: Double?
+        /// What the current launch decided, for status: context window, and on llama.cpp the expert layers on the CPU.
+        var contextTokens: Int?
+        var budgetNote: String?
+        var cpuMoELayers: Int?
+        var expertLayers: Int?
+        /// llama-server maps its weights (`--load-mode mmap`), which a process footprint leaves out.
+        var mappedWeightBytes: UInt64?
+        /// Physical footprint of the runner's process group before the current model was loaded.
+        var footprintBeforeLoad: UInt64?
+        /// Set when an mlx-serve server is restarted after an unload failed to release memory.
+        var unloadRestartNote: String?
 
         var resolvedBackend: LocalModelBackend { backend ?? .llamaCPP }
         var baseURL: URL? {
@@ -35,10 +46,14 @@ extension ModelRunner {
             host == "127.0.0.1" ? nil : URL(string: "http://\(host):\(port)/v1")
         }
 
-        func status(_ phase: LocalModelStatus.Phase, pinned: Bool? = nil, memoryNote: String? = nil) -> LocalModelStatus {
+        func status(_ phase: LocalModelStatus.Phase, pinned: Bool? = nil, memoryNote: String? = nil,
+                    residentBytes: UInt64? = nil,
+                    load: LocalModelLoad? = nil) -> LocalModelStatus {
             LocalModelStatus(phase: phase, model: model, baseURL: baseURL, workloadBaseURL: workloadBaseURL,
                              backend: resolvedBackend, namedBaseURL: namedBaseURL,
-                             restarts: restarts, lastCrash: lastCrash, pinned: pinned, memoryNote: memoryNote)
+                             restarts: restarts, lastCrash: lastCrash, pinned: pinned, memoryNote: memoryNote,
+                             contextTokens: contextTokens, cpuMoELayers: cpuMoELayers, expertLayers: expertLayers,
+                             residentBytes: residentBytes, load: load)
         }
     }
 

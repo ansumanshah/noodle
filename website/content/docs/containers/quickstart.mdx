@@ -35,6 +35,24 @@ docker compose down
 
 Run this from a folder with a `compose.yaml` or `docker-compose.yml` file.
 
+### One stack per git worktree
+
+Two worktrees of the same repository running the same compose file would collide on names, volumes and ports. In each worktree, run this once beside the compose file, then use Compose as usual:
+
+```sh
+noodle stacks isolate --remap-ports
+docker compose up -d
+```
+
+`isolate` writes `COMPOSE_PROJECT_NAME` to that folder's `.env`, so each worktree gets its own containers, networks and volumes. `--remap-ports` sets `git config noodle.ports auto` for the repository: a published port that is already taken moves to a free one instead of failing. Without it, ports behave as on Docker.
+
+```sh
+noodle stacks                  # branch, worktree and URLs of every stack
+noodle stacks down --volumes   # remove this worktree's stack and its data
+```
+
+`container_name`, and volumes or networks with a fixed `name:`, are still shared.
+
 ## 4\. Build an image
 
 ```sh

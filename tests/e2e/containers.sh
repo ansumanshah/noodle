@@ -32,7 +32,10 @@ path = Path(sys.argv[1])
 path.write_bytes((header + segment).ljust(offset, b"\0") + code)
 path.chmod(0o755)
 PY
-  exit_is 0 d run --rm --network none -v "$dir:/probe:ro" "$IMG" /probe/probe
+  local out rc=0; out=$(d run --rm --network none -v "$dir:/probe:ro" "$IMG" /probe/probe 2>&1) || rc=$?
+  # Intermittent exit 125 seen twice on 2026-12-13 without the error text: keep it and the guest kernel log.
+  [ $rc = 0 ] || { echo "$out"; d run --rm --privileged "$IMG" dmesg | tail -10; }
+  eq $rc 0
 }
 t_container_run_keeps_stdout_and_stderr_separate() {
   eq "$(d run --rm "$IMG" sh -c 'echo out; echo err >&2' 2>/dev/null)" out

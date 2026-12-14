@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import NoodleApp
 
@@ -44,5 +45,37 @@ import Testing
     @Test func argumentsWithoutLabelsOmitTheFlags() {
         let project = ComposeProjectInfo(name: "blog", directory: nil, configFiles: [], containers: [])
         #expect(ComposeProjects.arguments(.restart, for: project) == ["--progress", "plain", "-p", "blog", "restart"])
+    }
+}
+
+@Suite struct ComposeGraphTests {
+    private func c(_ id: String, service: String, needs: String = "", state: String = "running") -> ContainerSummary {
+        ContainerSummary(id: id, names: ["/" + id], image: "img", state: state, status: "", created: 0, labels: [
+            "com.docker.compose.project": "shop", "com.docker.compose.service": service, "com.docker.compose.depends_on": needs,
+        ])
+    }
+
+    @Test func columnsFollowTheDeepestDependencyAndUnknownServicesAreIgnored() {
+        let graph = ComposeGraph([
+            c("web", service: "web", needs: "api:service_started:false"),
+            c("api", service: "api", needs: "db:service_healthy:true,cache:service_started:false,gone:service_started:false"),
+            c("db", service: "db"), c("cache", service: "cache"),
+        ])
+        #expect(graph.columns.map { $0.map(\.name) } == [["cache", "db"], ["api"], ["web"]])
+        #expect(graph.edges == [.init(from: "cache", to: "api"), .init(from: "db", to: "api"), .init(from: "api", to: "web")])
+    }
+
+    @Test func aCycleStillPlacesEveryService() {
+        let graph = ComposeGraph([c("a", service: "a", needs: "b:x:false"), c("b", service: "b", needs: "a:x:false")])
+        #expect(graph.columns.flatMap { $0 }.map(\.name).sorted() == ["a", "b"])
+    }
+
+    @Test func replicasShareOneServiceAndNetworksDecodeFromTheList() throws {
+        let graph = ComposeGraph([c("w1", service: "w"), c("w2", service: "w", state: "exited")])
+        #expect(graph.columns[0][0].containers.count == 2 && graph.columns[0][0].runningCount == 1)
+        let json = #"{"Id":"x","NetworkSettings":{"Networks":{"shop_front":{},"shop_back":{}}}}"#
+        let decoded = try JSONDecoder().decode(ContainerSummary.self, from: Data(json.utf8))
+        #expect(decoded.networks == ["shop_back", "shop_front"])
+        #expect(ComposeGraph.shortNetwork("shop_back", project: "shop") == "back")
     }
 }

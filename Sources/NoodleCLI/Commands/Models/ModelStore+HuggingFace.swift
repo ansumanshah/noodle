@@ -67,6 +67,8 @@ extension ModelStore {
 
         let receipt = try ModelCatalog.huggingFaceReceipt(reference.id) ?? resolveHuggingFace(reference)
         let total = receipt.totalBytes
+        try requireBudget(LocalModel(id: reference.id, name: reference.id, bytes: total, installed: false, downloadable: true,
+                                     residentBytes: ModelCatalog.entries[reference.id]?.residentBytes), containerBytes: 0)
         err("Downloading \(reference.id) · \(receipt.filename) (\(total) bytes\(receipt.shards.map { ", \($0.count) shards" } ?? ""))")
         try stage { staging in
             var done: UInt64 = 0

@@ -5,6 +5,8 @@ import NoodleImages
 extension Engine {
     // MARK: wait / remove / rename / update
 
+    public func requireContainer(_ ref: String) throws { _ = try record(try resolveContainerID(ref)) }
+
     public func waitContainer(_ ref: String, condition: String = "not-running") async throws -> WaitResult {
         let id = try resolveContainerID(ref)
         let c = try record(id)
@@ -43,10 +45,12 @@ extension Engine {
             releaseRuntime(id)
             let rt = runtime(for: c)
             if await rt.vm.isRunning {
-                _ = try? await rt.guest.call(GuestOp.remove, ["container": .string(id)], boot: false)
+                // The answer was never used, and the guest deletes the disk files in the background anyway.
+                await rt.guest.post(GuestOp.remove, ["container": .string(id)])
             } else if !pendingLists(rt).containers.contains(id) { updatePending(rt) { $0.containers.append(id) } }
             rt.containers.remove(id); rt.createdSpecs[id] = nil
-            hostEvents.remove(containerID: id); await rt.vm.removeHostShares(containerID: id)
+            hostEvents.remove(containerID: id)
+            if c.guestMounts.contains(where: { $0.kind == "bind" }) { await rt.vm.removeHostShares(containerID: id) }
             for (eid, e) in execs where e.containerID == id { e.stream?.close(); execs[eid] = nil }
             imageLastUsed[c.imageID] = Date()   // the unused window starts when the last container goes (ADR 0027)
             scheduleTrim()

@@ -59,6 +59,19 @@ import NoodleModels
 /// Loopback HTTP fixtures, synthetic GGUF headers, and the built CLI. No weights or network downloads.
 @Suite(.tags(.slow), .enabled(if: RunnerFixture.canBindLoopback, "Requires permission to bind a loopback listener"))
 struct LocalModelRunnerTests {
+    @Test func serveRefusesAModelOverTheBudgetUnlessTurnedOff() throws {
+        let fixture = try RunnerFixture()
+        defer { fixture.cleanUp() }
+        // Sparse: a terabyte of weights that takes no disk.
+        let weights = try FileHandle(forWritingTo: fixture.home.appendingPathComponent("models/weights/fixture.gguf"))
+        try weights.truncate(atOffset: 1 << 40)
+        try weights.close()
+        let refused = fixture.command(["serve", "fixture", "--port", String(fixture.port)], environment: ["NOODLE_MODEL_BUDGET": "on"])
+        #expect(refused.code != 0 && refused.output.contains("too big for this Mac"))
+        #expect(fixture.startedPIDs().isEmpty)
+        try fixture.serve(keepAlive: "5m")
+    }
+
     @Test func stopDoesNotReselectAModelReloadedByAConcurrentRequest() throws {
         let fixture = try RunnerFixture()
         defer { fixture.cleanUp() }

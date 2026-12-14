@@ -9,8 +9,8 @@ Noodle does not ship or host these. Your Mac fetches each one from the upstream 
 | [docker](https://github.com/docker/cli) | 29.10.2 | Apache-2.0 | On-demand Docker CLI |
 | [docker-compose](https://github.com/docker/compose) | 5.8.1 | Apache-2.0 | On-demand Docker Compose plugin |
 | [docker-buildx](https://github.com/docker/buildx) | 0.39.1 | Apache-2.0 | On-demand Docker Buildx plugin |
-| [docker-model](https://github.com/docker/model-runner) | 1.2.9 | Apache-2.0 | On-demand upstream Docker Model Runner CLI plugin |
-| [mlx-serve/llama.cpp](https://github.com/ggml-org/llama.cpp) | 26.12.2 | MIT | Embedded GGUF engine in the unmodified mlx-serve release |
+| [docker-model](https://github.com/docker/model-runner) | 1.2.10 | Apache-2.0 | On-demand upstream Docker Model Runner CLI plugin |
+| [mlx-serve/llama.cpp](https://github.com/ggml-org/llama.cpp) | 26.12.3 | MIT | Embedded GGUF engine in the unmodified mlx-serve release |
 | [gemma-4-e2b-qat-gguf](https://huggingface.co/google/gemma-4-E2B-it-qat-q4_0-gguf) | 347eef722ec7f151f37d1ef0b5c7c77d8de4efcb | Apache-2.0 | On-demand catalog model, Q4_0 GGUF weights |
 | [grype](https://github.com/anchore/grype) | 0.122.1 | Apache-2.0 | On-demand vulnerability scanner |
 | [syft](https://github.com/anchore/syft) | 1.57.2 | Apache-2.0 | On-demand SBOM generator |
@@ -18,9 +18,9 @@ Noodle does not ship or host these. Your Mac fetches each one from the upstream 
 | [act](https://github.com/nektos/act) | 0.2.99 | MIT | Optional local GitHub Actions runner, installed only on request |
 | [actions-runner](https://github.com/actions/runner) | 2.339.0 | MIT | GitHub Actions runner for Noodle Runners, downloaded on first use |
 | [kubectl](https://github.com/kubernetes/kubernetes) | 1.37.4 | Apache-2.0 | Kubernetes CLI, installed by setup when none is on PATH |
-| [mlx-serve](https://github.com/ddalcu/mlx-serve) | 26.12.2 | MIT | On-demand macOS MLX model runtime; the upstream release binary, downloaded on first use and run unmodified |
-| [mlx-serve/apache-2.0-notice](https://github.com/ddalcu/mlx-serve/blob/v26.12.2/NOTICE) | 26.12.2 | Apache-2.0 | Apache-2.0 Metal kernels and jinja.cpp inside the mlx-serve release; its LICENSE, LICENSE-APACHE-2.0 and NOTICE stay beside the installed binary |
-| [llama.cpp](https://github.com/ggml-org/llama.cpp) | b13007 | MIT | llama-server for the few GGUF models mlx-serve cannot run; the upstream release binary, downloaded on first use and run unmodified |
+| [mlx-serve](https://github.com/ddalcu/mlx-serve) | 26.12.3 | MIT | On-demand macOS MLX model runtime; the upstream release binary, downloaded on first use and run unmodified |
+| [mlx-serve/apache-2.0-notice](https://github.com/ddalcu/mlx-serve/blob/v26.12.3/NOTICE) | 26.12.3 | Apache-2.0 | Apache-2.0 Metal kernels and jinja.cpp inside the mlx-serve release; its LICENSE, LICENSE-APACHE-2.0 and NOTICE stay beside the installed binary |
+| [llama.cpp](https://github.com/ggml-org/llama.cpp) | b13171 | MIT | llama-server for the few GGUF models mlx-serve cannot run; the upstream release binary, downloaded on first use and run unmodified |
 | [qwen3-0.6b-mlx](https://huggingface.co/mlx-community/Qwen3-0.6B-4bit) | 73e3e38d981303bc594367cd910ea6eb48349da8 | Apache-2.0 | On-demand 4-bit MLX catalog model |
 | [qwen3.5-2b](https://huggingface.co/mlx-community/Qwen3.5-2B-MLX-4bit) | 93760be4f1f69842a46bc13dbdc0f19e291392a3 | Apache-2.0 | On-demand 4-bit MLX catalog model |
 | [qwen3.5-4b](https://huggingface.co/mlx-community/Qwen3.5-4B-MLX-4bit) | 32f3e8ecf65426fc3306969496342d504bfa13f3 | Apache-2.0 | On-demand 4-bit MLX catalog model |
@@ -36,5 +36,4 @@ Noodle does not ship or host these. Your Mac fetches each one from the upstream 
 | [hf.co/unsloth/Inkling-2-Mini-GGUF:UD-IQ2_XXS](https://huggingface.co/unsloth/Inkling-2-Mini-GGUF) | 8078d149286eec7193795413b9e0643da6d11fa1 | Apache-2.0 | On-demand chat model through llama.cpp, the Inkling 2 Mini that fits 16 GB |
 | [inkling2-mini-2.5bit](https://huggingface.co/mlx-community/Inkling-2-Mini-oQ2.5e-mtp) | d4a4f3f555fdf6f06102de1865d07e8ac5effe6d | Apache-2.0 | On-demand chat model with image input, the smallest Inkling 2 Mini pack |
 | [inkling2-mini](https://huggingface.co/mlx-community/Inkling-2-Mini-oQ4e-mtp) | 3eea042751cd296b7266628a8342c1749242e1fe | Apache-2.0 | On-demand chat model with image input, for Macs with 32 GB or more |
-| [inkling-small](https://huggingface.co/mlx-community/Inkling-Small-mlx-2bit) | f8a0af554e168077bdaf48e1fb6682fb395c807c | Apache-2.0 | On-demand chat model for Macs with 128 GB or more |
 | [ltx-2.5-video](https://huggingface.co/ddalcu/LTX-2.5-MLX-Serve-4bit) | e8f8c97cd6e4ff9c997e0d382c027ad9b61776bb | LicenseRef-LTX-2-Community | On-demand text-to-video model for Models > Create; listed as too big on 16 GB Macs Not open source. LTX-2 Community License: free for entities under 10 million USD yearly revenue, larger companies need a paid license except for non-commercial use. LICENSE.md ships in the pack. |

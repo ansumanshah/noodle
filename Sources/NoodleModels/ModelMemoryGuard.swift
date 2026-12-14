@@ -4,7 +4,25 @@ import Foundation
 /// pressure level, swap and an in-flight probe, so tests need no real pressure or clock.
 public enum ModelMemoryGuard {
     public static let swapGrowthLimit: UInt64 = 512 << 20
+    public static let unloadGrowthLimit: UInt64 = 1 << 30
+    public static let unloadIdleLimit: UInt64 = 2 << 30
     public static let message = "Unloaded to free memory; it reloads on the next message"
+    public static let restartedAfterUnloadMessage = "restarted to release memory after unload"
+
+    /// Whether an mlx-serve server kept resident weights after unloading a model:
+    /// more than 1 GiB above its footprint before that model loaded, or above 2 GiB with no model loaded.
+    public static func shouldRestartAfterUnload(
+        footprintAfter: UInt64?,
+        footprintBeforeLoad: UInt64?,
+        otherModelLoaded: Bool
+    ) -> Bool {
+        guard !otherModelLoaded, let footprintAfter else { return false }
+        if let footprintBeforeLoad, footprintAfter > footprintBeforeLoad,
+           footprintAfter - footprintBeforeLoad > unloadGrowthLimit {
+            return true
+        }
+        return footprintAfter > unloadIdleLimit
+    }
 
     /// The swap level that growth is measured from. A load or a request writes the runtime log, so the baseline
     /// follows swap until `settle` after the last such write: that growth is the model's own, not another app's.

@@ -63,6 +63,7 @@ struct ModelLibraryView: View {
                 }
                 ModelMacFooter(installedCount: store.models.filter(\.installed).count)
             }
+            .task { await store.loadContainerMemory() }
             .pageSummary(Fmt.count(store.models.count, "model"))
         }
     }
@@ -93,7 +94,8 @@ struct ModelLibraryView: View {
         if let selected, selected.installed || !selected.downloadable {
             ModelLibrarySelection(model: selected, status: store.status, busy: store.busy,
                                   remove: { removeModel(selected) },
-                                  importModel: importModel, chat: { selectModel(selected) })
+                                  importModel: importModel, chat: { selectModel(selected) },
+                                  record: store.speeds[selected.id])
             .id(selected.id)
             .transition(.opacity)
         }
@@ -113,8 +115,10 @@ struct ModelLibraryView: View {
                     ModelLibraryRow(model: model, status: store.status, activity: store.activity,
                                     progress: store.downloadProgress, busy: store.busy,
                                     selected: selected?.id == model.id, compact: compact,
-                                    fit: fit,
+                                    fit: fit, measured: store.speeds[model.id]?.tokensPerSecond,
                                     fitReason: ModelLibraryPolicy.fitReason(fit, totalMemory: totalMemory),
+                                    budgetLabel: ModelLibraryPolicy.budgetLabel(model, totalMemory: totalMemory,
+                                                                                containerBytes: store.containerBytes),
                                     remove: { removeModel(model) },
                                     select: { selectedID = model.id },
                                     perform: { command in Task { await store.perform(command) } })

@@ -236,7 +236,7 @@ fn dispatch(r: *Resp, req: Value, op: []const u8, payload: []const u8) container
     // The container hot path runs without waiting. `create` and `start` decide about the lease themselves:
     // a --network none container needs none.
     // `host_loopback` installs its redirects when the lease arrives, so a boot never waits on it.
-    const hot = eq(op, "ping") or eq(op, "vm_usage") or eq(op, "set_time") or eq(op, "layer_has") or eq(op, "create") or eq(op, "start") or eq(op, "remove") or eq(op, "host_loopback");
+    const hot = eq(op, "ping") or eq(op, "vm_usage") or eq(op, "set_time") or eq(op, "layer_has") or eq(op, "create") or eq(op, "start") or eq(op, "remove") or eq(op, "host_loopback") or eq(op, "fs_poke");
     if (!hot and !eq(op, "shutdown")) net.dhcpFinish();
     if (!hot) container.teardownFinish();
     if (eq(op, "ping")) {

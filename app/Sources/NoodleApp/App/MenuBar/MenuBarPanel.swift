@@ -150,9 +150,9 @@ struct MenuBarModelCard: View {
             if let note = menu.note ?? menu.activeStore?.problem?.detail {
                 Text(verbatim: note).font(.caption).foregroundStyle(Status.error).fixedSize(horizontal: false, vertical: true)
             }
-            if menu.asked, let store = menu.activeStore, !store.reply.isEmpty {
+            if menu.asked, let store = menu.activeStore, !ModelReasoning(store.reply).answer.isEmpty {
                 // A short answer sits as plain text; only one taller than the limit scrolls.
-                let answer = Text(verbatim: store.reply).font(.callout).textSelection(.enabled)
+                let answer = Text(verbatim: ModelReasoning(store.reply).answer).font(.callout).textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 ViewThatFits(in: .vertical) {
                     answer

@@ -50,11 +50,18 @@ import Testing
         try Data(repeating: 7, count: 1 << 20).write(to: url)
         let file = try FileHandle(forReadingFrom: url)
         defer { try? file.close() }
-        let address = try await NIOThreadPool.singleton.runIfActive {
-            let chunk = try ResponseWriter.readChunk(file, 1 << 20)
-            return chunk.withUnsafeBytes { UInt(bitPattern: $0.baseAddress) }
+        // A freed chunk's address can be handed to another test's allocation at once, so one address proves nothing.
+        // Held chunks stay live at eight distinct addresses; freed ones are reused or report no allocation.
+        var addresses: [UInt] = []
+        for _ in 0..<8 {
+            addresses.append(try await NIOThreadPool.singleton.runIfActive {
+                try file.seek(toOffset: 0)
+                let chunk = try ResponseWriter.readChunk(file, 1 << 20)
+                return chunk.withUnsafeBytes { UInt(bitPattern: $0.baseAddress) }
+            })
         }
-        #expect(address != 0)
-        #expect(malloc_size(UnsafeRawPointer(bitPattern: address)) == 0)
+        #expect(!addresses.contains(0))
+        #expect(Set(addresses).count < addresses.count
+                || addresses.contains { malloc_size(UnsafeRawPointer(bitPattern: $0)) == 0 })
     }
 }

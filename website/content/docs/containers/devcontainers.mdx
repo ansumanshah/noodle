@@ -1,0 +1,42 @@
+---
+title: "Dev containers"
+description: "Run a repository's devcontainer.json on Noodle and attach VS Code or Zed."
+---
+
+The official [devcontainers CLI](https://github.com/devcontainers/cli) works against Noodle's Docker-compatible engine: image, Dockerfile, Compose and Feature configurations.
+
+## Start one
+
+```sh
+brew install devcontainer
+noodle dev up ~/Code/myapp
+```
+
+`noodle dev up [folder]` runs `devcontainer up` against Noodle's engine, whatever docker context is selected, then prints how to attach. It uses `devcontainer` from your `PATH`, or `bunx @devcontainers/cli@0.92.0`. Noodle ships neither.
+
+As with the devcontainers CLI and VS Code, a folder inside a git repository mounts the whole repository.
+
+The same without Noodle's command:
+
+```sh
+export DOCKER_HOST="unix://$HOME/.noodle/run/docker.sock"
+devcontainer up --workspace-folder .
+devcontainer exec --workspace-folder . sh
+```
+
+## VS Code
+
+Install the Dev Containers extension. After `noodle setup` the `noodle` docker context is selected, and the extension uses it.
+
+- **Dev Containers: Reopen in Container** builds and opens the folder.
+- **Dev Containers: Attach to Running Container...** opens a container that `noodle dev up` started.
+
+If another docker context is selected, quit VS Code and start it from a shell with `DOCKER_HOST`:
+
+```sh
+DOCKER_HOST="unix://$HOME/.noodle/run/docker.sock" code .
+```
+
+## Zed
+
+Zed opens `.devcontainer/devcontainer.json` itself: choose **Open in Container** when it asks, or use **Project: Open Remote**. It runs the `docker` on your `PATH`, so the same context and `DOCKER_HOST` rules apply.

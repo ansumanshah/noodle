@@ -42,8 +42,11 @@ extension ModelsPageStore {
             return
         }
         activity = .prompt
+        // A click on the last reply's reasoning must not flip this one.
+        tools.expanded.subtract([ModelReasoningText.liveKey(thinking: true), ModelReasoningText.liveKey(thinking: false)])
         problem = nil
         memoryRefused = false
+        memoryRefusalReason = nil
         generationMetrics = nil
         defer { activity = nil }
         if chat.current?.modelID != nil && chat.current?.modelID != modelID { chat.beginNewConversation() }
@@ -74,10 +77,15 @@ extension ModelsPageStore {
         case .cancelled: .cancelled
         default: .failed
         }
-        chat.appendAssistant(response.text, state: state, conversationID: conversationID, tools: tools.live)
+        chat.appendAssistant(response.text, state: state, conversationID: conversationID, tools: tools.live,
+                             thinkingSeconds: response.thoughtSeconds)
+        if state == .completed { recordSpeed(model: modelID) }
         if state == .completed, !demo { NotificationCenter.default.post(name: StarAsk.chatReplied, object: nil) }
         if let failure = response.failure {
-            if response.memoryRefusal { memoryRefused = true } else {
+            if response.memoryRefusal {
+                memoryRefused = true
+                memoryRefusalReason = response.memoryRefusalReason
+            } else {
                 problem = Problem(title: String(localized: "Couldn’t send message"), detail: failure)
             }
         }

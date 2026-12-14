@@ -1,12 +1,15 @@
 # CI for the open-source tree, except the site (website.yml). How it is laid out and how to rerun a job: docs/ci.md.
 #
-# Three jobs, each one `just` recipe you can also run on a Mac:
-#   Release checks   just ci-release-checks   seconds; runs first and decides which other jobs this change needs
-#   Engine           just ci-engine           Swift engine, guest and shell tests
-#   App              just ci-app              app tests (hosted runners only build the app)
+# Each job is one `just` recipe you can also run on a Mac:
+#   Release checks            just ci-release-checks   seconds; runs first and decides which other jobs this change needs
+#   Engine: build and tests   just ci-engine           Swift engine, guest and shell tests
+#   App: tests                just ci-app              app tests without the render suites
+#   App: rendered pages       just ci-app-render       render suites; they read rendered text back, which hosted runners cannot
+#   Engine: VM end to end     just ci-e2e <base>       the e2e areas this change needs (scripts/e2e-select.sh)
 #
-# Not here: the VM suites (`just test-vm`, tests/e2e.sh). They boot Linux guests through Virtualization.framework,
-# which hosted runners cannot do. Run them on a Mac before changing the daemon, the VM or NoodleGuest.
+# The first three run on GitHub's hosted macOS runners. The last two boot Linux guests or read rendered text, which
+# hosted runners cannot do, so they run only on a Mac with Noodle's own runners: when the repository variable
+# NOODLE_RUNNER is "on" (noodle runners add <owner>/<repo> --macos), and never for pull requests from forks.
 name: ci
 
 on:
@@ -24,20 +27,19 @@ concurrency:
 permissions:
   contents: read
 
-# Runners: GitHub's hosted ones by default. With the repository variable NOODLE_RUNNER set to "on", jobs run on a
-# Mac with Noodle's own runners (noodle runners add <owner>/<repo> --macos). Pull requests from forks always stay on
-# hosted runners, so a stranger's code never runs on that Mac.
 env:
   MISE_TRUSTED_CONFIG_PATHS: ${{ github.workspace }}
 
 jobs:
   release-checks:
     name: Release checks
-    runs-on: ${{ (vars.NOODLE_RUNNER == 'on' && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)) && fromJSON('["self-hosted","noodle-macos"]') || 'macos-26' }}
+    runs-on: macos-26
     timeout-minutes: 15
     outputs:
       engine: ${{ steps.changes.outputs.engine }}
       app: ${{ steps.changes.outputs.app }}
+      e2e: ${{ steps.changes.outputs.e2e }}
+      base: ${{ github.event.pull_request.base.sha || github.event.before }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -53,7 +55,7 @@ jobs:
     name: "Engine: build and tests"
     needs: release-checks
     if: needs.release-checks.outputs.engine == 'true'
-    runs-on: ${{ (vars.NOODLE_RUNNER == 'on' && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)) && fromJSON('["self-hosted","noodle-macos"]') || 'macos-26' }}
+    runs-on: macos-26
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -61,26 +63,59 @@ jobs:
         with:
           build-cache: engine
       - name: Engine, guest and shell tests
-        run: $QUEUE_TEST just ci-engine
+        run: just ci-engine
         env:
           # Hosted runners have three cores; the timing tests miss their deadlines when every test shares them.
-          SWIFT_TEST_FLAGS: ${{ runner.environment == 'github-hosted' && '--no-parallel' || '' }}
+          SWIFT_TEST_FLAGS: --no-parallel
 
   app:
     name: "App: tests"
     needs: release-checks
     if: needs.release-checks.outputs.app == 'true'
-    runs-on: ${{ (vars.NOODLE_RUNNER == 'on' && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)) && fromJSON('["self-hosted","noodle-macos"]') || 'macos-26' }}
+    runs-on: macos-26
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup
         with:
           build-cache: app
-      # The app tests read rendered pages back with text recognition, which returns nothing on a hosted runner.
-      - name: Build the app
-        if: runner.environment == 'github-hosted'
-        run: swift build --package-path app --force-resolved-versions
-      - name: App tests
-        if: runner.environment != 'github-hosted'
-        run: $QUEUE_TEST just ci-app
+      - name: App tests without the render suites
+        run: just ci-app
+
+  # Below: Noodle's own runners only. This Mac also runs other work, so each job waits for its locks there.
+  app-render:
+    name: "App: rendered pages"
+    needs: release-checks
+    if: needs.release-checks.outputs.app == 'true' && vars.NOODLE_RUNNER == 'on' && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: [self-hosted, noodle-macos]
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+        with:
+          build-cache: app
+      - name: Render suites (with the rest of the app tests, sharded)
+        run: $QUEUE_TEST just ci-app-render
+
+  e2e:
+    name: "Engine: VM end to end"
+    needs: release-checks
+    if: needs.release-checks.outputs.e2e == 'true' && vars.NOODLE_RUNNER == 'on' && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: [self-hosted, noodle-macos]
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/setup
+        with:
+          build-cache: engine
+      # Not under $QUEUE_TEST: the gate builds in build-queue slots and each e2e group takes the VM lock itself.
+      # The build holds the engine cache lock, so no other job builds in that folder meanwhile.
+      - name: Build daemon, machine, tools and kernel
+        run: $ENGINE_LOCK just ci-e2e "${{ needs.release-checks.outputs.base }}" vm-build
+      - name: E2E areas this change needs
+        run: just ci-e2e "${{ needs.release-checks.outputs.base }}" vm-e2e
+      - name: Gate summary and logs
+        if: failure()
+        run: tail -n 60 build/gate/summary.txt build/gate/*.log

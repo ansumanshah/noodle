@@ -32,7 +32,7 @@ extension VirtualMachineHost {
 
         // data disk
         let attachment = try VZDiskImageStorageDeviceAttachment(url: config.dataDisk, readOnly: false,
-                                                                cachingMode: .automatic, synchronizationMode: .fsync)
+                                                                cachingMode: .cached, synchronizationMode: .fsync)
         c.storageDevices = [VZVirtioBlockDeviceConfiguration(attachment: attachment)]
 
         c.socketDevices = [VZVirtioSocketDeviceConfiguration()]

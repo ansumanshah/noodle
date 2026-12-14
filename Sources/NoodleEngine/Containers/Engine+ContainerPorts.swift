@@ -30,9 +30,19 @@ extension Engine {
                 let cport = spec.port, proto = spec.proto
                 guard proto == "tcp" || proto == "udp" else { continue }
                 let hostPort = Int(b.HostPort.split(separator: "-").first.map(String.init) ?? "") ?? 0
-                let bound = try PortListener.publish(
-                    .init(proto: proto, hostIP: settings.publishIP(b.HostIp), hostPort: hostPort, containerPort: cport),
-                    endpoint: endpoint, opener: opener) { created.append($0) }
+                func publish(_ port: Int) throws -> [PortListener] {
+                    try PortListener.publish(
+                        .init(proto: proto, hostIP: settings.publishIP(b.HostIp), hostPort: port, containerPort: cport),
+                        endpoint: endpoint, opener: opener) { created.append($0) }
+                }
+                let bound: [PortListener]
+                do {
+                    bound = try publish(hostPort)
+                } catch EngineError.portInUse(let reason) where hostPort != 0 && reason.hasSuffix("already allocated")
+                    && movesTakenPorts(c) {
+                    // HostConfig keeps the asked port and NetworkSettings shows the real one, as for any random port.
+                    bound = try publish(0)
+                }
                 for l in bound { c.ports[key, default: []].append(PortBinding(HostIp: l.hostIP, HostPort: String(l.hostPort))) }
             }
         } catch {
@@ -41,5 +51,10 @@ extension Engine {
             throw error
         }
         listeners[c.id] = created
+    }
+
+    /// A Compose container of a repository that ran `noodle stacks isolate --remap-ports` (ADR 0034).
+    private func movesTakenPorts(_ c: ContainerRecord) -> Bool {
+        c.config.Labels?["com.docker.compose.project.working_dir"].flatMap(GitCheckout.init(directory:))?.movesTakenPorts == true
     }
 }

@@ -212,7 +212,7 @@ t_dns_internal_network_cannot_query_the_default_resolver() {
   parity_d network create --internal e2e-build-dns-internal >/dev/null
   for transport in +notcp +tcp; do
     parity_d run --rm --network e2e-build-dns-internal e2e/dnsbox:1 sh -ec '
-      out=$(dig +time=2 +tries=1 "$@" 2>&1) || exit 0
+      out=$(dig +time=1 +tries=1 "$@" 2>&1) || exit 0
       printf "%s\n" "$out"
       if printf "%s\n" "$out" | grep -q "status: NOERROR"; then
         echo "internal network reached the default bridge resolver"
@@ -251,7 +251,7 @@ t_dns_docker_in_docker_inner_container_resolves_names() {
   d network create e2e-dindn >/dev/null
   sleeper e2e-dindp --network e2e-dindn
   d run -d --name e2e-dind --privileged --network e2e-dindn -e DOCKER_TLS_CERTDIR= "$img" >/dev/null
-  wait_for 60 d exec e2e-dind docker info || { d logs e2e-dind 2>&1 | tail -n 20; skip "inner dockerd did not start in 60s"; }
+  wait_until 60 0.5 d exec e2e-dind docker info || { d logs e2e-dind 2>&1 | tail -n 20; skip "inner dockerd did not start in 60s"; }
   # the inner pull needs the uplink; without it there is nothing to resolve against
   timeout -k 5 180 "$DOCKER" exec e2e-dind docker pull alpine:3.22 >/dev/null 2>&1 || skip "inner dockerd cannot pull alpine"
   # outer container on the same user network, by name, through the inner bridge

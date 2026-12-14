@@ -1,0 +1,59 @@
+---
+title: Quickstart
+description: Build the sandbox image, run a task against a folder and apply the patch.
+---
+
+<Callout type="warn" title="Command line only">
+Noodle Agent has no page in the Mac app yet, and its flags may still change.
+</Callout>
+
+You need Noodle [installed](/docs/install/) with the daemon running, and an Anthropic API key.
+
+## 1. Give it the key
+
+Noodle looks for the key in this order:
+
+1. `NOODLE_AGENT_KEY_COMMAND`, a command that prints the key. It is split on spaces and run without a shell, so it suits any secret manager.
+2. `ANTHROPIC_API_KEY` in the shell that runs `noodle agent run`.
+3. `fnox get ANTHROPIC_CREDITS_KEY`.
+
+The key goes to the sandbox's gateway over stdin. It is never written to the image, a container's environment, `docker inspect`, a log or a run record.
+
+## 2. Build the image
+
+```sh
+noodle agent build
+```
+
+This builds `noodle-agent-sandbox` locally from a pinned Node base image and a committed lockfile. It is about 400 MB, built once. No Anthropic-licensed code ships in Noodle itself.
+
+## 3. Run a task
+
+```sh
+noodle agent run ~/code/shop --task "Fix the failing checkout test" --budget 2 --timeout 30m
+```
+
+Use `--task-file` for a longer brief. The run streams what the agent does. Press Ctrl-C to cancel: the container, the proxy and the copy are removed on every exit path.
+
+| Option | Default | Notes |
+| --- | --- | --- |
+| `--budget <usd>` | 1.00 | Hard cap. Above 20 needs `--allow-large-budget`. |
+| `--timeout <dur>` | 20m | Wall-clock cap such as `90s`, `20m`, `1h`. |
+| `--model <id>` | `claude-opus-5-5` | Run `noodle agent help` for the priced list. |
+| `--effort <level>` | medium | `low`, `medium`, `high`, `xhigh`, `max`. |
+| `--cpus <n>`, `--memory <size>` | 2, 2g | Capped at 4 CPUs and 6g. |
+| `--allow-host <name>` | none | Adds one exact HTTPS host to the egress list. Repeatable. |
+| `--no-registries` | off | Drops the default package registries, npm included. |
+| `--no-project-settings` | off | Ignores the project's `.claude` settings and `CLAUDE.md`. |
+| `--keep` | off | Keeps the copied workspace after the run. |
+| `--json` | off | Prints events as NDJSON. |
+
+## 4. Review and apply
+
+```sh
+noodle agent list
+noodle agent diff <id>
+noodle agent apply <id>
+```
+
+See [Review and apply](/docs/agent/review/) for what `apply` checks.

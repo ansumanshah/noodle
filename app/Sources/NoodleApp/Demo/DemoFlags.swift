@@ -40,6 +40,7 @@ extension DemoFlags {
         case "mlx-running": .mlxRunning
         case "mlx-receiving": .mlxReceiving
         case "streaming": .streaming
+        case "thinking": .thinking
         default: nil
         }
     }

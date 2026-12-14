@@ -66,12 +66,22 @@ final class FinderServerConnection: @unchecked Sendable {
 
     deinit { close() }
 
+    private static let idleTimeout: Duration = {
+        let env = ProcessInfo.processInfo.environment
+        if env["NOODLE_E2E"] == "1",
+           let raw = env["NOODLE_TEST_FINDER_IDLE_SECONDS"],
+           let secs = Int(raw), secs > 0 {
+            return .seconds(secs)
+        }
+        return .seconds(120)
+    }()
+
     func closeWhenIdle() async {
         do {
             while !Task.isCancelled {
-                let deadline = lock.withLock { lastActivity.advanced(by: .seconds(120)) }
+                let deadline = lock.withLock { lastActivity.advanced(by: Self.idleTimeout) }
                 try await Task.sleep(until: deadline, clock: .continuous)
-                let expired = lock.withLock { ContinuousClock.now >= lastActivity.advanced(by: .seconds(120)) }
+                let expired = lock.withLock { ContinuousClock.now >= lastActivity.advanced(by: Self.idleTimeout) }
                 if expired { close(); return }
             }
         } catch { /* Cancellation ends the connection's watchdog. */ }

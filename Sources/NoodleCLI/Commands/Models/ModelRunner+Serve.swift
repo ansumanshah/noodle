@@ -4,7 +4,8 @@ import NoodleCore
 import NoodleModels
 
 extension ModelRunner {
-    func serve(_ model: String, host: String, port: Int, keepAlive: LocalModelKeepAlive? = nil) throws -> LocalModelStatus {
+    func serve(_ model: String, host: String, port: Int, keepAlive: LocalModelKeepAlive? = nil,
+               checkBudget: Bool = true) throws -> LocalModelStatus {
         let modelFile = try store.path(for: model)
         guard files.fileExists(atPath: modelFile.path) else {
             throw CLIError("model \(model) is not installed. Pull or import it first.")
@@ -15,6 +16,8 @@ extension ModelRunner {
         if llama, LlamaServer.cpuMoELayers(physicalMemory: ProcessInfo.processInfo.physicalMemory) == nil {
             throw CLIError(LlamaServer.tooLittleMemory)
         }
+        let loaded = liveSession().map { $0.model == model } == true
+        let smallContext = checkBudget && !loaded ? try budgetContext(for: model, llama: llama) : nil
         // llama-server holds one model per process, so a change of engine or llama.cpp model starts a fresh one.
         if let current = liveSession(), (current.llamaServer == true) != llama || (llama && current.model != model) {
             try stop(allModels: true)
@@ -44,6 +47,7 @@ extension ModelRunner {
                                  executable: try ModelMLXRuntime.executable(store: store, pin: llama ? LlamaServer.pin : MLXServeRuntime.pin).path,
                                  backend: backend)
             config.created = Date()
+            config.contextTokens = smallContext
             config.llamaServer = llama ? true : nil
             config.keepAlive = launchKeepAlive
             try ModelAPIKey.current(in: store.directory)
@@ -74,7 +78,11 @@ extension ModelRunner {
         while child.isRunning, Date() < deadline {
             if let current = liveSession(), current.id == session.id, ready(current) {
                 do {
-                    try store.withLock("launch") { try preload(model, session: current) }
+                    try store.withLock("launch") {
+                        guard var live = liveSession(), live.id == current.id else { return }
+                        try preload(model, session: &live)
+                        try save(live)
+                    }
                     return try readyStatusWithName(current)
                 } catch {
                     try? stop(onlyID: session.id)
@@ -97,7 +105,7 @@ extension ModelRunner {
                 throw CLIError("the model server changed while loading")
             }
             if current.llamaServer != true { try ModelMLXRuntime.prepareModels(store: store) }
-            try preload(model, session: current)
+            try preload(model, session: &current)
             current.model = model
             current.backend = backend
             try save(current)
@@ -126,7 +134,7 @@ extension ModelRunner {
                         let local = store.list(includeCatalog: false).first { MLXServeLaunch.modelID($0.id) == next.id }
                         session.model = local?.id ?? next.id
                         session.backend = local?.backend
-                        try preload(session.model, session: session)
+                        try preload(session.model, session: &session)
                         try save(session)
                         return
                     }
@@ -154,7 +162,7 @@ extension ModelRunner {
     func restart() throws -> Bool {
         guard let session = liveSession() else { return false }
         try stop(allModels: true)
-        _ = try serve(session.model, host: session.host, port: session.port, keepAlive: session.keepAlive)
+        _ = try serve(session.model, host: session.host, port: session.port, keepAlive: session.keepAlive, checkBudget: false)
         return true
     }
 

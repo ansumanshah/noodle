@@ -217,7 +217,10 @@ import NoodleCore
         #expect(lstat(disk.path, &info) == 0)
         #expect(info.st_size == 64 << 30)
         #expect(info.st_blocks * 512 < 64 << 20)
-        #expect(try #require(Ext4Formatter.readSuperblock(at: disk)).compat & 0x4 != 0)
+        let sb = try #require(Ext4Formatter.readSuperblock(at: disk))
+        #expect(sb.compat & 0x4 != 0)
+        #expect(sb.roCompat & 0x400 == 0)                   // metadata_csum off
+        #expect(sb.roCompat & 0x10 != 0)                    // uninit_bg, or mke2fs writes every inode table
         #expect(throws: Ext4Formatter.Ext4Error.self) {
             try Ext4Formatter.formatJournaled(at: disk, sizeBytes: 64 << 20,
                                              tool: directory.appendingPathComponent("mke2fs"),

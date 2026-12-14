@@ -13,6 +13,13 @@ struct ModelGenerationMetrics: Equatable, Sendable {
     let contextTokens: Int?
     /// Seconds the current request round took to its first word; nil falls back to `timeToFirstToken`.
     let prefillSeconds: Double?
+    /// llama-server's measured rates (`timings`); mlx-serve reports none.
+    let serverPromptPerSecond: Double?
+    let serverDecodePerSecond: Double?
+    /// Tokens and seconds of writing: each round that showed text, from its first token to its end. Tool runs between
+    /// rounds and the next round's prompt read are left out. Nil falls back to the whole request after the first token.
+    let decodeTokens: Int?
+    let decodeSeconds: Double?
 
     /// Average output throughput across the whole request, including the initial wait.
     var tokensPerSecond: Double? {
@@ -29,7 +36,14 @@ struct ModelGenerationMetrics: Equatable, Sendable {
     }
 
     init(timeToFirstToken: Double? = nil, elapsed: Double, outputTokens: Int? = nil, cachedTokens: Int? = nil,
-         promptTokens: Int? = nil, streamedChunks: Int? = nil, contextTokens: Int? = nil, prefillSeconds: Double? = nil) {
+         promptTokens: Int? = nil, streamedChunks: Int? = nil, contextTokens: Int? = nil, prefillSeconds: Double? = nil,
+         serverPromptPerSecond: Double? = nil, serverDecodePerSecond: Double? = nil,
+         decodeTokens: Int? = nil, decodeSeconds: Double? = nil) {
+        self.decodeTokens = decodeTokens.flatMap { $0 >= 0 ? $0 : nil }
+        self.decodeSeconds = decodeSeconds.flatMap { $0.isFinite && $0 >= 0 ? $0 : nil }
+        func rate(_ value: Double?) -> Double? { value.flatMap { $0.isFinite && $0 > 0 ? $0 : nil } }
+        self.serverPromptPerSecond = rate(serverPromptPerSecond)
+        self.serverDecodePerSecond = rate(serverDecodePerSecond)
         self.timeToFirstToken = timeToFirstToken.flatMap { $0.isFinite && $0 >= 0 ? $0 : nil }
         self.elapsed = elapsed.isFinite ? max(0, elapsed) : 0
         self.outputTokens = outputTokens.flatMap { $0 >= 0 ? $0 : nil }
@@ -56,6 +70,16 @@ extension ModelGenerationMetrics {
 }
 
 extension ModelGenerationMetrics {
+    /// Writing speed after the first token: the server's own figure, else its token count over the time since the first token.
+    /// Never the whole-request average, which counts the wait for the prompt.
+    var decodeTokensPerSecond: Double? {
+        if let serverDecodePerSecond { return serverDecodePerSecond }
+        guard let tokens = decodeTokens ?? outputTokens, tokens > 0 else { return nil }
+        let seconds = decodeSeconds ?? timeToFirstToken.map { elapsed - $0 } ?? 0
+        // Under a fifth of a second, as for the live rate, a few tokens give a meaningless figure.
+        return seconds > 0.2 ? Double(tokens) / seconds : nil
+    }
+
     /// Tokens per second while the reply is still arriving, from the text events seen since the first one.
     var liveTokensPerSecond: Double? {
         guard let streamedChunks, streamedChunks > 1, let first = timeToFirstToken, elapsed - first > 0.2 else { return nil }
@@ -71,21 +95,25 @@ extension ModelGenerationMetrics {
         return saved <= 600 ? saved : nil
     }
 
-    /// "3.1k of 32k" with a limit, "3.1k tokens" without.
+    /// "3.1k of 32k" with a limit, "3.1k tokens" without. A power-of-two window counts in 1,024s for both numbers, so a
+    /// 32,768 window reads 32k and a full one never shows a used figure above it.
     static func contextText(used: Int, limit: Int?) -> String {
-        func short(_ n: Int) -> String { n < 1000 ? "\(n)" : (Double(n) / 1000).formatted(.number.precision(.fractionLength(n < 10_000 ? 1 : 0))) + "k" }
+        let unit = limit.map { $0 > 0 && $0 % 1024 == 0 } == true ? 1024.0 : 1000.0
+        func short(_ n: Int) -> String {
+            Double(n) < unit ? "\(n)" : (Double(n) / unit).formatted(.number.precision(.fractionLength(Double(n) < unit * 10 ? 1 : 0))) + "k"
+        }
         if let limit, limit > 0 { return String(localized: "\(short(used)) of \(short(limit))") }
         return String(localized: "\(short(used)) tokens")
     }
 
-    /// "Qwen 4 · 42 tok/s · last 38 tok/s · 3.1k of 32k · read from cache, saved 1.2 s", whichever parts are known.
+    /// "Qwen 4 · 38 tok/s · 3.1k of 32k · read from cache, saved 1.2 s", whichever parts are known.
     func statsLine(model: String?, streaming: Bool, contextLimit: Int?) -> String {
         var parts: [String] = []
         if let model { parts.append(model) }
         if streaming, let live = liveTokensPerSecond {
             parts.append(String(localized: "\(live.formatted(.number.precision(.fractionLength(0)))) tok/s"))
-        } else if !streaming, let rate = tokensPerSecond {
-            parts.append(String(localized: "last reply \(rate.formatted(.number.precision(.fractionLength(0)))) tok/s"))
+        } else if !streaming, let rate = decodeTokensPerSecond {
+            parts.append(String(localized: "\(rate.formatted(.number.precision(.fractionLength(0)))) tok/s"))
         }
         if let promptTokens { parts.append(Self.contextText(used: contextTokens ?? promptTokens + (outputTokens ?? 0), limit: contextLimit)) }
         if let cachedTokens, cachedTokens > 0 {

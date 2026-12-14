@@ -11,6 +11,8 @@ const BPF_LD_W_ABS: u16 = 0x20;
 const BPF_JEQ_K: u16 = 0x15;
 const BPF_RET_K: u16 = 0x06;
 const BPF_JSET_K: u16 = 0x45;
+const BPF_JGE_K: u16 = 0x35;
+const BPF_JA: u16 = 0x05;
 pub const RET_ALLOW: u32 = 0x7fff0000;
 pub const RET_KILL: u32 = 0x80000000;
 fn retErrno(e: u32) u32 {
@@ -84,7 +86,10 @@ const rules = [_]Rule{
     r(.mknodat, always),
 };
 
-pub const max_insns = rules.len + 24;
+/// Room for the search tree (two per denied number, plus a split and a miss jump per leaf) and the head and tail.
+pub const max_insns = rules.len * 3 + 32;
+/// Denied syscalls compared one by one at the bottom of the search.
+const leaf = 4;
 
 fn ins(code: u16, jt: u8, jf: u8, k: u32) Insn {
     return .{ .code = code, .jt = jt, .jf = jf, .k = k };
@@ -111,62 +116,86 @@ pub fn build(out: []Insn, caps: u64, unconfined: bool) usize {
     n += 1;
 
     const gate_ns = !unconfined and (caps >> CAP_SYS_ADMIN) & 1 == 0; // namespace-creating clone variants
+
+    // Every denied number with the errno it gets, sorted, so the filter can binary-search it. The kernel runs the
+    // filter once per syscall number at install, so a linear scan cost about 60 us on every start and exec.
+    var denied: [rules.len + 1]Denied = undefined;
     var active: usize = 0;
     if (!unconfined) {
         for (rules) |rl| {
-            if (rl.cap == always or (caps >> @intCast(rl.cap)) & 1 == 0) active += 1;
-        }
-    }
-    // tail layout (offsets from the first tail instruction):
-    //   [clone3 ENOSYS: 1][clone NEWUSER check: 4]  (only when gate_ns)
-    //   socket check: 3, then ALLOW, EPERM, EAFNOSUPPORT, ENOSYS
-    const ns_len: usize = if (gate_ns) 5 else 0;
-    const tail = n + active;
-    const allow_idx = tail + ns_len + 3;
-    const eperm_idx = allow_idx + 1;
-    const eafnosupport_idx = allow_idx + 2;
-    const enosys_idx = allow_idx + 3;
-
-    if (!unconfined) {
-        for (rules) |rl| {
-            if (!(rl.cap == always or (caps >> @intCast(rl.cap)) & 1 == 0)) continue;
-            out[n] = ins(BPF_JEQ_K, @intCast(eperm_idx - n - 1), 0, rl.nr);
-            n += 1;
+            if (rl.cap != always and (caps >> @intCast(rl.cap)) & 1 != 0) continue;
+            denied[active] = .{ .nr = rl.nr, .ret = retErrno(1) };
+            active += 1;
         }
     }
     if (gate_ns) {
         // clone3 hides its flags in a struct seccomp cannot inspect: report ENOSYS so libc falls back to clone
-        out[n] = ins(BPF_JEQ_K, @intCast(enosys_idx - n - 1), 0, @intFromEnum(Sys.clone3));
-        n += 1;
-        out[n] = ins(BPF_JEQ_K, 0, 3, @intFromEnum(Sys.clone)); // not clone: skip to the socket check
+        denied[active] = .{ .nr = @intFromEnum(Sys.clone3), .ret = retErrno(38) };
+        active += 1;
+    }
+    std.mem.sortUnstable(Denied, denied[0..active], {}, Denied.below);
+
+    // A syscall that is not in the list jumps past the tree; the jumps are patched once its end is known.
+    var misses: [rules.len + 1]usize = undefined;
+    var nmiss: usize = 0;
+    if (active > 0) n = search(out, n, denied[0..active], &misses, &nmiss);
+    for (misses[0..nmiss]) |at| out[at].k = @intCast(n - at - 1);
+
+    if (gate_ns) {
+        out[n] = ins(BPF_JEQ_K, 0, 4, @intFromEnum(Sys.clone)); // not clone: skip to the socket check
         n += 1;
         out[n] = ins(BPF_LD_W_ABS, 0, 0, 16); // clone flags
         n += 1;
-        out[n] = ins(BPF_JSET_K, @intCast(eperm_idx - n - 1), 0, 0x10000000); // CLONE_NEWUSER
+        out[n] = ins(BPF_JSET_K, 0, 1, 0x10000000); // CLONE_NEWUSER
+        n += 1;
+        out[n] = ins(BPF_RET_K, 0, 0, retErrno(1));
         n += 1;
         out[n] = ins(BPF_LD_W_ABS, 0, 0, 0); // reload nr
         n += 1;
     }
-    return finishTail(out, n, allow_idx, eafnosupport_idx);
+    return finishTail(out, n);
 }
 
-fn finishTail(out: []Insn, n_in: usize, allow_idx: usize, eafnosupport_idx: usize) usize {
+const Denied = struct {
+    nr: u32,
+    ret: u32,
+    fn below(_: void, a: Denied, b: Denied) bool {
+        return a.nr < b.nr;
+    }
+};
+
+fn search(out: []Insn, n_in: usize, list: []const Denied, misses: []usize, nmiss: *usize) usize {
+    var n = n_in;
+    if (list.len <= leaf) {
+        for (list) |d| {
+            out[n] = ins(BPF_JEQ_K, 0, 1, d.nr);
+            out[n + 1] = ins(BPF_RET_K, 0, 0, d.ret);
+            n += 2;
+        }
+        out[n] = ins(BPF_JA, 0, 0, 0);
+        misses[nmiss.*] = n;
+        nmiss.* += 1;
+        return n + 1;
+    }
+    const half = list.len / 2;
+    const split = n;
+    n = search(out, n + 1, list[0..half], misses, nmiss);
+    out[split] = ins(BPF_JGE_K, @intCast(n - split - 1), 0, list[half].nr);
+    return search(out, n, list[half..], misses, nmiss);
+}
+
+fn finishTail(out: []Insn, n_in: usize) usize {
     var n = n_in;
     // socket(AF_VSOCK, ...) -> EAFNOSUPPORT
-    out[n] = ins(BPF_JEQ_K, 0, 2, @intFromEnum(Sys.socket)); // not socket: skip ld+jeq to ALLOW
+    out[n] = ins(BPF_JEQ_K, 0, 3, @intFromEnum(Sys.socket)); // not socket: skip to ALLOW
     n += 1;
     out[n] = ins(BPF_LD_W_ABS, 0, 0, 16); // arg0 low word
     n += 1;
-    out[n] = ins(BPF_JEQ_K, @intCast(eafnosupport_idx - n - 1), 0, 40); // AF_VSOCK
-    n += 1;
-    std.debug.assert(n == allow_idx);
-    out[n] = ins(BPF_RET_K, 0, 0, RET_ALLOW);
-    n += 1;
-    out[n] = ins(BPF_RET_K, 0, 0, retErrno(1)); // EPERM
+    out[n] = ins(BPF_JEQ_K, 0, 1, 40); // AF_VSOCK
     n += 1;
     out[n] = ins(BPF_RET_K, 0, 0, retErrno(97)); // EAFNOSUPPORT
     n += 1;
-    out[n] = ins(BPF_RET_K, 0, 0, retErrno(38)); // ENOSYS
+    out[n] = ins(BPF_RET_K, 0, 0, RET_ALLOW);
     n += 1;
     return n;
 }
@@ -189,6 +218,8 @@ fn run(prog: []const Insn, arch: u32, nr: u32, arg0: u32) u32 {
             },
             BPF_JEQ_K => pc += 1 + @as(usize, if (a == x.k) x.jt else x.jf),
             BPF_JSET_K => pc += 1 + @as(usize, if (a & x.k != 0) x.jt else x.jf),
+            BPF_JGE_K => pc += 1 + @as(usize, if (a >= x.k) x.jt else x.jf),
+            BPF_JA => pc += 1 + x.k,
             BPF_RET_K => return x.k,
             else => unreachable,
         }
@@ -248,4 +279,26 @@ test "denies gated syscalls, allows when cap held, always blocks vsock" {
     try std.testing.expectEqual(RET_ALLOW, run(buf[0..n3], AUDIT_ARCH_AARCH64, @intFromEnum(Sys.mknodat), 0));
     try std.testing.expectEqual(RET_ALLOW, run(buf[0..n3], AUDIT_ARCH_AARCH64, mount_nr, 0));
     try std.testing.expectEqual(retErrno(97), run(buf[0..n3], AUDIT_ARCH_AARCH64, sock_nr, 40));
+}
+
+test "the search agrees with the rule list for every syscall number and capability set" {
+    var buf: [max_insns]Insn = undefined;
+    var sets: [rules.len + 3]u64 = undefined;
+    sets[0] = 0;
+    sets[1] = ~@as(u64, 0);
+    sets[2] = (1 << CAP_SYS_ADMIN) | (1 << CAP_SYS_PTRACE);
+    for (rules, 0..) |rl, i| sets[3 + i] = if (rl.cap == always) 0 else @as(u64, 1) << @intCast(rl.cap);
+    for (sets) |caps| {
+        const prog = buf[0..build(&buf, caps, false)];
+        var nr: u32 = 0;
+        while (nr < 600) : (nr += 1) {
+            var want = RET_ALLOW;
+            for (rules) |rl| {
+                if (rl.nr == nr and (rl.cap == always or (caps >> @intCast(rl.cap)) & 1 == 0)) want = retErrno(1);
+            }
+            if (nr == @intFromEnum(Sys.io_uring_setup)) want = retErrno(1);
+            if (nr == @intFromEnum(Sys.clone3) and (caps >> CAP_SYS_ADMIN) & 1 == 0) want = retErrno(38);
+            try std.testing.expectEqual(want, run(prog, AUDIT_ARCH_AARCH64, nr, 2));
+        }
+    }
 }

@@ -37,6 +37,8 @@ struct LogEntry: Identifiable, Hashable, Sendable {
     var time: Date?
     var text: String
     var level: LogLevel
+    /// The Compose service that wrote the line, in a merged log.
+    var source: String? = nil
 }
 
 /// Splits Docker's multiplexed stream (8-byte header per frame) or a raw tty stream into lines.

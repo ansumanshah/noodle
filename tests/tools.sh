@@ -64,7 +64,7 @@ ok "finding 7: README and distribution describe automatic first use and explicit
 
 # 1. A tampered download is rejected and nothing is installed.
 mkdir -p "$work/mirror"
-for f in docker-29.10.2.tgz docker-compose-darwin-aarch64 buildx-v0.39.1.darwin-arm64 docker-model-v1.2.9.darwin-arm64; do echo tampered >"$work/mirror/$f"; done
+for f in docker-29.10.2.tgz docker-compose-darwin-aarch64 buildx-v0.39.1.darwin-arm64 docker-model-v1.2.10.darwin-arm64; do echo tampered >"$work/mirror/$f"; done
 if NOODLE_TOOLS_MIRROR=file://$work/mirror "$noodle" tools install >"$work/tamper.out" 2>&1; then fail "tampered mirror accepted"; fi
 grep -q "SHA-256 mismatch" "$work/tamper.out" && ok "tampered download is rejected" || fail "no mismatch message: $(cat "$work/tamper.out")"
 [ ! -e "$NOODLE_HOME/tools/docker" ] && [ -z "$(ls "$NOODLE_HOME/tools/cli-plugins" 2>/dev/null)" ] && ok "nothing installed from a bad download" || fail "files left behind"
@@ -137,7 +137,7 @@ case "$1" in
   --version) echo 'Docker version 29.10.2, build fixture' ;;
   compose) echo 'Docker Compose version v5.8.1' ;;
   buildx) echo 'github.com/docker/buildx v0.39.1' ;;
-  model) printf 'Client:\n Version: v1.2.9\n OS/Arch: darwin/arm64\n\nServer:\n Version: (not reachable)\n' ;;
+  model) printf 'Client:\n Version: v1.2.10\n OS/Arch: darwin/arm64\n\nServer:\n Version: (not reachable)\n' ;;
   context) exit 0 ;;
   *) exit 1 ;;
 esac
@@ -240,7 +240,7 @@ PYMETA
     grep -q 'Noodle lazy Docker plugin: docker-model' "$DOCKER_CONFIG/cli-plugins/docker-model" || fail 'failed Model download removed stub'
     ok 'failed Model download preserves its managed stub'
     if [ -x "$TOOLS_FIXTURE_DIR/cli-plugins/docker-model" ]; then
-      cp "$TOOLS_FIXTURE_DIR/cli-plugins/docker-model" "$fixture/mirror/docker-model-v1.2.9.darwin-arm64"
+      cp "$TOOLS_FIXTURE_DIR/cli-plugins/docker-model" "$fixture/mirror/docker-model-v1.2.10.darwin-arm64"
       "$noodle" tools install --no-link docker-model >"$fixture/model-prefetch.out" 2>&1
       [ "$(readlink "$DOCKER_CONFIG/cli-plugins/docker-model")" = "$NOODLE_HOME/tools/lazy-plugins/docker-model" ] || fail 'Model prefetch replaced its stub'
       "$DOCKER_CONFIG/cli-plugins/docker-model" docker-cli-plugin-metadata >"$fixture/model-cached.metadata"

@@ -36,6 +36,8 @@ public struct ContainerSpec: Codable, Sendable, Equatable {
     public var dnsSearch: [String] = []
     public var dnsOptions: [String] = []
     public var resolver: GuestResolver?
+    /// Egress policy installed in the container's network namespace; nil means unrestricted.
+    public var egress: [GuestEgressRule]?
     public var hosts: [String] = ["127.0.0.1 localhost"]
     public var mounts: [GuestMount] = []
 
@@ -48,7 +50,7 @@ public struct ContainerSpec: Codable, Sendable, Equatable {
         case cpusetCpus = "cpuset_cpus", cpusetMems = "cpuset_mems"
         case cpuShares = "cpu_shares", pidsLimit = "pids_limit", shmSize = "shm_size"
         case networkMode = "network_mode", network, dns
-        case dnsSearch = "dns_search", dnsOptions = "dns_options", resolver, hosts, mounts
+        case dnsSearch = "dns_search", dnsOptions = "dns_options", resolver, egress, hosts, mounts
     }
     public init() {}
     public init(from decoder: Decoder) throws {
@@ -90,5 +92,32 @@ public struct ContainerSpec: Codable, Sendable, Equatable {
         self.mounts = try c.decodeIfPresent([GuestMount].self, forKey: .mounts) ?? self.mounts
         network = try c.decodeIfPresent(GuestNetwork.self, forKey: .network)
         resolver = try c.decodeIfPresent(GuestResolver.self, forKey: .resolver)
+        egress = try c.decodeIfPresent([GuestEgressRule].self, forKey: .egress)
+    }
+}
+
+extension ContainerSpec {
+    /// The wire object `JSONValue(encoding:)` would give, built field by field. Going through `JSONEncoder` and back
+    /// was the largest host cost on the start path. `ContainerSpecWireTests` fails when a new field is missing here.
+    func wireValue() throws -> JSONValue {
+        func list<T: Encodable>(_ a: [T]) throws -> JSONValue { a.isEmpty ? [] : try JSONValue(encoding: a) }
+        var o: [String: JSONValue] = [
+            "layers": .strings(layers), "argv": .strings(argv), "env": .strings(env), "cwd": .string(cwd),
+            "user": .string(user), "tty": .bool(tty), "stdin": .bool(stdin), "hostname": .string(hostname),
+            "domainname": .string(domainname), "read_only": .bool(readOnly), "privileged": .bool(privileged),
+            "cap_add": .strings(capAdd), "cap_drop": .strings(capDrop), "seccomp": .string(seccomp),
+            "no_new_privs": .bool(noNewPrivs), "init": .bool(`init`), "ulimits": try list(ulimits),
+            "sysctls": .object(sysctls.mapValues { .string($0) }), "memory": .int(memory), "cpus": .double(cpus),
+            "cpu_shares": .int(cpuShares), "cpu_quota": .int(cpuQuota), "cpu_period": .int(cpuPeriod),
+            "memory_swap": .int(memorySwap), "memory_reservation": .int(memoryReservation),
+            "cpuset_cpus": .string(cpusetCpus), "cpuset_mems": .string(cpusetMems), "pids_limit": .int(pidsLimit),
+            "shm_size": .int(shmSize), "network_mode": .string(networkMode), "dns": .strings(dns),
+            "dns_search": .strings(dnsSearch), "dns_options": .strings(dnsOptions), "hosts": .strings(hosts),
+            "mounts": try list(mounts),
+        ]
+        if let network { o["network"] = try JSONValue(encoding: network) }
+        if let resolver { o["resolver"] = try JSONValue(encoding: resolver) }
+        if let egress { o["egress"] = try JSONValue(encoding: egress) }
+        return .object(o)
     }
 }

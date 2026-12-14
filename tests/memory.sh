@@ -55,7 +55,7 @@ cleanup() {
   [ -n "$APID" ] && kill -TERM "$APID" 2>/dev/null
   if [ -n "$DPID" ]; then
     kill -TERM "$DPID" 2>/dev/null
-    for _ in $(seq 1 20); do kill -0 "$DPID" 2>/dev/null || break; sleep 0.5; done
+    for _ in $(seq 1 100); do kill -0 "$DPID" 2>/dev/null || break; sleep 0.1; done
     kill -KILL "$DPID" 2>/dev/null
   fi
   rm -rf "$NOODLE_HOME" "$DOCKER_CONFIG"
@@ -91,10 +91,10 @@ fi
 before_vms=$(vm_pids)
 "$NOODLED" >"$NOODLE_HOME/noodled.log" 2>&1 &
 DPID=$!
-for _ in $(seq 1 60); do
+for _ in $(seq 1 300); do
   [ -S "$SOCK" ] && curl -sf --max-time 2 --unix-socket "$SOCK" http://localhost/_ping >/dev/null 2>&1 && break
   kill -0 "$DPID" 2>/dev/null || { echo "memory: noodled exited early:"; tail -n 10 "$NOODLE_HOME/noodled.log"; exit 1; }
-  sleep 0.5
+  sleep 0.1
 done
 curl -sf --max-time 2 --unix-socket "$SOCK" http://localhost/_ping >/dev/null 2>&1 || { echo "memory: daemon never answered _ping"; exit 1; }
 

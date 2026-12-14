@@ -24,6 +24,8 @@ final class ModelsPageStore {
         /// `runningPair`: `running` plus a second installed chat model, so the composer's model menu shows.
         case firstRun, memoryShort, runningPair
         case mlxRunning, mlxReceiving
+        /// A finished reply that thought first.
+        case thinking
         /// Streams until cancelled, then answers each new prompt with a short canned reply. For cancel checks.
         case streaming
     }
@@ -34,7 +36,24 @@ final class ModelsPageStore {
     /// Renders and tests only: swaps in a catalog on a demo store.
     func showDemoCatalog(_ list: [LocalModel]) { if demo { models = list } }
     private(set) var status = LocalModelStatus(phase: .stopped)
+    /// The runner's memory, kept apart from `status`: it moves every poll, and status equality ignores it.
+    private(set) var residentBytes: UInt64?
+    /// Memory running containers keep, for the library's fit labels; 0 until the library asks.
+    var containerBytes: UInt64 = 0
+
+    func loadContainerMemory() async {
+        guard !demo else { return }
+        let result = await runCommand(["memory", "budget", "--json"], 30)
+        let object = (try? JSONSerialization.jsonObject(with: Data(result.output.utf8))) as? [String: Any]
+        containerBytes = (object?["containerBytes"] as? NSNumber)?.uint64Value ?? 0
+    }
+
     var activity: Activity?
+    /// The load stage read while Start runs; an outside start shows in `status`.
+    var polledLoad: LocalModelLoad?
+    var load: LocalModelLoad? { polledLoad ?? status.load }
+    /// Decode speeds measured on this Mac.
+    var speeds: ModelSpeeds
     var downloadProgress: LocalModelPullProgress?
     var cancellingDownload = false
     var problem: Problem?
@@ -47,6 +66,7 @@ final class ModelsPageStore {
     var waitingForMemory = false
     /// The last send was refused for memory; the prompt panel shows a note with Try Again.
     var memoryRefused = false
+    var memoryRefusalReason: String?
     @ObservationIgnored var memoryRetryDelay: Duration = .seconds(10)
     /// The model the picker has chosen. It lives here so the sidebar card's Start acts on the same choice.
     var selectedModelID: String? { didSet { dropProfileForSelection() } }
@@ -86,6 +106,7 @@ final class ModelsPageStore {
 
     init(demo: Bool, demoState: DemoState = .installed, chatHistory: ModelChatHistory? = nil, assistantStore: ModelAssistantStore? = nil) {
         self.demo = demo
+        speeds = ModelSpeeds(home: demo ? nil : NoodlePaths.resolve().root)
         assistants = assistantStore ?? ModelAssistantStore(home: demo ? nil : NoodlePaths.resolve().root)
         demoChat = demo && demoState == .streaming
         chat = chatHistory ?? ModelChatHistory(home: demo ? nil : NoodlePaths.resolve().root)
@@ -93,7 +114,7 @@ final class ModelsPageStore {
         guard demo else { return }
         hasLoaded = true
         let bytes: UInt64 = 3_349_516_256
-        let installed = [.installed, .starting, .running, .runningPair, .receiving, .memoryShort].contains(demoState)
+        let installed = [.installed, .starting, .thinking, .running, .runningPair, .receiving, .memoryShort].contains(demoState)
         models = [LocalModel(id: "gemma4", name: "Gemma 4 E2B", bytes: bytes, installed: installed, downloadable: true)] + (demoState == .runningPair ? [Self.demoSecondChat] : [])
         switch demoState {
         case .available, .installed:
@@ -110,14 +131,22 @@ final class ModelsPageStore {
             downloadProgress = .init(phase: .verifying, receivedBytes: bytes, totalBytes: bytes)
         case .starting:
             activity = .command(.start("gemma4"))
+            polledLoad = .init(stage: .reading, fraction: 0.62)
         case .running, .runningPair, .receiving, .memoryShort:
             status = .init(phase: .ready, model: "gemma4", baseURL: URL(string: "http://127.0.0.1:11345/v1"),
-                           workloadBaseURL: URL(string: "http://192.168.64.1:11345/v1"))
+                           workloadBaseURL: URL(string: "http://192.168.64.1:11345/v1"),
+                           contextTokens: 32768, cpuMoELayers: 12, expertLayers: 40)
+            residentBytes = 3_650_000_000
             response.showDemo(text: demoState == .receiving
                               ? "I’m running locally on this Mac. You can"
                               : "I’m running locally on this Mac. You can send requests from a Mac app, a Compose service, or a k3s pod.",
                               receiving: demoState == .receiving)
             if demoState == .receiving { activity = .prompt }
+        case .thinking:
+            status = .init(phase: .ready, model: "gemma4", baseURL: URL(string: "http://127.0.0.1:11345/v1"), contextTokens: 32768)
+            let id = chat.appendUser("What is 17 × 24?", modelID: status.model)
+            chat.appendAssistant(ModelReasoning.open + "17 × 24 is 17 × 20 plus 17 × 4: 340 + 68." + ModelReasoning.close
+                                 + "17 × 24 = 408.", state: .completed, conversationID: id, thinkingSeconds: 12)
         case .mlxRunning, .mlxReceiving, .streaming:
             models = [LocalModel(id: "qwen3-0.6b-mlx", name: "Qwen 3 0.6B · 4-bit", bytes: 351_383_618,
                                  installed: true, downloadable: true, backend: .mlx)]
@@ -148,7 +177,7 @@ final class ModelsPageStore {
     }
 
     func dismissProblem() { problem = nil }
-    func dismissMemoryRefusal() { memoryRefused = false }
+    func dismissMemoryRefusal() { memoryRefused = false; memoryRefusalReason = nil }
 
     func finishImport(_ result: Result<URL, Error>) async {
         switch result {
@@ -184,6 +213,7 @@ final class ModelsPageStore {
                               retry: status.model.map { .start($0) })
         }
         if next != status { status = next }
+        if ModelUsage.residentChanged(residentBytes, next.residentBytes) { residentBytes = next.residentBytes }
     }
 
     func refresh() async {
@@ -258,8 +288,12 @@ final class ModelsPageStore {
                 throw ModelPageError(message: String(localized: "The command timed out. Try again."))
             }
             let details = output.split(whereSeparator: \.isNewline).filter { !$0.hasPrefix("{") }
-            let message = details.last(where: { $0.hasPrefix("noodle: ") })?.dropFirst("noodle: ".count) ?? details.last
-            throw ModelPageError(message: message.map(String.init) ?? "The model command failed (\(result.code)).")
+            if let index = details.lastIndex(where: { $0.hasPrefix("noodle: ") }) {
+                let first = details[index].dropFirst("noodle: ".count)
+                let lines = [String(first)] + details.dropFirst(index + 1).map(String.init)
+                throw ModelPageError(message: String(lines.joined(separator: "\n").prefix(300)))
+            }
+            throw ModelPageError(message: details.last.map(String.init) ?? "The model command failed (\(result.code)).")
         }
         return output
     }
@@ -291,6 +325,7 @@ extension ModelsPageStore {
         generationMetrics = nil
         problem = nil
         memoryRefused = false
+        memoryRefusalReason = nil
     }
 
     func cancelPrompt() { response.cancel() }

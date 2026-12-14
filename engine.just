@@ -10,7 +10,7 @@ default:
 
 # Compile every Swift engine product (release).
 build:
-    swift build -c release
+    scripts/swift-products.sh release
 
 # NoodleGuest: static aarch64-linux PID 1 (target is fixed in guest/build.zig).
 guest:
@@ -27,12 +27,12 @@ resources: initramfs
 # One SwiftPM invocation for every engine product: several `swift build --product` calls cost more and `--product a --product b` builds only the last one.
 [private]
 _swift:
-    swift build -c {{config}}
+    scripts/swift-products.sh {{config}}
 
 # Sign after every build: a SwiftPM relink drops the entitlement from each product it touches, and either recipe can trigger one.
 [private]
 _sign: _swift
-    bin="$(swift build -c {{config}} --show-bin-path)"; for p in noodled noodle-machine; do codesign --force --sign - --timestamp=none --entitlements Resources/noodled.entitlements "$bin/$p"; done
+    bin="$(swift build -c {{config}} --show-bin-path)"; for p in noodled noodle-machine; do codesign --force --sign - --timestamp=none --entitlements Resources/noodled.entitlements "$bin/$p"; done; scripts/swift-products.sh --stamp {{config}}
 
 # Linux machines: guest init initramfs, plus the noodle-machine helper signed with the virtualization entitlement.
 machine: guest _sign
@@ -73,6 +73,7 @@ test-unit:
     swift test ${SWIFT_TEST_FLAGS:-}
     NOODLE_BIN="$(swift build --show-bin-path)/noodle" bash tests/names.sh
     NOODLE_BIN="$(swift build --show-bin-path)/noodle" bash tests/models-imports.sh
+    bash tests/build-caches.sh
     wait "$zig_pid"
     wait "$lint_pid"
 
@@ -100,15 +101,24 @@ dist-test:
 
 # Docker CLI suite against an isolated noodled. Pass substrings to filter: just e2e port volume
 e2e *filters: daemon tools
-    tests/e2e.sh {{filters}}
+    #!/usr/bin/env bash
+    set -euo pipefail
+    bin="$(swift build -c {{config}} --show-bin-path)"
+    NOODLE_BIN_DIR="$bin" NOODLED="$bin/noodled" NOODLE_CLI="$bin/noodle" NOODLE_BIN="$bin/noodle" tests/e2e.sh {{filters}}
 
 # Same suite across N isolated daemons: just e2e-jobs 3 [filters]. Serial group runs alone at the end.
 e2e-jobs jobs="3" *filters: daemon tools
-    E2E_JOBS={{jobs}} tests/e2e.sh {{filters}}
+    #!/usr/bin/env bash
+    set -euo pipefail
+    bin="$(swift build -c {{config}} --show-bin-path)"
+    E2E_JOBS={{jobs}} NOODLE_BIN_DIR="$bin" NOODLED="$bin/noodled" NOODLE_CLI="$bin/noodle" NOODLE_BIN="$bin/noodle" tests/e2e.sh {{filters}}
 
 # One area file: just e2e-area networking (names are tests/e2e/<name>.sh).
 e2e-area name *filters: daemon tools
-    E2E_AREA={{name}} tests/e2e.sh {{filters}}
+    #!/usr/bin/env bash
+    set -euo pipefail
+    bin="$(swift build -c {{config}} --show-bin-path)"
+    E2E_AREA={{name}} NOODLE_BIN_DIR="$bin" NOODLED="$bin/noodled" NOODLE_CLI="$bin/noodle" NOODLE_BIN="$bin/noodle" tests/e2e.sh {{filters}}
 
 # Re-run only the checks that FAILed in build/e2e/results-latest.tsv (exact names).
 e2e-failed: daemon tools
@@ -120,12 +130,16 @@ e2e-failed: daemon tools
     awk -F'\t' '$3 == "FAIL" { print $1 }' "$f" >"$list"
     [ -s "$list" ] || { echo "no failed checks in $f"; exit 0; }
     echo "re-running $(wc -l <"$list" | tr -d ' ') failed checks"
-    E2E_CASES_FILE="$list" tests/e2e.sh
+    bin="$(swift build -c {{config}} --show-bin-path)"
+    E2E_CASES_FILE="$list" NOODLE_BIN_DIR="$bin" NOODLED="$bin/noodled" NOODLE_CLI="$bin/noodle" NOODLE_BIN="$bin/noodle" tests/e2e.sh
 
 # Fast tier: the checks listed in tests/e2e-smoke.txt (at least one real docker CLI check per area, target under 5 minutes).
 # NOT release proof. Run the full `just e2e` for release acceptance.
 e2e-smoke: daemon tools
-    E2E_CASES_FILE=tests/e2e-smoke.txt tests/e2e.sh
+    #!/usr/bin/env bash
+    set -euo pipefail
+    bin="$(swift build -c {{config}} --show-bin-path)"
+    E2E_CASES_FILE=tests/e2e-smoke.txt NOODLE_BIN_DIR="$bin" NOODLED="$bin/noodled" NOODLE_CLI="$bin/noodle" NOODLE_BIN="$bin/noodle" tests/e2e.sh
 
 # Physical footprint of the idle daemon and sleeping VM.
 memory: daemon

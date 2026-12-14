@@ -17,7 +17,7 @@ public actor Engine {
     nonisolated let hostEvents: HostFileEvents
     let log = Logger(subsystem: "app.noodle", category: "engine")
     let hub = EventHub()
-    nonisolated static let serverVersion = "26.12.7"
+    nonisolated static let serverVersion = "26.12.8"
     nonisolated static let apiVersion = "1.51"
     nonisolated static let minAPIVersion = "1.24"
 
@@ -104,13 +104,11 @@ public actor Engine {
         let client = mainRuntime.guest
         self.guest = client
         self.hostEvents = HostFileEvents { paths in
-            Task {
-                // Paths still stale wait out the guest's cache-drop interval; without this a rapid second save is lost.
-                for _ in 0..<3 {
-                    let reply = try? await client.call(GuestOp.fsPoke, ["paths": .strings(paths)], boot: false)
-                    guard (reply?["stale"]?.int ?? 0) > 0 else { return }
-                    try? await Task.sleep(for: .milliseconds(110))
-                }
+            // `stale` counts paths only a rate-limited cache drop can fix; send the batch again after the interval.
+            for _ in 0..<3 {
+                let reply = try? await client.call(GuestOp.fsPoke, ["paths": .strings(paths)], boot: false)
+                guard (reply?["stale"]?.int ?? 0) > 0 else { return }
+                try? await Task.sleep(for: .milliseconds(110))
             }
         }
         self.imageStore = ImageStore(paths: paths)

@@ -20,10 +20,10 @@ import Testing
     @Test func modelPinMatchesVerifiedOfficialDesktopBinary() throws {
         let pin = try #require(Tools.pins.first { $0.name == "docker-model" })
         #expect(pin.kind == .plugin)
-        #expect(pin.version == "1.2.9")
-        #expect(pin.sha256 == "347a6bdf2edc4abcd2ce9d738122e3ed9d800c089e83aa6affe4e30809dced8a")
+        #expect(pin.version == "1.2.10")
+        #expect(pin.sha256 == "84c0f23f3e7c4ca13b039305216d72c534b49f83fb5bd89993c14b3b0894a124")
         #expect(pin.upstream == "https://registry-1.docker.io/v2/docker/docker-model-cli-desktop-module")
-        #expect(pin.url(mirror: "file:///mirror/") == "file:///mirror/docker-model-v1.2.9.darwin-arm64")
+        #expect(pin.url(mirror: "file:///mirror/") == "file:///mirror/docker-model-v1.2.10.darwin-arm64")
     }
 
     @Test func modelRetainsItsStubAndForeignNamesArePreserved() {
@@ -36,11 +36,11 @@ import Testing
     }
 
     @Test func versionUsesClientRatherThanServer() {
-        let output = "Client:\n Version:    v1.2.9\n OS/Arch:    darwin/arm64\n\nServer:\n Version:    (not reachable)\n"
+        let output = "Client:\n Version:    v1.2.10\n OS/Arch:    darwin/arm64\n\nServer:\n Version:    (not reachable)\n"
         #expect(ToolDiscovery.versionOK("docker-model", output: output))
-        #expect(!ToolDiscovery.versionOK("docker-model", output: output.replacingOccurrences(of: "v1.2.9", with: "v0.2.9")))
+        #expect(!ToolDiscovery.versionOK("docker-model", output: output.replacingOccurrences(of: "v1.2.10", with: "v0.2.9")))
         #expect(!ToolDiscovery.versionOK("docker-model", output: "Docker Compose version v2.40.0"))
-        #expect(!ToolDiscovery.versionOK("docker-model", output: "Server:\n Version: v1.2.9"))
+        #expect(!ToolDiscovery.versionOK("docker-model", output: "Server:\n Version: v1.2.10"))
     }
 
     @Test func externalDiscoveryUsesMetadataWithoutContactingRunner() throws {
@@ -55,7 +55,7 @@ import Testing
         #expect(discovery.compatible(plugin.path, name: "docker-model"))
         #expect(discovery.candidates("docker-model", includeManaged: false)
             .contains("/Applications/Docker.app/Contents/Resources/cli-plugins/docker-model"))
-        try "#!/bin/sh\necho '{\"SchemaVersion\":\"0.1.0\",\"Vendor\":\"Other\",\"Version\":\"v1.2.9\",\"ShortDescription\":\"Docker Model Runner\"}'\n"
+        try "#!/bin/sh\necho '{\"SchemaVersion\":\"0.1.0\",\"Vendor\":\"Other\",\"Version\":\"v1.2.10\",\"ShortDescription\":\"Docker Model Runner\"}'\n"
             .write(to: plugin, atomically: true, encoding: .utf8)
         #expect(!discovery.compatible(plugin.path, name: "docker-model"))
     }

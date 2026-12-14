@@ -733,6 +733,120 @@ pub fn deleteTableBatch(b: *Builder, seq: u32, tname: []const u8, family: u8) vo
     b.end();
 }
 
+pub const EgressRule = struct { ip: [4]u8, prefix: u8, port: u16 };
+
+fn verdictExpr(b: *Builder, code: u32) void {
+    const e = expr(b, "immediate");
+    const d = b.nest(2);
+    b.attrU32be(1, 0); // NFT_REG_VERDICT
+    const data = b.nest(2);
+    const verdict = b.nest(2);
+    b.attrU32be(1, code); // NF_DROP 0, NF_ACCEPT 1
+    b.nestEnd(verdict);
+    b.nestEnd(data);
+    b.nestEnd(d);
+    b.nestEnd(e);
+}
+
+/// Container egress policy, sent inside the container's own network namespace. Table `noodle-egress` (inet), chain
+/// "output" on the local-out hook with policy drop, then accept rules: `oifname lo`, `ct state established,related`,
+/// and per entry `meta nfproto ipv4 ip daddr ip/prefix [meta l4proto tcp tcp dport port]`. IPv6 has no accept rule.
+/// Acks: table, chain and every rule.
+pub fn egressBatch(b: *Builder, seq: u32, rules: []const EgressRule) void {
+    const t = "noodle-egress";
+    b.begin(NFNL_MSG_BATCH_BEGIN, NLM_F_REQUEST, seq);
+    b.nfgenmsg(AF_UNSPEC, NFNL_SUBSYS_NFTABLES);
+    b.end();
+    b.begin(nftType(NFT_MSG_NEWTABLE), NLM_F_REQUEST | NLM_F_ACK | NLM_F_CREATE, seq + 1);
+    b.nfgenmsg(NFPROTO_INET, 0);
+    b.attrStr(1, t);
+    b.end();
+    b.begin(nftType(NFT_MSG_NEWCHAIN), NLM_F_REQUEST | NLM_F_ACK | NLM_F_CREATE, seq + 2);
+    b.nfgenmsg(NFPROTO_INET, 0);
+    b.attrStr(1, t);
+    b.attrStr(3, "output");
+    const h = b.nest(4);
+    b.attrU32be(1, 3); // NF_INET_LOCAL_OUT
+    b.attrU32be(2, 0);
+    b.nestEnd(h);
+    b.attrU32be(5, 0); // NFTA_CHAIN_POLICY = NF_DROP
+    b.attrStr(7, "filter");
+    b.end();
+    var n: u32 = 3;
+    // oifname "lo" accept: the embedded resolver at 127.0.0.11 and the container's own services.
+    {
+        ruleBegin(b, seq + n, t);
+        n += 1;
+        const exprs = b.nest(4);
+        metaExpr(b, 7); // NFT_META_OIFNAME
+        var nm: [16]u8 = @splat(0);
+        @memcpy(nm[0..2], "lo");
+        cmpExpr(b, 0, &nm);
+        verdictExpr(b, 1);
+        b.nestEnd(exprs);
+        b.end();
+    }
+    // ct state established,related accept: replies to connections other containers opened.
+    {
+        ruleBegin(b, seq + n, t);
+        n += 1;
+        const exprs = b.nest(4);
+        ctMasked(b, 0, 0x06); // IP_CT_ESTABLISHED bit 1, IP_CT_RELATED bit 2
+        cmpExpr(b, 1, &.{ 0, 0, 0, 0 });
+        verdictExpr(b, 1);
+        b.nestEnd(exprs);
+        b.end();
+    }
+    for (rules) |r| {
+        ruleBegin(b, seq + n, t);
+        n += 1;
+        const exprs = b.nest(4);
+        metaExpr(b, 15); // NFT_META_NFPROTO
+        cmpExpr(b, 0, &.{NFPROTO_IPV4});
+        payloadExpr(b, 1, 16, 4); // ip daddr
+        var mask: [4]u8 = @splat(0);
+        for (0..4) |i| {
+            const bits: i32 = @as(i32, r.prefix) - @as(i32, @intCast(i * 8));
+            mask[i] = if (bits >= 8) 0xff else if (bits <= 0) 0 else @as(u8, 0xff) << @intCast(8 - bits);
+        }
+        {
+            const e = expr(b, "bitwise");
+            const d = b.nest(2);
+            b.attrU32be(1, 1);
+            b.attrU32be(2, 1);
+            b.attrU32be(3, 4);
+            dataValue(b, 4, &mask);
+            dataValue(b, 5, &.{ 0, 0, 0, 0 });
+            b.nestEnd(d);
+            b.nestEnd(e);
+        }
+        var net: [4]u8 = undefined;
+        for (0..4) |i| net[i] = r.ip[i] & mask[i];
+        cmpExpr(b, 0, &net);
+        if (r.port != 0) {
+            metaExpr(b, 16); // NFT_META_L4PROTO
+            cmpExpr(b, 0, &.{6});
+            var pbe: [2]u8 = undefined;
+            std.mem.writeInt(u16, &pbe, r.port, .big);
+            payloadExpr(b, 2, 2, 2); // tcp dport
+            cmpExpr(b, 0, &pbe);
+        }
+        verdictExpr(b, 1);
+        b.nestEnd(exprs);
+        b.end();
+    }
+    b.begin(NFNL_MSG_BATCH_END, NLM_F_REQUEST, seq + n);
+    b.nfgenmsg(AF_UNSPEC, NFNL_SUBSYS_NFTABLES);
+    b.end();
+}
+
+fn ruleBegin(b: *Builder, seq: u32, t: []const u8) void {
+    b.begin(nftType(NFT_MSG_NEWRULE), NLM_F_REQUEST | NLM_F_ACK | NLM_F_CREATE, seq);
+    b.nfgenmsg(NFPROTO_INET, 0);
+    b.attrStr(1, t);
+    b.attrStr(2, "output");
+}
+
 /// Parse a netlink reply buffer. Returns the first NLMSG_ERROR code (0 = ack, negative errno), or null if none present.
 pub fn firstError(reply: []const u8) ?i32 {
     var off: usize = 0;
@@ -930,4 +1044,27 @@ test "firstError parses ack" {
     std.mem.writeInt(u16, reply[4..6], 2, .little);
     std.mem.writeInt(i32, reply[16..20], -17, .little);
     try std.testing.expectEqual(@as(?i32, -17), firstError(&reply));
+}
+
+test "egress batch drops by default and accepts lo, replies and each listed address" {
+    var buf: [4096]u8 = undefined;
+    var b = Builder.init(&buf);
+    egressBatch(&b, 10, &.{ .{ .ip = .{ 10, 1, 2, 3 }, .prefix = 32, .port = 443 }, .{ .ip = .{ 10, 9, 9, 9 }, .prefix = 8, .port = 0 } });
+    const m = b.bytes();
+    var off: usize = 0;
+    var count: usize = 0;
+    while (off < m.len) {
+        const len = std.mem.readInt(u32, m[off..][0..4], .little);
+        try std.testing.expect(len >= 20 and off + len <= m.len);
+        count += 1;
+        off += (len + 3) & ~@as(usize, 3);
+    }
+    try std.testing.expectEqual(@as(usize, 8), count); // begin, table, chain, lo, ct, 2 rules, end
+    // chain policy drop, and four accept verdicts
+    try std.testing.expect(std.mem.indexOf(u8, m, &.{ 8, 0, 5, 0, 0, 0, 0, 0 }) != null);
+    try std.testing.expectEqual(@as(usize, 4), std.mem.count(u8, m, "immediate\x00"));
+    // 10.9.9.9/8 is compared as 10.0.0.0 after the mask
+    try std.testing.expect(std.mem.indexOf(u8, m, &.{ 255, 0, 0, 0 }) != null);
+    try std.testing.expect(std.mem.indexOf(u8, m, &.{ 10, 0, 0, 0 }) != null);
+    try std.testing.expect(std.mem.indexOf(u8, m, &.{ 1, 0xbb }) != null);
 }

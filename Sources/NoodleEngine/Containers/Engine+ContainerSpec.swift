@@ -30,7 +30,28 @@ extension Engine {
         applyDNS(&s, c, net: net)
         s.hosts = hostsFile(s, c, primary: primary, links: links)
         s.mounts = c.guestMounts
+        try applyEgress(&s, c)
         return s
+    }
+
+    /// `dev.getnoodle.egress` turns on the guest's per-container egress policy. It must not be removable from inside,
+    /// so NET_ADMIN and privileged containers are refused, and it needs a namespace of the container's own. NET_RAW is
+    /// always dropped: AF_PACKET frames go straight to the device and never pass the nftables output hook.
+    private func applyEgress(_ s: inout ContainerSpec, _ c: ContainerRecord) throws {
+        guard let raw = c.config.Labels?[GuestEgressRule.label] else { return }
+        guard let rules = GuestEgressRule.parse(label: raw) else {
+            throw EngineError.invalid("\(GuestEgressRule.label) takes up to \(GuestEgressRule.maxRules) entries like 10.0.0.2:443 or 10.0.0.0/8")
+        }
+        let caps = Set(s.capAdd.map { $0.uppercased().replacingOccurrences(of: "CAP_", with: "") })
+        guard !s.privileged, !caps.contains("NET_ADMIN"), !caps.contains("NET_RAW"), !caps.contains("ALL") else {
+            throw EngineError.invalid("\(GuestEgressRule.label) cannot be combined with --privileged, NET_ADMIN or NET_RAW")
+        }
+        let dropped = Set(s.capDrop.map { $0.uppercased().replacingOccurrences(of: "CAP_", with: "") })
+        if !dropped.contains("ALL"), !dropped.contains("NET_RAW") { s.capDrop.append("NET_RAW") }
+        guard s.networkMode == "bridge" || s.networkMode == "none" else {
+            throw EngineError.invalid("\(GuestEgressRule.label) needs the container's own network namespace")
+        }
+        s.egress = rules
     }
 
     private func applyLimits(_ s: inout ContainerSpec, _ c: ContainerRecord) throws {

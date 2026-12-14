@@ -21,6 +21,8 @@ final class TokenCache: @unchecked Sendable {
 final class RunnerChild: @unchecked Sendable {
     let name: String, repo: String, kind: RunnerKind, process: Process, started = RunnerClock.now(), startedAt = Date(), directory: URL?
     var runnerID: Int?
+    /// A VM runner's stdin, kept open: its end of file tells the VM host that this helper is gone.
+    var input: Pipe?
     /// True when the helper ended this runner itself, which is never a failed start.
     var stopped = false
     /// True once end() ran, so a runner is cleaned up and unregistered exactly once.
@@ -60,7 +62,7 @@ func lastLogLine(_ child: RunnerChild) -> String? {
 }
 
 /// GitHub's pinned osx-arm64 runner, downloaded once and checked against its SHA-256.
-private func macRunnerInstall() throws -> URL {
+func macRunnerInstall() throws -> URL {
     let fm = FileManager.default
     let install = runnerStore.directory.appendingPathComponent("macos-runner-\(RunnerPin.version)", isDirectory: true)
     if fm.isExecutableFile(atPath: install.appendingPathComponent("run.sh").path) { return install }
@@ -127,7 +129,12 @@ final class MacRunnerDownload: @unchecked Sendable {
 }
 
 /// Checks that a runner of this kind can start, before a JIT config is requested and an orphan runner registered.
-func preflight(_ kind: RunnerKind) throws {
+func preflight(_ kind: RunnerKind, vm: RunnerVMSettings?) throws {
+    if kind == .macos, let vm {
+        guard machineHost() != nil else { throw NSError(domain: "runners", code: 4, userInfo: [NSLocalizedDescriptionKey: "noodle-runner-vm not found next to noodle"]) }
+        try RunnerVM.check(base: vm.baseURL)
+        return
+    }
     switch kind {
     case .linux:
         guard which("docker") != nil else { throw NSError(domain: "runners", code: 4, userInfo: [NSLocalizedDescriptionKey: "docker CLI not found"]) }
@@ -138,6 +145,7 @@ func preflight(_ kind: RunnerKind) throws {
 /// A crashed helper leaves work folders, half downloads and containers behind; clear them once the lock is ours.
 func sweep() {
     let fm = FileManager.default
+    if let vm = try? runnerStore.vmSettings() { RunnerVM.sweep(base: vm.baseURL) }
     let work = (try? fm.contentsOfDirectory(at: runnerStore.workDirectory, includingPropertiesForKeys: nil)) ?? []
     let processes = work.isEmpty ? [] : processWorkingDirectories()
     for url in work {
@@ -158,7 +166,7 @@ func sweep() {
     if !ids.isEmpty { _ = runWithTimeout(docker, ["rm", "-f"] + ids, environment: engineDockerEnvironment, timeout: 30) }
 }
 
-func spawn(_ kind: RunnerKind, repo: String, name: String, jit: String) throws -> RunnerChild {
+func spawn(_ kind: RunnerKind, repo: String, name: String, jit: String, vm: RunnerVMSettings?) throws -> RunnerChild {
     let fm = FileManager.default
     try fm.createDirectory(at: runnerStore.logDirectory, withIntermediateDirectories: true)
     let log = runnerStore.logDirectory.appendingPathComponent(name + ".log")
@@ -166,7 +174,8 @@ func spawn(_ kind: RunnerKind, repo: String, name: String, jit: String) throws -
     let handle = try FileHandle(forWritingTo: log)
     defer { try? handle.close() }  // the child holds its own copy
     let p = Process()
-    let stdin: Pipe? = kind == .linux ? Pipe() : nil
+    let vm = kind == .macos ? vm : nil
+    let stdin: Pipe? = kind == .linux || vm != nil ? Pipe() : nil
     p.standardInput = FileHandle.nullDevice; p.standardOutput = handle; p.standardError = handle
     var directory: URL?
     switch kind {
@@ -182,6 +191,15 @@ func spawn(_ kind: RunnerKind, repo: String, name: String, jit: String) throws -
         }
         p.arguments = RunnerPin.dockerArguments(name: name, repo: repo, cacheRoot: root)
         p.environment = engineDockerEnvironment
+        if let stdin { p.standardInput = stdin }
+    case .macos where vm != nil:
+        guard let vm, let host = machineHost() else { throw NSError(domain: "runners", code: 4, userInfo: [NSLocalizedDescriptionKey: "noodle-runner-vm not found next to noodle"]) }
+        // The VM host makes and deletes the clone; end() removes it again in case the host was killed.
+        let clone = RunnerVM.clones(of: vm.baseURL).appendingPathComponent(name, isDirectory: true)
+        directory = clone
+        p.executableURL = URL(fileURLWithPath: host)
+        p.arguments = ["run", "--base", vm.base, "--clone", clone.path]
+        p.environment = ["PATH": "/usr/bin:/bin"]
         if let stdin { p.standardInput = stdin }
     case .macos:
         recordToolchainsInBackground()
@@ -210,9 +228,11 @@ func spawn(_ kind: RunnerKind, repo: String, name: String, jit: String) throws -
     if let stdin {
         // The config goes over a pipe, not argv or the environment, so `ps` and `docker inspect` never show it.
         try? stdin.fileHandleForWriting.write(contentsOf: Data((jit + "\n").utf8))
-        try? stdin.fileHandleForWriting.close()
+        if vm == nil { try? stdin.fileHandleForWriting.close() }
     }
-    return RunnerChild(name: name, repo: repo, kind: kind, process: p, directory: directory)
+    let child = RunnerChild(name: name, repo: repo, kind: kind, process: p, directory: directory)
+    if vm != nil { child.input = stdin }
+    return child
 }
 
 /// `pid` and all its descendants, parents first. A macOS job's Runner.Listener, Runner.Worker and build tools are

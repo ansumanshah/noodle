@@ -14,6 +14,21 @@ t_exec_returns_fast_output_intact() {
     cmp "$WORK/expected-exec" "$WORK/actual-exec" || { echo "output mismatch on exec $i"; return 1; }
   done
 }
+# The daemon keeps spare exec streams whose guest child was forked earlier; each change here must reach the next exec.
+t_exec_sees_containers_changed_since_the_last_exec() {
+  sleeper e2e-spare
+  eq "$(d exec e2e-spare echo one)" one
+  sleeper e2e-spare2
+  eq "$(d exec e2e-spare2 echo new)" new
+  d restart -t 0 e2e-spare >/dev/null
+  eq "$(d exec e2e-spare echo restarted)" restarted
+  d pause e2e-spare >/dev/null
+  fails d exec e2e-spare true
+  d unpause e2e-spare >/dev/null
+  d kill e2e-spare >/dev/null
+  fails d exec e2e-spare true
+  eq "$(d exec e2e-spare2 echo still)" still
+}
 t_exec_passes_back_the_exit_code() { sleeper e2e-ec; exit_is 5 d exec e2e-ec sh -c 'exit 5'; }
 t_exec_honors_environment_workdir_and_user() {
   sleeper e2e-ew

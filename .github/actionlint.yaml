@@ -1,0 +1,3 @@
+self-hosted-runner:
+  # Noodle's own runners (docs/ci.md).
+  labels: [noodle-macos]

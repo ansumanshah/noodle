@@ -14,6 +14,8 @@ struct ModelPromptPanel: View {
     @State private var editing: (id: UUID, saved: ModelComposerDraft)?
     @State private var video: ModelDraftVideo?
     @State private var audio: ModelDraftAudio?
+    /// Advances once a second while the model thinks, so the elapsed time redraws between tokens.
+    @State private var tick = 0
 
     private var composerState: ModelComposerState {
         guard store.status.phase == .ready else { return .unavailable }
@@ -37,7 +39,7 @@ struct ModelPromptPanel: View {
         }
         if let recommended { return .download(recommended) }
         guard let model = selectedModel, model.installed else { return nil }
-        return store.status.phase == .starting || isStarting ? .starting(model) : .start(model)
+        return store.status.phase == .starting || isStarting ? .starting(model, store.load) : .start(model)
     }
 
     private func act() {
@@ -67,7 +69,8 @@ struct ModelPromptPanel: View {
                     .transition(.opacity)
             }
             if store.memoryRefused {
-                ModelMemoryNote(busy: store.busy, retry: { Task { await store.retryLastMessage() } }, dismiss: store.dismissMemoryRefusal)
+                ModelMemoryNote(busy: store.busy, reason: store.memoryRefusalReason,
+                                retry: { Task { await store.retryLastMessage() } }, dismiss: store.dismissMemoryRefusal)
                     .padding(.bottom, Space.s).transition(.opacity)
             }
             if let approval = store.tools.pendingApproval {
@@ -85,16 +88,30 @@ struct ModelPromptPanel: View {
     }
 
     @ViewBuilder private var transcript: some View {
+        let reply = ModelReasoning(store.reply)
         ModelChatTranscriptView(
             conversationID: store.chat.current?.id,
             messages: store.chat.current?.messages ?? [],
-            liveText: store.activity == .prompt ? store.reply : "",
-            fallbackText: store.chat.current?.messages.isEmpty != false ? store.reply : "",
+            liveText: store.activity == .prompt ? reply.answer : "",
+            fallbackText: store.chat.current?.messages.isEmpty != false ? reply.answer : "",
             receiving: store.activity == .prompt,
             tools: ModelToolState(live: store.activity == .prompt ? store.tools.live : [], expanded: store.tools.expanded,
                                   undoable: store.tools.undoable),
+            reasoning: store.activity == .prompt ? liveReasoning(reply) : .init(),
+            onThink: { store.tools.toggle($0) },
             onAction: messageAction,
             onTool: { action, call in if action == .undo { store.undoTool(call) } else { store.tools.toggle(call.id) } })
+            .task(id: store.response.isThinking) {
+                while store.response.isThinking, !Task.isCancelled {
+                    try? await Task.sleep(for: .seconds(1))
+                    tick += 1
+                }
+            }
+    }
+
+    private func liveReasoning(_ reply: ModelReasoning) -> ModelLiveReasoning {
+        _ = tick
+        return .init(text: reply.reasoning, thinking: reply.thinking, seconds: store.response.thinkingElapsed)
     }
 
     /// Add folder shows only while this chat lets the model use tools.
@@ -152,9 +169,11 @@ struct ModelPromptPanel: View {
             ModelChatGenerationStatus(store: store)
             if store.status.phase != .ready, !isEmpty, store.models.contains(where: \.installed) {
                 Label(store.status.phase == .starting || isStarting
-                      ? "Loading the model. Chat will be ready when the server is running."
-                      : "Start a model with the Start button to chat.",
+                      ? store.load?.line(bytes: store.selectedModel?.bytes)
+                          ?? String(localized: "Loading the model. Chat will be ready when the server is running.")
+                      : String(localized: "Start a model with the Start button to chat."),
                       systemImage: store.status.phase == .starting || isStarting ? "hourglass" : "info.circle")
+                    .contentTransition(.numericText())
                     .font(.caption).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, Space.xs)
@@ -173,7 +192,7 @@ struct ModelPromptPanel: View {
                                 canAttachAudio: store.canAttachAudio, audioUnavailableReason: store.audioUnavailableReason,
                                 addFolder: addFolder, conversationID: store.chat.current?.id)
             ModelChatStatsFooter(metrics: store.generationMetrics, modelName: chatModelName, streaming: store.activity == .prompt,
-                                 contextLimit: store.chat.current?.settings?.contextLength ?? store.inputSupport.contextLength)
+                                 contextLimit: store.contextLimit)
         }
         .task(id: "\(store.status.model ?? "")-\(store.status.phase == .ready)") { await store.refreshImageSupport() }
         .task {

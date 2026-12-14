@@ -125,6 +125,18 @@ extension Engine {
         return slept
     }
 
+    /// `POST /noodle/vm/reclaim`: give guest memory back to the Mac. An idle VM sleeps; a VM with containers
+    /// balloons unless its guest is busy. Stops no container.
+    public func reclaimVMMemory() async -> Bool {
+        if await sleepVMsIfIdle() { return true }
+        var reclaimed = false
+        for rt in runtimes {
+            let did = await rt.vm.reclaimNow()
+            reclaimed = reclaimed || did
+        }
+        return reclaimed
+    }
+
     /// `POST /noodle/disk/reclaim`: trim the data disk so blocks freed in the guest leave `data.img` (ADR 0026).
     /// Boots the main VM when it sleeps; the privileged containers VM is trimmed only while it runs.
     public func reclaimDisk() async throws -> UInt64 {

@@ -8,6 +8,8 @@ let package = Package(
         .executable(name: "noodled", targets: ["NoodleDaemon"]),
         .executable(name: "noodle", targets: ["NoodleCLI"]),
         .executable(name: "noodle-machine", targets: ["NoodleMachine"]),
+        .executable(name: "noodle-runner-vm", targets: ["NoodleRunnerVM"]),
+        .executable(name: "noodle-computer", targets: ["NoodleComputer"]),
         .library(name: "NoodleCore", targets: ["NoodleCore"]),
         .library(name: "NoodleModels", targets: ["NoodleModels"]),
         .library(name: "NoodleRunners", targets: ["NoodleRunners"]),
@@ -30,10 +32,16 @@ let package = Package(
             .product(name: "NIOHTTP1", package: "swift-nio"),
         ], exclude: ["README.md"]),
         .executableTarget(name: "NoodleDaemon", dependencies: ["NoodleCore", "NoodleEngine", "NoodleAPI"]),
-        .executableTarget(name: "NoodleCLI", dependencies: ["NoodleCore", "NoodleModels", "NoodleRunners"]),
+        // `noodle agent`: coding agents in disposable containers (ADR 0010). Foundation only, drives the docker CLI.
+        .target(name: "NoodleAgent", dependencies: ["NoodleCore"]),
+        .executableTarget(name: "NoodleCLI", dependencies: ["NoodleCore", "NoodleModels", "NoodleRunners", "NoodleAgent"]),
         // One process per running Linux machine. Not linked into noodled.
         .executableTarget(name: "NoodleMachine", exclude: ["README.md"]),
+        // One process per macOS runner VM (ADR 0036), apart from NoodleMachine so Linux machines stay lean.
+        .executableTarget(name: "NoodleRunnerVM", dependencies: ["NoodleCore", "NoodleRunners", "NoodleVM"], exclude: ["README.md"]),
+        // Runs inside macOS machines, not on the host (ADR 0035). System frameworks only.
+        .executableTarget(name: "NoodleComputer", exclude: ["README.md"]),
         .testTarget(name: "NoodleCoreTests", dependencies: ["NoodleCore", "NoodleModels", "NoodleRunners"], path: "tests/NoodleCoreTests", exclude: ["Fixtures"]),
-        .testTarget(name: "NoodleEngineTests", dependencies: ["NoodleCore", "NoodleModels", "NoodleRunners", "NoodleImages", "NoodleVM", "NoodleEngine", "NoodleAPI", "NoodleCLI"], path: "tests/NoodleEngineTests"),
+        .testTarget(name: "NoodleEngineTests", dependencies: ["NoodleCore", "NoodleModels", "NoodleRunners", "NoodleImages", "NoodleVM", "NoodleEngine", "NoodleAPI", "NoodleCLI", "NoodleAgent", "NoodleComputer"], path: "tests/NoodleEngineTests"),
     ]
 )

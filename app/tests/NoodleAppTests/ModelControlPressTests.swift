@@ -10,6 +10,14 @@ import NoodleModels
 /// page's view tree checked before and after. SwiftUI builds no accessibility tree for a window that is never shown,
 /// so the native button presses are done live against `--demo-models=streaming` (see models-workspace.md).
 @MainActor @Suite(.timeLimit(.minutes(1))) struct ModelControlPressTests {
+    /// Waits for the store itself to get there. A wall-clock deadline ran out on a loaded Mac and the test went on
+    /// with nothing streamed; a stream that never arrives still ends at the suite's time limit.
+    private func changed(_ ready: @MainActor () -> Bool) async {
+        while !ready() {
+            await withCheckedContinuation { next in withObservationTracking { _ = ready() } onChange: { next.resume() } }
+        }
+    }
+
     // MARK: - Cancel response
 
     @Test func cancelResponseStopsAnEndlessStreamKeepsThePartialReplyAndTheNextPromptWorks() async throws {
@@ -23,7 +31,7 @@ import NoodleModels
                                   operation: ModelsPageStore.demoStream(ModelsPageStore.demoStory, endless: true,
                                                                         interval: .milliseconds(5)))
         }
-        try await waitUntil { store.response.state == .receiving && store.reply.count > 40 }
+        await changed { store.response.state == .receiving && store.reply.count > 40 }
         ViewText(ModelsPage(store: store, inlineHeader: true), "models-press-streaming").expect(shows: ["Cancel response"])
         #expect(store.response.state == .receiving, "Still streaming: it does not end on its own.")
 

@@ -24,6 +24,7 @@ extension RawSession {
         guard fd >= 0 else { throw rawError("cannot create temporary disk") }
         let resized = ftruncate(fd, 16 * 1024 * 1024 * 1024); close(fd)
         guard resized == 0 else { throw rawError("cannot size temporary disk") }
+        excludeFromBackup(disk)
         let resources = URL(fileURLWithPath: resourcesPath)
         var env = ProcessInfo.processInfo.environment; env["MKE2FS_CONFIG"] = resources.appendingPathComponent("mke2fs.conf").path
         let mke2fsArgs = ["-F", "-q", "-t", "ext4", "-b", "4096", "-J", "size=16", "-E", "nodiscard,lazy_itable_init=1,lazy_journal_init=0", disk.path]

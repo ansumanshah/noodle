@@ -138,17 +138,28 @@ extension RunnersHelper {
             tick.note("\(repo.repo): \(why)")
         } else if let why = visibility.knownRefusal(repo) {
             tick.note(why)
+        } else if kind == .macos, let why = vmBlock() {
+            tick.note(why)
         } else {
             return false
         }
         return true
     }
 
+    /// Why a throwaway VM cannot start now. A runner already booting from the base does not hold the base's lock.
+    private func vmBlock() -> String? {
+        if let vmError { return vmError }
+        guard let vm else { return nil }
+        do { try RunnerVM.check(base: vm.baseURL); return nil } catch { return error.localizedDescription }
+    }
+
     func startRunners(_ count: Int, _ kind: RunnerKind, repo: String, _ tick: RunnersHelperTick) throws {
         for _ in 0..<count where !stopping() {
             // Asked again here: an earlier repo's failed start this tick may have paused this kind.
             if let why = crashes.paused(kind) { tick.note("\(repo): \(why)"); return }
-            do { try preflight(kind) } catch is MacRunnerDownload.Pending {
+            // Never the host when the VM setting cannot be read.
+            if kind == .macos, let vmError { tick.note("\(repo): \(vmError)"); return }
+            do { try preflight(kind, vm: vm) } catch is MacRunnerDownload.Pending {
                 tick.note("\(repo): downloading the macOS runner; jobs start once it is in place.")
                 return
             } catch {
@@ -160,7 +171,7 @@ extension RunnersHelper {
             let labels = RunnerLabels.labels(for: kind, xcodeMajor: xcode)
             let jit = try blocking { [api] in try await api.jitConfig(repo, name: name, labels: labels) }
             do {
-                let child = try spawn(kind, repo: repo, name: name, jit: jit.config)
+                let child = try spawn(kind, repo: repo, name: name, jit: jit.config, vm: vm)
                 child.runnerID = jit.id
                 children.append(child)
                 // Saved now, not at the end of the tick, so `runners clean` and `cache clear` see the new runner.

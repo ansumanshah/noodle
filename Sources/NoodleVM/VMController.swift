@@ -26,7 +26,16 @@ public actor VMController {
     var reclaimDue = false
     /// The last reclaim found cache to drop, so one more look is worth it. Otherwise nothing is armed until new activity.
     var reclaimWorked = false
-    static let reclaimQuiet = Duration.seconds(20)
+    static let reclaimQuiet: Duration = {
+        let env = ProcessInfo.processInfo.environment
+        if env["NOODLE_E2E"] == "1",
+           let raw = env["NOODLE_TEST_RECLAIM_IDLE_SECONDS"],
+           let secs = Int(raw), secs > 0 {
+            return .seconds(secs)
+        }
+        return .seconds(20)
+    }()
+    static let reclaimLeeway: Duration = reclaimQuiet < .seconds(20) ? .seconds(1) : .seconds(5)
     static let reclaimMinCache: UInt64 = 32 << 20
     /// When the second look is due, if the last reclaim found cache.
     var secondLookAt: ContinuousClock.Instant?
@@ -36,7 +45,8 @@ public actor VMController {
     var quietChecks = 0
     /// Containers working without API calls (a build, a CI job) hold this much of the guest CPU or more: 5% of all CPUs.
     static let busyCPUShare: UInt64 = 20
-    static let busyRecheck = Duration.seconds(30)
+    /// Under the e2e idle knob it shrinks with the quiet window, so a test that catches the guest busy once still sees the reclaim.
+    static let busyRecheck: Duration = reclaimQuiet < .seconds(20) ? reclaimQuiet : .seconds(30)
     static let inflatedCheckMax = Duration.seconds(60)
     private(set) var bootEpoch = 0
     private(set) var coldBootAttempts = 0

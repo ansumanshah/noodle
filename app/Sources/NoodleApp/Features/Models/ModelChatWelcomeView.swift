@@ -6,7 +6,7 @@ enum ModelChatStep {
     case download(LocalModel)
     case downloading(LocalModel, LocalModelPullProgress?, cancelling: Bool)
     case start(LocalModel)
-    case starting(LocalModel)
+    case starting(LocalModel, LocalModelLoad?)
 
     var key: String {
         switch self {
@@ -72,8 +72,18 @@ private struct ModelChatStepCard: View {
                 }
             case .start(let model):
                 row(model, detail: Text("Ready to chat once it starts.")) { button("Start", "play.fill") }
-            case .starting(let model):
-                row(model, detail: Text("Starting…")) { ProgressView().controlSize(.small) }
+            case .starting(let model, let load):
+                let stage = load?.line(bytes: model.bytes) ?? String(localized: "Starting…")
+                row(model, detail: Text(verbatim: stage)) {
+                    if load?.fraction == nil { ProgressView().controlSize(.small) }
+                }
+                .contentTransition(.numericText())
+                .motion(Motion.snappy, value: stage)
+                if let fraction = load?.fraction {
+                    ModelProgressBar(fraction: fraction)
+                        .accessibilityLabel("Model loading")
+                        .accessibilityValue(fraction.formatted(.percent.precision(.fractionLength(0))))
+                }
             case .downloading(let model, let progress, let cancelling):
                 let fraction = progress.flatMap(ModelLibraryPolicy.transferFraction)
                 let percent = fraction.map { " · " + $0.formatted(.percent.precision(.fractionLength(0))) } ?? ""

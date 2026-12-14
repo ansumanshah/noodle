@@ -21,18 +21,23 @@ COMPOSE_VERSION=5.8.1
 COMPOSE_SHA256=775ddf9cfad37b21a29dd83707481d3806c2a83ed2139bc5f19543857d341d81
 BUILDX_VERSION=0.39.1
 BUILDX_SHA256=7a7f10602f0826d36b046e8db012b4cbfaa4ba56f9d2a5d374fe5bb7ae864fc4
-MODEL_VERSION=1.2.9
-# Official installed Docker Desktop 4.99.0 arm64 binary, signed by Team 9BNSXJN65R.
-# Live OCI byte equivalence is untested; extracted bytes must match this exact pin.
-MODEL_SHA256=347a6bdf2edc4abcd2ce9d738122e3ed9d800c089e83aa6affe4e30809dced8a
+MODEL_VERSION=1.2.10
+# v1.2.10 darwin/arm64 binary from Docker's OCI module, signed by Team 9BNSXJN65R.
+# Extracted bytes must match this exact pin.
+MODEL_SHA256=84c0f23f3e7c4ca13b039305216d72c534b49f83fb5bd89993c14b3b0894a124
 
 root=$(cd "$(dirname "$0")/.." && pwd)
 dest=${NOODLE_TOOLS:-$root/build/tools}
+cache_root=${NOODLE_CACHE:-$HOME/Library/Caches/noodle}
+script_key=$(shasum -a 256 "${BASH_SOURCE[0]}" | awk '{print $1}')
+tcache=$cache_root/tools/$script_key
 mkdir -p "$dest/cli-plugins"
 work=$(mktemp -d "${TMPDIR:-/tmp}/noodle-tools.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 
 sha256() { shasum -a 256 "$1" | awk '{print $1}'; }
+
+clone_file() { cp -c -f "$1" "$2" 2>/dev/null || cp -f "$1" "$2"; }
 
 verify() { # file expected-sha
   local got
@@ -54,6 +59,12 @@ have() { [[ -x $1 && $(sha256 "$1") == "$2" ]]; }
 # Docker CLI: the tarball is verified, the extracted binary is what we keep.
 if [[ -x $dest/docker && -f $dest/.docker-$DOCKER_VERSION ]]; then
   echo "docker $DOCKER_VERSION: present"
+elif [[ -x $tcache/docker && -f $tcache/.docker-$DOCKER_VERSION ]]; then
+  echo "docker $DOCKER_VERSION: cache hit"
+  clone_file "$tcache/docker" "$dest/docker"
+  chmod 0755 "$dest/docker"
+  rm -f "$dest"/.docker-*
+  : >"$dest/.docker-$DOCKER_VERSION"
 else
   echo "docker $DOCKER_VERSION: downloading"
   fetch "https://download.docker.com/mac/static/stable/aarch64/docker-$DOCKER_VERSION.tgz" "$work/docker.tgz"
@@ -65,9 +76,15 @@ else
 fi
 
 plugin() { # name version sha url
-  local name=$1 version=$2 sha=$3 url=$4 out=$dest/cli-plugins/$1
+  local name=$1 version=$2 sha=$3 url=$4 out=$dest/cli-plugins/$1 cached=$tcache/cli-plugins/$1
   if have "$out" "$sha"; then
     echo "$name $version: present"
+    return
+  fi
+  if have "$cached" "$sha"; then
+    echo "$name $version: cache hit"
+    clone_file "$cached" "$out"
+    chmod 0755 "$out"
     return
   fi
   echo "$name $version: downloading"
@@ -82,8 +99,14 @@ plugin docker-buildx "$BUILDX_VERSION" "$BUILDX_SHA256" \
   "https://github.com/docker/buildx/releases/download/v$BUILDX_VERSION/buildx-v$BUILDX_VERSION.darwin-arm64"
 
 model_plugin() {
-  local out=$dest/cli-plugins/docker-model desktop=/Applications/Docker.app/Contents/Resources/cli-plugins/docker-model
+  local out=$dest/cli-plugins/docker-model cached=$tcache/cli-plugins/docker-model desktop=/Applications/Docker.app/Contents/Resources/cli-plugins/docker-model
   if have "$out" "$MODEL_SHA256"; then echo "docker-model $MODEL_VERSION: present"; return; fi
+  if have "$cached" "$MODEL_SHA256"; then
+    echo "docker-model $MODEL_VERSION: cache hit"
+    clone_file "$cached" "$out"
+    chmod 0755 "$out"
+    return
+  fi
   echo "docker-model $MODEL_VERSION: downloading"
   if [[ -n ${NOODLE_TOOLS_MIRROR:-} ]]; then
     fetch "${NOODLE_TOOLS_MIRROR%/}/docker-model-v$MODEL_VERSION.darwin-arm64" "$work/docker-model"
@@ -174,6 +197,20 @@ PYMODEL
   install -m 0755 "$work/docker-model" "$out"
 }
 model_plugin
+
+if [[ ! -d $tcache ]]; then
+  mkdir -p "$cache_root/tools"
+  ctmp=$(mktemp -d "$cache_root/tools/.tmp.$script_key.XXXXXX")
+  mkdir -p "$ctmp/cli-plugins"
+  clone_file "$dest/docker" "$ctmp/docker"
+  : >"$ctmp/.docker-$DOCKER_VERSION"
+  for p in docker-compose docker-buildx docker-model; do
+    clone_file "$dest/cli-plugins/$p" "$ctmp/cli-plugins/$p"
+  done
+  /usr/bin/lockf -k "$cache_root/tools/.publish.lock" bash -c '
+    if [[ ! -d $2 ]]; then mv "$1" "$2"; else rm -rf "$1"; fi
+  ' _ "$ctmp" "$tcache"
+fi
 
 echo "tools in $dest"
 "$dest/docker" version --format 'docker {{.Client.Version}} {{.Client.Os}}/{{.Client.Arch}}' 2>/dev/null || true

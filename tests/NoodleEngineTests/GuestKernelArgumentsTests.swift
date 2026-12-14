@@ -15,6 +15,7 @@ import Testing
         for role in [VMRole.main, .workload] {
             let line = GuestKernelArguments.commandLine(for: role)
             #expect(line.contains("swiotlb=noforce") && line.contains("rcupdate.rcu_expedited=1") && line.contains("quiet"))
+            #expect(line.contains("driver_async_probe=virtio-pci"))
         }
     }
 

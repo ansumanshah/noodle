@@ -22,12 +22,12 @@ import NoodleModels
         // 3000 cached tokens at the rate of the 100 read in 0.5 s: 15 s saved.
         #expect(done.secondsSavedByCache == 15)
         #expect(done.statsLine(model: "Qwen", streaming: false, contextLimit: 32_000)
-                == "Qwen · last reply 44 tok/s · 3.3k of 32k · read from cache, saved 15.0 s")
+                == "Qwen · 50 tok/s · 3.3k of 32k · read from cache, saved 15.0 s")
         let live = ModelGenerationMetrics(timeToFirstToken: 1, elapsed: 3, streamedChunks: 80)
         #expect(live.liveTokensPerSecond == 40)
         #expect(live.statsLine(model: nil, streaming: true, contextLimit: nil) == "40 tok/s")
         #expect(ModelGenerationMetrics.contextText(used: 850, limit: nil) == "850 tokens")
-        #expect(ModelGenerationMetrics.contextText(used: 12_400, limit: 131_072) == "12k of 131k")
+        #expect(ModelGenerationMetrics.contextText(used: 12_400, limit: 131_072) == "12k of 128k")
     }
 
     @Test func cacheSavingIgnoresTinyUncachedTailsAndUsesThisRoundsPrefill() {

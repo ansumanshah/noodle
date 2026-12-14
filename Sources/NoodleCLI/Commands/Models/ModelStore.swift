@@ -102,6 +102,8 @@ struct ModelStore {
                 }
             }
         } else {
+            try requireBudget(LocalModel(id: id, name: pin.name, bytes: pin.bytes, installed: false, downloadable: true,
+                                         kind: pin.kind, residentBytes: pin.residentBytes), containerBytes: 0)
             try stage { staging in
                 let downloaded = staging.appendingPathComponent(pin.backend == .mlx ? "model.mlx" : "model.gguf")
                 if pin.backend == .mlx { try files.createDirectory(at: downloaded, withIntermediateDirectories: false) }

@@ -28,7 +28,12 @@ final class RunnersHelper {
     let fileManager = FileManager.default
 
     /// Read again every few minutes, so a new or switched Xcode is seen without restarting the helper.
-    var xcode = selectedXcodeMajor() ?? nil
+    var hostXcode = selectedXcodeMajor() ?? nil
+    /// Set when macOS jobs run in throwaway VMs; read every tick.
+    var vm: RunnerVMSettings?
+    /// Why the VM setting could not be read. macOS jobs then wait rather than run on the host.
+    var vmError: String?
+    var xcode: String? { vm != nil || vmError != nil ? vm?.xcode : hostXcode }
     var xcodeReadAt = RunnerClock.now()
     var children: [RunnerChild] = []
     var backoff = RunnerBackoff()
@@ -103,6 +108,7 @@ final class RunnersHelper {
     /// Polls every enabled repo, plans runners for what is queued, then starts and ends them. False when stopped for sign-in.
     private func poll() -> Bool {
         refreshXcode()
+        do { vm = try runnerStore.vmSettings(); vmError = nil } catch { vm = nil; vmError = error.localizedDescription }
         let hold = health.check(SystemRunnerHealth())
         heldText = hold?.text
         let tick = RunnersHelperTick()
@@ -126,7 +132,7 @@ final class RunnersHelper {
 
     private func refreshXcode() {
         guard RunnerClock.now() - xcodeReadAt > Toolchains.refreshSeconds else { return }
-        if let read = selectedXcodeMajor() { xcode = read }  // a failed read keeps the last answer
+        if let read = selectedXcodeMajor() { hostXcode = read }  // a failed read keeps the last answer
         xcodeReadAt = RunnerClock.now()
     }
 
@@ -138,7 +144,9 @@ final class RunnersHelper {
             repoSkip[repo.repo] = nil
             do {
                 let warm = Set(RunnerKind.allCases.filter {
-                    lastJobEnd[repo.repo + "|" + $0.rawValue].map { RunnerClock.now() - $0 < idleTimeout } ?? false
+                    // No VM waits ready: it would hold memory and one of Apple's two macOS guests.
+                    if $0 == .macos, vm != nil { return false }
+                    return lastJobEnd[repo.repo + "|" + $0.rawValue].map { RunnerClock.now() - $0 < idleTimeout } ?? false
                 })
                 demands += try gather(repo, warm: warm, tick)
                 polled[repo.repo] = repo

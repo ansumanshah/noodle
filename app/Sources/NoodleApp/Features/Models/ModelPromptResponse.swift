@@ -12,6 +12,11 @@ final class ModelPromptResponse {
     private(set) var failure: String?
     /// Set when the failure was a memory refusal, so callers never match on the message text.
     private(set) var memoryRefusal = false
+    private(set) var memoryRefusalReason: String?
+    /// Seconds spent thinking in finished blocks, and when the open one began.
+    private(set) var thoughtSeconds: Double?
+    private(set) var thinkingSince: TimeInterval?
+    var isThinking: Bool { thinkingSince != nil }
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var runID: UUID?
     @ObservationIgnored private var buffer = ModelStreamBuffer()
@@ -28,8 +33,11 @@ final class ModelPromptResponse {
         runID = id
         buffer = ModelStreamBuffer()
         text = ""
+        thoughtSeconds = nil
+        thinkingSince = nil
         failure = nil
         memoryRefusal = false
+        memoryRefusalReason = nil
         state = .waiting
         let request = Task { [self] in
             do {
@@ -40,6 +48,7 @@ final class ModelPromptResponse {
                     self.receive(delta, run: id)
                 }
                 flush(run: id)
+                stopThinking()
                 try Task.checkCancellation()
                 guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
                     throw ModelPromptError("The model returned an empty response. Try another prompt.")
@@ -47,12 +56,14 @@ final class ModelPromptResponse {
                 state = .completed
             } catch {
                 flush(run: id)
+                stopThinking()
                 if Task.isCancelled || error is CancellationError || (error as? URLError)?.code == .cancelled {
                     state = .cancelled
                 } else {
                     state = .failed
                     failure = error.localizedDescription
                     memoryRefusal = error is ModelMemoryRefusal
+                    memoryRefusalReason = (error as? ModelMemoryRefusal)?.reason
                 }
             }
         }
@@ -71,7 +82,7 @@ final class ModelPromptResponse {
         if let publication = buffer.append(delta, now: scheduler.now()) {
             cancelFlush?()
             cancelFlush = nil
-            text += publication
+            publish(publication)
         } else if cancelFlush == nil {
             cancelFlush = scheduler.schedule(buffer.delay(now: scheduler.now())) { [weak self] in
                 guard let self, self.runID == id, self.canCancel,
@@ -86,7 +97,31 @@ final class ModelPromptResponse {
         guard runID == id else { return }
         cancelFlush?()
         cancelFlush = nil
-        if let publication = buffer.drain(now: scheduler.now()) { text += publication }
+        if let publication = buffer.drain(now: scheduler.now()) { publish(publication) }
+    }
+
+    private func publish(_ delta: String) {
+        text += delta
+        if ModelReasoning(text).thinking {
+            if thinkingSince == nil { thinkingSince = scheduler.now() }
+        } else {
+            stopThinking()
+        }
+    }
+
+    private func stopThinking() {
+        guard let since = thinkingSince else { return }
+        thoughtSeconds = thinkingSeconds(now: scheduler.now(), since: since)
+        thinkingSince = nil
+    }
+
+    private func thinkingSeconds(now: TimeInterval, since: TimeInterval) -> Double {
+        (thoughtSeconds ?? 0) + max(0, now - since)
+    }
+
+    /// Thinking time so far, counting the open block; nil when the reply never thought.
+    var thinkingElapsed: Double? {
+        thinkingSince.map { thinkingSeconds(now: scheduler.now(), since: $0) } ?? thoughtSeconds
     }
 
     func cancel() {
@@ -99,8 +134,10 @@ final class ModelPromptResponse {
     func clear() {
         guard task == nil else { return }
         text = ""
+        thoughtSeconds = nil
         failure = nil
         memoryRefusal = false
+        memoryRefusalReason = nil
         state = .idle
     }
 

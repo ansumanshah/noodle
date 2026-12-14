@@ -4,12 +4,12 @@ import NoodleCore
 /// Upstream llama.cpp's `llama-server`, used only for GGUF architectures the pinned mlx-serve cannot run (ADR 0025).
 /// Installed through `MLXServeRuntime` with its own pin. Delete this engine once mlx-serve runs them.
 public enum LlamaServer {
-    public static let version = "b13007"
+    public static let version = "b13171"
     public static let pin = MLXServeRuntime.Pin(
         version: version,
         url: "https://github.com/ggml-org/llama.cpp/releases/download/\(version)/llama-\(version)-bin-macos-arm64.tar.gz",
-        size: 17_078_784,
-        sha256: "sha256:0b1f700ab0f40d4f147078c601a772503c4b70c02e93bff38b697917c6bbb60d",
+        size: 17_281_988,
+        sha256: "sha256:2aabc6be47f7287c30c734c6af2118a765b8e1db17bde84af3a34c134561d84b",
         folder: "llama-server", executable: "llama-server", library: "libllama.dylib", label: "llama.cpp")
 
     /// GGUF `general.architecture` values mlx-serve 26.11.4 rejects.
@@ -34,29 +34,99 @@ public enum LlamaServer {
         }
     }
 
-    /// Room kept free beside a model whose experts all sit on the GPU: KV cache, compute buffers and an app opening.
+    /// Room kept free beside the GPU part in available memory: KV cache, compute buffers and an app opening.
     public static let allOnGPUHeadroom: UInt64 = 3 << 30
 
-    /// Expert layers on the CPU for this launch: none when the whole model plus `allOnGPUHeadroom` fits in memory
-    /// available now and pressure is normal, otherwise the installed-memory tier. Decided once per launch; the memory
-    /// watchdog still stops the server if apps later take the room.
-    public static func cpuMoELayers(physicalMemory: UInt64, availableMemory: UInt64, pressure: Int32, modelBytes: UInt64) -> Int? {
+    // shortcut: one estimate for both models; 3 GiB here would push Qwen off the GPU on 16 GB, where it was measured stable.
+    /// KV cache and compute buffers, which share Metal's working set with the weights.
+    public static let workingSetHeadroom: UInt64 = 1 << 30
+
+    // shortcut: partial splits are unmeasured for speed (10 layers: 12 tok/s warm, 6 cold); bench one on a quiet Mac.
+    /// Expert layers on the CPU for this launch: the fewest, from layer 0 up as `--n-cpu-moe` takes them, whose
+    /// remaining GPU part fits in memory available now (with `allOnGPUHeadroom`) and under two thirds of RAM, Metal's
+    /// working-set cap (with `workingSetHeadroom`). The installed-memory tier under pressure or with an unknown model
+    /// size. When nothing fits, the tier or every layer with experts, whichever keeps more on the CPU.
+    /// Decided once per launch; the memory watchdog still stops the server if apps later take the room.
+    public static func cpuMoELayers(physicalMemory: UInt64, availableMemory: UInt64, pressure: Int32, modelBytes: UInt64,
+                                    expertBytes: [UInt64] = []) -> Int? {
         guard let tier = cpuMoELayers(physicalMemory: physicalMemory) else { return nil }
-        // An unreadable model size (0) must not look like a model that fits; Metal caps the GPU working set near 2/3 of RAM.
-        let fits = modelBytes > 0 && modelBytes <= physicalMemory / 3 * 2 && availableMemory >= modelBytes &+ allOnGPUHeadroom
-        return pressure <= 1 && fits ? 0 : tier
+        guard pressure <= 1, modelBytes > 0 else { return tier }
+        var gpu = modelBytes
+        for layers in 0...expertBytes.count {
+            if layers > 0 { gpu -= min(gpu, expertBytes[layers - 1]) }
+            if gpu &+ workingSetHeadroom <= physicalMemory / 3 * 2, availableMemory >= gpu &+ allOnGPUHeadroom { return layers }
+        }
+        return max(tier, expertBytes.count)
     }
 
     /// Bytes of a GGUF plus its split siblings (`-00001-of-0000N`) that llama.cpp puts on the GPU. A shard holding only
     /// the per-layer n-gram table stays on disk (`-ot per_layer_token_embd=CPU` over mmap), so it is not counted.
     public static func gpuBytes(ofGGUF first: URL) -> UInt64 {
-        func size(_ url: URL) -> UInt64 { UInt64((try? url.resolvingSymlinksInPath().resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) }
+        gpuShards(ofGGUF: first).reduce(0) { $0 + fileSize($1) }
+    }
+
+    /// Expert tensor bytes per layer across the GPU shards, read from each shard's tensor list; empty when unreadable.
+    public static func expertBytes(ofGGUF first: URL) -> [UInt64] {
+        var layers: [Int: UInt64] = [:]
+        for shard in gpuShards(ofGGUF: first) {
+            guard let header = tensorList(ofGGUF: shard), header.bytes <= fileSize(shard) else { return [] }
+            // A tensor ends where the next begins; the last at the end of the file (alignment padding is a few bytes).
+            var end = fileSize(shard) - header.bytes
+            for tensor in header.tensors.sorted(by: { $0.offset > $1.offset }) {
+                guard tensor.offset <= end else { return [] }
+                let parts = tensor.name.split(separator: ".")
+                if parts.count > 2, parts[0] == "blk", let layer = Int(parts[1]), (0..<1024).contains(layer),
+                   parts[2].hasSuffix("exps") {
+                    layers[layer, default: 0] += end - tensor.offset
+                }
+                end = tensor.offset
+            }
+        }
+        guard let last = layers.keys.max() else { return [] }
+        return (0...last).map { layers[$0] ?? 0 }
+    }
+
+    /// A GGUF's tensor names and data offsets, and the header's length. Reads a prefix, four times longer until the
+    /// header fits (the tokenizer arrays run to megabytes), so the weights are never loaded.
+    private static func tensorList(ofGGUF url: URL) -> (tensors: [(name: String, offset: UInt64)], bytes: UInt64)? {
+        guard let handle = try? FileHandle(forReadingFrom: url) else { return nil }
+        defer { try? handle.close() }
+        for length in [16, 64, 256].map({ $0 << 20 }) {
+            guard (try? handle.seek(toOffset: 0)) != nil, let data = try? handle.read(upToCount: length) else { return nil }
+            if let list = tensorList(in: data) { return list }
+            if data.count < length { return nil }
+        }
+        return nil
+    }
+
+    private static func tensorList(in data: Data) -> (tensors: [(name: String, offset: UInt64)], bytes: UInt64)? {
+        var reader = GGUFHeader(data: data)
+        guard let header = reader.start() else { return nil }
+        for _ in 0..<header.keys {
+            guard reader.string() != nil, let type = reader.read(UInt32.self), reader.skip(type: type) else { return nil }
+        }
+        var tensors: [(name: String, offset: UInt64)] = []
+        for _ in 0..<header.tensors {
+            guard let name = reader.string(), let dims = reader.read(UInt32.self), dims <= 8 else { return nil }
+            reader.offset += 8 * Int(dims) + 4
+            guard let offset = reader.read(UInt64.self) else { return nil }
+            tensors.append((name, offset))
+        }
+        return (tensors, UInt64(reader.offset))
+    }
+
+    private static func fileSize(_ url: URL) -> UInt64 {
+        UInt64((try? url.resolvingSymlinksInPath().resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
+    }
+
+    /// `first` plus its split siblings, without the shard llama.cpp leaves on disk.
+    private static func gpuShards(ofGGUF first: URL) -> [URL] {
         let name = first.lastPathComponent, folder = first.deletingLastPathComponent()
-        guard let split = name.range(of: "-00001-of-") else { return size(first) }
+        guard let split = name.range(of: "-00001-of-") else { return [first] }
         let prefix = String(name[..<split.lowerBound]) + "-", suffix = String(name[name.index(split.lowerBound, offsetBy: 6)...])
         let names = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
         return names.map(\.lastPathComponent).filter { $0.count == name.count && $0.hasPrefix(prefix) && $0.hasSuffix(suffix) }
-            .map { folder.appendingPathComponent($0) }.filter { !holdsOnlyDiskTable($0) }.reduce(0) { $0 + size($1) }
+            .map { folder.appendingPathComponent($0) }.filter { !holdsOnlyDiskTable($0) }
     }
 
     // shortcut: a shard with array metadata (the first, with the tokenizer) counts as GPU; unsloth puts the table alone
@@ -85,14 +155,29 @@ public enum LlamaServer {
     /// MTP speculative decoding pushed a 16 GB Mac into a memory warning with growing swap, so it starts at 24 GB.
     public static func multiTokenPrediction(physicalMemory: UInt64) -> Bool { physicalMemory >= 24 << 30 }
 
-    // shortcut: 24-47 GB and 128K are unmeasured here; change after a bench on that tier.
+    // shortcut: 24-47 GB, 128K and Inkling's 16K are unmeasured here; change after a bench on that tier.
     /// Context window per conversation (each of llama-server's slots gets all of it from one shared cache). Qwen 4
     /// keeps its cache in 10 of its 40 layers: 32K at 16 GB (a 26K prompt all-GPU, no swap growth, 16gb-big-models.md)
-    /// so a coding agent's system prompt and tools fit, 128K from 48 GB (about 2 GB at q8_0). Other architectures pay
-    /// for every layer: the measured 8K at 16 GB, 32K from 24 GB.
+    /// so a coding agent's system prompt and tools fit, 128K from 48 GB (about 2 GB at q8_0). Inkling 2 gets 16K at
+    /// 16 GB: q8_0 K+V is 8 KV heads x 128 x 2 x 34/32 = 2,176 bytes per layer-token; its 48 cache slots (24 layers,
+    /// 6-17 looped 3 times) are 8 full-context and 40 window-1024 (4,608 cells). 16K is 272 + 382 = 654 MiB, under
+    /// Qwen's 676 MiB at 32K (425 KV and indexer + 4 x 63 recurrent); 32K would be 926. Others: 8K, 32K from 24 GB.
     public static func contextTokens(physicalMemory: UInt64, architecture: String? = nil) -> Int {
         if architecture == "qwen4exp" { return physicalMemory >= 48 << 30 ? 131_072 : 32768 }
-        return physicalMemory >= 24 << 30 ? 32768 : 8192
+        if physicalMemory >= 24 << 30 { return 32768 }
+        return architecture == "inkling2_loop" ? 16384 : 8192
+    }
+
+    // shortcut: at 128K (Qwen) and 32K (Inkling) a full conversation still exceeds --cache-ram; raise that on big Macs.
+    /// Caps the per-conversation rollback checkpoints (default 32). b13007 stores them with the conversation in the
+    /// prompt cache and drops an entry over `--cache-ram` whole. A checkpoint is about 63 MiB on Qwen 4 (30 recurrent
+    /// layers) and 85-210 MiB on Inkling 2 (40 window layers), so 32 is 2 GiB or more (docs/architecture/models.md).
+    public static func checkpoints(architecture: String?) -> [String] {
+        switch architecture {
+        case "qwen4exp": ["--ctx-checkpoints", "8"]
+        case "inkling2_loop": ["--ctx-checkpoints", "2"]
+        default: []
+        }
     }
 
     /// Qwen's recommended sampling, used when a request sets none: llama-server's own defaults (temperature 0.8,
@@ -120,10 +205,11 @@ public enum LlamaServer {
             + (parallel.map { ["-np", String($0), "--kv-unified"] } ?? [])
             + (multiTokenPrediction ? ["--spec-type", "draft-mtp"] : [])
             + sampling(architecture: architecture)
+            + checkpoints(architecture: architecture)
             + ["--n-cpu-moe", String(cpuMoELayers)]
     }
 
-    // shortcut: stops at the first array value; writers put general.architecture first, so it is found before any.
+    // shortcut: reads 64 KiB, so it stops at the tokenizer arrays; writers put general.architecture first, so it is found before any.
     /// Reads `general.architecture` from a GGUF header.
     public static func architecture(ofGGUF url: URL) -> String? {
         guard let handle = try? FileHandle(forReadingFrom: url) else { return nil }
@@ -163,17 +249,31 @@ struct GGUFHeader {
         return String(decoding: data[offset..<offset + Int(length)], as: UTF8.self)
     }
 
+    /// Skips a string of any length (a chat template is longer than `string()` allows).
+    private mutating func skipString() -> Bool {
+        guard let length = read(UInt64.self), offset <= data.count, length <= UInt64(data.count - offset) else { return false }
+        offset += Int(length)
+        return true
+    }
+
     mutating func start() -> (tensors: UInt64, keys: UInt64)? {
         guard read(UInt32.self) == 0x4655_4747, let version = read(UInt32.self), version >= 2,
               let tensors = read(UInt64.self), let keys = read(UInt64.self) else { return nil }
         return (tensors, keys)
     }
 
-    /// Skips a scalar or string value; arrays return false.
+    /// Skips a value of any type, arrays of scalars or strings included.
     mutating func skip(type: UInt32) -> Bool {
-        if type == 8 { return string() != nil }
+        if type == 8 { return skipString() }
+        if type == 9 {
+            guard let element = read(UInt32.self), let count = read(UInt64.self), count <= UInt64(data.count) else { return false }
+            if element == 8 { return (0..<count).allSatisfy { _ in skipString() } }
+            guard let size = Self.sizes[element] else { return false }
+            offset += size * Int(count)
+            return offset <= data.count
+        }
         guard let size = Self.sizes[type] else { return false }
         offset += size
-        return true
+        return offset <= data.count
     }
 }

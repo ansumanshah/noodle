@@ -87,12 +87,30 @@ t_vm_boundary_workload_vm_crash_stays_in_that_vm() {
 workload_vm_down() { [ -z "$(lsof -t "$NOODLE_HOME/privileged/data.img" 2>/dev/null)" ]; }
 t_vm_boundary_workload_vm_sleeps_when_idle() {
   [ "$EXTERNAL" = 1 ] && skip "needs a daemon this suite started"
+  [ -x "${NOODLED:-}" ] || { echo "noodled not built"; return 1; }
+  WB_HOME=$(mktemp -d "${E2E_HOME_ROOT:-/tmp}/noodle-wb.XXXXXX")
+  WB_PID=""
+  trap '[ -n "${WB_PID:-}" ] && stop_test_daemon "$WB_PID"; [ -n "${WB_HOME:-}" ] && rm -rf "$WB_HOME"' EXIT
+  mkdir -p "$WB_HOME/boot"
+  local f seed=${E2E_IMAGE_CACHE:-$ROOT/build/e2e-cache}
+  for f in vmlinux initramfs.cpio.gz; do
+    [ ! -f "$RES/$f" ] || { cp -c "$RES/$f" "$WB_HOME/boot/$f" 2>/dev/null || cp "$RES/$f" "$WB_HOME/boot/$f"; }
+  done
+  [ ! -f "$seed/READY" ] || "$SCRIPT_DIR/e2e-seed.sh" apply "$seed" "$WB_HOME"
+  printf '{"idle_sleep_seconds":3,"memory_mib":1024,"cpus":2}\n' >"$WB_HOME/vm.json"
+  export NOODLE_HOME=$WB_HOME DOCKER_HOST=unix://$WB_HOME/run/docker.sock
+  NOODLE_NAMES_HTTP_PORT=0 NOODLE_NAMES_HTTPS_PORT=0 NOODLE_HTTP_PORT=0 NOODLE_HTTPS_PORT=0 \
+    "$NOODLED" >>"$WB_HOME/noodled.log" 2>&1 &
+  WB_PID=$!
+  wait_until 60 0.2 curl -sf --max-time 2 --unix-socket "$WB_HOME/run/docker.sock" http://localhost/_ping || return 1
+  d image inspect "$IMG" >/dev/null 2>&1 || d pull -q "$IMG" >/dev/null
+
   sleeper e2e-iso-s --privileged
   workload_vm_down && { echo "workload VM should be up while a privileged container runs"; return 1; }
   sleeper e2e-iso-so
   d rm -f e2e-iso-s >/dev/null
-  # default idle window is 60 s plus timer leeway; the ordinary container must not keep it awake
-  wait_for 100 workload_vm_down
+  # idle_sleep_seconds is 3 s in vm.json; the ordinary container must not keep it awake
+  wait_until 100 0.25 workload_vm_down
   is_running e2e-iso-so
   # and it wakes on demand
   eq "$(d run --rm --privileged "$IMG" sh -c 'awk "/^Seccomp:/{print \$2}" /proc/self/status')" 2

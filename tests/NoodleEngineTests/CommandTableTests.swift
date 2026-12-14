@@ -21,7 +21,7 @@ import Testing
     }
 
     @Test func everyDispatchedCommandIsInTheTable() throws {
-        let internalOnly: Set<String> = ["__tool-plugin", "agent", "--version", "-h", "--help", "nil"]
+        let internalOnly: Set<String> = ["__tool-plugin", "--version", "-h", "--help", "nil"]
         let listed = Set(commandGroups.map(\.name))
         let dispatched = try dispatchedNames().subtracting(internalOnly)
         #expect(dispatched.count > 20)

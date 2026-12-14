@@ -21,7 +21,7 @@ test-app-fast:
 e2e-group name: daemon tools
     scripts/e2e-group.sh {{name}}
 
-# The whole pre-release pass in order, one summary file: just gate
+# The pre-release pass in four stages, one summary file (scripts/release-gate.sh): just gate
 gate:
     scripts/release-gate.sh
 
@@ -32,6 +32,10 @@ ci-release-checks:
     just test-release-source
     just test-source-preview
 
+# Before a public push: the three hosted jobs above and below, run on the exported tree GitHub will build.
+ci-rehearse:
+    scripts/ci-rehearse.sh
+
 # Engine: stage the pinned e2fsprogs the disk tests run, then Swift, guest and shell checks.
 ci-engine:
     scripts/build-mke2fs.sh
@@ -39,9 +43,18 @@ ci-engine:
     for f in mke2fs e2fsck tune2fs mke2fs.conf; do cp "build/tools/e2fsprogs-1.47.4/$f" "build/resources/$f"; done
     just test-unit
 
-# App: every app test, render suite included. Hosted runners cannot read rendered text, so there CI only builds.
+# App: every app test except the render suites, which read rendered text back and need a Noodle runner.
 ci-app:
+    NOODLE_NO_ACTIVATE=1 swift test --package-path app --force-resolved-versions --skip RenderTests
+
+# App render suites on a Noodle runner: the whole sharded app run, whose non-render shard adds no wall time.
+ci-app-render:
     just test-app
+
+# VM end to end on a Noodle runner: build, then the e2e areas the change since base needs (all without a base).
+# CI runs the two halves apart (steps="vm-build", then "vm-e2e") so only the build holds the engine cache lock.
+ci-e2e base="" steps="vm-build vm-e2e":
+    GATE_SELECT={{ if base == "" { "0" } else { "1" } }} GATE_BASE="{{base}}" GATE_PERF=0 STEPS="{{steps}}" scripts/release-gate.sh
 
 # Run app Swift tests, including offscreen render tests, in six processes (under a minute).
 # The lockfile decides versions: CI once re-resolved here and failed the notice pins.

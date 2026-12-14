@@ -34,7 +34,7 @@ t_logs_rotation_tail_reads_across_rotated_files() {
 }
 t_logs_rotation_follow_continues_across_a_rotation() {
   d run -d --name e2e-lr-follow --log-opt max-size=5k --log-opt max-file=3 "$IMG" sh -c \
-    'i=0; while [ $i -lt 1500 ]; do printf "line-%05d xxxxxxxxxxxxxxxxxxxx\n" $i; i=$((i+1)); sleep 0.01; done' >/dev/null
+    'i=0; while [ $i -lt 1500 ]; do j=0; while [ $j -lt 15 ]; do printf "line-%05d xxxxxxxxxxxxxxxxxxxx\n" $i; i=$((i+1)); j=$((j+1)); done; sleep 0.01; done' >/dev/null
   local out; out=$(timeout 120 "$DOCKER" logs -f e2e-lr-follow)
   eq "$(printf '%s\n' "$out" | lr_consecutive)" ok
   eq "$(printf '%s\n' "$out" | tail -1 | cut -c1-10)" line-01499

@@ -964,16 +964,20 @@ fn opExec(conn: isize, req: Value) i32 {
     var stdin_pending: std.ArrayList(u8) = .empty;
     var stdin_eof_seen = false;
     var stdin_shut = false;
+    // Wakes the loop when the process exits, which can be after both of its pipes closed.
+    const pidfd = sys.pidfd_open(pid);
+    defer if (pidfd >= 0) sys.close(pidfd);
     while (true) {
         // Backpressure: stop reading stdin frames from conn while the queue is full.
         const conn_ev: i16 = if (stdin_pending.items.len > 65536) 0 else sys.POLLIN;
-        var pfds = [4]sys.PollFd{
+        var pfds = [5]sys.PollFd{
             .{ .fd = if (conn_ev != 0) @intCast(conn) else -1, .events = conn_ev, .revents = 0 },
             .{ .fd = if (open0) @intCast(out0) else -1, .events = sys.POLLIN, .revents = 0 },
             .{ .fd = if (open1) @intCast(out1) else -1, .events = sys.POLLIN, .revents = 0 },
             .{ .fd = if (stdin_pending.items.len > 0 and stdin_fd >= 0) @intCast(stdin_fd) else -1, .events = sys.POLLOUT, .revents = 0 },
+            .{ .fd = if (exited) -1 else @intCast(pidfd), .events = sys.POLLIN, .revents = 0 },
         };
-        _ = sys.poll(&pfds, 4, if (exited) 50 else 200);
+        _ = sys.poll(&pfds, 5, if (exited) 50 else 200);
         if (pfds[3].revents != 0 and stdin_pending.items.len > 0) _ = attach_input.writeQueued(stdin_fd, &stdin_pending, util.arena(), "");
         var got_output = false;
         const outs = [2]struct { fd: isize, open: *bool, kind: u8, idx: usize }{

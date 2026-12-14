@@ -1,4 +1,5 @@
 import Foundation
+import NoodleCore
 
 // MARK: create
 
@@ -104,6 +105,7 @@ private struct MachineBuild {
         let fd = open(disk.path, O_RDWR | O_CREAT | O_EXCL, 0o600)
         guard fd >= 0, ftruncate(fd, off_t(gibibytes) << 30) == 0 else { abort("cannot create the disk image") }
         close(fd)
+        BackupExclusion.exclude(disk)
         let mke2fsArgs = ["-F", "-q", "-t", "ext4", "-b", "4096", "-J", "size=64", "-E", "nodiscard,lazy_itable_init=1,lazy_journal_init=1", disk.path]
         let mke2fs = run(tools.appendingPathComponent("mke2fs").path, mke2fsArgs,
                          extraEnv: ["MKE2FS_CONFIG": tools.appendingPathComponent("mke2fs.conf").path])

@@ -1,8 +1,12 @@
+import NoodleCore
 import SwiftUI
 
 /// Compose projects in their own section: the list, and the selected project's detail beside it.
 struct ComposePage: View {
     let env: AppEnvironment
+
+    /// Read off the main thread when the folders change, keyed by project folder.
+    @State private var checkouts: [String: GitCheckout] = [:]
 
     private var projects: [ComposeProjectInfo] { ComposeProjects.group(env.containers.items) }
 
@@ -10,7 +14,7 @@ struct ComposePage: View {
         @Bindable var nav = env.nav
         let query = env.nav.search.trimmingCharacters(in: .whitespaces)
         let all = projects
-        let shown = all.filter { ListFilter.matches(query, $0.name, $0.directory) }
+        let shown = all.filter { ListFilter.matches(query, $0.name, $0.directory, checkout($0)?.branch) }
         let selected = all.first { $0.id == nav.selectedProject }
         VStack(spacing: 0) {
             ZStack {
@@ -27,11 +31,13 @@ struct ComposePage: View {
                 } else {
                     HStack(spacing: 0) {
                         list(shown, selection: $nav.selectedProject)
+                            .frame(minWidth: ComposeMetrics.listMinWidth, maxWidth: selected == nil ? .infinity : ComposeMetrics.listBesideWidth,
+                                   maxHeight: .infinity)
                         if let selected {
                             Divider()
-                            ComposeDetail(env: env, project: selected) { nav.selectedProject = nil }
+                            ComposeDetail(env: env, project: selected, checkout: checkout(selected)) { nav.selectedProject = nil }
                                 .id(selected.id)
-                                .frame(width: 340).frame(maxHeight: .infinity)
+                                .frame(minWidth: ComposeMetrics.detailMinWidth, maxWidth: .infinity, maxHeight: .infinity)
                                 .background(WorkspaceStyle.content)
                                 .transition(.slide(from: .trailing))
                         }
@@ -48,15 +54,28 @@ struct ComposePage: View {
         .motion(Motion.standard, value: env.containers.loaded)
         .motion(Motion.snappy, value: env.compose.error)
         .task { try? await env.containers.refresh() }
+        .task(id: Set(all.compactMap(\.directory))) {
+            let folders = Set(all.compactMap(\.directory))
+            let found = await Task.detached {
+                folders.reduce(into: [String: GitCheckout]()) { $0[$1] = GitCheckout(directory: $1) }
+            }.value
+            Motion.animate { checkouts = found }
+        }
     }
 
+    private func checkout(_ project: ComposeProjectInfo) -> GitCheckout? { project.directory.flatMap { checkouts[$0] } }
+
     private func list(_ shown: [ComposeProjectInfo], selection: Binding<String?>) -> some View {
-        List(selection: selection) {
-            ForEach(shown) { project in
-                ComposeRow(project: project, progress: env.compose.progress[project.name])
-                    .tag(project.id)
-                    .listRowSeparator(.hidden)
-                    .listRowInsets(EdgeInsets(top: 0, leading: 12, bottom: 0, trailing: 12))
+        // A repository with worktree stacks gets its own heading; everything else stays one flat list.
+        let trees = Set(shown.compactMap { checkout($0)?.worktree == nil ? nil : checkout($0)?.commonDirectory })
+        let grouped = Dictionary(grouping: shown) { checkout($0).flatMap { trees.contains($0.commonDirectory) ? $0.commonDirectory : nil } ?? "" }
+        return List(selection: selection) {
+            ForEach(grouped.keys.sorted(), id: \.self) { key in
+                if let name = grouped[key]?.first.flatMap({ checkout($0)?.repository }), !key.isEmpty {
+                    Section(name) { rows(grouped[key] ?? []) }
+                } else {
+                    rows(grouped[key] ?? [])
+                }
             }
         }
         .listStyle(.inset)
@@ -65,25 +84,42 @@ struct ComposePage: View {
         .scrollContentBackground(.hidden)
         .background(WorkspaceStyle.content)
         .motion(Motion.snappy, value: shown)
-        .frame(minWidth: 230, maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private func rows(_ projects: [ComposeProjectInfo]) -> some View {
+        ForEach(projects) { project in
+            ComposeRow(project: project, branch: checkout(project)?.branch, progress: env.compose.progress[project.name],
+                       compact: env.nav.selectedProject != nil)
+                .tag(project.id)
+                .listRowSeparator(.hidden)
+                .listRowInsets(EdgeInsets(top: 0, leading: Space.m, bottom: 0, trailing: Space.m))
+        }
     }
 }
 
 private struct ComposeRow: View {
     let project: ComposeProjectInfo
+    let branch: String?
     let progress: String?
+    /// Beside an open project the list is narrow: name and count only.
+    let compact: Bool
 
     var body: some View {
         HStack(spacing: 10) {
             Image(systemName: "square.stack").foregroundStyle(.secondary).frame(width: 18).accessibilityHidden(true)
             Text(project.name).lineLimit(1).layoutPriority(1)
-            Text(folder).font(.callout).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+            if !compact {
+                if let branch {
+                    Label(branch, systemImage: "arrow.triangle.branch").font(.callout).lineLimit(1).truncationMode(.middle)
+                }
+                Text(folder).font(.callout).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+            }
             Spacer(minLength: 8)
             if let progress {
                 ProgressView().controlSize(.small)
-                Text(progress).font(.callout).foregroundStyle(.secondary).lineLimit(1)
+                if !compact { Text(progress).font(.callout).foregroundStyle(.secondary).lineLimit(1) }
             }
-            Text("\(project.runningCount)/\(project.containers.count) running")
+            Text(compact ? "\(project.runningCount)/\(project.containers.count)" : "\(project.runningCount)/\(project.containers.count) running")
                 .font(.callout.monospacedDigit())
                 .foregroundStyle(project.runningCount > 0 ? Status.running : .secondary)
                 .fixedSize()

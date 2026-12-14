@@ -117,7 +117,9 @@ fn mountData() bool {
     while (!util.exists("/dev/vda") and tries < 100) : (tries += 1) sys.sleep_ms(20);
     _ = util.mkdirp(util.base, 0o755);
     if (util.exists("/dev/vda")) {
-        const rc = sys.mount("/dev/vda", util.base, "ext4", sys.MS.NOATIME, null);
+        // virtio-blk has one queue and the host schedules the real disk, so a guest scheduler only adds work.
+        _ = util.writeSys("/sys/block/vda/queue/scheduler", "none");
+        const rc = sys.mount("/dev/vda", util.base, "ext4", sys.MS.NOATIME | sys.MS.LAZYTIME, "noinit_itable");
         if (rc >= 0) {
             util.log("mount /dev/vda -> {s}: ok", .{util.base});
             return true;

@@ -31,7 +31,7 @@ extension Engine {
         scheduleSave(); refreshBusy()
         Task { [nets] in
             try? await self.withLock(id) {
-                if self.containers[id]?.status == .exited {
+                if let c = self.containers[id], c.status == .exited, c.guestMounts.contains(where: { $0.kind == "bind" }) {
                     self.hostEvents.remove(containerID: id); await self.runtime(id).vm.removeHostShares(containerID: id)
                 }
             }

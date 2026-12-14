@@ -66,7 +66,7 @@ nm_up() { # starts the second daemon; sets NM_HOME NM_SOCK NM_PID, defines nd
 }
 nm_down() {
   set +e
-  [ -n "${NM_PID:-}" ] && { kill -TERM "$NM_PID" 2>/dev/null; for _ in $(seq 1 20); do kill -0 "$NM_PID" 2>/dev/null || break; sleep 0.5; done; kill -KILL "$NM_PID" 2>/dev/null; }
+  [ -n "${NM_PID:-}" ] && { kill -TERM "$NM_PID" 2>/dev/null; for _ in $(seq 1 100); do kill -0 "$NM_PID" 2>/dev/null || break; sleep 0.1; done; kill -KILL "$NM_PID" 2>/dev/null; }
   [ -n "${NM_HELD:-}" ] && kill "$NM_HELD" 2>/dev/null
   [ -n "${NM_HOME:-}" ] && rm -rf "$NM_HOME"
   return 0

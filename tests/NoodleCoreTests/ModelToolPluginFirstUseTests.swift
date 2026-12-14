@@ -51,7 +51,7 @@ struct ModelToolPluginFirstUseTests {
                                 "docker-cli-plugin-metadata"])
         let fields = try JSONDecoder().decode([String: String].self, from: metadata)
         #expect(fields["Vendor"] == "Docker Inc.")
-        #expect(fields["Version"] == "v1.2.9")
+        #expect(fields["Version"] == "v1.2.10")
         try Data("tampered".utf8).write(to: cached)
         _ = try run(["tools", "install", "--no-link", "docker-model"])
         #expect(try Digest.sha256(file: cached) == expected)

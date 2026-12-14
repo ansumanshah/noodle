@@ -1091,6 +1091,30 @@ fn netnsBody(pid: i32, peer: []const u8, a_opt: ?AttachSpec) u32 {
     return 0;
 }
 
+pub const max_egress_rules = 32;
+
+/// Installs the container's egress policy in `pid`'s network namespace (see nl.egressBatch). The table lives and dies
+/// with the namespace, and a container without CAP_NET_ADMIN cannot change it. Returns 0 or a negative errno.
+pub fn installEgress(pid: i32, rules: []const nl.EgressRule) isize {
+    if (rules.len > max_egress_rules) return -sys.E.INVAL;
+    const child = sys.fork();
+    if (child < 0) return child;
+    if (child == 0) {
+        _ = sys.sigprocmask(2, 0);
+        const fd = sys.open(util.zf("/proc/{d}/ns/net", .{pid}).ptr, sys.O.RDONLY, 0);
+        if (fd < 0) sys.exit(@intCast(-fd));
+        const rc = sys.setns(@intCast(fd), sys.CLONE.NEWNET);
+        if (rc < 0) sys.exit(@intCast(-rc));
+        var buf: [12288]u8 = undefined;
+        var b = nl.Builder.init(&buf);
+        nl.egressBatch(&b, nextSeq(), rules);
+        const r = exchange(NETLINK_NETFILTER, b.bytes(), 4 + rules.len, null, null);
+        sys.exit(if (r < 0) @intCast(-r) else 0);
+    }
+    const code = exitCode(child);
+    return if (code == 0) 0 else -@as(isize, code);
+}
+
 pub fn deleteLinkByName(name: []const u8) void {
     const idx = linkIndex(name);
     if (idx < 0) return;

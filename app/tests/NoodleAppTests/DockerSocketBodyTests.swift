@@ -47,7 +47,8 @@ private final class BodyServer: @unchecked Sendable {
 @Suite(.tags(.slow)) struct DockerSocketBodyTests {
     @Test func cappedRequestStillDrainsTheWholeBody() async throws {
         let server = BodyServer(total: 3 << 20)
-        let r = try await DockerSocket(path: server.path).request("GET", "/x", timeout: 10, maxBody: 1 << 20)
+        // 6 ms alone; the limit only guards a hang. Six test shards beside a kernel build once took over 10 s.
+        let r = try await DockerSocket(path: server.path).request("GET", "/x", timeout: 60, maxBody: 1 << 20)
         #expect(r.body.count == 1 << 20)
         #expect(server.finished, "the peer must be allowed to finish; closing early kills a running exec")
     }

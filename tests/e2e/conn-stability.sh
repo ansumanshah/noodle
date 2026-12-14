@@ -59,9 +59,9 @@ t_network_downloads_survive_containers_starting_and_stopping() {
   local name; name=e2e-churn
   d run -d --name "$name" "$IMG" sh -c "n=0; while [ \$n -lt 6 ]; do wget -q -T 20 -O /dev/null $url || { echo failed > /tmp/failed; }; n=\$((n+1)); done; echo done > /tmp/done; sleep 60" >/dev/null
   for i in 1 2 3 4 5 6; do d run --rm "$IMG" true; done
-  local tries=0
+  local end=$((SECONDS + 60))
   until d exec "$name" test -e /tmp/done; do
-    tries=$((tries + 1)); [ "$tries" -lt 120 ] || { echo "looping download never finished"; return 1; }
+    [ $SECONDS -ge $end ] && { echo "looping download never finished"; return 1; }
     sleep 0.5
   done
   if d exec "$name" test -e /tmp/failed; then echo "a download failed during churn"; return 1; fi

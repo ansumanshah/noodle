@@ -21,10 +21,14 @@ enum GuestKernelArguments {
     /// Expedited RCU grace periods. Namespace and mount teardown wait on them, on every container start and stop.
     static let fastGracePeriods = "rcupdate.rcu_expedited=1"
 
+    /// Virtio devices probe in parallel with the rest of boot. The kernel still waits for every probe before the
+    /// agent starts, so the disk and network are there when it does.
+    static let parallelVirtioProbe = "driver_async_probe=virtio-pci"
+
     static let workloadRole = "noodle.role=workload"
 
     static func arguments(for role: VMRole) -> [String] {
-        var list = [agent, console, panicStops, quietConsole, noBounceBuffer, fastGracePeriods]
+        var list = [agent, console, panicStops, quietConsole, noBounceBuffer, fastGracePeriods, parallelVirtioProbe]
         if role == .workload { list.append(workloadRole) }
         return list
     }

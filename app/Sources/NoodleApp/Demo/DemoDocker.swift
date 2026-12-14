@@ -16,7 +16,8 @@ actor DemoDocker: DockerService {
         self.mode = mode
         let now = Int(Date().timeIntervalSince1970)
         func c(_ id: String, _ name: String, _ image: String, _ status: String, age: Int,
-               project: String? = nil, service: String? = nil, ports: [(Int, Int)] = []) -> ContainerSummary {
+               project: String? = nil, service: String? = nil, ports: [(Int, Int)] = [],
+               needs: [String] = [], networks: [String] = []) -> ContainerSummary {
             let state = status.hasPrefix("Up") ? "running" : "exited"
             var labels: [String: String] = [:]
             if let project {
@@ -27,17 +28,22 @@ actor DemoDocker: DockerService {
                 }
             }
             if let service { labels["com.docker.compose.service"] = service }
+            if !needs.isEmpty { labels["com.docker.compose.depends_on"] = needs.map { $0 + ":service_started:false" }.joined(separator: ",") }
             return ContainerSummary(id: id + String(repeating: "a1b2c3", count: 9), names: ["/" + name], image: image, state: state, status: status,
-                                    created: now - age, ports: ports.map { PortMapping(ip: "0.0.0.0", privatePort: $0.1, publicPort: $0.0, type: "tcp") }, labels: labels)
+                                    created: now - age, ports: ports.map { PortMapping(ip: "0.0.0.0", privatePort: $0.1, publicPort: $0.0, type: "tcp") }, labels: labels,
+                                    networks: networks)
         }
         items = mode == .normal ? [
-            c("3f1e9c", "shop-web-1", "shop/web:latest", "Up 2 hours", age: 7_400, project: "shop", service: "web", ports: [(3000, 3000)]),
-            c("77ab02", "shop-api-1", "shop/api:latest", "Up 2 hours", age: 7_400, project: "shop", service: "api", ports: [(8080, 8080)]),
-            c("9d4410", "shop-db-1", "postgres:17-alpine", "Up 2 hours (healthy)", age: 7_450, project: "shop", service: "db", ports: [(5432, 5432)]),
-            c("c1c1d2", "shop-redis-1", "redis:7-alpine", "Up 2 hours", age: 7_450, project: "shop", service: "redis"),
+            c("3f1e9c", "shop-web-1", "shop/web:latest", "Up 2 hours", age: 7_400, project: "shop", service: "web", ports: [(3000, 3000)],
+              needs: ["api"], networks: ["shop_frontend"]),
+            c("77ab02", "shop-api-1", "shop/api:latest", "Up 2 hours", age: 7_400, project: "shop", service: "api", ports: [(8080, 8080)],
+              needs: ["db", "redis"], networks: ["shop_backend", "shop_frontend"]),
+            c("9d4410", "shop-db-1", "postgres:17-alpine", "Up 2 hours (healthy)", age: 7_450, project: "shop", service: "db", ports: [(5432, 5432)],
+              networks: ["shop_backend"]),
+            c("c1c1d2", "shop-redis-1", "redis:7-alpine", "Up 2 hours", age: 7_450, project: "shop", service: "redis", networks: ["shop_backend"]),
             DemoFlags.healthy
-                ? c("a41f07", "shop-worker-1", "shop/worker:latest", "Up 2 hours", age: 7_400, project: "shop", service: "worker")
-                : c("a41f07", "shop-worker-1", "shop/worker:latest", "Exited (1) 4 minutes ago", age: 7_400, project: "shop", service: "worker"),
+                ? c("a41f07", "shop-worker-1", "shop/worker:latest", "Up 2 hours", age: 7_400, project: "shop", service: "worker", needs: ["db", "redis"], networks: ["shop_backend"])
+                : c("a41f07", "shop-worker-1", "shop/worker:latest", "Exited (1) 4 minutes ago", age: 7_400, project: "shop", service: "worker", needs: ["db", "redis"], networks: ["shop_backend"]),
             c("48e0b7", "blog-ghost-1", "ghost:5-alpine", "Exited (0) 3 days ago", age: 260_000, project: "blog", service: "ghost", ports: [(2368, 2368)]),
             c("5a91ce", "blog-mysql-1", "mysql:8.4", "Exited (0) 3 days ago", age: 260_000, project: "blog", service: "mysql"),
             c("e2d7f8", "minio", "minio/minio:latest", "Up 41 minutes", age: 2_500, ports: [(9000, 9000), (9001, 9001)]),

@@ -75,6 +75,10 @@ noodle model endpoint
 
 The endpoint is OpenAI-compatible at `http://models.noodle.local/v1`, with a bearer key that stays the same until you run `noodle model key --rotate`. See [Local API](/docs/models/api/).
 
+## Run an agent in a sandbox
+
+To let a coding agent work on code you do not trust, run it in [Noodle Agent](/docs/agent/): `noodle agent run <folder> --task "..."`, then `noodle agent diff <id>`. Never run `apply` without showing the diff to the user.
+
 ## Skills
 
 Noodle ships no MCP server. The repository has five skills in [`.claude-plugin/skills`](https://github.com/ansumanshah/noodle/tree/main/.claude-plugin/skills). A skill is a plain Markdown file, so any coding tool that reads skills can use them.

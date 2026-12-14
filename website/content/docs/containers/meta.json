@@ -2,5 +2,19 @@
   "title": "Noodle Containers",
   "description": "Docker-compatible containers, Compose, machines and Kubernetes",
   "root": true,
-  "pages": ["index", "quickstart", "migrating", "images", "networking", "machines", "mac-machines", "overview", "volumes-networks"]
+  "pages": [
+    "index",
+    "quickstart",
+    "migrating",
+    "images",
+    "devcontainers",
+    "worktree-stacks",
+    "networking",
+    "machines",
+    "mac-machines",
+    "mac-machine-snapshots",
+    "computer-use",
+    "overview",
+    "volumes-networks"
+  ]
 }

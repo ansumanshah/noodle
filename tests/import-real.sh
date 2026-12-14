@@ -59,7 +59,7 @@ cleanup() {
   remove_source_fixtures || say "cleanup: inspect source fixtures with label $LABEL and tags $IMG $TINY" >&2
   if [ -n "$DAEMON" ]; then
     kill -TERM "$DAEMON" 2>/dev/null
-    for _ in $(seq 1 40); do kill -0 "$DAEMON" 2>/dev/null || break; sleep 0.5; done
+    for _ in $(seq 1 200); do kill -0 "$DAEMON" 2>/dev/null || break; sleep 0.1; done
     kill -KILL "$DAEMON" 2>/dev/null
     wait "$DAEMON" 2>/dev/null
   fi
@@ -135,7 +135,7 @@ mkdir -p "$HOME_DIR/boot"
 for f in vmlinux initramfs.cpio.gz; do [ -f "$RES/$f" ] && { cp -c "$RES/$f" "$HOME_DIR/boot/$f" 2>/dev/null || cp "$RES/$f" "$HOME_DIR/boot/$f"; }; done
 NOODLE_HOME=$HOME_DIR NOODLE_RESOURCES=$RES NOODLE_MEMORY_MIB=1024 NOODLE_CPUS=2 "$NOODLED" >"$HOME_DIR/noodled.log" 2>&1 &
 DAEMON=$!
-for _ in $(seq 1 120); do curl -sf --max-time 1 --unix-socket "$DST_SOCK" http://localhost/_ping >/dev/null && break; kill -0 "$DAEMON" 2>/dev/null || die "noodled exited: $(tail -5 "$HOME_DIR/noodled.log")"; sleep 0.5; done
+for _ in $(seq 1 600); do curl -sf --max-time 1 --unix-socket "$DST_SOCK" http://localhost/_ping >/dev/null && break; kill -0 "$DAEMON" 2>/dev/null || die "noodled exited: $(tail -5 "$HOME_DIR/noodled.log")"; sleep 0.1; done
 curl -sf --max-time 1 --unix-socket "$DST_SOCK" http://localhost/_ping >/dev/null || die 'noodled did not come up'
 LIST=$(NOODLE_HOME=$HOME_DIR "$CLI" import "$SRC_HOST" --list 2>&1)
 for item in "$IMG" "$VOL" "$CONTAINER"; do case $LIST in *"$item"*) ;; *) die "--list missing $item" ;; esac; done

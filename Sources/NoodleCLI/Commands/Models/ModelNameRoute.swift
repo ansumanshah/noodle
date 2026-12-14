@@ -5,7 +5,7 @@ import Foundation
 enum ModelNameRoute {
     /// A home-scoped opt-out also applies to CLI commands launched by the desktop app.
     static func isEnabled(in directory: URL) -> Bool {
-        env["NOODLE_LOCAL_NAMES"] != "0" &&
+        ProcessInfo.processInfo.environment["NOODLE_LOCAL_NAMES"] != "0" &&
             !FileManager.default.fileExists(atPath: directory.appendingPathComponent("direct-connection").path)
     }
 

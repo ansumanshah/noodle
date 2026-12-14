@@ -6,9 +6,38 @@
 
 # Cached + Buffers - Shmem in MiB, as the guest reports it.
 cache_mib() { d exec "$1" sh -c 'awk "/^(Cached|Buffers):/{c+=\$2} /^Shmem:/{s=\$2} END{print int((c-s)/1024)}" /proc/meminfo'; }
-reclaim_wait() { sleep 35; }
+reclaim_wait() {
+  if [ -n "${NOODLE_TEST_RECLAIM_IDLE_SECONDS:-}" ]; then
+    # The quiet window, one busy recheck of the same length (writeback after a sync can read as busy), and a margin.
+    sleep $((NOODLE_TEST_RECLAIM_IDLE_SECONDS * 3 + 2))
+  else
+    sleep 35
+  fi
+}
+
+reclaim_daemon_up() {
+  [ "$EXTERNAL" = 1 ] && return 0
+  [ -x "${NOODLED:-}" ] || { echo "noodled not built"; return 1; }
+  RC_HOME=$(mktemp -d "${E2E_HOME_ROOT:-/tmp}/noodle-reclaim.XXXXXX")
+  RC_PID=""
+  trap '[ -n "${RC_PID:-}" ] && stop_test_daemon "$RC_PID"; [ -n "${RC_HOME:-}" ] && rm -rf "$RC_HOME"' EXIT
+  mkdir -p "$RC_HOME/boot"
+  local f seed=${E2E_IMAGE_CACHE:-$ROOT/build/e2e-cache}
+  for f in vmlinux initramfs.cpio.gz; do
+    [ ! -f "$RES/$f" ] || { cp -c "$RES/$f" "$RC_HOME/boot/$f" 2>/dev/null || cp "$RES/$f" "$RC_HOME/boot/$f"; }
+  done
+  [ ! -f "$seed/READY" ] || "$SCRIPT_DIR/e2e-seed.sh" apply "$seed" "$RC_HOME"
+  export NOODLE_HOME=$RC_HOME DOCKER_HOST=unix://$RC_HOME/run/docker.sock NOODLE_TEST_RECLAIM_IDLE_SECONDS=3
+  NOODLE_E2E=1 NOODLE_TEST_RECLAIM_IDLE_SECONDS=3 NOODLE_MEMORY_MIB=1024 NOODLE_CPUS=2 \
+    NOODLE_NAMES_HTTP_PORT=0 NOODLE_NAMES_HTTPS_PORT=0 NOODLE_HTTP_PORT=0 NOODLE_HTTPS_PORT=0 \
+    "$NOODLED" >>"$RC_HOME/noodled.log" 2>&1 &
+  RC_PID=$!
+  wait_until 60 0.2 curl -sf --max-time 2 --unix-socket "$RC_HOME/run/docker.sock" http://localhost/_ping || return 1
+  d image inspect "$IMG" >/dev/null 2>&1 || d pull -q "$IMG" >/dev/null
+}
 
 t_memory_reclaim_drops_the_page_cache() {
+  reclaim_daemon_up
   sleeper e2e-rc
   d exec e2e-rc sh -c 'dd if=/dev/zero of=/var/tmp/big bs=1M count=300 2>/dev/null; sync'
   local before after
@@ -22,6 +51,7 @@ t_memory_reclaim_drops_the_page_cache() {
 }
 
 t_memory_reclaim_keeps_memory_the_workload_uses() {
+  reclaim_daemon_up
   # 300 MiB of tmpfs (anonymous-like, never droppable) plus 300 MiB written and then dropped.
   d run -d --name e2e-rk --tmpfs /hold:size=400m "$IMG" sleep 600 >/dev/null
   d exec e2e-rk sh -c 'dd if=/dev/urandom of=/hold/a bs=1M count=300 2>/dev/null; md5sum /hold/a >/hold/sum; dd if=/dev/urandom of=/var/tmp/f bs=1M count=300 2>/dev/null; md5sum /var/tmp/f >/var/tmp/sum; sync'
@@ -32,6 +62,7 @@ t_memory_reclaim_keeps_memory_the_workload_uses() {
 }
 
 t_memory_reclaim_still_allows_a_memory_burst_afterwards() {
+  reclaim_daemon_up
   sleeper e2e-rb
   d exec e2e-rb sh -c 'dd if=/dev/zero of=/var/tmp/x bs=1M count=300 2>/dev/null; sync'
   reclaim_wait

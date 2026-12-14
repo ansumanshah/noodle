@@ -42,7 +42,7 @@ cleanup() {
   trap - EXIT INT TERM
   if [ -n "$PID" ] && kill -0 "$PID" 2>/dev/null; then
     kill -TERM "$PID" 2>/dev/null
-    for _ in $(seq 1 40); do kill -0 "$PID" 2>/dev/null || break; sleep 0.5; done
+    for _ in $(seq 1 200); do kill -0 "$PID" 2>/dev/null || break; sleep 0.1; done
     kill -KILL "$PID" 2>/dev/null
   fi
   cp "$NOODLE_HOME/vm.log" "$EVID/vm-final.log" 2>/dev/null

@@ -11,6 +11,7 @@ struct MacMachinePage: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if let error = store.error { ErrorBanner(message: error) { store.error = nil } }
+            if store.installedImage != nil { MacMachineRestoreImageNotice(store: store).padding(.horizontal, Space.panel).padding(.top, Space.s) }
             if let machine = store.machine, store.operation != .starting {
                 MacMachineControls(store: store, showsUsage: showsUsageInHeader)
                 MacMachineDisplay(machine: machine)
@@ -20,14 +21,21 @@ struct MacMachinePage: View {
                     VStack(alignment: .leading, spacing: 16) {
                         if let profile = store.profile, let files = store.files {
                             Text("macOS \(profile.osVersion) (\(profile.osBuild))").font(.headline)
-                            Text("\(profile.cpus) CPUs · \(profile.memory / MacMachineFiles.gib) GiB RAM")
+                            Text("\(profile.cpus) CPUs · \(profile.memory / MacMachineFiles.gib) GiB RAM · \(Fmt.bytes(Int(clamping: store.allocatedBytes))) on this Mac")
                                 .foregroundStyle(.secondary)
                             Text(files.directory.path).font(.callout.monospaced()).textSelection(.enabled)
-                            Button(store.operation == .starting ? "Starting…" : "Start macOS", systemImage: "play.fill") {
-                                Task { await store.start() }
+                            HStack(spacing: Control.gap) {
+                                Button(startTitle, systemImage: "play.fill") { Task { await store.start() } }
+                                    .buttonStyle(.primaryAction)
+                                Button("Duplicate", systemImage: "plus.square.on.square") { Task { await store.duplicate() } }
+                                    .help("Make a second Mac from this one. It takes almost no space until the two differ.")
+                                if let progress = busyText {
+                                    ProgressView().controlSize(.small)
+                                    Text(progress).font(.callout).foregroundStyle(.secondary)
+                                }
                             }
-                            .buttonStyle(.primaryAction)
                             .disabled(demo || store.isActive || Updater.shared.status == .installing)
+                            MacMachineSnapshots(store: store, demo: demo)
                         } else {
                             MacMachineInstallForm(store: store)
                                 .disabled(demo || store.isActive || Updater.shared.status == .installing)
@@ -49,7 +57,122 @@ struct MacMachinePage: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .task { if !demo { store.reload() } }
+        .task { if demo { store.showDemo() } else { store.reload() } }
+        .motion(value: store.snapshots)
+    }
+
+    private var startTitle: LocalizedStringKey {
+        if store.operation == .starting { return "Starting…" }
+        return store.hasSavedState ? "Resume macOS" : "Start macOS"
+    }
+
+    private var busyText: LocalizedStringKey? {
+        switch store.operation {
+        case .restoring: "Restoring…"
+        case .duplicating: "Duplicating…"
+        case .snapshotting: "Saving snapshot…"
+        default: nil
+        }
+    }
+}
+
+private struct MacMachineRestoreImageNotice: View {
+    let store: MacMachineStore
+    @State private var confirming = false
+
+    var body: some View {
+        HStack(spacing: Control.gap) {
+            Text("macOS is installed. The restore image is no longer needed.").font(.callout)
+            Spacer()
+            Button("Keep") { store.keepRestoreImage() }
+            Button("Delete Restore Image…") { confirming = true }
+        }
+        .box()
+        .confirmationDialog("Delete the restore image?", isPresented: $confirming, titleVisibility: .visible) {
+            Button("Delete", role: .destructive) { store.deleteRestoreImage() }
+        } message: {
+            Text("\(store.installedImage?.lastPathComponent ?? "") is removed for good. You can download it from Apple again.")
+        }
+    }
+}
+
+private struct MacMachineSnapshots: View {
+    let store: MacMachineStore
+    let demo: Bool
+    @State private var restoring: MacMachineSnapshot?
+    @State private var deleting: MacMachineSnapshot?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.s) {
+            HStack(spacing: Control.gap) {
+                Text("Snapshots").font(.headline)
+                Spacer()
+                Button("Undo Last Run", systemImage: "arrow.uturn.backward") {
+                    restoring = store.snapshots.first { $0.snapshot.automatic }?.snapshot
+                }
+                .disabled(!store.snapshots.contains { $0.snapshot.automatic } || busy)
+                Button("Take Snapshot", systemImage: "camera") { Task { await store.takeSnapshot() } }
+                    .disabled(busy)
+            }
+            if store.snapshots.isEmpty {
+                Text("No snapshots yet. Take one before trying something you may want to undo.")
+                    .font(.callout).foregroundStyle(.secondary)
+            } else {
+                ForEach(store.snapshots) { row in
+                    MacMachineSnapshotRow(row: row, disabled: busy,
+                                          restore: { restoring = row.snapshot }, delete: { deleting = row.snapshot })
+                        .transition(.row)
+                }
+            }
+        }
+        .confirmationDialog("Restore “\(restoring?.name ?? "")”?", isPresented: presented($restoring), titleVisibility: .visible,
+                            presenting: restoring) { snapshot in
+            Button("Restore", role: .destructive) { Task { await store.restore(snapshot) } }
+        } message: { _ in
+            Text("Everything changed since this snapshot is lost.")
+        }
+        .confirmationDialog("Delete “\(deleting?.name ?? "")”?", isPresented: presented($deleting), titleVisibility: .visible,
+                            presenting: deleting) { snapshot in
+            Button("Delete", role: .destructive) { Task { await store.deleteSnapshot(snapshot.id) } }
+        }
+    }
+
+    private var busy: Bool { demo || store.operation != nil }
+
+    private func presented(_ value: Binding<MacMachineSnapshot?>) -> Binding<Bool> {
+        Binding { value.wrappedValue != nil } set: { if !$0 { value.wrappedValue = nil } }
+    }
+}
+
+private struct MacMachineSnapshotRow: View {
+    let row: MacMachineStore.SnapshotRow
+    let disabled: Bool
+    let restore: () -> Void
+    let delete: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        HStack(spacing: Space.m) {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(row.snapshot.name)
+                Text(row.snapshot.date.formatted(date: .abbreviated, time: .shortened)
+                     + (row.snapshot.hasState ? " · " + String(localized: "resumes where it was") : ""))
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer()
+            Text(Fmt.bytes(Int(clamping: row.uniqueBytes)))
+                .font(.callout.monospacedDigit()).foregroundStyle(.secondary)
+                .help("Space only this snapshot holds.")
+            Button("Restore \(row.snapshot.name)", systemImage: "clock.arrow.circlepath", action: restore)
+                .labelStyle(.iconOnly).buttonStyle(.iconAction).help("Restore")
+            Button("Delete \(row.snapshot.name)", systemImage: "trash", action: delete)
+                .labelStyle(.iconOnly).buttonStyle(.iconAction).help("Delete")
+        }
+        .disabled(disabled)
+        .padding(.horizontal, Space.panel).padding(.vertical, Space.xxs)
+        .frame(minHeight: RowSize.height)
+        .onHover { hovering = $0 }
+        .rowHover(hovering, selected: false)
     }
 }
 
@@ -159,6 +282,7 @@ private struct MacMachineControls: View {
     let store: MacMachineStore
     let showsUsage: Bool
     @State private var confirmingForceStop = false
+    @State private var showingSnapshots = false
 
     var body: some View {
         HStack(spacing: 12) {
@@ -176,6 +300,17 @@ private struct MacMachineControls: View {
                 Button("Force Stop…") { confirmingForceStop = true }
                     .disabled(store.operation != nil)
             }
+            if store.operation != nil {
+                ProgressView().controlSize(.small).accessibilityLabel(store.statusText)
+            }
+            Button("Snapshots", systemImage: "camera") { showingSnapshots.toggle() }
+                .popover(isPresented: $showingSnapshots, arrowEdge: .bottom) {
+                    ScrollView { MacMachineSnapshots(store: store, demo: false).padding(Space.panel) }
+                        .frame(width: Control.listPopover.width, height: Control.listPopover.height)
+                }
+            Button("Suspend", systemImage: "pause.fill") { Task { await store.suspend() } }
+                .help("Save macOS to disk and power it off. The next start picks up where you were.")
+                .disabled(store.operation != nil || store.shutdownRequested)
             Button(store.shutdownRequested ? "Retry Shutdown" : "Shut Down", systemImage: "stop.fill") { store.requestShutdown() }
                 .foregroundStyle(Status.stopped)
                 .disabled(store.operation != nil)

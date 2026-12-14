@@ -38,6 +38,7 @@
 #   E2E_AREA=name      run only the cases of tests/e2e/<name>.sh (`just e2e-area name`)
 #   E2E_EXACT=1        filters match whole check names instead of substrings
 #   E2E_CASES_FILE     file with one exact check name per line (# comments): runs just those (`just e2e-smoke`, `just e2e-failed`)
+#   E2E_INCLUDE_SLOW=1 run cases tagged `slow_case` (skipped by default; enabled by scripts/release-gate.sh)
 #
 # bash 3.2 compatible (macOS /bin/bash).
 # shellcheck disable=SC2016,SC2086  # single quotes are guest-side scripts; id lists are split on purpose
@@ -88,12 +89,16 @@ E2E_FILES=(
   "$SCRIPT_DIR/e2e/logs-rotation.sh"
   "$SCRIPT_DIR/e2e/memory-reclaim.sh"
   "$SCRIPT_DIR/e2e/testcontainers.sh"
+  "$SCRIPT_DIR/e2e/agent.sh"
+  "$SCRIPT_DIR/e2e/devcontainers.sh"
+  "$SCRIPT_DIR/e2e/worktree-stacks.sh"
 )
 # Serial group: areas that cannot share the machine with another VM, run alone after the shards.
 #   managed-kubernetes, local-kubernetes-yaml-workloads  k3s on the host's fixed-name state, API/LB ports and a global `pgrep -f 'noodle kubernetes'`; heavy
 #   privileged-workloads, workload-vm-boundary           privileged guests and the workload VM boundary (lsof on the shared workload image)
 #   finder-read-only-webdav                              footprint and throughput limits measured against the daemon: timing-sensitive
-E2E_SERIAL_AREAS="managed-kubernetes model-workloads local-kubernetes-yaml-workloads privileged-workloads workload-vm-boundary finder-read-only-webdav"
+#   testcontainers                                       Postgres, MongoDB, LocalStack and Ryuk together do not fit a shard guest
+E2E_SERIAL_AREAS="managed-kubernetes model-workloads local-kubernetes-yaml-workloads privileged-workloads workload-vm-boundary finder-read-only-webdav testcontainers"
 IMG=${E2E_IMAGE:-alpine:3.22}
 TIMEOUT=${E2E_TIMEOUT:-180}
 PORT_BASE=${E2E_PORT_BASE:-18400}
@@ -103,6 +108,27 @@ E2E_BASE=${E2E_BASE_DIR:-$E2E_ROOT}   # under /Users so bind mounts go through v
 # --------------------------------------------------------------------------- list
 list_checks() { grep -ho '^t_[a-zA-Z0-9_]*' "${E2E_FILES[@]}" | sed 's/^t_//' | tr _ -; }
 if [ "${1:-}" = "--list" ]; then list_checks; exit 0; fi
+if [ -z "${E2E_SOCKET:-}" ] && [ "${NOODLE_E2E_EXTERNAL:-0}" != 1 ] && [ -z "${E2E_SHARD:-}" ]; then
+  case ${NOODLED:-} in
+    ""|"$ROOT"/.build/*)
+      e2e_cfg=${NOODLE_CONFIG:-}
+      if [ -z "$e2e_cfg" ]; then
+        case ${NOODLED:-} in
+          */debug/noodled) e2e_cfg=debug ;;
+          */release/noodled) e2e_cfg=release ;;
+          *)
+            if [ -x "$ROOT/.build/release/noodled" ]; then e2e_cfg=release
+            elif [ -x "$ROOT/.build/debug/noodled" ]; then e2e_cfg=debug
+            else e2e_cfg=release
+            fi ;;
+        esac
+      fi
+      if ! "$ROOT/scripts/swift-products.sh" --check "$e2e_cfg"; then
+        echo "e2e: built Swift products ($e2e_cfg) are stale or missing; run 'just daemon' (or 'NOODLE_CONFIG=$e2e_cfg just daemon') first" >&2
+        exit 2
+      fi ;;
+  esac
+fi
 # E2E holds the VM lock (shared host ports and VM memory), so separate checkouts never run two suites at once.
 if [ -z "${NOODLE_VM_LOCK_HELD:-}" ]; then
   exec /usr/bin/lockf -k "${NOODLE_VM_LOCK:-/tmp/noodle-vm.lock}" /usr/bin/env NOODLE_VM_LOCK_HELD=1 bash "$SCRIPT_DIR/e2e.sh" "$@"
@@ -184,7 +210,7 @@ if [ "${E2E_JOBS:-1}" -gt 1 ] 2>/dev/null && [ -z "${E2E_SHARD:-}" ] && [ -z "${
       exec "$SELF" "${FILTERS[@]+"${FILTERS[@]}"}" ) >"$OUT/shard-$i.out" 2>"$OUT/shard-$i.err" &
     PIDS="$PIDS $!"
     if [ "$FIRST" = 1 ] && [ ! -f "$CACHE/READY" ]; then
-      for _ in $(seq 1 240); do [ -f "$CACHE/READY" ] && break; kill -0 $! 2>/dev/null || break; sleep 0.5; done
+      for _ in $(seq 1 1200); do [ -f "$CACHE/READY" ] && break; kill -0 $! 2>/dev/null || break; sleep 0.1; done
     fi
     FIRST=0
   done <"$OUT/plan.tsv"
@@ -243,6 +269,9 @@ export NOODLE_HTTP_PORT=${NOODLE_HTTP_PORT:-$((${E2E_PORT_BASE:-18400} + 90))}  
 export NOODLE_HTTPS_PORT=${NOODLE_HTTPS_PORT:-$((${E2E_PORT_BASE:-18400} + 91))}
 # This run must not take the real 80 and 443 (the user's daemon or another lane may hold them). The standard-port cases start their own daemon.
 export NOODLE_NAMES_HTTP_PORT=0 NOODLE_NAMES_HTTPS_PORT=0
+# Mark this daemon as an E2E run and shorten Finder WebDAV idle timeout for tests.
+export NOODLE_E2E=1
+export NOODLE_TEST_FINDER_IDLE_SECONDS=${NOODLE_TEST_FINDER_IDLE_SECONDS:-4}
 RES=${NOODLE_RESOURCES:-$ROOT/build/resources}
 export NOODLE_RESOURCES=$RES
 
@@ -263,9 +292,9 @@ stop_test_daemon() {
   case $pid in ''|*[!0-9]*) return ;; esac
   if kill -0 "$pid" 2>/dev/null; then
     kill -TERM "$pid" 2>/dev/null || true
-    for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+    for _ in $(seq 1 100); do
       kill -0 "$pid" 2>/dev/null || break
-      sleep 0.5
+      sleep 0.1
     done
     kill -KILL "$pid" 2>/dev/null || true
   fi
@@ -318,13 +347,13 @@ if [ "$EXTERNAL" != 1 ]; then
     NOODLED_PID=$!
   fi
 fi
-for _ in $(seq 1 120); do
+for _ in $(seq 1 600); do
   [ "$EXTERNAL" != 1 ] && [ -z "$NOODLED_PID" ] && break
   if [ -S "$SOCK" ] && curl -sf --max-time 2 --unix-socket "$SOCK" http://localhost/_ping >/dev/null 2>&1; then
     DAEMON_UP=1; break
   fi
   [ -n "$NOODLED_PID" ] && ! kill -0 "$NOODLED_PID" 2>/dev/null && break
-  sleep 0.5
+  sleep 0.1
 done
 if [ "$DAEMON_UP" != 1 ]; then
   echo "e2e: daemon not reachable at $SOCK; every check will FAIL" >&2
@@ -335,6 +364,11 @@ fi
 d() { "$DOCKER" "$@"; }
 port() { echo $((PORT_BASE + $1)); }
 skip() { echo "SKIP: $*"; exit 77; }
+slow_case() {
+  if [ "${E2E_INCLUDE_SLOW:-0}" != 1 ]; then
+    skip "slow case (set E2E_INCLUDE_SLOW=1 or run release-gate)"
+  fi
+}
 
 eq() { [ "$1" = "$2" ] || { echo "expected: $2"; echo "     got: $1"; return 1; }; }
 has() { case $1 in *"$2"*) return 0 ;; esac; echo "expected to contain: $2"; echo "got: $1"; return 1; }
@@ -350,8 +384,8 @@ fails() {
 }
 exit_is() { local want=$1 got=0; shift; "$@" >/dev/null 2>&1 || got=$?; eq "$got" "$want"; }
 wait_for() { # seconds cmd...
-  local n=$(( $1 * 2 )); shift
-  while [ "$n" -gt 0 ]; do "$@" >/dev/null 2>&1 && return 0; sleep 0.5; n=$((n - 1)); done
+  local n=$(( $1 * 10 )); shift
+  while [ "$n" -gt 0 ]; do "$@" >/dev/null 2>&1 && return 0; sleep 0.1; n=$((n - 1)); done
   echo "timed out waiting for: $*"; return 1
 }
 insp() { d inspect -f "$2" "$1"; }
@@ -398,6 +432,8 @@ run_check() {
   case $name in
     scan-*) limit=${E2E_SCAN_TIMEOUT:-1200} ;;
     model-workloads) limit=${E2E_MODEL_TIMEOUT:-900} ;;
+    testcontainers-java-*|testcontainers-python-*) limit=${E2E_TESTCONTAINERS_TIMEOUT:-900} ;;
+    agent-*) limit=$(( TIMEOUT > 600 ? TIMEOUT : 600 )) ;;   # builds the sandbox test image on first use
   esac
   if [ "$DAEMON_UP" != 1 ]; then
     echo "FAIL $name"; echo "  daemon unreachable"; FAIL=$((FAIL + 1)); record "$name" 0 FAIL; return 0

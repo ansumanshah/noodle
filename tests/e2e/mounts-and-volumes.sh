@@ -108,6 +108,39 @@ t_bind_mount_rapid_atomic_saves_settle_on_the_last_version() {
   sleep 0.3                                                           # under the 1 s guest entry timeout
   eq "$(d exec e2e-ino7 cat /m/app.js)" v10
 }
+t_bind_mount_non_root_atomic_save_keeps_the_folder_writable() {
+  local b; b=$(mkbind)
+  d run -d --name e2e-save1 --user 1001 -v "$b:/m" "$IMG" sh -c 'mkdir /m/d && echo v1 > /m/d/f; sleep 600' >/dev/null
+  wait_for 5 d exec e2e-save1 cat /m/d/f
+  echo v2 >"$b/d/.f.tmp"; mv "$b/d/.f.tmp" "$b/d/f"
+  sleep 0.3                                                           # under the 1 s guest entry timeout
+  eq "$(d exec e2e-save1 cat /m/d/f)" v2
+  d exec e2e-save1 sh -c 'echo new > /m/d/created'
+  d rm -f e2e-save1 >/dev/null
+}
+t_bind_mount_inotify_fires_when_a_folder_is_swapped() {
+  local b; b=$(mkbind); mkdir "$b/swapdir" "$b/next"; echo v1 >"$b/swapdir/f"; echo v2 >"$b/next/f"
+  ino_start e2e-ino9 "$b"
+  eq "$(d exec e2e-ino9 cat /m/swapdir/f)" v1
+  ino_clear e2e-ino9
+  mv "$b/swapdir" "$b/old"; mv "$b/next" "$b/swapdir"
+  wait_for 5 ino_seen e2e-ino9 swapdir
+  wait_for 5 sh -c "[ \"\$('$DOCKER' exec e2e-ino9 cat /m/swapdir/f)\" = v2 ]"
+  d rm -f e2e-ino9 >/dev/null
+}
+t_bind_mount_host_file_burst_settles() {
+  local b i n; b=$(mkbind); mkdir "$b/burst"
+  ino_start e2e-ino10 "$b" /m/burst
+  for ((i = 0; i < 2000; i++)); do echo x >"$b/burst/f$i"; done
+  wait_for 10 ino_seen e2e-ino10 f
+  sleep 3
+  n=$(ino_events e2e-ino10 | wc -l | tr -d ' ')
+  sleep 2
+  eq "$(ino_events e2e-ino10 | wc -l | tr -d ' ')" "$n"                 # nothing keeps firing
+  [ "$n" -le 3000 ] || { echo "too many events for 2000 files: $n"; return 1; }
+  eq "$(d exec e2e-ino10 sh -c 'ls /m/burst | wc -l' | tr -d ' ')" 2000
+  d rm -f e2e-ino10 >/dev/null
+}
 # Deleting a folder that was shared must not hang or break later bind mounts in the same VM.
 t_bind_mount_deleting_a_shared_folder_does_not_break_later_binds() {
   local a b c; a=$(mkbind); b=$(mkbind); c=$(mkbind)
@@ -214,6 +247,9 @@ t_volume_name_that_escapes_the_store_is_refused() {
 t_volume_data_persists_across_containers() {
   d run --rm -v e2e-v2:/data "$IMG" sh -c 'echo kept > /data/f'
   eq "$(d run --rm -v e2e-v2:/data "$IMG" cat /data/f)" kept
+}
+t_volume_mount_keeps_noatime() {
+  has "$(d run --rm -v e2e-v-atime:/data "$IMG" grep ' /data ' /proc/self/mountinfo)" noatime
 }
 t_volume_is_seeded_from_the_image_content() {
   nonempty "$(d run --rm -v e2e-v3:/etc/apk "$IMG" ls /etc/apk)" seeded-from-image

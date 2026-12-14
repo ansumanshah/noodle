@@ -135,6 +135,7 @@ t_connection_to_published_port_survives_new_network_creation() { parity_conn hos
 
 # A published TCP connection that carries nothing for 90 s must still be open and usable.
 t_port_published_connection_stays_open_after_90_seconds_idle() {
+  slow_case
   command -v python3 >/dev/null || skip "python3 required"
   local p; p=$(port 220)
   d run -d --name e2e-idle90 -p "127.0.0.1:$p:9000" "$IMG" nc -l -p 9000 -e /bin/cat >/dev/null

@@ -129,7 +129,7 @@ services:
       - -c
       - |
         echo db-booting
-        sleep 4
+        sleep 1
         printf '%s\n' '#!/bin/sh' 'printf "HTTP/1.1 200 OK\r\nContent-Length: 3\r\nConnection: close\r\n\r\ndb\n"' > /tmp/reply
         chmod +x /tmp/reply
         echo db-ready
@@ -292,20 +292,27 @@ YML
 # Compose 5.x attached `up` and `logs -f` stream container output; SIGINT is the Ctrl-C equivalent.
 t_compose_attached_up_and_logs_follow_stream_output_until_interrupted() {
   [ -x "$ROOT/build/tools/cli-plugins/docker-compose" ] || skip "compose plugin missing (scripts/fetch-tools.sh)"
-  local c out; c=$(mkctx); out=$c/out
+  local c out pid; c=$(mkctx); out=$c/out
   cat >"$c/compose.yaml" <<YML
 name: e2e-att
 services:
   ticker:
     image: $IMG
-    command: ["sh", "-c", "i=0; while :; do echo tick-\$\$i; i=\$\$((i+1)); sleep 1; done"]
+    command: ["sh", "-c", "trap 'exit 0' TERM INT; i=0; while :; do echo tick-\$\$i; i=\$\$((i+1)); sleep 0.2; done"]
 YML
-  timeout -s INT -k 30 12 "$DOCKER" compose -f "$c/compose.yaml" up >"$out" 2>&1 || true
+  "$DOCKER" compose -f "$c/compose.yaml" up >"$out" 2>&1 & pid=$!
+  wait_until 25 0.2 grep -Fq "tick-3" "$out" || { kill -KILL "$pid" 2>/dev/null || true; cat "$out"; return 1; }
+  kill -INT "$pid" 2>/dev/null || true
+  wait "$pid" 2>/dev/null || true
   has "$(cat "$out")" "ticker-1  | tick-0"
   has "$(cat "$out")" "tick-3"
-  wait_for 30 sh -c "[ -z \"\$('$DOCKER' ps -q --filter label=com.docker.compose.project=e2e-att)\" ]"   # Ctrl-C stops the project
+  wait_until 30 0.2 sh -c "[ -z \"\$('$DOCKER' ps -q --filter label=com.docker.compose.project=e2e-att)\" ]"   # Ctrl-C stops the project
   d compose -f "$c/compose.yaml" up -d >/dev/null
-  timeout -s INT -k 10 8 "$DOCKER" compose -f "$c/compose.yaml" logs -f >"$out" 2>&1 || true
+  : >"$out"
+  "$DOCKER" compose -f "$c/compose.yaml" logs -f >"$out" 2>&1 & pid=$!
+  wait_until 20 0.2 grep -Fq "tick-4" "$out" || { kill -KILL "$pid" 2>/dev/null || true; cat "$out"; return 1; }
+  kill -INT "$pid" 2>/dev/null || true
+  wait "$pid" 2>/dev/null || true
   has "$(cat "$out")" "ticker-1  | tick-0"
   has "$(cat "$out")" "tick-4"
   d compose -f "$c/compose.yaml" down -t 1 -v >/dev/null

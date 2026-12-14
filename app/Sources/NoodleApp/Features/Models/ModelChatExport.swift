@@ -8,7 +8,7 @@ enum ModelChatExport {
             out += "\n## \(message.role == .user ? "You" : "Assistant")\n\n"
             let files = (message.attachments ?? []) + (message.documents ?? []).map(\.name)
             if !files.isEmpty { out += "_Attached: \(files.joined(separator: ", "))_\n\n" }
-            out += message.content + "\n"
+            out += (message.role == .assistant ? ModelReasoning(message.content).answer : message.content) + "\n"
         }
         return out
     }

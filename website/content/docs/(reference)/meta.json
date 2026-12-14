@@ -1,6 +1,6 @@
 {
   "title": "Reference",
-  "description": "Install, CLI, scripting, security and benchmarks",
+  "description": "Install, CLI, scripting, security, benchmarks and the coding-agent sandbox",
   "root": true,
   "pages": [
     "install",
@@ -9,6 +9,7 @@
     "settings",
     "security",
     "troubleshooting",
-    "benchmarks"
+    "benchmarks",
+    "agent"
   ]
 }

@@ -70,6 +70,8 @@ pub const Cont = struct {
     out: [2]i32 = .{ -1, -1 }, // stdout/stderr read ends (non-tty)
     log_fd: i32 = -1,
     log_size: u64 = 0, // bytes in the current log file
+    remove_pending: bool = false, // `remove` arrived before the exit was reaped; onChildExit finishes it
+    pristine: bool = false, // made with its cgroup by this agent and never started
     log_max: u64 = 0, // rotate when a frame would pass this; 0 = never
     log_files: u32 = 1, // files kept, the current one included
     nets: [max_nets_per]CNet = @splat(.{}),
@@ -158,14 +160,15 @@ fn cgWriteCpuset(id: []const u8, file: []const u8, flag: []const u8, val: []cons
 }
 
 /// Write cgroup limits from a create spec or an update request (same field names).
-pub fn applyLimits(id: []const u8, v: Value) Fail!void {
+/// `fresh`: the cgroup was made just now, so a limit that is the kernel's default needs no write.
+pub fn applyLimits(id: []const u8, v: Value, fresh: bool) Fail!void {
     var b: [64]u8 = undefined;
     const memory = v.intOr("memory", 0);
-    if (memory > 0) try cgWrite(id, "memory.max", std.fmt.bufPrint(&b, "{d}", .{memory}) catch "max") else try cgWrite(id, "memory.max", "max");
+    if (memory > 0) try cgWrite(id, "memory.max", std.fmt.bufPrint(&b, "{d}", .{memory}) catch "max") else if (!fresh) try cgWrite(id, "memory.max", "max");
     // Docker's memory-swap is memory plus swap; -1 or unset leaves swap unlimited.
     const memswap = v.intOr("memory_swap", 0);
     // An update to -1 must lift an earlier swap cap, so every other case writes "max".
-    if (memory > 0 and memswap >= memory) try cgWrite(id, "memory.swap.max", std.fmt.bufPrint(&b, "{d}", .{memswap - memory}) catch "max") else try cgWrite(id, "memory.swap.max", "max");
+    if (memory > 0 and memswap >= memory) try cgWrite(id, "memory.swap.max", std.fmt.bufPrint(&b, "{d}", .{memswap - memory}) catch "max") else if (!fresh) try cgWrite(id, "memory.swap.max", "max");
     const reservation = v.intOr("memory_reservation", 0);
     if (reservation > 0) try cgWrite(id, "memory.low", std.fmt.bufPrint(&b, "{d}", .{reservation}) catch "0");
     const cpus = v.floatOr("cpus", 0);
@@ -176,7 +179,7 @@ pub fn applyLimits(id: []const u8, v: Value) Fail!void {
     } else if (cpus > 0) {
         const quota: i64 = @intFromFloat(cpus * 100000.0);
         try cgWrite(id, "cpu.max", std.fmt.bufPrint(&b, "{d} 100000", .{@max(quota, 1000)}) catch "max 100000");
-    } else try cgWrite(id, "cpu.max", "max 100000");
+    } else if (!fresh) try cgWrite(id, "cpu.max", "max 100000");
     const shares = v.intOr("cpu_shares", 0);
     if (shares > 0) {
         const w: i64 = 1 + @divTrunc((@max(shares, 2) - 2) * 9999, 262142);
@@ -187,7 +190,7 @@ pub fn applyLimits(id: []const u8, v: Value) Fail!void {
     const set_mems = v.strOr("cpuset_mems", "");
     if (set_mems.len > 0) try cgWriteCpuset(id, "cpuset.mems", "--cpuset-mems", set_mems);
     const pids = v.intOr("pids_limit", 0);
-    if (pids > 0) try cgWrite(id, "pids.max", std.fmt.bufPrint(&b, "{d}", .{pids}) catch "max") else try cgWrite(id, "pids.max", "max");
+    if (pids > 0) try cgWrite(id, "pids.max", std.fmt.bufPrint(&b, "{d}", .{pids}) catch "max") else if (!fresh) try cgWrite(id, "pids.max", "max");
 }
 
 // ------------------------------------------------------------------ create
@@ -397,7 +400,7 @@ pub fn create(id: []const u8, req_text: []const u8, spec: Value) Fail!void {
         }
         const rc = util.writeFile(util.zf("{s}/spec.json", .{cdir(id)}).ptr, req_text, 0o600);
         if (rc < 0) return fail("write spec", .{}, rc);
-        try applyLimits(id, spec);
+        try applyLimits(id, spec, false);
         setLogLimits(existing, spec);
         if (privateNet(spec.strOr("network_mode", "bridge"))) netns.prepare();
         return;
@@ -414,7 +417,11 @@ pub fn create(id: []const u8, req_text: []const u8, spec: Value) Fail!void {
     const dir = cdir(id);
     const fresh = !util.exists(dir.ptr);
     for ([_][]const u8{ "", "/upper", "/work", "/merged" }) |sub| {
-        const rc = util.mkdirp(std.mem.span(util.zf("{s}{s}", .{ dir, sub }).ptr), 0o755);
+        const path = util.zf("{s}{s}", .{ dir, sub });
+        // The parent is nearly always there, and then one call does what mkdirp takes seven for.
+        var rc = sys.mkdirat(sys.AT_FDCWD, path.ptr, 0o755);
+        if (rc == -sys.E.NOENT) rc = util.mkdirp(std.mem.span(path.ptr), 0o755);
+        if (rc == -sys.E.EXIST) rc = 0;
         if (rc < 0) return fail("mkdir {s}{s}", .{ dir, sub }, rc);
     }
     errdefer if (fresh) util.rmTreePath(dir.ptr);
@@ -448,8 +455,9 @@ pub fn create(id: []const u8, req_text: []const u8, spec: Value) Fail!void {
     const cg = cgroupPath(id);
     rc = sys.mkdirat(sys.AT_FDCWD, cg.ptr, 0o755);
     if (rc < 0 and rc != -sys.E.EXIST) return fail("cgroup mkdir", .{}, rc);
+    const new_cgroup = rc >= 0;
     errdefer _ = sys.unlinkat(sys.AT_FDCWD, cg.ptr, sys.AT_REMOVEDIR);
-    try applyLimits(id, spec);
+    try applyLimits(id, spec, new_cgroup);
 
     // persist the request for start
     rc = util.writeFile(util.zf("{s}/spec.json", .{dir}).ptr, req_text, 0o600);
@@ -459,6 +467,7 @@ pub fn create(id: []const u8, req_text: []const u8, spec: Value) Fail!void {
     c.used = true;
     @memcpy(c.id[0..id.len], id);
     c.idlen = @intCast(id.len);
+    c.pristine = fresh and new_cgroup;
     c.tty = spec.boolOr("tty", false);
     c.has_stdin = spec.boolOr("stdin", false);
 
@@ -658,11 +667,16 @@ pub fn start(id: []const u8) Fail!i32 {
     const dir = cdir(id);
     timing.mark(.spec);
 
-    // cgroup.kill can outlive the previous init; never clone into its group until it is empty.
-    try waitForEmptyCgroup(id);
-    resetNestedCgroups(id);
-    _ = sys.unlinkat(sys.AT_FDCWD, exitPath(id).ptr, 0);
-    _ = util.writeSys(util.zf("/sys/fs/cgroup/noodle/{s}/cgroup.freeze", .{id}).ptr, "0");
+    // A new container has no earlier run to clear away. A failed start leaves `pristine` off.
+    const pristine = c.pristine;
+    c.pristine = false;
+    if (!pristine) {
+        // cgroup.kill can outlive the previous init; never clone into its group until it is empty.
+        try waitForEmptyCgroup(id);
+        resetNestedCgroups(id);
+        _ = sys.unlinkat(sys.AT_FDCWD, exitPath(id).ptr, 0);
+        _ = util.writeSys(util.zf("/sys/fs/cgroup/noodle/{s}/cgroup.freeze", .{id}).ptr, "0");
+    }
     if (c.has_stdin and !c.tty and c.stdin_r < 0) {
         // restart where reaping could not reopen stdin (see onChildExit)
         _ = openStdin(c);
@@ -779,6 +793,9 @@ pub fn start(id: []const u8) Fail!i32 {
         failure = setupNets(c, spec, @intCast(pid));
         if (failure == null) if (spec.get("resolver")) |r| resolver.open(contIndex(c), r, @intCast(pid));
     }
+    if (failure == null) if (spec.get("egress")) |e| {
+        failure = if (!private_net) fail("an egress policy needs the container's own network namespace", .{}, sys.E.INVAL) else installEgress(e, @intCast(pid));
+    };
 
     var go_byte: [1]u8 = .{if (failure == null) 1 else 0};
     if (failure != null) _ = sys.kill(pid, sys.SIG.KILL);
@@ -911,6 +928,23 @@ pub fn cancelStarts() void {
     for (&conts) |*c| {
         if (c.used and c.start_status >= 0) abortStart(c);
     }
+}
+
+/// `egress`: a list of {ip, prefix, port}. Fails closed: a bad entry or a failed install stops the start.
+fn installEgress(spec: Value, pid: i32) ?Fail {
+    if (spec != .arr) return fail("egress must be a list", .{}, sys.E.INVAL);
+    var rules: [net.max_egress_rules]@import("netlink.zig").EgressRule = undefined;
+    if (spec.arr.len > rules.len) return fail("at most {d} egress entries", .{rules.len}, sys.E.INVAL);
+    for (spec.arr, 0..) |e, i| {
+        const ip = util.parseIp4(e.strOr("ip", "")) orelse return fail("bad egress address", .{}, sys.E.INVAL);
+        const prefix = e.intOr("prefix", 32);
+        const port = e.intOr("port", 0);
+        if (prefix < 0 or prefix > 32 or port < 0 or port > 65535) return fail("bad egress entry", .{}, sys.E.INVAL);
+        rules[i] = .{ .ip = ip, .prefix = @intCast(prefix), .port = @intCast(port) };
+    }
+    const rc = net.installEgress(pid, rules[0..spec.arr.len]);
+    if (rc < 0) return fail("egress policy failed: errno {d}", .{-rc}, rc);
+    return null;
 }
 
 fn setupNets(c: *Cont, spec: Value, pid: i32) ?Fail {
@@ -1660,7 +1694,7 @@ fn runUser(status_w: i32, spec: Value, hostname: []const u8, tty: bool, is_init:
     const prog = argv_v[0].str;
     if (std.mem.indexOfScalar(u8, prog, '/') != null) {
         const rc = sys.execve(argv[0].?, @ptrCast(argv.ptr), @ptrCast(envp.ptr));
-        childDie(status_w, "exec: \"{s}\": {s}", .{ prog, errName(rc) });
+        childDie(status_w, "exec: \"{s}\": {s} (errno {d})", .{ prog, errName(rc), -rc });
     }
     var it = std.mem.splitScalar(u8, path_val, ':');
     var last_rc: isize = -sys.E.NOENT;
@@ -1670,7 +1704,7 @@ fn runUser(status_w: i32, spec: Value, hostname: []const u8, tty: bool, is_init:
         if (rc != -sys.E.NOENT and rc != -sys.E.NOTDIR) last_rc = rc else if (last_rc == -sys.E.NOENT) last_rc = rc;
     }
     if (last_rc == -sys.E.NOENT or last_rc == -sys.E.NOTDIR) childDie(status_w, "exec: \"{s}\": executable file not found in $PATH", .{prog});
-    childDie(status_w, "exec: \"{s}\": {s}", .{ prog, errName(last_rc) });
+    childDie(status_w, "exec: \"{s}\": {s} (errno {d})", .{ prog, errName(last_rc), -last_rc });
 }
 
 fn errName(rc: isize) []const u8 {
@@ -1707,39 +1741,13 @@ pub fn execInContainer(c: *Cont, req: Value, p: ExecPlumb) isize {
     // invisible, so a nested init (k3s) could not evacuate it and enabling its subtree_control would fail with EBUSY.
     const cg_procs = sys.open(util.zf("/sys/fs/cgroup/noodle/{s}/cgroup.procs", .{c.idStr()}).ptr, sys.O.WRONLY, 0);
     defer sys.close(cg_procs);
-    const names = [_]struct { n: []const u8, f: usize }{
-        .{ .n = "user", .f = 0 },
-        .{ .n = "mnt", .f = sys.CLONE.NEWNS },
-        .{ .n = "uts", .f = sys.CLONE.NEWUTS },
-        .{ .n = "ipc", .f = sys.CLONE.NEWIPC },
-        .{ .n = "net", .f = sys.CLONE.NEWNET },
-        .{ .n = "cgroup", .f = sys.CLONE.NEWCGROUP },
-        .{ .n = "pid", .f = sys.CLONE.NEWPID },
-    };
-    var fds: [8]isize = undefined;
-    var nfd: usize = 0;
-    defer for (fds[0..nfd]) |fd| sys.close(fd);
-    for (names) |nm| {
-        if (nm.f == 0) continue;
-        const fd = sys.open(util.zf("/proc/{d}/ns/{s}", .{ pid_c, nm.n }).ptr, sys.O.RDONLY, 0);
-        if (fd < 0) return fd;
-        fds[nfd] = fd;
-        nfd += 1;
-    }
-    // mount ns last, pid ns joins children only
-    // fds order: mnt(0) uts(1) ipc(2) net(3) cgroup(4) pid(5)
-    // cgroup(4) is joined by the child after it moved into the container's cgroup (see below).
-    const seq = [_]struct { idx: usize, f: usize }{
-        .{ .idx = 5, .f = sys.CLONE.NEWPID },
-        .{ .idx = 3, .f = sys.CLONE.NEWNET },
-        .{ .idx = 2, .f = sys.CLONE.NEWIPC },
-        .{ .idx = 1, .f = sys.CLONE.NEWUTS },
-        .{ .idx = 0, .f = sys.CLONE.NEWNS },
-    };
-    for (seq) |s| {
-        const rc = sys.setns(fds[s.idx], s.f);
-        if (rc < 0) return rc;
-    }
+    // One pidfd joins every namespace in one call. The cgroup namespace is joined by the child after it moved into
+    // the container's cgroup (see below).
+    const pidfd = sys.pidfd_open(pid_c);
+    if (pidfd < 0) return pidfd;
+    defer sys.close(pidfd);
+    const rc = sys.setns(pidfd, sys.CLONE.NEWNS | sys.CLONE.NEWUTS | sys.CLONE.NEWIPC | sys.CLONE.NEWNET | sys.CLONE.NEWPID);
+    if (rc < 0) return rc;
 
     const child = sys.fork();
     if (child < 0) return child;
@@ -1748,9 +1756,9 @@ pub fn execInContainer(c: *Cont, req: Value, p: ExecPlumb) isize {
         // non-leaf) leaves the process where it was, as before.
         const moved = if (cg_procs >= 0) sys.write(cg_procs, "0") else cg_procs;
         if (moved < 0 and moved != -sys.E.BUSY) childDie(p.status_w, "exec: join container cgroup: errno {d}", .{-moved});
-        const joined = sys.setns(fds[4], sys.CLONE.NEWCGROUP);
+        const joined = sys.setns(pidfd, sys.CLONE.NEWCGROUP);
         if (joined < 0) childDie(p.status_w, "exec: join cgroup namespace: errno {d}", .{-joined});
-        for (fds[0..nfd]) |fd| sys.close(fd);
+        sys.close(pidfd);
         sys.close(p.tty_parent_socket);
         _ = sys.sigprocmask(2, 0);
         _ = sys.prctl(sys.PR_SET_PDEATHSIG, sys.SIG.KILL, 0, 0, 0);
@@ -1802,7 +1810,13 @@ pub fn remove(id: []const u8) Fail!void {
         _ = sys.unlinkat(sys.AT_FDCWD, cgroupPath(id).ptr, sys.AT_REMOVEDIR);
         return;
     };
-    if (c.state == .running) return fail("container is running", .{}, sys.E.BUSY);
+    if (c.state == .running) {
+        // The host has already dropped this container (`rm -f` whose wait timed out, or an exit still in flight):
+        // kill what is left now and finish when the init is reaped.
+        _ = util.writeSys(util.zf("{s}/cgroup.kill", .{cgroupPath(id)}).ptr, "1");
+        c.remove_pending = true;
+        return;
+    }
     const cg = cgroupPath(id);
     var shared_netns = c.netns == 0;
     for (&conts) |*other| {
@@ -2010,8 +2024,9 @@ pub fn onChildExit(pid: i32, status: u32) ?Exit {
         if (c.has_stdin and !c.tty) _ = openStdin(c);
         var cb: [16]u8 = undefined;
         _ = util.writeFile(exitPath(c.idStr()).ptr, std.fmt.bufPrint(&cb, "{d}", .{code}) catch "0", 0o600);
-        var ex = Exit{ .id = c.id, .idlen = c.idlen, .code = code, .oom = oom };
-        _ = &ex;
+        const ex = Exit{ .id = c.id, .idlen = c.idlen, .code = code, .oom = oom };
+        // Cannot fail: the id is valid and the state is no longer running.
+        if (c.remove_pending) remove(ex.id[0..ex.idlen]) catch {};
         return ex;
     }
     return null;
@@ -2219,7 +2234,7 @@ pub fn diff(id: []const u8, b: *json.Buf) Fail!void {
 
 pub fn updateLimits(id: []const u8, req: Value) Fail!void {
     _ = find(id) orelse return fail("no such container", .{}, sys.E.NOENT);
-    try applyLimits(id, req);
+    try applyLimits(id, req, false);
 }
 
 pub fn killAll() void {

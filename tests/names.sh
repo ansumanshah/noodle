@@ -23,7 +23,7 @@ with tempfile.TemporaryDirectory(prefix="noodle-names-") as tmp:
         assert not marker.exists(), (args, "invoked Docker")
         count += 1
         return r.stdout + r.stderr
-    groups = "setup doctor tools scan sbom update uninstall status start stop debug machine builds image names pod dev container kube kubernetes model link share finder proxy migrate-disk logs diagnostics import version".split()
+    groups = "setup doctor tools scan sbom update uninstall status start stop debug machine builds image names pod dev container kube kubernetes model link share finder proxy migrate-disk logs diagnostics import version agent".split()
     for group in groups:
         for flag in ["--help", "-h"]:
             assert "usage:" in invoke([group, flag], True).lower()
@@ -37,7 +37,7 @@ with tempfile.TemporaryDirectory(prefix="noodle-names-") as tmp:
                  ["update", "check", "--current-build", "oops"], ["status", "--typo"], ["start", "typo"], ["stop", "typo"], ["tools", "remove", "typo"],
                  ["machine", "delete", "x", "--yes", "--typo"], ["machine", "stop", "x", "typo"], ["kubernetes", "stop", "typo"], ["bench"], ["debug", "bench", "typo"]]:
         invoke(args, False)
-    assert "agent" not in invoke(["help"], True).lower(), "agent listed in help"
+    assert "agent build|run|list" in invoke(["help"], True), "agent missing from help"
     assert not (root / "data").exists(), "help or rejected command changed the Noodle home"
     data = root / "data"
     (data / "privileged").mkdir(parents=True)

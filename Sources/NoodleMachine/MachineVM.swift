@@ -64,6 +64,7 @@ final class MachineVM: NSObject, VZVirtualMachineDelegate, @unchecked Sendable {
             c.serialPorts = [serial]
         }
 
+        excludeFromBackup(spec.disk)
         var disks = [VZVirtioBlockDeviceConfiguration(attachment: try VZDiskImageStorageDeviceAttachment(
             url: spec.disk, readOnly: false, cachingMode: .automatic, synchronizationMode: .fsync))]
         if spec.seed {
@@ -120,4 +121,12 @@ final class MachineVM: NSObject, VZVirtualMachineDelegate, @unchecked Sendable {
 
     func guestDidStop(_ virtualMachine: VZVirtualMachine) { onStop(nil) }
     func virtualMachine(_ virtualMachine: VZVirtualMachine, didStopWithError error: Error) { onStop(error) }
+}
+
+/// The helper links no Noodle library, so it repeats NoodleCore's `BackupExclusion.exclude`.
+func excludeFromBackup(_ url: URL) {
+    var url = url
+    var values = URLResourceValues()
+    values.isExcludedFromBackup = true
+    try? url.setResourceValues(values)
 }

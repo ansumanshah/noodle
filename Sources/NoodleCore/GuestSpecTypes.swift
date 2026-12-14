@@ -49,3 +49,36 @@ public struct GuestResolver: Codable, Sendable, Equatable {
     public var links: [Link]
     public init(servers: [String] = [], links: [Link] = []) { self.servers = servers; self.links = links }
 }
+
+/// One accept rule of a container's egress policy: IPv4 destination `ip/prefix`, and TCP `port` when not 0.
+/// A container with a policy (label `dev.getnoodle.egress`) sends nothing else except over loopback and replies.
+public struct GuestEgressRule: Codable, Sendable, Equatable {
+    public var ip: String
+    public var prefix: Int
+    public var port: Int
+    public init(ip: String, prefix: Int = 32, port: Int = 0) { self.ip = ip; self.prefix = prefix; self.port = port }
+
+    public static let label = "dev.getnoodle.egress"
+    public static let maxRules = 32
+
+    /// Parses the label value: comma-separated `a.b.c.d[/prefix][:port]`. Empty means no egress at all.
+    public static func parse(label value: String) -> [GuestEgressRule]? {
+        let items = value.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        guard items.count <= maxRules else { return nil }
+        var rules: [GuestEgressRule] = []
+        for item in items {
+            let hostPort = item.split(separator: ":", omittingEmptySubsequences: false)
+            guard hostPort.count <= 2 else { return nil }
+            var port = 0
+            if hostPort.count == 2 { guard let p = Int(hostPort[1]), (1...65535).contains(p) else { return nil }; port = p }
+            let cidr = hostPort[0].split(separator: "/", omittingEmptySubsequences: false)
+            guard cidr.count <= 2 else { return nil }
+            var prefix = 32
+            if cidr.count == 2 { guard let p = Int(cidr[1]), (0...32).contains(p) else { return nil }; prefix = p }
+            let octets = cidr[0].split(separator: ".", omittingEmptySubsequences: false)
+            guard octets.count == 4, octets.allSatisfy({ $0.count <= 3 && UInt8($0) != nil }) else { return nil }
+            rules.append(GuestEgressRule(ip: String(cidr[0]), prefix: prefix, port: port))
+        }
+        return rules
+    }
+}

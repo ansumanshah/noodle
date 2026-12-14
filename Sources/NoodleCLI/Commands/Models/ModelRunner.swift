@@ -6,6 +6,16 @@ import NoodleModels
 struct ModelRunner {
     let store: ModelStore
     let files = FileManager.default
+    let footprint: @Sendable (Int32) -> UInt64?
+    let runCommand: @Sendable (String, [String]) -> (code: Int32, out: String)
+
+    init(store: ModelStore,
+         footprint: @escaping @Sendable (Int32) -> UInt64? = ProcessMemory.groupFootprint,
+         runCommand: @escaping @Sendable (String, [String]) -> (code: Int32, out: String) = { run($0, $1) }) {
+        self.store = store
+        self.footprint = footprint
+        self.runCommand = runCommand
+    }
     var sessionFile: URL { store.directory.appendingPathComponent("session.json") }
     var keyFile: URL { ModelAPIKey.keyFile(in: store.directory) }
     var headerFile: URL { ModelAPIKey.headerFile(in: store.directory) }
@@ -46,7 +56,7 @@ struct ModelRunner {
             arguments += ["--header", "Content-Type: application/json", "--data-binary",
                           String(decoding: try JSONSerialization.data(withJSONObject: body), as: UTF8.self)]
         }
-        let result = run("/usr/bin/curl", arguments + [url.absoluteString])
+        let result = runCommand("/usr/bin/curl", arguments + [url.absoluteString])
         let failure = { LocalModelMemoryRefusal.userMessage(for: result.out) ?? "model request failed: \(result.out.prefix(2048))" }
         guard result.code == 0 else { throw CLIError(failure()) }
         return Data(result.out.utf8)
@@ -66,8 +76,9 @@ struct ModelRunner {
         return (try? records(session, at: baseURL, timeout: timeout).contains { $0.id == MLXServeLaunch.modelID(session.model) }) == true
     }
 
-    func preload(_ model: String, session: Session) throws {
+    func preload(_ model: String, session: inout Session) throws {
         guard session.llamaServer != true else { return }
+        session.footprintBeforeLoad = session.process.flatMap { self.footprint($0.pid) }
         _ = try request("models/rescan", session: session, body: [:])
         struct Response: Decodable { let model: Record }
         let data = try request("load-model", session: session,
@@ -76,6 +87,7 @@ struct ModelRunner {
         guard response.model.id == MLXServeLaunch.modelID(model), response.model.loaded == true else {
             throw CLIError("model \(model) did not finish loading")
         }
+        session.unloadRestartNote = nil
     }
 
     func status() -> LocalModelStatus {
@@ -90,7 +102,32 @@ struct ModelRunner {
             session.namedBaseURL = nil
         }
         let unloaded = session.memoryUnloadedLog.flatMap { $0 == logModified()?.timeIntervalSince1970 ? ModelMemoryGuard.message : nil }
-        return session.status(isReady ? .ready : .starting, pinned: isPinned(session.model), memoryNote: unloaded)
+        // mlx-serve's footprint holds its weights; llama-server's mapped weights are added, except after the guard unloaded them.
+        let footprint = session.process.flatMap { self.footprint($0.pid) }
+        let mapped = unloaded == nil ? session.mappedWeightBytes ?? 0 : 0
+        return session.status(isReady ? .ready : .starting, pinned: isPinned(session.model),
+                              memoryNote: unloaded ?? session.unloadRestartNote ?? session.budgetNote,
+                              residentBytes: footprint.map { $0 + mapped },
+                              load: loading(session, ready: isReady))
+    }
+
+    /// llama-server is ready only once loaded. mlx-serve answers while it still loads, so its log decides.
+    private func loading(_ session: Session, ready: Bool) -> LocalModelLoad? {
+        guard session.llamaServer == true else { return LocalModelLoad.fromLog(logEnd()) }
+        guard !ready, let url = session.baseURL?.deletingLastPathComponent().appendingPathComponent("models/sse") else { return nil }
+        // An event stream never ends: curl replays the last event, times out, and its exit code says nothing.
+        return LocalModelLoad.fromEvents(runCommand("/usr/bin/curl", ["--disable", "--noproxy", "*", "--silent", "--no-buffer",
+                                                                      "--max-time", "0.3", "--header", "@\(headerFile.path)",
+                                                                      url.absoluteString]).out)
+    }
+
+    /// The last 16 KB of the runtime log.
+    private func logEnd() -> String {
+        guard let handle = try? FileHandle(forReadingFrom: log) else { return "" }
+        defer { try? handle.close() }
+        let size = (try? handle.seekToEnd()) ?? 0
+        try? handle.seek(toOffset: size > 16_384 ? size - 16_384 : 0)
+        return String(decoding: (try? handle.readToEnd()) ?? Data(), as: UTF8.self)
     }
 
     func isPinned(_ id: String) -> Bool { ModelPinSetting.isPinned(id, root: store.directory.deletingLastPathComponent()) }
@@ -204,6 +241,6 @@ extension ModelRunner {
     /// Footprint of the runner's process group and the time of its last log line, which every request writes. Nil when no runner is live.
     func memory() -> (resident: UInt64?, lastRequest: Date?)? {
         guard let pid = liveSession()?.process?.pid else { return nil }
-        return (processGroupFootprint(pid), (try? files.attributesOfItem(atPath: log.path))?[.modificationDate] as? Date)
+        return (footprint(pid), (try? files.attributesOfItem(atPath: log.path))?[.modificationDate] as? Date)
     }
 }

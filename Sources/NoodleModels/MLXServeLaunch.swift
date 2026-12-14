@@ -93,7 +93,8 @@ public enum MLXServeLaunch {
     public static func arguments(executable: String, modelDirectories: [URL], endpoint: (host: String, port: Int),
                                  idleEvictSeconds: UInt32?, physicalMemory: UInt64, network: Bool = false,
                                  backend: LocalModelBackend = .llamaCPP, freeDiskBytes: UInt64 = 20 << 30,
-                                 parallel: Int? = nil) -> [String] {
+                                 parallel: Int? = nil, contextTokens window: Int? = nil,
+                                 maxResidentBytes: UInt64? = nil) -> [String] {
         var arguments = [executable] + modelDirectories.flatMap { ["--model-dir", $0.path] } + ["--serve",
                          // The runtime binds all interfaces unless told otherwise. Network access is the only wildcard bind;
                          // the key flags below stay on either way, so a non-loopback peer always needs the key.
@@ -103,11 +104,12 @@ public enum MLXServeLaunch {
                          "--prefix-cache-disk", "\(diskCacheGB(freeBytes: freeDiskBytes))GB",
                          "--llama-cache-entries", "1",
                          // Upstream defaults to the model's maximum (8192 for GGUF, with 4 sequences).
-                         "--ctx-size", String(contextTokens(for: backend, physicalMemory: physicalMemory)),
+                         "--ctx-size", String(window ?? contextTokens(for: backend, physicalMemory: physicalMemory)),
                          "--no-plugins", "--log-file", "off",
                          // The memory guard reads requests_running from /metrics.json before it unloads.
                          "--metrics"]
         if kvQuantizes(physicalMemory: physicalMemory) { arguments += ["--kv-quant", "8", "--llama-kv-quant", "q8"] }
+        if let maxResidentBytes { arguments += ["--max-resident-mem", "\(maxResidentBytes >> 20)MB"] }
         if let parallel { arguments += ["--max-concurrent", String(parallel)] }
         if let idleEvictSeconds, idleEvictSeconds > 0 {
             arguments += ["--idle-evict-secs", String(idleEvictSeconds)]

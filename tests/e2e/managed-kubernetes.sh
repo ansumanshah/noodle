@@ -22,7 +22,9 @@ if [ -z "$K8S_NOODLE" ]; then
 fi
 
 nk() { # the noodle CLI with the temp HOME, the e2e daemon and the docker CLI we test with
-  HOME=$K8S_HOME PATH="$K8S_STATE/bin:$(dirname "$DOCKER"):$PATH" NOODLE_NO_LAUNCHCTL=1 "$K8S_NOODLE" kubernetes "$@"
+  env -u MISE_ENV -u MISE_SHELL HOME="$K8S_HOME" XDG_CONFIG_HOME="$K8S_HOME/.config" \
+    MISE_TRUSTED_CONFIG_PATHS="$HOME/.config/mise" MISE_IGNORED_CONFIG_PATHS="$HOME/.config/mise" \
+    PATH="$K8S_STATE/bin:$(dirname "$DOCKER"):$PATH" NOODLE_NO_LAUNCHCTL=1 "$K8S_NOODLE" kubernetes "$@"
 }
 kc() { HOME=$K8S_HOME KUBECONFIG="$NOODLE_HOME/kubernetes/kubeconfig" "$KUBECTL" "$@"; }
 k8s_prepare() {
@@ -43,11 +45,11 @@ k8s_prepare() {
   mkdir -p "$K8S_STATE/bin"; ln -sf "$KUBECTL" "$K8S_STATE/bin/kubectl"
 }
 k8s_ready() {
-  local n=0
-  while [ $n -lt 30 ]; do
+  local end=$((SECONDS + 60))
+  while [ "$SECONDS" -lt "$end" ]; do
     # a fresh cluster accepts pods only once its controllers have created the default service account
     if [ "$(kc get nodes --no-headers 2>/dev/null | awk '{print $2}')" = Ready ] && kc get serviceaccount default >/dev/null 2>&1; then return 0; fi
-    sleep 2; n=$((n + 1))
+    sleep 0.5
   done
   echo "k8s not reachable from the host: $(kc get nodes 2>&1 | head -2)"
   echo "container: $(d inspect -f '{{.State.Status}} ports={{json .NetworkSettings.Ports}}' noodle-k3s 2>&1 | cut -c1-300)"
@@ -170,16 +172,17 @@ t_kubernetes_loadbalancer_publishes_any_port_dynamically() {
   trap 'd rm -f e2e-k8s-port-holder >/dev/null 2>&1 || true' EXIT
   serve "$holder" -p "127.0.0.1:$p:80"
   kc expose deployment web --name=dynamic-web --type=LoadBalancer --port="$p" --target-port=80 >/dev/null
-  local n=0 status=""
-  while [ $n -lt 60 ]; do
+  local end status=""
+  end=$((SECONDS + 120))
+  while [ "$SECONDS" -lt "$end" ]; do
     status=$(nk status)
     case "$status" in *"$p/tcp: blocked"*) break ;; esac
-    sleep 2; n=$((n + 1))
+    sleep 0.5
   done
   has "$status" "$p/tcp: blocked"
   has "$status" "already allocated"
   d rm -f "$holder" >/dev/null
-  wait_for 120 sh -c "curl -sf --max-time 5 http://127.0.0.1:$p/ | grep -q 'Welcome to nginx'"
+  wait_until 120 0.5 sh -c "curl -sf --max-time 5 http://127.0.0.1:$p/ | grep -q 'Welcome to nginx'"
   has "$(nk status)" "$p/tcp: published"
   eq "$(lsof -nP -iTCP:"$p" -sTCP:LISTEN 2>/dev/null | awk 'NR>1 {print $9}' | sort -u)" "127.0.0.1:$p"
   nk stop >/dev/null
@@ -188,15 +191,15 @@ t_kubernetes_loadbalancer_publishes_any_port_dynamically() {
   serve "$holder" -p "127.0.0.1:$p:80"
   nk start --timeout 600 >/dev/null
   k8s_ready
-  n=0
-  while [ $n -lt 60 ]; do
+  end=$((SECONDS + 120))
+  while [ "$SECONDS" -lt "$end" ]; do
     status=$(nk status)
     case "$status" in *"$p/tcp: blocked"*) break ;; esac
-    sleep 2; n=$((n + 1))
+    sleep 0.5
   done
   has "$status" "$p/tcp: blocked"
   d rm -f "$holder" >/dev/null
-  wait_for 120 sh -c "curl -sf --max-time 5 http://127.0.0.1:$p/ | grep -q 'Welcome to nginx'"
+  wait_until 120 0.5 sh -c "curl -sf --max-time 5 http://127.0.0.1:$p/ | grep -q 'Welcome to nginx'"
   # The same number can also publish UDP, independently from TCP.
   kc apply -f - <<EOF
 apiVersion: v1
@@ -214,30 +217,30 @@ spec:
     protocol: UDP
     targetPort: 53
 EOF
-  wait_for 120 sh -c "dig +time=2 +tries=1 +short @127.0.0.1 -p $p kubernetes.default.svc.cluster.local A | grep -q '^[0-9]'"
+  wait_until 120 0.5 sh -c "dig +time=2 +tries=1 +short @127.0.0.1 -p $p kubernetes.default.svc.cluster.local A | grep -q '^[0-9]'"
   has "$(nk status)" "$p/udp: published"
   # Restarting the daemon drops both VMs. Managed start must resume discovery.
   local pid; pid=$(noodled_pid)
   nonempty "$pid" noodled-pid
   kill -TERM "$pid"
-  wait_for 40 sh -c "! kill -0 $pid 2>/dev/null"
+  wait_until 40 0.2 sh -c "! kill -0 $pid 2>/dev/null"
   "$NOODLED" >>"$NOODLE_HOME/noodled.log" 2>&1 </dev/null &
   echo $! >"$WORK/noodled.pid"
-  wait_for 60 curl -sf --max-time 2 --unix-socket "$SOCK" http://localhost/_ping
+  wait_until 60 0.2 curl -sf --max-time 2 --unix-socket "$SOCK" http://localhost/_ping
   nk start --timeout 600 >/dev/null
   k8s_ready
-  wait_for 120 sh -c "curl -sf --max-time 5 http://127.0.0.1:$p/ | grep -q 'Welcome to nginx'"
-  wait_for 120 sh -c "dig +time=2 +tries=1 +short @127.0.0.1 -p $p kubernetes.default.svc.cluster.local A | grep -q '^[0-9]'"
+  wait_until 120 0.5 sh -c "curl -sf --max-time 5 http://127.0.0.1:$p/ | grep -q 'Welcome to nginx'"
+  wait_until 120 0.5 sh -c "dig +time=2 +tries=1 +short @127.0.0.1 -p $p kubernetes.default.svc.cluster.local A | grep -q '^[0-9]'"
   kc patch service dynamic-web --type=json -p "[{\"op\":\"replace\",\"path\":\"/spec/ports/0/port\",\"value\":$q}]" >/dev/null
   wait_for 120 sh -c "curl -sf --max-time 5 http://127.0.0.1:$q/ | grep -q 'Welcome to nginx'"
   wait_for 30 sh -c "! nc -z -w 1 127.0.0.1 $p"
   kc delete service dynamic-web >/dev/null
   wait_for 30 sh -c "! nc -z -w 1 127.0.0.1 $q"
   kc delete service dynamic-dns -n kube-system >/dev/null
-  local n=0
-  while [ $n -lt 30 ]; do
-    status=$(nk status)
-    case "$status" in *"$p/udp: published"*) sleep 1; n=$((n + 1)) ;; *) break ;; esac
+  local end=$((SECONDS + 30))
+  until status=$(nk status); case "$status" in *"$p/udp: published"*) false ;; *) true ;; esac; do
+    [ $SECONDS -ge $end ] && break
+    sleep 0.5
   done
   lacks "$status" "$p/udp: published"
   lacks "$(d inspect -f '{{json .HostConfig.PortBindings}}' noodle-k3s)" "\"$p/udp\""
@@ -262,11 +265,10 @@ t_kubernetes_pod_dns_resolves_a_service_name() {
   nonempty "$ip" clusterIP
   kc delete pod dnsprobe --ignore-not-found >/dev/null
   kc run dnsprobe --image=busybox:1.37 --restart=Never --command -- nslookup web.default.svc.cluster.local >/dev/null
-  local n=0 phase=""
-  while [ $n -lt 240 ]; do
-    phase=$(kc get pod dnsprobe -o jsonpath='{.status.phase}' 2>/dev/null)
-    [ "$phase" = Succeeded ] || [ "$phase" = Failed ] && break
-    sleep 1; n=$((n + 1))
+  local end=$((SECONDS + 240)) phase=""
+  until phase=$(kc get pod dnsprobe -o jsonpath='{.status.phase}' 2>/dev/null); [ "$phase" = Succeeded ] || [ "$phase" = Failed ]; do
+    [ $SECONDS -ge $end ] && break
+    sleep 0.5
   done
   eq "$phase" Succeeded
   has "$(kc logs dnsprobe)" "$ip"
@@ -295,11 +297,10 @@ spec:
     volumeMounts: [{name: d, mountPath: /data}]
   volumes: [{name: d, persistentVolumeClaim: {claimName: keep}}]
 Y
-  local n=0 phase=""
-  while [ $n -lt 240 ]; do
-    phase=$(kc get pod writer -o jsonpath='{.status.phase}' 2>/dev/null) || true
-    [ "$phase" = Succeeded ] || [ "$phase" = Failed ] && break
-    sleep 1; n=$((n + 1))
+  local end=$((SECONDS + 240)) phase=""
+  until phase=$(kc get pod writer -o jsonpath='{.status.phase}' 2>/dev/null || true); [ "$phase" = Succeeded ] || [ "$phase" = Failed ]; do
+    [ $SECONDS -ge $end ] && break
+    sleep 0.5
   done
   eq "$phase" Succeeded
   kc delete pod writer >/dev/null
@@ -321,11 +322,10 @@ spec:
     volumeMounts: [{name: d, mountPath: /data}]
   volumes: [{name: d, persistentVolumeClaim: {claimName: keep}}]
 Y
-  n=0; phase=""
-  while [ $n -lt 240 ]; do
-    phase=$(kc get pod reader -o jsonpath='{.status.phase}' 2>/dev/null) || true
-    [ "$phase" = Succeeded ] || [ "$phase" = Failed ] && break
-    sleep 1; n=$((n + 1))
+  end=$((SECONDS + 240)); phase=""
+  until phase=$(kc get pod reader -o jsonpath='{.status.phase}' 2>/dev/null || true); [ "$phase" = Succeeded ] || [ "$phase" = Failed ]; do
+    [ $SECONDS -ge $end ] && break
+    sleep 0.5
   done
   [ "$phase" = Succeeded ] || k8s_why
   eq "$phase" Succeeded
@@ -373,11 +373,10 @@ spec:
     volumeMounts: [{name: h, mountPath: /m}]
   volumes: [{name: h, hostPath: {path: "$2", type: DirectoryOrCreate}}]
 Y
-  local n=0 phase=""
-  while [ $n -lt 240 ]; do
-    phase=$(kc get pod "$1" -o jsonpath='{.status.phase}' 2>/dev/null) || true
-    [ "$phase" = Succeeded ] || [ "$phase" = Failed ] && break
-    sleep 1; n=$((n + 1))
+  local end=$((SECONDS + 240)) phase=""
+  until phase=$(kc get pod "$1" -o jsonpath='{.status.phase}' 2>/dev/null || true); [ "$phase" = Succeeded ] || [ "$phase" = Failed ]; do
+    [ $SECONDS -ge $end ] && break
+    sleep 0.5
   done
   [ "$phase" = Succeeded ] || { echo "pod $1: $phase"; k8s_why; return 1; }
   kc logs "$1"; kc delete pod "$1" >/dev/null

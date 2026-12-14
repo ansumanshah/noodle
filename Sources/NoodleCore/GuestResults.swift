@@ -43,6 +43,6 @@ public struct GuestChange: Codable, Sendable, Equatable {
 /// Typed wrappers that build requests for the control ops.
 public enum GuestRequests {
     public static func create(container: String, spec: ContainerSpec) throws -> (String, [String: JSONValue]) {
-        (GuestOp.create, ["container": .string(container), "spec": try JSONValue(encoding: spec)])
+        (GuestOp.create, ["container": .string(container), "spec": try spec.wireValue()])
     }
 }

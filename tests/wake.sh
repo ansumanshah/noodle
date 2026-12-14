@@ -44,7 +44,7 @@ if [ "${1:-}" != --self-test ] && [ -z "${NOODLE_HOME:-}" ]; then
     trap - EXIT INT TERM
     if [ -n "$DPID" ]; then
       kill -TERM "$DPID" 2>/dev/null
-      for _ in $(seq 1 20); do kill -0 "$DPID" 2>/dev/null || break; sleep 0.5; done
+      for _ in $(seq 1 100); do kill -0 "$DPID" 2>/dev/null || break; sleep 0.1; done
       kill -KILL "$DPID" 2>/dev/null || true
     fi
     rm -rf "$NOODLE_HOME"

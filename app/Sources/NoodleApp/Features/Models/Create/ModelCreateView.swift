@@ -16,7 +16,7 @@ struct ModelCreateView: View {
                     VStack(alignment: .leading, spacing: Space.m) {
                         ModelCreateComposer(create: create)
                         if create.memoryShort {
-                            ModelMemoryNote(busy: create.running, retry: create.create, dismiss: create.dismissProblem)
+                            ModelMemoryNote(busy: create.running, reason: create.memoryReason, retry: create.create, dismiss: create.dismissProblem)
                                 .padding(.horizontal, -Space.page)
                         }
                         if let problem = create.problem {

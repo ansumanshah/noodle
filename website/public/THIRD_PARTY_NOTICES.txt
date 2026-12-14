@@ -33,7 +33,7 @@ Licence: Apache-2.0
 Source: https://github.com/apple/swift-system
 Use: Linked host dependency
 
-linux 6.18.63
+linux 6.18.67
 Licence: GPL-2.0-only
 Source: https://www.kernel.org/
 Use: Guest kernel
@@ -260,7 +260,7 @@ Licence: MIT
 Source: https://github.com/cespare/xxhash
 Use: On-demand BuildKit adapter dependency
 
-github.com/containerd/containerd/v2 v2.4.2
+github.com/containerd/containerd/v2 v2.4.3
 Licence: Apache-2.0
 Source: https://github.com/containerd/containerd
 Use: On-demand BuildKit adapter dependency
@@ -423,12 +423,12 @@ Licence: Apache-2.0
 Source: https://github.com/docker/buildx
 Use: On-demand Docker Buildx plugin
 
-docker-model 1.2.9
+docker-model 1.2.10
 Licence: Apache-2.0
 Source: https://github.com/docker/model-runner
 Use: On-demand upstream Docker Model Runner CLI plugin
 
-mlx-serve/llama.cpp 26.12.2
+mlx-serve/llama.cpp 26.12.3
 Licence: MIT
 Source: https://github.com/ggml-org/llama.cpp
 Use: Embedded GGUF engine in the unmodified mlx-serve release
@@ -468,17 +468,17 @@ Licence: Apache-2.0
 Source: https://github.com/kubernetes/kubernetes
 Use: Kubernetes CLI, installed by setup when none is on PATH
 
-mlx-serve 26.12.2
+mlx-serve 26.12.3
 Licence: MIT
 Source: https://github.com/ddalcu/mlx-serve
 Use: On-demand macOS MLX model runtime; the upstream release binary, downloaded on first use and run unmodified
 
-mlx-serve/apache-2.0-notice 26.12.2
+mlx-serve/apache-2.0-notice 26.12.3
 Licence: Apache-2.0
-Source: https://github.com/ddalcu/mlx-serve/blob/v26.12.2/NOTICE
+Source: https://github.com/ddalcu/mlx-serve/blob/v26.12.3/NOTICE
 Use: Apache-2.0 Metal kernels and jinja.cpp inside the mlx-serve release; its LICENSE, LICENSE-APACHE-2.0 and NOTICE stay beside the installed binary
 
-llama.cpp b13007
+llama.cpp b13171
 Licence: MIT
 Source: https://github.com/ggml-org/llama.cpp
 Use: llama-server for the few GGUF models mlx-serve cannot run; the upstream release binary, downloaded on first use and run unmodified
@@ -557,11 +557,6 @@ inkling2-mini 3eea042751cd296b7266628a8342c1749242e1fe
 Licence: Apache-2.0
 Source: https://huggingface.co/mlx-community/Inkling-2-Mini-oQ4e-mtp
 Use: On-demand chat model with image input, for Macs with 32 GB or more
-
-inkling-small f8a0af554e168077bdaf48e1fb6682fb395c807c
-Licence: Apache-2.0
-Source: https://huggingface.co/mlx-community/Inkling-Small-mlx-2bit
-Use: On-demand chat model for Macs with 128 GB or more
 
 ltx-2.5-video e8f8c97cd6e4ff9c997e0d382c027ad9b61776bb
 Licence: LicenseRef-LTX-2-Community

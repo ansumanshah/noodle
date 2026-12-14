@@ -18,7 +18,7 @@ public struct ToolPin: Sendable, Equatable {
 }
 
 public enum Tools {
-    public static let modelVersion = "1.2.9"
+    public static let modelVersion = "1.2.10"
     public static let modelPlugin = "docker-model"
     public static var pluginNames: [String] {
         pins.filter { $0.kind == .plugin }.map(\.name)
@@ -37,12 +37,12 @@ public enum Tools {
                 sha256: "7a7f10602f0826d36b046e8db012b4cbfaa4ba56f9d2a5d374fe5bb7ae864fc4",
                 file: "buildx-v0.39.1.darwin-arm64", upstream: "https://github.com/docker/buildx/releases/download/v0.39.1",
                 kind: .plugin),
-        // Official Docker Desktop 4.99.0 arm64 CLI, signed by Docker (Team 9BNSXJN65R).
-        // OCI module byte equivalence has not been exercised; every extracted binary must match.
+        // The darwin/arm64 CLI from Docker's OCI module, signed by Docker (Team 9BNSXJN65R).
+        // Every extracted binary must match.
         // `file` is the raw binary's mirror label; upstream is resolved as OCI, never as a direct URL.
-        ToolPin(name: "docker-model", version: "1.2.9",
-                sha256: "347a6bdf2edc4abcd2ce9d738122e3ed9d800c089e83aa6affe4e30809dced8a",
-                file: "docker-model-v1.2.9.darwin-arm64", upstream: "https://registry-1.docker.io/v2/docker/docker-model-cli-desktop-module",
+        ToolPin(name: "docker-model", version: "1.2.10",
+                sha256: "84c0f23f3e7c4ca13b039305216d72c534b49f83fb5bd89993c14b3b0894a124",
+                file: "docker-model-v1.2.10.darwin-arm64", upstream: "https://registry-1.docker.io/v2/docker/docker-model-cli-desktop-module",
                 kind: .plugin),
     ]
 

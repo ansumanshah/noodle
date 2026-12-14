@@ -1,8 +1,24 @@
-# Noodle
+<p align="center">
+  <img src="website/public/brand/icon/noodle-app-icon-256.png" width="128" height="128" alt="Noodle 应用图标">
+</p>
+<h1 align="center">Noodle</h1>
+<h3 align="center">你的 <code>docker</code> 命令和本地模型，跑在 7 MB 的引擎上</h3>
 
+<p align="center">
 专为 Apple Silicon 打造的轻量级原生 macOS 应用：集成了兼容 Docker 的容器引擎、本地 AI 模型（MLX / GGUF）和自托管 GitHub Actions Runner。空闲内存约 7 MB，0 空闲唤醒，无需账号，无遥测。
+</p>
 
-[English](README.md) · [官网](https://getnoodle.dev) · [性能基准](https://getnoodle.dev/docs/benchmarks/) · [下载发行版](https://github.com/ansumanshah/noodle/releases)
+<p align="center">
+  <a href="https://github.com/ansumanshah/noodle/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/ansumanshah/noodle/ci.yml?branch=main&label=CI&style=flat-square"></a>
+  <a href="https://github.com/ansumanshah/noodle/releases"><img alt="Release" src="https://img.shields.io/github/v/release/ansumanshah/noodle?include_prereleases&label=release&style=flat-square"></a>
+  <a href="LICENSE"><img alt="License: Apache 2.0" src="https://img.shields.io/badge/license-Apache%202.0-blue?style=flat-square"></a>
+  <img alt="macOS 26 or later on Apple silicon" src="https://img.shields.io/badge/macOS%2026%2B-Apple%20silicon-111111?style=flat-square&logo=apple">
+  <a href="https://getnoodle.dev/docs/benchmarks/"><img alt="Benchmarks" src="https://img.shields.io/badge/benchmarks-same%20Mac%2C%20raw%20data-8a4fff?style=flat-square"></a>
+</p>
+
+<p align="center">
+  <a href="README.md">English</a> · <a href="https://getnoodle.dev">官网</a> · <a href="https://getnoodle.dev/docs/benchmarks/">性能基准</a> · <a href="https://github.com/ansumanshah/noodle/releases">下载发行版</a>
+</p>
 
 <img alt="Noodle 窗口展示 Compose 项目和容器" src="website/public/media/containers-dark.webp">
 
@@ -13,7 +29,7 @@ docker run --rm alpine echo hello
 noodle model run qwen3.5-4b
 ```
 
-支持 Apple Silicon Mac（macOS 26 及以上，Beta 版）。也可以从 [GitHub Releases](https://github.com/ansumanshah/noodle/releases) 下载 `Noodle-26.12.7.dmg`。
+支持 Apple Silicon Mac（macOS 26 及以上，Beta 版）。也可以从 [GitHub Releases](https://github.com/ansumanshah/noodle/releases) 下载 `Noodle-26.12.8.dmg`。
 
 ## 同机性能对比（Mac mini M4）
 

@@ -43,4 +43,24 @@ struct LogsCopyTests {
         m.minLevel = .error
         #expect(m.plainText == "boom")
     }
+
+    @Test func pauseHoldsNewLinesAndResumeShowsThem() {
+        let m = LogsModel()
+        m.append([entry("one")])
+        m.paused = true
+        m.append([entry("two")])
+        #expect(m.plainText == "one")
+        m.paused = false
+        #expect(m.plainText == "one\ntwo")
+    }
+
+    @Test func hiddenServicesDropOutAndCopyKeepsServiceNames() {
+        let m = LogsModel()
+        var web = entry("GET /"), db = entry("checkpoint")
+        web.source = "web"; db.source = "db"
+        m.append([web, db])
+        #expect(m.plainText == "web | GET /\ndb | checkpoint")
+        m.hidden = ["db"]
+        #expect(m.plainText == "web | GET /")
+    }
 }

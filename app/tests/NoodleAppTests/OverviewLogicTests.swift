@@ -139,7 +139,7 @@ private final class InspectOnly: DockerService, @unchecked Sendable {
         let service = InspectOnly()
         let model = OverviewModel()
         model.learnExits(["api"], service: service)
-        try await waitUntil { model.finished["api"] != nil }
+        #expect(try await waitUntil(timeout: .seconds(30)) { model.finished["api"] != nil })
         let first = try #require(model.finished["api"])
         // The container recovers: its time goes with the failure.
         model.learnExits([], service: service)
@@ -147,7 +147,7 @@ private final class InspectOnly: DockerService, @unchecked Sendable {
         // It fails again later: the new time is read, not the old one.
         service.finishedAt = "2026-11-07T12:00:00Z"
         model.learnExits(["api"], service: service)
-        try await waitUntil { model.finished["api"] != nil }
+        #expect(try await waitUntil(timeout: .seconds(30)) { model.finished["api"] != nil })
         let second = try #require(model.finished["api"])
         #expect(second > first)
     }

@@ -27,5 +27,6 @@ extension VMController {
         } else {
             throw VMError.invalidConfiguration("cannot inspect data disk at \(url.path): \(String(cString: strerror(errno)))")
         }
+        BackupExclusion.exclude(url)
     }
 }

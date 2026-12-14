@@ -1,0 +1,5 @@
+{
+  "title": "Agent",
+  "description": "Coding agents in a disposable sandbox",
+  "pages": ["index", "quickstart", "sandbox", "review"]
+}

@@ -3,22 +3,21 @@
 # directory NOODLE_RESOURCES points at during development and the source for
 # Noodle.app/Contents/Resources.
 #
-# Kernel: $NOODLE_KERNEL, else Apple's `container` kernel. Kernels stay out of git.
+# Kernel: $NOODLE_KERNEL, else build/kernel/vmlinux via scripts/build-kernel.sh. Kernels stay out of git.
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/.." && pwd)
 res=${NOODLE_RESOURCES_OUT:-$root/build/resources}
-kdir="$HOME/Library/Application Support/com.apple.container/kernels"
-default_kernel="$kdir/vmlinux-6.18.35-197-debug"
 
 kernel=${NOODLE_KERNEL:-}
+kernel_desc="NOODLE_KERNEL"
 if [[ -z $kernel ]]; then
-  if [[ -f $root/build/kernel/vmlinux ]]; then kernel=$root/build/kernel/vmlinux   # from `just kernel`
-  elif [[ -f $default_kernel ]]; then kernel=$default_kernel
-  elif [[ -e $kdir/default.kernel-arm64 ]]; then kernel=$kdir/default.kernel-arm64
+  if [[ ! -f $root/build/kernel/vmlinux ]] || { [[ -f $root/build/kernel/key ]] && ! "$root/scripts/build-kernel.sh" --check; }; then
+    "$root/scripts/build-kernel.sh"
   fi
-  # Apple's debug kernel lacks options Noodle needs (ipset hash:mac, netem), so never let this pass quietly.
-  [[ $kernel == "$root/build/kernel/vmlinux" ]] || echo "stage-resources: WARNING using Apple's kernel, not Noodle's. Run 'just kernel' or set NOODLE_KERNEL; do not ship this." >&2
+  kernel=$root/build/kernel/vmlinux
+  kkey=$(cat "$root/build/kernel/key" 2>/dev/null || echo unknown)
+  kernel_desc="key $kkey"
 fi
 if [[ -z $kernel || ! -f $kernel ]]; then
   echo "stage-resources: no kernel. Set NOODLE_KERNEL=/path/to/vmlinux (arm64 Image) or run 'just kernel'." >&2
@@ -31,7 +30,7 @@ for f in mke2fs e2fsck tune2fs mke2fs.conf NOTICE; do cp "$root/build/tools/e2fs
 cp "$root/build/tools/e2fsprogs-1.47.4.tar.gz" "$res/e2fsprogs-1.47.4.tar.gz"
 # cp -c clones on APFS, so the kernel (8 MB custom, 29 MB Apple debug) costs no extra space.
 cp -c -f "$kernel" "$res/vmlinux" 2>/dev/null || cp -f "$kernel" "$res/vmlinux"
-echo "stage-resources: kernel $(basename "$kernel") -> $res/vmlinux"
+echo "stage-resources: kernel $kernel ($kernel_desc) -> $res/vmlinux"
 
 init=$root/guest/zig-out/bin/init
 if [[ ! -f $res/initramfs.cpio.gz || $init -nt $res/initramfs.cpio.gz || $root/scripts/mkinitramfs -nt $res/initramfs.cpio.gz || $root/scripts/fetch-init.sh -nt $res/initramfs.cpio.gz || $root/docs/provenance/tini-LICENSE -nt $res/initramfs.cpio.gz ]]; then

@@ -47,8 +47,8 @@ struct AskNoodleIntent: AppIntent {
         let text = try AskNoodle.cleaned(prompt)
         let endpoint = try await AskNoodle.endpoint()
         var answer = ""
-        try await ModelPromptStream.send(text, to: endpoint) { answer = $0 }
-        let result = answer.trimmingCharacters(in: .whitespacesAndNewlines)
+        try await ModelPromptStream.send(text, to: endpoint) { answer += $0 }
+        let result = ModelReasoning(answer).answer.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !result.isEmpty else { throw AskNoodleError.empty }
         return .result(value: result)
     }

@@ -1,0 +1,37 @@
+---
+title: macOS jobs in a VM
+description: Run each macOS job in a throwaway clone of a macOS machine instead of on your Mac. Experimental.
+---
+
+[macOS jobs](/docs/runners/macos/) normally run on your Mac as you. With a VM, each job runs in a fresh clone of a macOS machine and the clone is deleted afterwards. Off by default.
+
+## Set it up
+
+1. Make a macOS machine in the app, as in [macOS machines](/docs/containers/mac-machines/), and shut it down.
+2. Prepare it once:
+
+```sh
+noodle runners macos-vm prepare <machine>
+```
+
+Noodle fetches the runner and opens the machine's window with a shared folder. Install Xcode if your jobs need it, open Terminal in the guest and run `sh "/Volumes/My Shared Files/install.sh"`, turn on automatic login, then shut macOS down.
+
+3. Turn it on:
+
+```sh
+noodle runners macos-vm <machine> [--xcode 26]
+```
+
+`--xcode` sets the `xcode-<major>` label the runner offers. Without arguments the command shows the current setting. `noodle runners macos-vm --reset` goes back to running jobs on this Mac.
+
+Jobs still use `runs-on: [self-hosted, noodle-macos]` after `noodle runners add owner/repo --macos`.
+
+## What happens per job
+
+Noodle clones the prepared machine, starts it with `noodle-runner-vm`, hands the guest a single-use runner config over the VM socket and deletes the clone when the job ends. There is no SSH, no key and no shared folder while a job runs.
+
+## Limits
+
+- Apple allows two macOS VMs at once. The macOS runner cap is 1, which leaves one for the app's machine. If both are taken the job stays queued.
+- A machine that is running or suspended is not cloned; jobs wait and `noodle runners status` says why.
+- Experimental. The machine must ask for at most half of the Mac's memory.

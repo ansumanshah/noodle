@@ -69,6 +69,10 @@ extension Engine {
             endpoints[primary]?.requestedMAC = try Self.requestedMAC(cfg.MacAddress)
         }
 
+        // Testcontainers for Java starts its reaper privileged by default (for SELinux hosts). Ryuk only needs the Docker
+        // socket, which a privileged container cannot have here, so it runs as an ordinary container.
+        if hc.Privileged, Self.isTestcontainersReaper(requestedImage) { hc.Privileged = false }
+
         var rec = ContainerRecord(id: id, name: name, created: Date(), image: requestedImage, imageID: image.id,
                                   config: cfg, hostConfig: hc)
         rec.endpoints = endpoints
@@ -127,15 +131,15 @@ extension Engine {
 
     /// The image config fills what the request left empty: command, environment, user, labels, ports, healthcheck.
     private func applyImageDefaults(_ cfg: inout ContainerConfig, _ ic: ImageConfig.RuntimeConfig?, id: String) throws {
-        // entrypoint / cmd resolution, the way docker run does it
+        // Moby's merge: an empty list counts as unset (docker-java sends "Cmd": []), and [""] clears the image's entrypoint.
         var ep = cfg.Entrypoint, cmd = cfg.Cmd
+        if ep?.isEmpty ?? true {
+            if cmd?.isEmpty ?? true { cmd = ic?.cmd }
+            if ep == nil { ep = ic?.entrypoint }
+        }
         if ep == [""] { ep = [] }
-        if ep == nil && cmd == nil {
-            ep = ic?.entrypoint; cmd = ic?.cmd
-        } else if ep == nil {
-            ep = ic?.entrypoint
-        } else if cmd == nil { cmd = [] }
         if (ep ?? []).isEmpty && (cmd ?? []).isEmpty { throw EngineError.badRequest("No command specified") }
+        if cfg.Entrypoint != nil && cmd == nil { cmd = [] }
         cfg.Entrypoint = ep; cfg.Cmd = cmd
         cfg.Env = Self.mergeEnv(ic?.env ?? [], cfg.Env ?? [])
         cfg.Env = try injectingProxy(into: cfg.Env ?? [])
@@ -175,6 +179,12 @@ extension Engine {
             endpoints[primary] = EndpointRecord(networkID: n.id, endpointID: IDs.random64())
         }
         return endpoints
+    }
+
+    nonisolated static func isTestcontainersReaper(_ image: String) -> Bool {
+        var repo = String(image.split(separator: "@").first ?? Substring(image))
+        if let colon = repo.lastIndex(of: ":"), !repo[colon...].contains("/") { repo = String(repo[..<colon]) }
+        return repo == "testcontainers/ryuk" || repo.hasSuffix("/testcontainers/ryuk")
     }
 
     /// Privileged and unconfined containers run in their own VM; refuse mixes that cannot work across that boundary.
