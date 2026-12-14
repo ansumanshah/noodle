@@ -38,7 +38,7 @@ enum Screenshot {
         let done = DispatchSemaphore(value: 0)
         nonisolated(unsafe) var result: Result<T, Error> = .failure(ComputerError("Screenshot timed out."))
         Task {
-            result = await Result { try await work() }
+            do { result = .success(try await work()) } catch { result = .failure(error) }
             done.signal()
         }
         guard done.wait(timeout: .now() + 10) == .success else { throw ComputerError("Screenshot timed out.") }

@@ -79,6 +79,16 @@ struct ModelLibraryRow: View {
             .frame(width: ModelLibraryColumns.size + Space.m, alignment: .trailing)
     }
 
+    /// Split out: Xcode 26.6 could not type-check it inline.
+    private var rowLabel: String {
+        var parts: [String] = [model.name, state.rawValue, ModelLibraryPolicy.size(model.bytes)]
+        if let fit {
+            parts.append("needs " + ModelLibraryPolicy.memory(fit))
+            if let words = fit.wordsPerSecond { parts.append("about \(words) words per second") }
+        }
+        return parts.joined(separator: ", ")
+    }
+
     var body: some View {
         HStack(spacing: ModelLibraryColumns.spacing) {
             Button(action: select) {
@@ -98,7 +108,7 @@ struct ModelLibraryRow: View {
                 .padding(.vertical, Space.m).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(([model.name, state.rawValue, ModelLibraryPolicy.size(model.bytes)] + (fit.map { ["needs " + ModelLibraryPolicy.memory($0)] + ($0.wordsPerSecond.map { ["about \($0) words per second"] } ?? []) } ?? [])).joined(separator: ", "))
+            .accessibilityLabel(rowLabel)
             .accessibilityAddTraits(selected ? .isSelected : [])
             .help("Show details for \(model.name)")
             ModelLibraryRowAction(model: model, state: state, status: status, busy: busy, perform: perform, remove: remove)
