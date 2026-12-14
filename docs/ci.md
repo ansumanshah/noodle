@@ -37,6 +37,11 @@ repository variable `NOODLE_RUNNER` is `on`, on a Mac with Noodle's own runners
 (`noodle runners add <owner>/<repo> --macos`). Pull requests from forks never run them, so a stranger's code never
 runs on that Mac.
 
+GitHub's hosted Macs run an older Xcode and have three cores. To run the engine and app tests on the Noodle
+runner instead, set the repository variable `NOODLE_HOSTED_JOBS` to `noodle` (with `NOODLE_RUNNER` `on`):
+`gh variable set NOODLE_HOSTED_JOBS --body noodle`. Delete the variable to go back to hosted runners. Fork pull
+requests always stay on hosted runners.
+
 On the Noodle runner (`.github/actions/setup`):
 
 - Build folders persist in `~/.noodle/ci-cache/<owner>-<repo>/` (engine, app, e2fsprogs, kernel), so a run

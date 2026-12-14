@@ -55,7 +55,8 @@ jobs:
     name: "Engine: build and tests"
     needs: release-checks
     if: needs.release-checks.outputs.engine == 'true'
-    runs-on: macos-26
+    # Repository variable NOODLE_HOSTED_JOBS=noodle moves this job from GitHub's Mac to a Noodle runner (pushes and same-repo PRs only).
+    runs-on: ${{ (vars.NOODLE_HOSTED_JOBS == 'noodle' && vars.NOODLE_RUNNER == 'on' && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)) && fromJSON('["self-hosted","noodle-macos"]') || 'macos-26' }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -63,7 +64,7 @@ jobs:
         with:
           build-cache: engine
       - name: Engine, guest and shell tests
-        run: just ci-engine
+        run: $QUEUE_TEST just ci-engine
         env:
           # Hosted runners have three cores; the timing tests miss their deadlines when every test shares them.
           SWIFT_TEST_FLAGS: --no-parallel
@@ -72,7 +73,8 @@ jobs:
     name: "App: tests"
     needs: release-checks
     if: needs.release-checks.outputs.app == 'true'
-    runs-on: macos-26
+    # Repository variable NOODLE_HOSTED_JOBS=noodle moves this job from GitHub's Mac to a Noodle runner (pushes and same-repo PRs only).
+    runs-on: ${{ (vars.NOODLE_HOSTED_JOBS == 'noodle' && vars.NOODLE_RUNNER == 'on' && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)) && fromJSON('["self-hosted","noodle-macos"]') || 'macos-26' }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -80,7 +82,7 @@ jobs:
         with:
           build-cache: app
       - name: App tests without the render suites
-        run: just ci-app
+        run: $QUEUE_TEST just ci-app
 
   # Below: Noodle's own runners only. This Mac also runs other work, so each job waits for its locks there.
   app-render:
