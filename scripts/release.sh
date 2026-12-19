@@ -287,6 +287,8 @@ check_publishable() {
     echo "release: $dmg is not Developer ID signed" >&2; return 1
   fi
   codesign --verify --strict "$dmg" || { echo "release: $dmg has no valid code signature" >&2; return 1; }
+  # An image built while the volume failed to mount is a few KB, still signs and still notarizes.
+  [[ $(stat -f %z "$dmg") -gt 5000000 ]] || { echo "release: $dmg is too small to hold the app" >&2; return 1; }
   hdiutil verify -quiet "$dmg" || { echo "release: $dmg is not a valid disk image" >&2; return 1; }
   xcrun stapler validate "$dmg" >/dev/null 2>&1 || { echo "release: $dmg has no stapled notarization ticket; run notarize first" >&2; return 1; }
   grep -q "sha256 \"$(shasum -a 256 "$dmg" | awk '{print $1}')\"" packaging/homebrew/Casks/noodle.rb || { echo "release: the cask sha256 does not match $dmg; run notarize (or update-cask.sh) and commit it" >&2; return 1; }
