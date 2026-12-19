@@ -74,9 +74,9 @@ struct DockerSettings: View {
         busy = true
         defer { busy = false }
         let paths = env.paths
-        let snapshot = await Task.detached {
+        let snapshot = await blocking {
             (SetupProbe.discovery(paths).docker(), DockerSettingsCommands.contexts())
-        }.value
+        }
         tool = snapshot.0
         context = snapshot.1.saved
         chosenContext = context
@@ -193,11 +193,11 @@ enum DockerSettingsCommands {
     /// A separate Docker config makes the implicit default builder belong to this exact socket.
     /// A saved builder name or shell override cannot redirect the cache operation to another engine.
     static func cache(prune: Bool, docker: String, paths: NoodlePaths) async -> CLI.Result {
-        let plugin = await Task.detached {
+        let plugin = await blocking {
             let discovery = SetupProbe.discovery(paths)
             return discovery.candidates("docker-buildx", includeManaged: true)
                 .first { discovery.compatible($0, name: "docker-buildx") }
-        }.value
+        }
         guard let plugin else { return .init(code: 127, output: "Docker Buildx is unavailable. Run Noodle setup to locate or install it.") }
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         do {

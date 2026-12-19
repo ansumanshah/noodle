@@ -78,6 +78,22 @@ private func plan(_ root: URL, _ items: [RunnerCleanItem], busy: Set<String> = [
         #expect(real.done.count == 1 && !FileManager.default.fileExists(atPath: dir.path))
     }
 
+    @Test func removesReadOnlyFoldersWithoutTouchingLinkTargets() throws {
+        let root = try fixture()
+        let fm = FileManager.default
+        let dir = root.appendingPathComponent("work/a"), module = dir.appendingPathComponent("home/go/pkg/mod/x")
+        let outside = root.appendingPathComponent("outside")
+        try fm.createDirectory(at: module, withIntermediateDirectories: true)
+        try fm.createDirectory(at: outside, withIntermediateDirectories: true)
+        try Data("x".utf8).write(to: module.appendingPathComponent("f"))
+        try fm.createSymbolicLink(at: module.appendingPathComponent("link"), withDestinationURL: outside)
+        for path in [module.path, outside.path] { try fm.setAttributes([.posixPermissions: 0o555], ofItemAtPath: path) }
+        #expect(throws: (any Error).self) { try fm.removeItem(at: dir) }
+        #expect(RunnerCleanRules.removeFolder(dir))
+        #expect(!fm.fileExists(atPath: dir.path))
+        #expect(try fm.attributesOfItem(atPath: outside.path)[.posixPermissions] as? Int == 0o555)
+    }
+
     @Test func workFolderBusyRules() {
         let t0 = now
         func busy(touched: Date?, running: Set<String> = [], cwds: [String]? = []) -> Bool {

@@ -17,6 +17,34 @@ extension ModelRunner {
         var policy = MLXServeCrashPolicy(baseDelay: env["NOODLE_MODEL_RESTART_BASE_DELAY"].flatMap(Double.init) ?? 1)
         let watch = RunnerWatch()
         var reloadAfterRestart = true
+        // Other devices get HTTPS too; a listener that cannot start leaves the server running and says why in status.
+        var https: ModelHTTPSRelay?
+        if ModelNetworkSetting.enabled(root: store.directory.deletingLastPathComponent()) {
+            let started = ModelHTTPS.start(serverPort: session.port, root: store.directory.deletingLastPathComponent()) { watch.runtimeReady }
+            https = started.relay
+            updateSession(session.id) {
+                $0.httpsPort = started.port; $0.httpsNote = started.note; $0.httpsHost = started.host; $0.httpsAddress = started.address
+            }
+        }
+        // Published while the relay listens and removed before it stops. In the background, so a slow Tailscale delays no start.
+        let tailscale = ModelTailscale(root: store.directory.deletingLastPathComponent()), publishing = NSLock()
+        nonisolated(unsafe) var relayEnded = false
+        if let port = https.map({ _ in ModelHTTPS.port(forServer: session.port) }), tailscale.wanted {
+            nonisolated(unsafe) let tailscale = tailscale
+            Thread.detachNewThread {
+                publishing.withLock {
+                    guard !relayEnded else { return }
+                    do { try tailscale.publish(httpsPort: port) } catch { err("not shared through Tailscale: \(error)") }
+                }
+            }
+        }
+        defer {
+            publishing.withLock {
+                relayEnded = true
+                do { try tailscale.unpublish() } catch { err("\(error)") }
+            }
+            if let https { https.stop(); NoodleOwnedPorts.shared.release(ModelHTTPS.port(forServer: session.port)) }
+        }
         while !runnerStopping {
             // posix_spawn keeps the child in this process group; Foundation's Process starts its own.
             let argv = arguments.map { strdup($0) } + [nil]
@@ -39,6 +67,7 @@ extension ModelRunner {
             var waitStatus: Int32 = 0
             while waitpid(childPID, &waitStatus, 0) < 0, errno == EINTR {}
             runnerChild = 0
+            watch.runtimeExited()
             guard !runnerStopping, readSession()?.id == session.id else { return }
             if watch.takeMemoryRestart() {
                 reloadAfterRestart = false
@@ -106,12 +135,16 @@ final class RunnerWatch: @unchecked Sendable {
     private let lock = NSLock()
     private var current = 0
     private var answered = false
+    private var readyGeneration = 0
     private var memoryRestart = false
     private var memoryRestartedGeneration: Int?
     var generation: Int { lock.withLock { current } }
     var everReady: Bool { lock.withLock { answered } }
     func next() -> Int { lock.withLock { current += 1; return current } }
-    func markReady() { lock.withLock { answered = true } }
+    func markReady(generation: Int) { lock.withLock { answered = true; readyGeneration = generation } }
+    /// The runtime we started is running and has answered: the only time the HTTPS relay may reach the model port.
+    var runtimeReady: Bool { lock.withLock { readyGeneration != 0 && readyGeneration == current } }
+    func runtimeExited() { lock.withLock { readyGeneration = 0 } }
     func requestMemoryRestart(generation: Int) -> Bool {
         lock.withLock {
             guard memoryRestartedGeneration != generation else { return false }
@@ -130,7 +163,7 @@ extension ModelRunner {
         let answered = waitFor({ stale() || (readSession().map { ready($0) } ?? false) }, seconds: 180)
         guard !stale() else { return }
         guard answered else { return fail(id, "the restarted model runtime did not become ready") }
-        watch.markReady()
+        watch.markReady(generation: generation)
         guard reload else { return }
         do {
             try store.withLock("launch") {

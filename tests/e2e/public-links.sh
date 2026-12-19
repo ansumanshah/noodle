@@ -562,7 +562,8 @@ t_public_link_with_password_accepts_the_right_password_and_sets_a_session_cookie
   [ -n "$cookie" ]
   eq "$(curl -sf --max-time 5 -H "Cookie: theme=dark; $cookie" "$LINK_TARGET/")" pw-two
   # A tampered signature is refused.
-  [ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 -H "Cookie: ${cookie%?}0" "$LINK_TARGET/")" = 401 ]
+  local last=0; case $cookie in *0) last=1 ;; esac   # always a different last character
+  eq "$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 -H "Cookie: ${cookie%?}$last" "$LINK_TARGET/")" 401
   # A generated password is printed once and works.
   lc link stop --all
   LINK_JSON=$(lc link e2e-link-pw2:80 --yes --json --password)

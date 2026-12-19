@@ -31,13 +31,22 @@ extension VirtualMachineHost {
                     }
                     hostShares[containerID] = entries
                     retainedShares.add(entries)
-                    let placeholder = config.consoleLog.deletingLastPathComponent().appendingPathComponent("empty-share")
-                    try FileManager.default.createDirectory(at: placeholder, withIntermediateDirectories: true)
-                    let live = retainedShares.resolve(placeholder: placeholder.path, inodeOf: HostShareKey.inode(of:))
-                    for (key, entry) in live where shareObjects[key]?.entry != entry {
+                    let placeholders = config.consoleLog.deletingLastPathComponent().appendingPathComponent("empty-shares").path
+                    if shareObjects.isEmpty {   // first share of this VM: drop what earlier ones left. rmdir keeps a folder with files in it.
+                        for name in (try? FileManager.default.contentsOfDirectory(atPath: placeholders)) ?? [] { rmdir(placeholders + "/" + name) }
+                    }
+                    let live = retainedShares.resolve(placeholders: placeholders, inodeOf: HostShareKey.inode(of:))
+                    for entry in live.values where entry.path.hasPrefix(placeholders + "/") {
+                        try FileManager.default.createDirectory(atPath: entry.path, withIntermediateDirectories: true)
+                    }
+                    let changed = live.filter { shareObjects[$0.key]?.entry != $0.value }
+                    for (key, entry) in changed {
                         shareObjects[key] = (entry, VZSharedDirectory(url: URL(fileURLWithPath: entry.path), readOnly: entry.readOnly))
                     }
-                    device.share = VZMultipleDirectoryShare(directories: shareObjects.mapValues(\.directory))
+                    // Sent only on a change: a folder bound both read-only and writable is listed twice, see `HostShareTable`.
+                    if !changed.isEmpty {
+                        device.share = VZMultipleDirectoryShare(directories: shareObjects.mapValues(\.directory))
+                    }
                     cont.resume(returning: mapped)
                 } catch { cont.resume(throwing: error) }
             }

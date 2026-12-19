@@ -38,7 +38,7 @@ import Testing
     /// What the toolbar Terminal button does: the same `toggle()` call, observed through `isOpen`.
     @Test func terminalToggleOpensAndClosesThePanel() {
         let env = Fixture.env()
-        let terminal = TerminalWorkspace(socketPath: env.paths.socket.path, docker: TerminalLaunch.docker(paths: env.paths),
+        let terminal = TerminalWorkspace(socketPath: env.paths.socket.path, docker: URL(fileURLWithPath: "/usr/bin/docker"),
                                          demo: true)
         #expect(!terminal.isOpen)
         terminal.toggle()

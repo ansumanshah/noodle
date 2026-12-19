@@ -25,6 +25,7 @@ import Testing
         #expect(LlamaServer.architecture(ofGGUF: try gguf("qwen4exp")) == "qwen4exp")
         #expect(LlamaServer.handles(try gguf("qwen4exp")))
         #expect(LlamaServer.handles(try gguf("inkling2_loop", name: "inkling.gguf")))
+        #expect(LlamaServer.handles(try gguf("muse-glimmer", name: "glimmer.gguf")))
         #expect(!LlamaServer.handles(try gguf("gemma4", name: "gemma.gguf")))
         #expect(!LlamaServer.handles(try gguf("qwen4exp", name: "model.mlx")))
         let junk = root.appendingPathComponent("junk.gguf")
@@ -180,6 +181,8 @@ import Testing
         #expect(args.argument(after: "-c") == "131072")
         #expect(args.argument(after: "--top-k") == "20" && args.argument(after: "--temp") == "1.0")
         #expect(LlamaServer.sampling(architecture: "inkling2_loop").isEmpty)
+        #expect(LlamaServer.sampling(architecture: "muse-glimmer").argument(after: "--top-k") == "64")
+        #expect(!LlamaServer.multiTokenPrediction(physicalMemory: 64 << 30, architecture: "muse-glimmer"))
         #expect(args.argument(after: "--ctx-checkpoints") == "8")
         #expect(LlamaServer.checkpoints(architecture: "inkling2_loop") == ["--ctx-checkpoints", "2"])
     }
@@ -213,9 +216,9 @@ import Testing
 
     @Test func pinIsTheOfficialRelease() {
         let pin = LlamaServer.pin
-        #expect(pin.url == "https://github.com/ggml-org/llama.cpp/releases/download/b13171/llama-b13171-bin-macos-arm64.tar.gz")
-        #expect(pin.size == 17_281_988)
-        #expect(pin.sha256 == "sha256:2aabc6be47f7287c30c734c6af2118a765b8e1db17bde84af3a34c134561d84b")
+        #expect(pin.url == "https://github.com/ggml-org/llama.cpp/releases/download/b13494/llama-b13494-bin-macos-arm64.tar.gz")
+        #expect(pin.size == 17_850_180)
+        #expect(pin.sha256 == "sha256:053381b49aa55299ff5027523268c7b7f9ead1b5be71856a2ba221b5f4ee2318")
         #expect(Digest.isValid(pin.sha256))
         #expect(pin.folder != MLXServeRuntime.pin.folder)
     }

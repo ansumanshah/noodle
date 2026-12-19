@@ -137,7 +137,9 @@ t_bind_mount_host_file_burst_settles() {
   n=$(ino_events e2e-ino10 | wc -l | tr -d ' ')
   sleep 2
   eq "$(ino_events e2e-ino10 | wc -l | tr -d ' ')" "$n"                 # nothing keeps firing
-  [ "$n" -le 3000 ] || { echo "too many events for 2000 files: $n"; return 1; }
+  # One event per file, plus a second for files a poke reaches while the Mac still writes them (up to 1,300 seen). An open
+  # and a close for each file, the regression this catches, is 6,000.
+  [ "$n" -le 4000 ] || { echo "too many events for 2000 files: $n"; return 1; }
   eq "$(d exec e2e-ino10 sh -c 'ls /m/burst | wc -l' | tr -d ' ')" 2000
   d rm -f e2e-ino10 >/dev/null
 }
@@ -154,6 +156,69 @@ t_bind_mount_deleting_a_shared_folder_does_not_break_later_binds() {
   rm -rf "$a"; mkdir "$a"; chmod 777 "$a"; echo again >"$a/f"         # replaced with no bind in between
   eq "$(bounded 30 d run --rm -v "$a:/m" "$IMG" cat /m/f)" again
   eq "$(bounded 30 d run --rm -v "$c:/m" "$IMG" echo four)" four
+}
+# No container runs between the two `docker run`s, so nothing watches the folder: a name the Mac replaced then must
+# not stay missing in the guest's entry cache (about 1-2 s) for the next container.
+t_bind_mount_file_replaced_on_the_mac_reads_new_in_the_next_run() {
+  local b; b=$(mkbind); echo v1 >"$b/f"
+  eq "$(bounded 30 d run --rm -v "$b:/m" "$IMG" cat /m/f)" v1
+  rm "$b/f"; echo v2 >"$b/f"
+  eq "$(bounded 30 d run --rm -v "$b:/m" "$IMG" cat /m/f)" v2
+}
+t_bind_mount_file_removed_and_recreated_repeatedly_reads_new_in_each_run() {
+  local b i; b=$(mkbind); echo v0 >"$b/f"
+  eq "$(bounded 30 d run --rm -v "$b:/m" "$IMG" cat /m/f)" v0
+  for i in 1 2 3 4 5; do
+    rm "$b/f"; echo "v$i" >"$b/f"
+    eq "$(bounded 30 d run --rm -v "$b:/m" "$IMG" cat /m/f)" "v$i"
+  done
+  rm "$b/f"
+  eq "$(bounded 30 d run --rm -v "$b:/m" "$IMG" sh -c 'test -e /m/f && echo there || echo gone')" gone
+}
+# Temp folders from a test suite: 17 deleted ones used to crash the VM, and every running container with it.
+t_bind_mount_many_deleted_folders_do_not_stop_running_containers() {
+  local b i k; b=$(mkbind)
+  d run -d --name e2e-bind-survivor "$IMG" sleep 600 >/dev/null
+  for i in $(seq 1 24); do
+    mkdir "$b/$i"; echo "v$i" >"$b/$i/f"
+    for k in 1 2 3 4 5 6 7; do eq "$(bounded 30 d run --rm -v "$b/$i:/m" "$IMG" cat /m/f)" "v$i"; done
+    rm -r "${b:?}/$i"
+  done
+  eq "$(d inspect -f '{{.State.Running}} {{.RestartCount}}' e2e-bind-survivor)" "true 0"
+  d rm -f e2e-bind-survivor >/dev/null
+}
+# A folder written all the time never goes quiet: the start must not wait for it.
+t_bind_mount_start_while_the_mac_writes_constantly_finishes_in_seconds() {
+  local b writer t0; b=$(mkbind); echo v1 >"$b/f"
+  eq "$(bounded 30 d run --rm -v "$b:/m" "$IMG" cat /m/f)" v1
+  (while :; do echo tick >"$b/noise"; sleep 0.01; done) & writer=$!
+  rm "$b/f"; echo v2 >"$b/f"
+  t0=$SECONDS
+  eq "$(bounded 30 d run --rm -v "$b:/m" "$IMG" cat /m/f)" v2
+  kill "$writer"; wait "$writer" 2>/dev/null || true
+  [ $((SECONDS - t0)) -le 6 ] || { echo "start took $((SECONDS - t0)) s while the folder was written"; return 1; }
+}
+t_bind_mount_two_starts_at_once_on_a_just_replaced_folder_both_read_new() {
+  local b; b=$(mkbind); echo v1 >"$b/f"
+  eq "$(bounded 30 d run --rm -v "$b:/m" "$IMG" cat /m/f)" v1
+  rm "$b/f"; echo v2 >"$b/f"
+  bounded 30 d run --rm -v "$b:/m" "$IMG" cat /m/f >"$b/../one.$$" & local p=$!
+  local two; two=$(bounded 30 d run --rm -v "$b:/m" "$IMG" cat /m/f); wait "$p"
+  eq "$two" v2; eq "$(cat "$b/../one.$$")" v2; rm -f "$b/../one.$$"
+}
+# More files than one poke carries as files: each must still be revalidated, not just its folder.
+t_bind_mount_300_replaced_files_all_read_new_in_the_next_run() {
+  local b i; b=$(mkbind)
+  for i in $(seq 300); do echo old >"$b/f$i"; done
+  eq "$(bounded 60 d run --rm -v "$b:/m" "$IMG" sh -c 'cat /m/f* | sort | uniq -c | sed "s/^ *//"')" "300 old"
+  for i in $(seq 300); do rm "$b/f$i"; echo new >"$b/f$i"; done
+  eq "$(bounded 60 d run --rm -v "$b:/m" "$IMG" sh -c 'cat /m/f* | sort | uniq -c | sed "s/^ *//"')" "300 new"
+}
+t_bind_mount_read_only_bind_file_replaced_on_the_mac_reads_new_in_the_next_run() {
+  local b; b=$(mkbind); echo v1 >"$b/f"
+  eq "$(bounded 30 d run --rm -v "$b:/m:ro" "$IMG" cat /m/f)" v1
+  rm "$b/f"; echo v2 >"$b/f"
+  eq "$(bounded 30 d run --rm -v "$b:/m:ro" "$IMG" cat /m/f)" v2
 }
 t_bind_mount_inotify_fires_on_host_create_and_delete() {
   local b; b=$(mkbind); mkdir "$b/sub"; echo old >"$b/sub/gone.txt"

@@ -86,11 +86,9 @@ struct SettingsNetworkSections: View {
                 Text(path).font(.caption).textSelection(.enabled)
             }
             HStack {
-                Button("Open in Finder") { openFinder() }
-                    .disabled(!store.finder.mounted || store.finder.mountpoint == nil)
-                if store.finder.url != nil && !store.finder.mounted {
-                    Button("Mount") { Task { await store.setFinder(enabled: true, env: env) } }
-                }
+                Button("Open in Finder") { Task { await openFinder() } }
+                    .disabled(env.demo || store.busy || store.mountingFinder)
+                if store.mountingFinder { ProgressView().controlSize(.small) }
             }
             if let note = store.finderNote { Text(note).foregroundStyle(.secondary) }
         } header: {
@@ -142,9 +140,10 @@ struct SettingsNetworkSections: View {
         .disabled(!store.loaded)
     }
 
-    private func openFinder() {
-        guard !env.demo, ProcessInfo.processInfo.environment["NOODLE_NO_ACTIVATE"] != "1",
-              store.finder.mounted, let path = store.finder.mountpoint else { return }
-        NSWorkspace.shared.open(URL(fileURLWithPath: path, isDirectory: true))
+    private func openFinder() async {
+        await store.openFinder(mount: { await store.setFinder(enabled: true, env: env) }, open: { path in
+            guard ProcessInfo.processInfo.environment["NOODLE_NO_ACTIVATE"] != "1" else { return }
+            NSWorkspace.shared.open(URL(fileURLWithPath: path, isDirectory: true))
+        })
     }
 }

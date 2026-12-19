@@ -17,6 +17,7 @@ struct ModelSettings: View {
     @State private var networkURL: String?
     @State private var networkIP: String?
     @State private var apiKey = ""
+    @State private var showPhone = false
 
     var body: some View {
         Form {
@@ -77,6 +78,7 @@ struct ModelSettings: View {
                     copyRow("Address", networkURL ?? "Not on a network")
                     if let networkIP { copyRow("Or by IP address", networkIP) }
                     copyRow("Key", apiKey, secret: true)
+                    Button("Chat on Your Phone…") { showPhone = true }
                     Button("New Key") { Task { await run(["model", "key", "--rotate"], timeout: 240); await loadNetwork() } }
                 }
             } header: {
@@ -92,6 +94,7 @@ struct ModelSettings: View {
             if let note { Text(note).foregroundStyle(.secondary) }
         }
         .formStyle(.grouped)
+        .sheet(isPresented: $showPhone) { ModelPhoneSheet(load: { await ModelPhoneLink.current(tailscale: $0) }) }
         .onAppear(perform: load)
     }
 

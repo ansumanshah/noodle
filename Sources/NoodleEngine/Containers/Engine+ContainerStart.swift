@@ -114,7 +114,7 @@ extension Engine {
         if spec.mounts.contains(where: { $0.kind == "bind" }) {
             spec.mounts = try await rt.vm.setHostShares(containerID: id, mounts: spec.mounts)
             // shortcut: Mac edits are relayed as inotify events to the main VM only; workload binds see changes on read.
-            if rt === main { hostEvents.add(containerID: id, mounts: hostMounts, mapped: spec.mounts) }
+            if rt === main { await hostEvents.add(containerID: id, mounts: hostMounts, mapped: spec.mounts) }
         }
         spec.layers = image.layers.reversed().map(\.digest)
         let (op, args) = try GuestRequests.create(container: id, spec: spec)

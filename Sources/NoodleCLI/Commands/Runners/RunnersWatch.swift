@@ -73,7 +73,7 @@ func macRunnerInstall() throws -> URL {
     let archive = work.appendingPathComponent(RunnerPin.file)
     let curl = try MacRunnerDownload.shared.live()
     let r = try downloadTool(["--fail", "--silent", "--show-error", "--location", "--connect-timeout", "15", "--max-time", "600",
-                              "--retry", "3", "--output", archive.path, RunnerPin.url], child: curl, handleSignals: false)
+                              "--output", archive.path, RunnerPin.url], child: curl, handleSignals: false)
     guard r.code == 0 else { throw NSError(domain: "runners", code: 1, userInfo: [NSLocalizedDescriptionKey: "download failed (curl \(r.code))"]) }
     guard (try? Digest.sha256(file: archive)) == "sha256:" + RunnerPin.sha256 else {
         throw NSError(domain: "runners", code: 2, userInfo: [NSLocalizedDescriptionKey: "SHA-256 mismatch for \(RunnerPin.file); discarded"])
@@ -153,7 +153,7 @@ func sweep() {
         if (try? url.resourceValues(forKeys: [.isSymbolicLinkKey]))?.isSymbolicLink == true { try? fm.removeItem(at: url); continue }
         // A macOS job orphaned by a crashed helper may still run in its folder: end it first, or keep the folder.
         guard stopProcesses(inWorkFolder: url.lastPathComponent, processes: processes) else { continue }
-        try? fm.removeItem(at: url)
+        if !RunnerCleanRules.removeFolder(url) { err("runners: could not delete work folder \(url.lastPathComponent)") }
     }
     for url in (try? fm.contentsOfDirectory(at: runnerStore.directory, includingPropertiesForKeys: nil)) ?? []
     where url.lastPathComponent.hasPrefix(".download-") { try? fm.removeItem(at: url) }
@@ -287,7 +287,7 @@ func end(_ child: RunnerChild, api: GitHubRunnersAPI, stopped: Bool = true) {
     if child.kind == .linux, let docker = which("docker") { _ = runWithTimeout(docker, ["rm", "-f", child.name], environment: engineDockerEnvironment, timeout: 20) }
     // run.sh may be gone while a build it started still works in the folder.
     if let dir = child.directory, stopProcesses(inWorkFolder: dir.lastPathComponent, processes: processWorkingDirectories()) {
-        try? FileManager.default.removeItem(at: dir)
+        if !RunnerCleanRules.removeFolder(dir) { err("runners: could not delete work folder \(dir.lastPathComponent)") }
     }
     if let id = child.runnerID { let repo = child.repo; _ = try? blocking { await api.deleteRunner(repo, id: id) } }
 }

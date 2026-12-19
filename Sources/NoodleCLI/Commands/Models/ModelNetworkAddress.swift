@@ -7,8 +7,10 @@ import SystemConfiguration
 enum ModelNetworkAddress {
     struct Report: Encodable { let enabled: Bool; let url: String?; let ipURL: String? }
 
+    static func localHostName() -> String? { SCDynamicStoreCopyLocalHostName(nil) as String? }
+
     static func current(port: Int) -> (name: String, ip: String?)? {
-        guard let host = SCDynamicStoreCopyLocalHostName(nil) as String? else {
+        guard let host = localHostName() else {
             return lanIPv4().map { ("http://\($0):\(port)/v1", nil) }
         }
         return ("http://\(host).local:\(port)/v1", lanIPv4().map { "http://\($0):\(port)/v1" })

@@ -50,7 +50,7 @@ pub fn poke(host_dir: isize, rel: []const u8) Result {
     }
     const key = rel[0..mount_path.key_len];
     var fd = sys.openat2(host_dir, util.zf("{s}", .{rel}).ptr, sys.O.PATH | sys.O.NOFOLLOW, 0, at | RESOLVE_CACHED);
-    // A name the guest did not hold was just looked up on the Mac, so it cannot be stale.
+    // A name the guest did not hold (or held past its timeout) was just looked up on the Mac.
     const fresh = fd == -sys.E.AGAIN;
     if (fresh) {
         const kfd = sys.openat2(host_dir, util.zf("{s}", .{key}).ptr, sys.O.PATH | sys.O.NOFOLLOW, 0, at | RESOLVE_CACHED);
@@ -67,9 +67,11 @@ pub fn poke(host_dir: isize, rel: []const u8) Result {
     // The root of a share rejects a forced getattr; its mode comes from the cache then.
     if (rc != 0) rc = sys.sc(.statx, @bitCast(fd), @intFromPtr(""), sys.AT_EMPTY_PATH, STATX_MODE | STATX_TYPE, @intFromPtr(&stx), 0);
     if (rc != 0) return .missing;
-    // A replaced file still answers getattr through its old node but fails to open: that is the stale case. The
-    // probe open reaches a watcher as open and close events, so a file just looked up skips it.
-    if (!fresh and stx.mode & sys.S.IFMT == sys.S.IFREG) {
+    // A replaced file still answers getattr through its old node but fails to open: that is the stale case. A name
+    // the guest had to look up again is no exception: the Mac can hand back the old node for a replaced name (an
+    // expired entry, as at the start of a container), and only an open shows it. The probe reaches a watcher as
+    // open and close events.
+    if (stx.mode & sys.S.IFMT == sys.S.IFREG) {
         const probe = sys.openat2(host_dir, util.zf("{s}", .{rel}).ptr, sys.O.RDONLY | sys.O.NOFOLLOW | sys.O.NONBLOCK, 0, RESOLVE_BENEATH | RESOLVE_NO_SYMLINKS | sys.RESOLVE_NO_MAGICLINKS);
         if (probe == -sys.E.NOENT or probe == -116) return .stale;
         if (probe >= 0) sys.close(probe);

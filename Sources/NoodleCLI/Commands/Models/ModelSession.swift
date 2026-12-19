@@ -37,6 +37,12 @@ extension ModelRunner {
         var footprintBeforeLoad: UInt64?
         /// Set when an mlx-serve server is restarted after an unload failed to release memory.
         var unloadRestartNote: String?
+        /// The supervisor's HTTPS listener for other devices: its port, or why it is off. Both absent while network access is off.
+        var httpsPort: Int?
+        var httpsNote: String?
+    /// The name and address in the running HTTPS certificate.
+    var httpsHost: String?
+    var httpsAddress: String?
 
         var resolvedBackend: LocalModelBackend { backend ?? .llamaCPP }
         var baseURL: URL? {

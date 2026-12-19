@@ -36,6 +36,7 @@ final class SettingsNetworkStore {
     var loaded = false
     var linksNote: String?
     var finderNote: String?
+    var mountingFinder = false
     var proxyNote: String?
 
     private func request(_ env: AppEnvironment, _ method: String, _ route: String,
@@ -91,6 +92,20 @@ final class SettingsNetworkStore {
             finder = try JSONDecoder().decode(FinderStatus.self, from: await request(env, "GET", "/noodle/finder"))
         } catch { finderNote = "Could not refresh Finder state. \(error.localizedDescription)" }
         busy = false
+    }
+
+    /// One click: mount first when needed (the only time the view is turned on), then open the folder.
+    func openFinder(mount: () async -> Void, open: (String) -> Void) async {
+        if !finder.mounted {
+            mountingFinder = true
+            await mount()
+            mountingFinder = false
+        }
+        guard finder.mounted, let path = finder.mountpoint else {
+            if finderNote == nil { finderNote = "Could not mount the Finder view." }
+            return
+        }
+        open(path)
     }
 
     func saveProxy(env: AppEnvironment) async {

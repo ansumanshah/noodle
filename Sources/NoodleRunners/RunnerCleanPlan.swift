@@ -193,6 +193,24 @@ public enum RunnerCleanRules {
         tag.range(of: #"^\d+\.\d+\.\d+$"#, options: .regularExpression) != nil
     }
 
+    /// Deletes a job folder. Go makes its module cache read-only, which stops a plain delete, so on failure this makes
+    /// the folders inside writable and tries once more. The walk does not follow links or enter mounted volumes, so nothing outside is changed.
+    @discardableResult
+    public static func removeFolder(_ url: URL) -> Bool {
+        let fm = FileManager.default
+        if (try? fm.removeItem(at: url)) != nil { return true }
+        var top = stat()
+        guard lstat(url.path, &top) == 0 else { return false }
+        func unlock(_ path: String) {
+            var info = stat()
+            guard lstat(path, &info) == 0, info.st_mode & S_IFMT == S_IFDIR, info.st_dev == top.st_dev else { return }
+            if info.st_mode & S_IRWXU != S_IRWXU { chmod(path, info.st_mode & 0o7777 | S_IRWXU) }
+            for name in (try? fm.contentsOfDirectory(atPath: path)) ?? [] { unlock(path + "/" + name) }
+        }
+        unlock(url.path)
+        return (try? fm.removeItem(at: url)) != nil
+    }
+
     /// Runs the plan. Folders are removed here, only inside `root`; `external` removes containers, volumes and images.
     /// A dry run removes nothing and reports every step as done. `stillFree` is asked right before each removal, since a
     /// job may have started after planning; a step it refuses is kept and returned in `busy`.
@@ -206,7 +224,7 @@ public enum RunnerCleanRules {
             let ok: Bool
             if step.item.kind == .folder {
                 // Checked again at the moment of deletion, in case a symlink appeared after planning.
-                ok = RunnerCleanPlanner.inside(root: root, path: step.item.ref) && (try? FileManager.default.removeItem(atPath: step.item.ref)) != nil
+                ok = RunnerCleanPlanner.inside(root: root, path: step.item.ref) && removeFolder(URL(fileURLWithPath: step.item.ref))
             } else { ok = external(step.item) }
             if ok { done.append(step) } else { failed.append(step) }
         }

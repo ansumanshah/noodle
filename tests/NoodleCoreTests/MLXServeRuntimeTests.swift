@@ -41,7 +41,7 @@ import Testing
         let pin = MLXServeRuntime.pin
         #expect(pin.url == "https://github.com/ddalcu/mlx-serve/releases/download/v\(pin.version)/mlx-serve-bin-macos-arm64.tar.gz")
         #expect(Digest.isValid(pin.sha256))
-        #expect(pin.size == 98_355_792)
+        #expect(pin.size == 135_698_319)
         #expect(MLXServeRuntime.version == pin.version)
     }
 

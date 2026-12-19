@@ -13,6 +13,7 @@
 # Defaults: WAKE_IMAGE=alpine:3.22, WAKE_SLEEP_TIMEOUT=120 (per sleep),
 # WAKE_COMMAND_TIMEOUT=60, WAKE_NETWORK=none (bridge measures what plain `docker run`
 # does), DOCKER_BIN=build/tools/docker then PATH.
+# WAKE_IDLE_SLEEP=5 is how long its own daemon stays awake with no work (the product default is 60).
 # WAKE_OUTPUT defaults to build/wake-<UTC timestamp>.json.
 # WAKE_ENFORCE=1 returns 1 when the measured p50 is >= 150 ms, after saving data.
 #
@@ -37,6 +38,7 @@ if [ "${1:-}" != --self-test ] && [ -z "${NOODLE_HOME:-}" ]; then
   [ -f "$KERNEL" ] || { echo "wake: no kernel at $KERNEL" >&2; exit 2; }
   NOODLE_HOME=$(mktemp -d /tmp/noodle-wake.XXXXXX); export NOODLE_HOME
   mkdir -p "$NOODLE_HOME/boot"
+  printf '{"idle_sleep_seconds":%s}\n' "${WAKE_IDLE_SLEEP:-5}" >"$NOODLE_HOME/vm.json"
   cp "$KERNEL" "$NOODLE_HOME/boot/vmlinux"
   [ -f "$NOODLE_RESOURCES/initramfs.cpio.gz" ] && cp "$NOODLE_RESOURCES/initramfs.cpio.gz" "$NOODLE_HOME/boot/"
   # shellcheck disable=SC2329  # invoked via trap

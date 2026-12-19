@@ -586,6 +586,12 @@ fn pumpLog(lr: *LogReader, em: *LogEmit) bool {
             nfd = sys.open(logFileZ(lr.id, 0).ptr, sys.O.RDONLY, 0);
         }
         if (nfd < 0) return em.ok; // mid-rotation; the next write event retries
+        // Every file moves up one when the log rotates, so `next` may have turned into a newer file since `k` was read.
+        // Taking it would skip a whole file: look again.
+        if (k != null and locateLog(lr) != k) {
+            sys.close(nfd);
+            continue;
+        }
         sys.close(lr.fd);
         lr.fd = nfd;
         lr.pos = 0;

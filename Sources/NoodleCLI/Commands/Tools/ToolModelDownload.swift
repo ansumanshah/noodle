@@ -39,7 +39,7 @@ func downloadModelTool(pin: ToolPin, to output: URL, work: URL) throws {
     }
     func fetch(_ url: String, to file: URL, limit: Int64, authenticated: Bool = true) throws {
         var arguments = ["--fail", "--silent", "--show-error", "--location", "--proto", "=https",
-                         "--proto-redir", "=https", "--connect-timeout", "15", "--max-time", "180", "--retry", "3",
+                         "--proto-redir", "=https", "--connect-timeout", "15", "--max-time", "180",
                          "--max-filesize", String(limit), "--output", file.path]
         if authenticated {
             arguments += ["--header", "@" + headerFile.path, "--header",

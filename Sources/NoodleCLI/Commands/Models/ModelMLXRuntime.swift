@@ -56,7 +56,7 @@ enum ModelMLXRuntime {
                                      idleSeconds: try ModelPinSetting.idleEvictSeconds(
                                         session.keepAlive ?? .default,
                                         pinned: ModelPinSetting.isPinned(session.model, root: store.directory.deletingLastPathComponent())),
-                                     multiTokenPrediction: LlamaServer.multiTokenPrediction(physicalMemory: memory),
+                                     multiTokenPrediction: LlamaServer.multiTokenPrediction(physicalMemory: memory, architecture: LlamaServer.architecture(ofGGUF: model)),
                                      network: ModelNetworkSetting.enabled(root: store.directory.deletingLastPathComponent()),
                                      physicalMemory: memory, architecture: LlamaServer.architecture(ofGGUF: model),
                                      parallel: ModelParallelSetting.saved(root: store.directory.deletingLastPathComponent())),

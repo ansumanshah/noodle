@@ -135,7 +135,7 @@ let commandList: [CLICommand] = [
       ["--temperature N", "--top-p N", "--top-k N", "--min-p N", "--thinking on|off", "--system TEXT", "--json"]),
     c("model", "parallel", "show or set how many requests a model serves at once", "[1-16]", ["--reset"]),
     c("model", "key", "print the API key", "", ["--rotate"]),
-    c("model", "network", "show or set LAN access", "[on|off|--json]", json: true),
+    c("model", "network", "show or set LAN access, or share through Tailscale", "[on|off|--json|tailscale on|off]", json: true),
     c("names", "list", "names the engine serves (same as `noodle names`)", "", ["--json"], json: true),
     c("names", "add", "name a process on this Mac", "<name> <port>"),
     c("names", "remove", "remove a host name", "<name>"),

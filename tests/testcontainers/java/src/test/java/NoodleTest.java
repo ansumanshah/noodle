@@ -6,7 +6,6 @@ import java.sql.DriverManager;
 import java.util.Arrays;
 import org.bson.Document;
 import org.junit.jupiter.api.AfterAll;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.testcontainers.DockerClientFactory;
 import org.testcontainers.containers.GenericContainer;
@@ -39,7 +38,6 @@ class NoodleTest {
     }
 
     @Test
-    @Disabled("mongod stalls during startup when Testcontainers for Java starts it on Noodle; known issue")
     void mongodb() {
         var mongo = start("mongodb", new MongoDBContainer("mongo:8"));
         try (var client = MongoClients.create(mongo.getConnectionString())) {

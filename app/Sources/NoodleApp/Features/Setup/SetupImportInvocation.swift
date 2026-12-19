@@ -18,9 +18,9 @@ final class SetupImportInvocation: @unchecked Sendable {
         let job = SetupImportInvocation(cleanupGrace: cleanupGrace)
         if Task.isCancelled { job.stop(code: 130) }
         return await withTaskCancellationHandler {
-            await Task.detached {
+            await blocking {
                 job.invoke(executable: executable, arguments: ["import", source] + flags, timeout: timeout)
-            }.value
+            }
         } onCancel: { job.stop(code: 130) }
     }
 

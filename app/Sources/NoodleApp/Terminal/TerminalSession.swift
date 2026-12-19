@@ -6,12 +6,12 @@ import SwiftTerm
 @MainActor @Observable
 final class TerminalSession: NSObject, Identifiable, LocalProcessTerminalViewDelegate {
     let id = UUID()
-    let launch: TerminalLaunch
+    private(set) var launch: TerminalLaunch?
     let demo: Bool
     private(set) var status: String?
     @ObservationIgnored private(set) var terminal: EmbeddedTerminalView?
     @ObservationIgnored private var stopped = false
-    init(launch: TerminalLaunch, demo: Bool) {
+    init(launch: TerminalLaunch?, demo: Bool) {
         self.launch = launch
         self.demo = demo
     }
@@ -29,22 +29,33 @@ final class TerminalSession: NSObject, Identifiable, LocalProcessTerminalViewDel
         guard !stopped else { view.updateUiClosed(); return view }
         if demo {
             view.feed(text: "Noodle terminal\r\n$ docker ps\r\nCONTAINER ID   IMAGE          STATUS\r\n8a31f08c712e   postgres:17    Up 2 hours\r\n\r\n$ ")
-        } else {
-            if let docker = launch.managedDocker, !FileManager.default.isExecutableFile(atPath: docker) {
-                status = "Docker tool missing. Run: noodle tools install"
-                view.feed(text: "\r\nNoodle's managed Docker tool is missing at \(docker).\r\nInstall it with: noodle tools install\r\n\r\n")
-                if launch.executable == docker { return view }
-            }
-            guard FileManager.default.isExecutableFile(atPath: launch.executable) else {
-                status = "Terminal executable unavailable: \(launch.executable)"
-                view.feed(text: "\r\n\(status ?? "Terminal executable unavailable")\r\n")
-                return view
-            }
-            view.startProcess(executable: launch.executable, args: launch.arguments, environment: launch.environment,
-                              currentDirectory: NSHomeDirectory())
+        } else if let launch {
+            run(launch, in: view)
         }
         return view
     }
+
+    /// Starts a pane whose docker lookup finished after its view was made.
+    func start(_ launch: TerminalLaunch) {
+        self.launch = launch
+        if let terminal, !demo, !stopped { run(launch, in: terminal) }
+    }
+
+    private func run(_ launch: TerminalLaunch, in view: EmbeddedTerminalView) {
+        if let docker = launch.managedDocker, !FileManager.default.isExecutableFile(atPath: docker) {
+            status = "Docker tool missing. Run: noodle tools install"
+            view.feed(text: "\r\nNoodle's managed Docker tool is missing at \(docker).\r\nInstall it with: noodle tools install\r\n\r\n")
+            if launch.executable == docker { return }
+        }
+        guard FileManager.default.isExecutableFile(atPath: launch.executable) else {
+            status = "Terminal executable unavailable: \(launch.executable)"
+            view.feed(text: "\r\n\(status ?? "Terminal executable unavailable")\r\n")
+            return
+        }
+        view.startProcess(executable: launch.executable, args: launch.arguments, environment: launch.environment,
+                          currentDirectory: NSHomeDirectory())
+    }
+
     func find() {
         guard let terminal else { return }
         let item = NSMenuItem()
@@ -64,7 +75,7 @@ final class TerminalSession: NSObject, Identifiable, LocalProcessTerminalViewDel
         if pid > 0 {
             TerminalProcessCleanup.stopTree(pid)
             view.terminate()
-            if let cleanup = launch.guestCleanup { TerminalProcessCleanup.hangUpGuestShell(cleanup) }
+            if let cleanup = launch?.guestCleanup { TerminalProcessCleanup.hangUpGuestShell(cleanup) }
         }
         view.removeFromSuperview()
         terminal = nil

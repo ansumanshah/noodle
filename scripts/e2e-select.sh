@@ -39,6 +39,7 @@ rules=$(cat <<'EOF'
 ^Sources/NoodleEngine/Names/|^Sources/NoodleCLI/Commands/Names/|^guest/src/sshagent\.zig  local-names-and-ssh-agent host-development-processes-and-shared-names
 ^Sources/NoodleEngine/PublicLinks/|^Sources/NoodleAPI/Routes\+Links|^Sources/NoodleCLI/Commands/Links/  public-links
 ^Sources/NoodleCLI/Commands/(Kube|Kubernetes|Pods)/|^Sources/NoodleCore/KubeYAML  managed-kubernetes local-kubernetes-yaml-workloads pods
+^Sources/NoodleCLI/Commands/Scan/                                 scan
 ^Sources/NoodleCLI/Commands/Import/|^Sources/NoodleCLI/Client/ImportEngine|^Sources/NoodleCore/Import  import-from-another-engine
 ^Sources/NoodleCLI/Commands/Diagnostics/|^Sources/NoodleCore/DiagnosticLogs  diagnostics
 ^tests/e2e/helpers\.sh$|^tests/e2e\.sh$|^tests/e2e-groups\.txt$     all

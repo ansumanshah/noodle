@@ -58,6 +58,30 @@ t_testcontainers_empty_cmd_and_entrypoint_lists_keep_the_image_command() {
   d rm -f e2e-tc-empty >/dev/null
 }
 
+# docker-java starts an exec without `Upgrade` and parses the reply as HTTP: a `transfer-encoding: chunked` header on the
+# raw stream made it drop the connection at the first output frame, so Testcontainers' port wait on MongoDB failed at once.
+t_testcontainers_exec_start_without_upgrade_streams_raw_frames_without_chunking() {
+  d run -d --name e2e-tc-raw "$IMG" sleep 60 >/dev/null
+  local out; out=$(python3 -I - "$SOCK" <<'PY'
+import json, re, socket, sys
+def req(path, body, extra=""):
+    s = socket.socket(socket.AF_UNIX); s.connect(sys.argv[1]); b = json.dumps(body).encode()
+    s.sendall(f"POST {path} HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\nContent-Length: {len(b)}\r\n{extra}\r\n".encode() + b)
+    s.settimeout(10); data = b""
+    while (d := s.recv(65536)): data += d    # a timeout raises: the reply must end by itself
+    return data
+eid = re.search(rb'"Id":"(\w+)"', req("/v1.47/containers/e2e-tc-raw/exec", {"AttachStdout": True, "Cmd": ["sh", "-c", "echo hello; sleep 0.3; echo bye"]}, "Connection: close\r\n")).group(1).decode()
+r = req(f"/v1.47/exec/{eid}/start", {"Detach": False})
+head, _, body = r.partition(b"\r\n\r\n")
+print("chunked" if b"chunked" in head.lower() else "plain", body.replace(b"\x00", b"").decode("latin1").replace("\n", " ").replace("\x01", ""))
+PY
+  )
+  d rm -f e2e-tc-raw >/dev/null
+  has "$out" "plain"
+  has "$out" "hello"
+  has "$out" "bye"
+}
+
 # A real suite leaves its containers running and exits; Ryuk (reaching the API through the mounted socket) must remove them all.
 tc_left() { d ps -aq --filter label=org.testcontainers=true; }
 tc_gone() { [ -z "$(tc_left)" ]; }
@@ -75,7 +99,7 @@ t_testcontainers_java_postgres_mongodb_localstack() {
   # No build cache: a cached test task replays its result without starting any container.
   mise x java@zulu-21 gradle@9 -- gradle --no-daemon --no-build-cache -p "$dir" test >"$dir/log" 2>&1 || rc=$?
   [ "$rc" = 0 ] || { grep -E 'FAILED|Exception:|Caused by|expected' "$dir/log" | head -20; tail -n 20 "$dir/log"; return 1; }
-  tc_suite_cleaned "$dir/log" 2   # the MongoDB test is disabled in the Java suite
+  tc_suite_cleaned "$dir/log" 3
 }
 
 t_testcontainers_python_postgres_mongodb_localstack() {

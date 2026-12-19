@@ -39,7 +39,7 @@ enum CLI {
 
     static func run(_ args: [String]) async -> Result {
         guard let exe = locate() else { return Result(code: 127, output: String(localized: "The noodle command line tool was not found. Choose Set Up Noodle… to install it.")) }
-        return await Task.detached {
+        return await blocking {
             let p = Process()
             p.executableURL = exe
             p.arguments = args
@@ -50,7 +50,7 @@ enum CLI {
             let data = pipe.fileHandleForReading.readDataToEndOfFile()
             p.waitUntilExit()
             return Result(code: p.terminationStatus, output: String(decoding: data, as: UTF8.self))
-        }.value
+        }
     }
 }
 
@@ -66,9 +66,9 @@ extension CLI {
     static func run(executable exe: URL, _ args: [String], timeout: TimeInterval) async -> Result {
         let invocation = BoundedInvocation()
         return await withTaskCancellationHandler {
-            await Task.detached {
+            await blocking {
                 invocation.run(executable: exe, arguments: args, timeout: timeout)
-            }.value
+            }
         } onCancel: {
             invocation.cancel()
         }
@@ -83,7 +83,7 @@ extension CLI {
         let job = SetupPullInvocation(onLine: onLine)
         if Task.isCancelled { job.stop() }
         return await withTaskCancellationHandler {
-            await Task.detached { job.run(executable: executable, args, environment: environment, timeout: timeout) }.value
+            await blocking { job.run(executable: executable, args, environment: environment, timeout: timeout) }
         } onCancel: { job.stop() }
     }
 }
@@ -119,7 +119,7 @@ extension CLI {
                          timeout: TimeInterval, includeDiagnostic: Bool = false) async throws -> Data {
         let job = CapturedJob()
         return try await withTaskCancellationHandler {
-            try await Task.detached {
+            try await blocking {
                 let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
                 try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true,
                                                        attributes: [.posixPermissions: 0o700])
@@ -157,7 +157,7 @@ extension CLI {
                                                                     status: process.terminationStatus, command: command))
                 }
                 return try Data(contentsOf: output)
-            }.value
+            }
         } onCancel: { job.stop() }
     }
 }

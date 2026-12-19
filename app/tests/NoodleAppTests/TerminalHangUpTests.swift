@@ -29,7 +29,7 @@ import Testing
         let original = tab.activePane
         tab.split(.horizontal, demo: true)
         tab.split(.vertical, demo: true)
-        let launches = tab.sessions.values.map(\.launch)
+        let launches = tab.sessions.values.compactMap(\.launch)
         let tokens = try launches.map { try #require($0.guestCleanup?.token) }
         #expect(Set(tokens).count == 3)
         for pane in launches {

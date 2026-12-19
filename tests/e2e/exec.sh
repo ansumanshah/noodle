@@ -122,6 +122,12 @@ t_exec_terminal_typed_input_returns_output_with_the_right_term() {
   has "$out" "S=1"
   has "$out" "EXIT 4"
 }
+# The exec worker closes the other containers' logs; a low descriptor freed that way must not end up under the terminal.
+t_exec_terminal_works_beside_other_running_containers() {
+  local i
+  for i in 1 2 3 4 5 6; do sleeper "e2e-ttyn$i"; done
+  for i in 1 2 3 4 5 6; do eq "$(d exec -t "e2e-ttyn$i" echo "t$i" | tr -d '\r')" "t$i"; done
+}
 t_exec_many_parallel_commands_keep_their_own_exit_codes() {
   sleeper e2e-px
   local i

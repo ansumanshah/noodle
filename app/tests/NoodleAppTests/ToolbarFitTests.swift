@@ -14,7 +14,7 @@ extension RenderTests.PageRenderTests {
     @Test func headerStaysClearOfTheWindowButtons() async throws {
         let env = Fixture.env()
         env.nav.open(.route(.chat))
-        let terminal = TerminalWorkspace(socketPath: env.paths.socket.path, docker: TerminalLaunch.docker(paths: env.paths), demo: true)
+        let terminal = TerminalWorkspace(socketPath: env.paths.socket.path, docker: URL(fileURLWithPath: "/usr/bin/docker"), demo: true)
         for fit in Self.fits {
             let size = CGSize(width: fit.width, height: WindowToolbar.height)
             let name = "toolbar-\(Int(fit.width))-\(fit.hidden ? "hidden" : "shown")"

@@ -34,7 +34,7 @@ enum UninstallNoodle {
     /// Discovery and process execution stay off the main actor. Packaged apps always use their bundled CLI.
     static func run(_ arguments: [String]) async -> CLI.Result {
         let previous = UserDefaults.standard.string(forKey: previousContextKey)
-        let snapshot = await Task.detached {
+        let snapshot = await blocking {
             let fm = FileManager.default
             let bundled = Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/noodle")
             let cli = Bundle.main.bundleURL.pathExtension == "app"
@@ -52,7 +52,7 @@ enum UninstallNoodle {
             let restore = restoreContext(current: config.current, previous: previous, available: config.endpoints.map(\.name), owned: owned)
             let docker = restore == nil ? nil : SetupProbe.discovery(NoodlePaths.resolve()).docker()
             return (cli, restore, docker)
-        }.value
+        }
         guard let cli = snapshot.0 else { return .init(code: 127, output: "The bundled noodle command line tool was not found.") }
         var restored = ""
         if let context = snapshot.1 {
@@ -68,7 +68,7 @@ enum UninstallNoodle {
 
     /// Deleting data has no fixed deadline and must finish even if its presenting task is cancelled.
     static func invoke(executable: URL, arguments: [String]) async -> CLI.Result {
-        await Task.detached { BoundedInvocation().run(executable: executable, arguments: arguments, timeout: nil) }.value
+        await blocking { BoundedInvocation().run(executable: executable, arguments: arguments, timeout: nil) }
     }
 }
 

@@ -65,7 +65,7 @@ final class LiveSetupBackend: SetupBackend {
         }
         guard !Task.isCancelled else { return SetupFacts(dockerPath: nil, daemonUp: up, dockerReachesNoodle: false) }
         let paths = env.paths, home = home, shell = shell
-        let docker = await Task.detached { SetupProbe.discovery(paths).docker() }.value
+        let docker = await blocking { SetupProbe.discovery(paths).docker() }
         var reaches = false
         if up, let docker {
             waiting(.dockerVersion)
@@ -86,7 +86,7 @@ final class LiveSetupBackend: SetupBackend {
 
     private func docker(_ args: [String], timeout: TimeInterval, onLine: @escaping @Sendable (String) -> Void) async -> CLI.Result {
         let paths = env.paths
-        guard let docker = await Task.detached(operation: { SetupProbe.discovery(paths).docker() }).value else {
+        guard let docker = await blocking({ SetupProbe.discovery(paths).docker() }) else {
             return CLI.Result(code: 127, output: "Docker CLI unavailable.")
         }
         return await CLI.stream(executable: docker, args, environment: SetupProbe.dockerEnvironment(socket: paths.socket.path),
@@ -107,7 +107,7 @@ final class LiveSetupBackend: SetupBackend {
 
     func checkCompose() async -> CLI.Result {
         let paths = env.paths
-        guard let docker = await Task.detached(operation: { SetupProbe.discovery(paths).docker() }).value else {
+        guard let docker = await blocking({ SetupProbe.discovery(paths).docker() }) else {
             return CLI.Result(code: 127, output: "Docker CLI unavailable.")
         }
         let environment = ProcessInfo.processInfo.environment

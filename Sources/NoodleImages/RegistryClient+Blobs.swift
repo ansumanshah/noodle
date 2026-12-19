@@ -14,7 +14,7 @@ extension RegistryClient {
                           progress: (@Sendable (Int64, Int64) -> Void)? = nil) async throws {
         guard Digest.isValid(digest) else { throw ImageError.invalid("bad blob digest \(digest)") }
         if store.has(digest) { return }
-        let (scheme, host) = await base(for: ref)
+        let (scheme, host) = await pullBase(for: ref)
         let scope = "repository:\(ref.path):pull"
         guard let url = URL(string: "\(scheme)://\(host)/v2/\(ref.path)/blobs/\(digest)") else { throw ImageError.invalid("bad blob url") }
         guard let partial = try await openPartialWaiting(store, digest) else { return }
