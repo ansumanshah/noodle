@@ -42,7 +42,11 @@ runs:
         # share it, so tests wait for the VM lock E2E holds and then run alone under build-queue.
         queue="$real/.local/bin/build-queue"
         # The E2E job's gate calls build-queue itself, so it goes on PATH.
-        if [ -x "$queue" ]; then dirname "$queue" >> "$GITHUB_PATH"; queue="$queue --solo --timeout 3000"; else queue=""; fi
+        # Its locks are kept under HOME, a scratch folder here: point it at the real one, or the job queues only against itself.
+        if [ -x "$queue" ]; then
+          dirname "$queue" >> "$GITHUB_PATH"; echo "BUILD_QUEUE_STATE_DIR=$real/.local/state/build-queue" >> "$GITHUB_ENV"
+          queue="$queue --solo --timeout 3000"
+        else queue=""; fi
         echo "QUEUE_TEST=$locks /usr/bin/lockf -k /tmp/noodle-vm.lock $queue" >> "$GITHUB_ENV"
 
     - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b # v5.2.7

@@ -139,7 +139,7 @@ t_bind_mount_host_file_burst_settles() {
   eq "$(ino_events e2e-ino10 | wc -l | tr -d ' ')" "$n"                 # nothing keeps firing
   # One event per file, plus a second for files a poke reaches while the Mac still writes them (up to 1,300 seen). An open
   # and a close for each file, the regression this catches, is 6,000.
-  [ "$n" -le 4000 ] || { echo "too many events for 2000 files: $n"; return 1; }
+  [ "$n" -le 4000 ] || { echo "too many events for 2000 files: $n"; ino_events e2e-ino10 | awk '{print $1}' | sort | uniq -c | head -n 8; return 1; }
   eq "$(d exec e2e-ino10 sh -c 'ls /m/burst | wc -l' | tr -d ' ')" 2000
   d rm -f e2e-ino10 >/dev/null
 }
