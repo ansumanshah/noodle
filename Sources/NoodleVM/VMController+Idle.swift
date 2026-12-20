@@ -15,7 +15,11 @@ extension VMController {
     }
 
     /// True while containers run or long operations (pulls, streams) are in flight. Busy VMs never sleep.
-    public func setBusy(_ value: Bool) {
+    /// `order` rises with each change the engine reports. Each report travels in its own task, so an older one can
+    /// arrive last; applying it would leave an idle VM marked busy, and it would never sleep.
+    public func setBusy(_ value: Bool, order: UInt64) {
+        guard order > busyOrder else { return }
+        busyOrder = order
         guard busy != value else { return }
         busy = value
         lastActivity = .now

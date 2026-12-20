@@ -97,6 +97,7 @@ extension RegistryClient {
 
     /// Authorization header value for `scope` (e.g. `repository:library/ubuntu:pull`), or nil when the registry is open.
     func authorization(scheme: String, host: String, scope: String, credential: RegistryCredential?) async throws -> String? {
+        if host == Self.hubCache { return nil }       // the tests' Hub cache never gets a credential
         guard let ch = try await challenge(scheme: scheme, host: host) else { return nil }
         let cred: RegistryCredential?
         if let credential { cred = credential } else { cred = await config.credential(forRegistry: host) }

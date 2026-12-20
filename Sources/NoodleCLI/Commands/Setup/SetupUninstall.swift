@@ -1,5 +1,6 @@
 import Foundation
 import NoodleCore
+import NoodleRunners
 
 func setupUninstall(_ args: [String]) {
     let allowed = yesFlags.union(["--delete-data"])
@@ -20,6 +21,7 @@ func setupUninstall(_ args: [String]) {
         let receipt = setupReceipt()
         try setupCleanProfiles(receipt)
         try stopModelRunnerIfPresent()
+        do { try ModelTailscale(root: paths.root).turnOff() } catch { err("\(error)") }
         try setupRemoveAgent(label: agentLabel)
         try setupRemoveAgent(label: setupLegacyLabel)
         runnersRemoveAgent()
@@ -41,6 +43,7 @@ func setupUninstall(_ args: [String]) {
             if attrs[.type] as? FileAttributeType == .typeSocket { try setupFM.removeItem(atPath: socketPath) }
         }
         if deleteData {
+            RunnerCleanRules.removeFolder(runnerStore.workDirectory)  // job folders can hold read-only folders, which stop the delete below
             if setupFM.fileExists(atPath: paths.root.path) { try setupFM.removeItem(at: paths.root) }
             out("Deleted data in \(paths.root.path)")
         } else {

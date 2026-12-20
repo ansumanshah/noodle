@@ -157,7 +157,7 @@ fn onAcceptStream() void {
             stream.ctl_fd = -1;
             net.dhcpCloseInChild();
             container.closeTtysInStreamChild();
-            container.closeStdinRelaysInChild();
+            container.closeContainerFilesInChild();
             stream.serve(c);
         }
         sys.close(c);

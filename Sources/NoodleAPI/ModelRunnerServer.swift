@@ -136,7 +136,7 @@ actor ModelRunnerServer {
     }
 }
 
-private final class ModelRunnerGuard: ChannelInboundHandler {
+final class ModelRunnerGuard: ChannelInboundHandler {
     typealias InboundIn = HTTPServerRequestPart
     typealias InboundOut = HTTPServerRequestPart
     private let access: ModelRunnerAccess

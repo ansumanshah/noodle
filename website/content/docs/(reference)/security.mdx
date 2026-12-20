@@ -35,7 +35,7 @@ A container that asks for `--privileged` or `seccomp=unconfined` runs in a separ
 The model endpoint listens on this Mac only. `noodle model network on`, or the Network switch in Settings, lets other devices on your local network use it. It is off by default.
 
 - Every request needs the API key, except `GET /health` and CORS preflight requests. `noodle model key` prints it and `noodle model key --rotate` replaces it, which cuts off every device holding the old one.
-- The connection is plain HTTP. Anyone on the same network who can watch traffic can read the prompts and the key. Turn it on only at home or on a network you trust.
+- The HTTP address is not encrypted. Anyone on the same network who can watch traffic can read the prompts and the key. Use the [HTTPS address](/docs/models/settings/#use-https) instead, or turn access on only at home or on a network you trust.
 - Prompts from other devices run on this Mac and use its memory.
 
 <span id="images"></span>

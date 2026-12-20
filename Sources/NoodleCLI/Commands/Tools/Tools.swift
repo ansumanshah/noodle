@@ -139,7 +139,7 @@ private struct ToolInstaller {
         let r: ToolDownloadProcess.Result
         do {
             r = try downloadTool(["--fail", lazy ? "--progress-bar" : "--silent", "--show-error", "--location",
-                                  "--connect-timeout", "15", "--max-time", "180", "--retry", "3", "--output", download.path, pin.url(mirror: mirror)])
+                                  "--connect-timeout", "15", "--max-time", "180", "--output", download.path, pin.url(mirror: mirror)])
         } catch { bail("download failed for \(pin.name): \(error.localizedDescription)") }
         if let signal = r.cancelledSignal {
             try? fm.removeItem(at: work)

@@ -20,6 +20,7 @@ public actor VMController {
     var timer: ReusableTimer?
     var timerIsBusy = false
     var busy = false
+    var busyOrder: UInt64 = 0
     var lastActivity = ContinuousClock.now
     var balloonInflated = false
     /// Activity since the last reclaim: a reclaim is owed once the VM has been quiet for `reclaimQuiet`.

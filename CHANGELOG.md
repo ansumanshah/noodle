@@ -4,6 +4,38 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+### Fixed
+
+- The Linux VM could stay awake with nothing running. When a container or build ended on a busy Mac, an older "busy" report could arrive after the newer "idle" one and stick.
+
+## [26.12.9]
+
+### Added
+
+- **Chat on Your Phone…** in Settings > Models shows a code that opens a chat page on your phone, answered by the model on this Mac over HTTPS. **Use Tailscale** makes it work away from home with no certificate to install.
+- With network access on, other devices can also reach the model server over HTTPS, on the model port plus one (11346 by default). It uses its own certificate authority, limited to this Mac's name and private addresses, which you trust by hand on the other device.
+- Muse Glimmer 1.5 30B in the model library, as an 8.9 GB 2-bit file that runs on a 16 GB Mac at about 8 tokens a second. Text only, and it thinks for a minute or two before each answer.
+- `noodle model status` shows the last lines of a model server crash.
+- **Open in Finder** mounts the Finder view first when it is not mounted.
+
+### Changed
+
+- Model engines updated: mlx-serve 26.12.6 and llama.cpp b13494.
+
+### Fixed
+
+- `mongo:8` starts under Testcontainers for Java: an `exec` or `attach` without an `Upgrade` header no longer announces chunked encoding.
+- A file replaced or deleted on the Mac inside a shared folder is current for the next `docker run`, read-only folders included. It could be missing or stale for 1 to 2 seconds.
+- Deleting shared folders no longer restarts the Linux VM. After about 17 deleted folders, the next few container starts crashed it and stopped every running container.
+- A container no longer fails with `open bind source ... errno 2` when it is the first to use a folder after several hundred others were shared.
+- Removing a container frees its log's disk space at once. An exec session open in another container could hold the space until it ended.
+- `docker logs -f` no longer skips a whole file of output when a size-limited log rotates at the wrong moment.
+- `noodle kubernetes shared-folders on` and `off` wait for the VM to restart instead of reporting that the engine cannot be reached.
+- On macOS 27.3 a failed tool or runner download says so instead of reporting a checksum mismatch.
+- Runner job folders with read-only Go modules are deleted instead of filling the disk.
+- Opening a terminal tab no longer freezes the window while the app looks for docker.
+- The sidebar starts right under the window buttons; the empty band and the line above its first row are gone.
+
 ## [26.12.8]
 
 ### Added

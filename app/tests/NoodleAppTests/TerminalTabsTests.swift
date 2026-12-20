@@ -44,3 +44,55 @@ import Testing
         w.closePanel()
     }
 }
+
+/// A docker lookup that waits for the test to release it, standing in for a slow `docker --version`.
+private final class SlowLookup: @unchecked Sendable {
+    private let gate = DispatchSemaphore(value: 0)
+    func release() { gate.signal() }
+    func find() -> URL { gate.wait(); return URL(fileURLWithPath: "/usr/bin/true") }
+}
+
+@MainActor @Suite struct TerminalSlowLookupTests {
+    private func settle(_ done: () -> Bool) async {
+        for _ in 0..<500 where !done() { try? await Task.sleep(for: .milliseconds(10)) }
+    }
+
+    @Test func tabAppearsBeforeTheLookupReturnsAndSplitsWork() async {
+        let slow = SlowLookup()
+        let w = TerminalWorkspace(socketPath: "/tmp/n.sock", docker: slow.find(), demo: false)
+        w.open()
+        w.open()
+        let ids = w.tabs.map(\.id)
+        #expect(w.isOpen && ids.count == 2 && w.selectedTab == ids[1] && w.tabs.allSatisfy { $0.launch == nil })
+        w.tabs[0].split(.horizontal, demo: false)
+        #expect(w.tabs[0].layout.panes.count == 2)
+        slow.release(); slow.release()
+        await settle { w.tabs.allSatisfy { $0.launch != nil } }
+        #expect(w.tabs.map(\.id) == ids && w.selectedTab == ids[1])
+        #expect(w.tabs[0].sessions.values.allSatisfy { $0.launch != nil })
+        let tokens = Set(w.tabs[0].sessions.values.map(\.launch?.executable))
+        #expect(tokens.count == 1)
+        w.closePanel()
+    }
+
+    @Test func closingBeforeTheLookupReturnsStartsNothing() async {
+        let slow = SlowLookup()
+        let w = TerminalWorkspace(socketPath: "/tmp/n.sock", docker: slow.find(), demo: false)
+        w.open()
+        let tab = w.tabs[0]
+        let session = tab.sessions.values.first!
+        w.closeTab(tab.id)
+        slow.release()
+        try? await Task.sleep(for: .milliseconds(300))
+        #expect(tab.launch == nil && session.launch == nil && session.terminal == nil && w.tabs.isEmpty)
+
+        let slow2 = SlowLookup()
+        let w2 = TerminalWorkspace(socketPath: "/tmp/n.sock", docker: slow2.find(), demo: false)
+        w2.toggle()
+        let tab2 = w2.tabs[0]
+        w2.toggle()
+        slow2.release()
+        try? await Task.sleep(for: .milliseconds(300))
+        #expect(tab2.launch == nil && w2.tabs.isEmpty && !w2.isOpen)
+    }
+}

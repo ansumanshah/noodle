@@ -74,7 +74,8 @@ t_build_history_retention_survives_daemon_restart_and_vm_sleep() {
   third=$(NOODLE_HOME=$bh_home build_history_id e2e/retained:3)
   before=$(bh_cli builds logs "$third")
   [ -n "$before" ]
-  wait_for 45 bh_down
+  # On a timeout, show who still holds the disk and what the daemon last logged.
+  wait_for 45 bh_down || { lsof "$bh_home/data.img" | awk '{print "open by", $1, $2}' | tail -n 3; tail -n 6 "$bh_home/daemon.log"; return 1; }
   bh_cli builds list --json >/dev/null
   bh_cli builds inspect "$third" >/dev/null
   bh_cli builds logs "$third" >/dev/null

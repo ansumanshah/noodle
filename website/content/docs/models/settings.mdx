@@ -40,7 +40,27 @@ noodle model key              # print the key
 noodle model key --rotate     # make a new key, the old one stops working
 ```
 
-Every request needs the key. Turning access on or rotating the key restarts a running model. Traffic on the network is plain HTTP, so use it on a network you trust. Details are in [Security](/docs/security/#models-network).
+Every request needs the key. Turning access on or rotating the key restarts a running model. The plain HTTP address can be read by anyone watching the network, so use it only on a network you trust. Details are in [Security](/docs/security/#models-network).
+
+### Chat from your phone
+
+With access on and a model running, press **Chat on Your Phone…** and scan the code with your phone's camera. A chat page opens in its browser, and the model on this Mac answers. Both devices need to be on the same network.
+
+The first time, the phone does not trust this Mac. Press **Send Certificate…** and send the file to the phone. On an iPhone, install it in Settings, General, VPN & Device Management, then turn it on in General, About, Certificate Trust Settings.
+
+#### Use Tailscale
+
+With [Tailscale](https://tailscale.com) on this Mac and your phone, turn on **Use Tailscale** in the same window. The code then works away from home, and there is no certificate to send. Turn on HTTPS certificates once in the [Tailscale admin console](https://login.tailscale.com/admin/dns) first. Tailscale lists the Mac's Tailscale name in public certificate logs when it makes the certificate.
+
+Only devices your Tailscale network allows can reach the page, and they still need the key. `noodle model network tailscale on` and `off` do the same from a terminal.
+
+The code contains your key, so anyone who scans it can use your models until you press **New Key**. The page keeps the key in the phone's browser. It does not save chats.
+
+### Use HTTPS
+
+With access on, the model server also answers over HTTPS on the next port up, 11346 by default. `noodle model network` prints the HTTPS address and the path of a certificate file. Copy that file to the other device and trust it there once. Noodle does not trust it for you, on this Mac or any other.
+
+The certificate covers this Mac's `.local` name and its current private IPv4 address, and the file cannot vouch for any other site. If you rename the Mac, Noodle makes a new file and you trust that one instead. HTTPS is set up when the model server starts, so restart the server after joining a different network.
 
 ## Open chat from anywhere
 

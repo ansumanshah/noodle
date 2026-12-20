@@ -152,7 +152,7 @@ struct DockerDefaultSheet: View {
     private func addContextOnly() async -> String? {
         working = "Adding the noodle context…"
         let paths = env.paths
-        guard let docker = await Task.detached(operation: { SetupProbe.discovery(paths).docker() }).value else {
+        guard let docker = await blocking({ SetupProbe.discovery(paths).docker() }) else {
             return "Docker CLI unavailable. Run noodle tools install."
         }
         let added = await DockerSettingsCommands.addContext(docker: docker, socket: paths.socket.path)
@@ -164,7 +164,7 @@ struct DockerDefaultSheet: View {
         guard let plan else { return nil }
         working = "Switching docker to Noodle…"
         let paths = env.paths
-        guard let docker = await Task.detached(operation: { SetupProbe.discovery(paths).docker() }).value else {
+        guard let docker = await blocking({ SetupProbe.discovery(paths).docker() }) else {
             return "Docker CLI unavailable. Run noodle tools install."
         }
         let switched = await DockerSettingsCommands.selectContext("noodle", docker: docker, socket: paths.socket.path)

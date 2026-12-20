@@ -28,7 +28,7 @@ struct SetupUninstallSafetyTests {
         let cli = URL(fileURLWithPath: try #require(ProcessInfo.processInfo.environment["NOODLE_SETUP_TEST_CLI"]))
         try #require(FileManager.default.isExecutableFile(atPath: cli.path), "Build the root package's noodle product before running these tests")
         let arguments = UninstallNoodle.arguments(deleteData: deleteData)
-        return await Task.detached {
+        return await blocking {
             let process = Process()
             process.executableURL = cli
             process.arguments = arguments
@@ -47,7 +47,7 @@ struct SetupUninstallSafetyTests {
             let output = pipe.fileHandleForReading.readDataToEndOfFile()
             process.waitUntilExit()
             return .init(code: process.terminationStatus, output: String(decoding: output, as: UTF8.self))
-        }.value
+        }
     }
 
     @Test(arguments: [false, true]) func refusesRunningLinuxMachineBeforeCleanup(deleteData: Bool) async throws {

@@ -48,6 +48,13 @@ extension ModelCatalog {
                 File(name: "Inkling-2-Mini-UD-IQ2_XXS.gguf", bytes: 8_486_237_632,
                      sha256: "sha256:2f953a44281cf861b19ccfdb2ce65f7648e1e92bda4af3729893604fd907c544"),
             ], license: "Apache-2.0", minimumMemory: 16 << 30, residentBytes: 8_486_237_632),
+        // Text only: the image and video projector is not loaded. 8.9 GB: the 10.7 GB file did not load on a 16 GB Mac.
+        "hf.co/bartowski/Muse-Glimmer-1.5-30B-GGUF:IQ2_XXS": Entry(name: "Muse Glimmer 1.5 30B · 2-bit", backend: .llamaCPP,
+            baseURL: "https://huggingface.co/bartowski/Muse-Glimmer-1.5-30B-GGUF/resolve/3c3ccdaf7ac7a143554f67852ad2979e7ceb3733/",
+            files: [
+                File(name: "Muse-Glimmer-1.5-30B-IQ2_XXS.gguf", bytes: 8_920_843_136,
+                     sha256: "sha256:44ec116c9c5dae4c24b04ed98f5c626274e49cd81a9d775b5642b6b6f58e2e8a"),
+            ], license: "Apache-2.0", minimumMemory: 16 << 30, residentBytes: 8_920_843_136),
         // 24 GB and up: the GPU part (11.9 GB) is past the 16 GB Metal working set, where it swapped (16gb-big-models.md).
         "hf.co/unsloth/Qwen4-35B-A3B-GGUF:UD-IQ2_XXS": Entry(name: "Qwen 4 35B · 2-bit", backend: .llamaCPP,
             baseURL: "https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/resolve/85a51187d937d87d799be9a10fa30732ee31432c/",

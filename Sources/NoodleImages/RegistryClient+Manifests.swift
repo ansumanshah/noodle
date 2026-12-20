@@ -6,7 +6,7 @@ extension RegistryClient {
     // MARK: manifests
 
     public func manifest(_ ref: ImageReference, reference: String? = nil, credential: RegistryCredential? = nil) async throws -> ManifestResponse {
-        let (scheme, host) = await base(for: ref)
+        let (scheme, host) = await pullBase(for: ref)
         let r = reference ?? ref.reference
         let scope = "repository:\(ref.path):pull"
         guard let url = URL(string: "\(scheme)://\(host)/v2/\(ref.path)/manifests/\(r)") else { throw ImageError.invalid("bad reference \(ref)") }
@@ -29,7 +29,7 @@ extension RegistryClient {
     /// Digest the registry currently serves for `ref`, from a HEAD request (no body, no pull-rate cost).
     /// Nil on any non-200 answer or a missing header, so callers fall back to the full pull and its errors.
     public func manifestDigest(_ ref: ImageReference, credential: RegistryCredential? = nil) async -> String? {
-        let (scheme, host) = await base(for: ref)
+        let (scheme, host) = await pullBase(for: ref)
         guard let url = URL(string: "\(scheme)://\(host)/v2/\(ref.path)/manifests/\(ref.reference)") else { return nil }
         guard let (_, resp) = try? await authorized({ auth in
             var q = URLRequest(url: url, timeoutInterval: 30)

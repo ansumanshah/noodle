@@ -2,12 +2,12 @@
 # shellcheck disable=SC2329 # functions run through par and step
 # The pre-release pass in four stages. One summary, one log per step in build/gate/. A failed stage stops the gate.
 #   0  source checks in parallel, seconds, no build-queue
-#   1a vm-build (kernel when its key changed, daemon, machine, tools, staged resources), then tools and dist, beside
-#      app (its own app/.build), in build-queue slots
-#   1b engine-alone, after 1a: it links build/resources, which vm-build rewrites
-#   1c unit, last and alone: its disk tests run build/resources/mke2fs, and its timing tests miss deadlines when busy
-#   2  VM suites one after another: e2e groups (each shards itself), machines, setup. Each takes the VM lock itself.
-#   3  perf, alone under build-queue --solo: memory, wake, bench. GATE_PERF=0 skips it; a release keeps the default 1.
+#   1  vm-build (kernel when its key changed, daemon, machine, tools, staged resources) beside app (its own app/.build). Then unit alone: its timing tests miss deadlines when busy
+#   2  the tool checks, engine-alone (it links build/resources) and the VM suites (e2e groups, machines) all at once, holding every build-queue slot and the VM lock.
+#      GATE_VMS (default 6) caps the VMs that run together; a suite starts when its VMs fit. Tool checks mostly wait
+#   3  perf, alone under build-queue --solo: memory, wake, bench (fewer repeats than a published run; e2e covers its correctness rows). GATE_PERF=0 skips it; a release keeps the default 1.
+# A step that passed is not run again while the files it depends on are the same, so a stopped or failed gate carries on
+# where it was. Passes are in build/gate/passed/; GATE_FRESH=1 ignores them.
 # STEPS="vm bench" re-runs steps: a word matches a step name or its prefix (vm = every vm-* step).
 # GATE_SELECT=1 runs only the e2e areas scripts/e2e-select.sh picks for the change since GATE_BASE (default: the
 # merge base with main), working tree included. A release runs every area. GATE_PATHS="a b" selects for those
@@ -18,20 +18,37 @@ cd "$(dirname "$0")/.." || exit
 export BUILD_QUEUE_TIMEOUT="${BUILD_QUEUE_TIMEOUT:-7200}"
 out=build/gate; mkdir -p "$out"; summary=$out/summary.txt
 dry=${GATE_DRY:-0}
-[[ $dry == 1 ]] || : >"$summary"
+[[ $dry == 1 || ${GATE_VM_POOL:-0} == 1 ]] || : >"$summary"
 trap 'trap - INT TERM; kill 0' INT TERM
 want() {
   [ -z "${STEPS:-}" ] && return 0
   local w; for w in $STEPS; do [[ $1 == "$w" || $1 == "$w"-* ]] && return 0; done; return 1
 }
 note() { if [[ $dry == 1 ]]; then echo "$*"; else echo "$*" >>"$summary"; fi; }
+# What a step depends on: the working tree less the folders it never reads, its own command, and the macOS build.
+inputs() { # name command...
+  local skip=(':!docs' ':!website' ':!*.md')
+  case $1 in
+    vm-* | memory | wake | bench) skip+=(':!app') ;;
+    app) skip+=(':!guest' ':!tests/e2e' ':!bench') ;;
+    update | tools | setup) skip=(':!website') ;; # these read the notices and the install docs
+  esac
+  { echo "$*"; sw_vers -buildVersion; git ls-files -s -- . "${skip[@]}"; git diff -- . "${skip[@]}"
+    git ls-files -o --exclude-standard -z -- . "${skip[@]}" | xargs -0 shasum; } | shasum | cut -c1-40
+}
 step() { # name command...; exit code of the command, 0 when STEPS leaves the step out
-  local n=$1 rc; shift
+  local n=$1 rc key; shift
   want "$n" || return 0
   if [[ $dry == 1 ]]; then echo "  $n: $(tr -s '\n ' ' ' <<<"$*" | cut -c1-110)"; return 0; fi
+  key=$(inputs "$n" "$@")
+  if [[ $n != vm-build && ${GATE_FRESH:-0} != 1 && $(cat "$out/passed/$n" 2>/dev/null) == "$key" ]]; then
+    echo "== $n already passed $(date -r "$out/passed/$n" '+%F %T') on the same files" >>"$summary"; return 0
+  fi
   echo "== $n start $(date +%T)" >>"$summary"
   "$@" >"$out/$n.log" 2>&1; rc=$?
   echo "== $n exit $rc $(date +%T)" >>"$summary"
+  # An edit during the run leaves no record: what passed is not what is there now.
+  if [[ $rc == 0 && $(inputs "$n" "$@") == "$key" ]]; then mkdir -p "$out/passed"; echo "$key" >"$out/passed/$n"; fi
   return "$rc"
 }
 pids=()
@@ -46,8 +63,8 @@ finish() {
 slot() { if command -v build-queue >/dev/null; then build-queue "$@"; else "$@"; fi; }
 solo() { if command -v build-queue >/dev/null; then build-queue --solo "$@"; else "$@"; fi; }
 bin() { swift build -c release --show-bin-path 2>/dev/null; }
-tool_scripts() { local b; b=$(bin); python3 scripts/gen-cli-docs.py --check "$b/noodle" || return 1; for t in runners models cli-status update tools; do NOODLE_BIN="$b/noodle" bash "tests/$t.sh" || return 1; done
-  NOODLE_BIN="$b/noodle" NOODLED_BIN="$b/noodled" bash tests/names-host.sh; }
+tool_check() { local b; b=$(bin); NOODLE_BIN="$b/noodle" NOODLED_BIN="$b/noodled" DOCKER_BIN="${DOCKER_BIN:-build/tools/docker}" bash "tests/$1.sh"; }
+cli_docs() { python3 scripts/gen-cli-docs.py --check "$(bin)/noodle"; }
 # The kernel builds in Apple's container service; start it only for the build when it was not running.
 # The compile runs inside the container service's VM, so build-queue sees no CPU in its tree: no stall or hold cap.
 kernel() { local was=0 rc; container system status >/dev/null 2>&1 && was=1
@@ -61,28 +78,30 @@ vm_build() {
 vm_chain() {
   [[ $dry == 1 ]] && want vm-build && echo "  kernel: $(scripts/build-kernel.sh --check && echo 'key matches, no rebuild' || echo 'key changed, rebuilt alone before vm-build')"
   step vm-build vm_build || return
-  step tools slot bash -c "$(declare -f bin tool_scripts); tool_scripts" || return
-  step dist slot just dist-test
+  step cli-docs cli_docs || return
+  step models tool_check models # loads a 3.3 GB model: not beside the VMs, they need the memory
 }
 
+if [[ ${GATE_VM_POOL:-0} != 1 ]]; then # the child that runs the VM suites starts at stage 2
 note "== stage 0: source checks, in parallel"
 par step notices bash scripts/gen-notice.sh --check
 par step release-source app/tests/release-source.sh # export contracts and the gitleaks secret scan
 par step source-preview bash tests/source-preview.sh
 par step groups bash -c 'scripts/e2e-group.sh --check && scripts/e2e-select.sh --check'
+par step hub-cache scripts/hub-cache.py --self-test
 par step lint bash -c 'shellcheck --severity=error scripts/*.sh scripts/mkinitramfs tests/*.sh tests/e2e/*.sh'
 joined || { note "== stage 0 failed: later stages skipped"; finish 1; }
 
-note "== stage 1a: vm-build, tools, dist beside app, in build-queue slots"
+note "== stage 1: builds, then unit alone"
 par vm_chain
 par step app slot just test-app
-joined || { note "== stage 1a failed: later stages skipped"; finish 1; }
-note "== stage 1b: engine-alone"
-step engine-alone slot just engine-alone || { note "== stage 1b failed: later stages skipped"; finish 1; }
-note "== stage 1c: unit, alone"
-step unit solo just test-unit || { note "== stage 1c failed: VM stages skipped"; finish 1; }
+joined || { note "== stage 1 failed: later stages skipped"; finish 1; }
+step unit solo just test-unit || { note "== stage 1 failed: later stages skipped"; finish 1; }
 
-note "== stage 2: VM suites, one after another"
+note "== stage 2: tool checks beside the VM suites"
+for t in update tools setup runners cli-status names-host; do par step "$t" tool_check "$t"; done
+par step engine-alone just engine-alone # no slot: stage 2 holds them all
+fi
 export E2E_INCLUDE_SLOW=1
 sel=all
 if [[ ${GATE_SELECT:-0} == 1 ]]; then
@@ -94,22 +113,55 @@ if [[ ${GATE_SELECT:-0} == 1 ]]; then
 fi
 export E2E_SELECT=$sel
 note "  e2e areas: ${sel:-none}"
+# Runs in a child that holds the slots and the VM lock (GATE_VM_POOL=1), see the top of stage 2.
+vm_pool() {
+  local vms=${GATE_VMS:-6} used=0 rc=0 job name cost stamp k; stamp=$(date +%Y%m%d-%H%M%S)
+  local -a run=() next=() jobs=()
+  while read -r name cost; do
+    want "vm-e2e-$name" || continue
+    if [ -z "$(scripts/e2e-group.sh --plan "$name")" ]; then note "  vm-e2e-$name: skipped, no selected areas"; continue; fi
+    jobs+=("vm-e2e-$name $cost")
+  done < <(scripts/e2e-group.sh --list)
+  want vm-machines && jobs+=("vm-machines 1")
+  export E2E_RESULTS_STAMP=$stamp
+  for job in ${jobs[@]+"${jobs[@]}"}; do
+    read -r name cost <<<"$job"
+    if [[ $dry == 1 ]]; then echo "  $name: $cost VM(s)"; continue; fi
+    while ((used > 0 && used + cost > vms)); do
+      sleep 0.5; next=()
+      for k in "${run[@]}"; do # "pid cost"
+        if kill -0 "${k% *}" 2>/dev/null; then next+=("$k"); else wait "${k% *}" || rc=1; used=$((used - ${k#* })); fi
+      done
+      run=(${next[@]+"${next[@]}"})
+    done
+    case $name in
+      vm-machines) step "$name" scripts/vm-step.sh tests/machines.sh & ;;
+      *) step "$name" scripts/e2e-group.sh "${name#vm-e2e-}" & ;;
+    esac
+    run+=("$! $cost"); used=$((used + cost))
+  done
+  for k in ${run[@]+"${run[@]}"}; do wait "${k% *}" || rc=1; done
+  # One result file for `just e2e-failed` and for the next run's split.
+  if compgen -G "build/e2e/results-$stamp-*.tsv" >/dev/null; then
+    cat "build/e2e/results-$stamp-"*.tsv >"build/e2e/results-$stamp.tsv"; ln -sfn "results-$stamp.tsv" build/e2e/results-latest.tsv
+  fi
+  return "$rc"
+}
 failed=0
-for g in $(scripts/e2e-group.sh --list); do
-  want "vm-e2e-$g" || continue
-  areas=$(scripts/e2e-group.sh --plan "$g")
-  if [ -z "$areas" ]; then note "  vm-e2e-$g: skipped, no selected areas"; continue; fi
-  [[ $dry == 1 && $sel != all ]] && echo "  vm-e2e-$g areas: $areas"
-  step "vm-e2e-$g" scripts/e2e-group.sh "$g" || failed=1
-done
-step vm-machines scripts/vm-step.sh tests/machines.sh || failed=1
-step vm-setup    scripts/vm-step.sh tests/setup.sh || failed=1
+if [[ $dry == 1 || ${GATE_VM_POOL:-0} == 1 ]]; then vm_pool || failed=1
+elif want vm-machines || want vm-e2e-any || [[ " ${STEPS:-}" == *" vm-"* ]]; then
+  BUILD_QUEUE_STALL=0 BUILD_QUEUE_SOLO_MAX_HOLD=3600 solo /usr/bin/lockf -k "${NOODLE_VM_LOCK:-/tmp/noodle-vm.lock}" \
+    env NOODLE_VM_LOCK_HELD=1 GATE_VM_POOL=1 "$0" || failed=1
+fi
+[[ ${GATE_VM_POOL:-0} == 1 ]] && exit "$failed"
+joined || failed=1
 [[ $failed == 0 ]] || { note "== stage 2 failed: perf skipped"; finish 1; }
 
 if [[ ${GATE_PERF:-1} == 1 ]]; then
   note "== stage 3: perf, alone"
   step memory solo just memory || failed=1
   step wake   solo env WAKE_OUTPUT="$out/wake.json" WAKE_ENFORCE=1 bash tests/wake.sh || failed=1
-  step bench  solo just bench || failed=1
+  step bench  solo env BENCH_IDLE_SLEEP=10 just bench --io-runs 3 --devloop-runs 3 --idle-seconds 10 --wake-wait 20 \
+    --suite lifecycle,api,storage,network,watch,compose,devloop,resources || failed=1
 fi
 finish "$failed"

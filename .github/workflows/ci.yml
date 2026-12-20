@@ -120,4 +120,6 @@ jobs:
         run: just ci-e2e "${{ needs.release-checks.outputs.base }}" vm-e2e
       - name: Gate summary and logs
         if: failure()
-        run: tail -n 60 build/gate/summary.txt build/gate/*.log
+        run: |
+          tail -n 60 build/gate/summary.txt build/gate/*.log
+          grep -h -A 14 '^FAIL ' build/gate/*.log || true

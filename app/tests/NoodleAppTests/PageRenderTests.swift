@@ -52,7 +52,7 @@ extension RenderTests {
             ("models-first-run", CGSize(width: 920, height: 680), .chat, models(.firstRun, .chat)),
             ("models-downloading", CGSize(width: 920, height: 680), .chat, models(.downloading, .chat)),
             ("terminal", CGSize(width: 900, height: 260), nil, { env in
-                let workspace = TerminalWorkspace(socketPath: env.paths.socket.path, docker: TerminalLaunch.docker(paths: env.paths), demo: true)
+                let workspace = TerminalWorkspace(socketPath: env.paths.socket.path, docker: URL(fileURLWithPath: "/usr/bin/docker"), demo: true)
                 workspace.open()
                 return AnyView(TerminalPanel(workspace: workspace))
             }),

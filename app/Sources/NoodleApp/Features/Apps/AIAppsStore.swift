@@ -99,7 +99,7 @@ extension AIAppsStore {
                 try? await Task.sleep(for: .seconds(1.2))
                 return .init(code: 0, output: "")
             }
-            guard let docker = await Task.detached(operation: { SetupProbe.discovery(paths).docker() }).value else {
+            guard let docker = await blocking({ SetupProbe.discovery(paths).docker() }) else {
                 return .init(code: 127, output: String(localized: "Docker command line tool not found. Run noodle tools install."))
             }
             return await CLI.stream(executable: docker, ["compose"] + arguments,

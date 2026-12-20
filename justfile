@@ -100,7 +100,7 @@ bench *flags: daemon tools
     #!/usr/bin/env bash
     set -euo pipefail
     home=$(mktemp -d /tmp/noodle-bench.XXXXXX)
-    printf '{"cpus":2,"memory_mib":8192}' > "$home/vm.json"
+    printf '{"cpus":2,"memory_mib":8192,"idle_sleep_seconds":%s}' "${BENCH_IDLE_SLEEP:-60}" > "$home/vm.json"
     NOODLE_HOME="$home" NOODLE_RESOURCES="$PWD/build/resources" "$(swift build -c {{config}} --show-bin-path)/noodled" > "$home/daemon.log" 2>&1 &
     daemon=$!
     trap 'kill "$daemon" 2>/dev/null || true; wait "$daemon" 2>/dev/null || true; rm -rf "$home"' EXIT

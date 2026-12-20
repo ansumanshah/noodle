@@ -142,14 +142,17 @@ import Testing
     @Test func relayJoinsTheGuestToAMacLoopbackService() throws {
         let (listener, port) = try Self.loopbackListener()
         defer { close(listener) }
-        let guest = try Self.relay(owned: Self.freshOwned())
+        let r = Self.makeRelay(owned: Self.freshOwned())
+        let guest = try Self.serve(r)
         defer { close(guest) }
+        // Ready means the relay's task got a thread and is still alive, not that 3 s passed: a busy Mac starts it late.
+        let alive = { r.openRelays > 0 }
         try Self.send(guest, HostLoopback.header(.init(port: port, gateway: 0)) + Array("ping".utf8))
-        let mac = try #require(Self.accept(listener, ms: 3000), "relay never connected")
+        let mac = try #require(Self.accept(listener, ms: 100, while: alive), "relay never connected")
         defer { close(mac) }
-        #expect(Self.receive(mac, 4) == Array("ping".utf8))
+        #expect(Self.receive(mac, 4, while: alive) == Array("ping".utf8))
         try Self.send(mac, Array("pong".utf8))
-        #expect(Self.receive(guest, 4) == Array("pong".utf8))
+        #expect(Self.receive(guest, 4, while: alive) == Array("pong".utf8))
     }
 
     @Test func relayRefusesANoodleOwnedPort() throws {
@@ -239,13 +242,19 @@ import Testing
         return (s, UInt16(bigEndian: a.sin_port))
     }
 
-    private static func wait(_ fd: Int32, ms: Int32) -> Bool {
+    /// With `alive`, keeps polling in `ms` slices (up to a 60 s safety cap) for as long as the relay is still open.
+    private static func wait(_ fd: Int32, ms: Int32, while alive: (() -> Bool)? = nil) -> Bool {
         var p = pollfd(fd: fd, events: Int16(POLLIN), revents: 0)
-        return poll(&p, 1, ms) > 0
+        guard let alive else { return poll(&p, 1, ms) > 0 }
+        for _ in 0..<Int(60_000 / ms) {
+            if poll(&p, 1, ms) > 0 { return true }
+            if !alive() { return poll(&p, 1, 0) > 0 }
+        }
+        return false
     }
 
-    private static func accept(_ listener: Int32, ms: Int32) -> Int32? {
-        guard wait(listener, ms: ms) else { return nil }
+    private static func accept(_ listener: Int32, ms: Int32, while alive: (() -> Bool)? = nil) -> Int32? {
+        guard wait(listener, ms: ms, while: alive) else { return nil }
         let c = Darwin.accept(listener, nil, nil)
         return c >= 0 ? c : nil
     }
@@ -255,9 +264,9 @@ import Testing
     }
 
     /// Up to `count` bytes; an empty array means the peer closed (or nothing arrived in time).
-    private static func receive(_ fd: Int32, _ count: Int, ms: Int32 = 3000) -> [UInt8] {
+    private static func receive(_ fd: Int32, _ count: Int, ms: Int32 = 3000, while alive: (() -> Bool)? = nil) -> [UInt8] {
         var out: [UInt8] = []
-        while out.count < count, wait(fd, ms: ms) {
+        while out.count < count, wait(fd, ms: alive == nil ? ms : 100, while: alive) {
             var buf = [UInt8](repeating: 0, count: count - out.count)
             let n = buf.withUnsafeMutableBytes { Darwin.read(fd, $0.baseAddress, $0.count) }
             if n <= 0 { break }

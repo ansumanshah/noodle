@@ -35,7 +35,7 @@ struct ImageRunForm: View {
         let containerName = name.trimmingCharacters(in: .whitespacesAndNewlines)
         let paths = env.paths
         task = Task {
-            let docker = await Task.detached { SetupProbe.discovery(paths).docker() }.value
+            let docker = await blocking { SetupProbe.discovery(paths).docker() }
             guard !Task.isCancelled else { return }
             guard let docker else {
                 error = "Docker CLI unavailable. Run noodle tools install."

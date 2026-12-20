@@ -151,7 +151,7 @@ override is passed. Resident memory and model admission use runtime defaults;
 Noodle does not pass `--os-reserve-gib`. The runtime holds its power assertion while loading or
 generating, so an idle process does not prevent Mac sleep.
 
-A GGUF whose `general.architecture` mlx-serve cannot run (`qwen4exp`, `inkling2_loop`) starts on
+A GGUF whose `general.architecture` mlx-serve cannot run (`qwen4exp`, `inkling2_loop`), and Muse Glimmer 1.5 (`muse-glimmer`), start on
 pinned upstream llama.cpp instead ([ADR 0025](../decisions/0025-llama-cpp-second-engine.md)):
 one `llama-server` per model, the key from `--api-key-file`, readiness from `/health`,
 and no rescan, load or unload calls. Only one engine runs at a time. While either
@@ -171,7 +171,7 @@ Context (`-c`, shared by llama-server's slots): Qwen 4 32K, 128K from 48 GB. Ink
 
 ### Prompt reuse on llama.cpp
 
-From the b13007 source, not yet measured. Paths are in llama.cpp at that tag. The pin is now b13171: the flags
+From the b13007 source, not yet measured. Paths are in llama.cpp at that tag. The pin is now b13494: the flags
 Noodle passes and both architectures were checked in its source (2026-12-13), not run. Its one related change:
 older checkpoints are thinned by the min-step spacing before the `--ctx-checkpoints` limit is reached.
 
@@ -409,7 +409,21 @@ Off by default. Settings > Models > Network, or `noodle model network on|off`, s
 
 The runtime's auth gate (`auth.zig`, `router.zig`) requires the key from every non-loopback peer on every route, including the index and metrics pages. Only `GET /health` and CORS preflight answer without it.
 
-The key is one 64-character hex value, generated on first use and kept in `models/key` and `models/auth.header` (0600). It survives stop and restart. `noodle model key` prints it; `noodle model key --rotate` or "New Key" in Settings replaces it and restarts a running server, because the runtime reads the key at launch. Other devices use `http://<LocalHostName>.local:<port>/v1` (also shown as the Mac's IPv4 address) as an OpenAI base URL with the key as the API key. `noodle model endpoint` prints the network address when the setting is on. Traffic is plain HTTP on the local network.
+The key is one 64-character hex value, generated on first use and kept in `models/key` and `models/auth.header` (0600). It survives stop and restart. `noodle model key` prints it; `noodle model key --rotate` or "New Key" in Settings replaces it and restarts a running server, because the runtime reads the key at launch. Other devices use `http://<LocalHostName>.local:<port>/v1` (also shown as the Mac's IPv4 address) as an OpenAI base URL with the key as the API key. `noodle model endpoint` prints the network address when the setting is on. The plain HTTP address is unchanged and its traffic is cleartext on the local network.
+
+### HTTPS for other devices
+
+With network access on, the server's supervisor process (`ModelHTTPSRelay`, started in `ModelRunner.supervise`) also listens with TLS on the model port plus one (11346 by default), on every IPv4 interface (the server binds 0.0.0.0 only), and relays bytes both ways to the server. HTTPS is set up once, at server start: a server started before the Mac has a name or a network address has no HTTPS until it is restarted. The relay claims its port as a Noodle-owned port, refuses every connection until the runtime it started is alive and has answered (so another program that takes the model port while the runtime is down never receives a key), reaches the server only over the loopback interface with no proxy (the Mac's own LAN address routes there), and keeps the handshake timer running until the client's first byte so silent connections cannot hold the 64 slots. It exists only while the setting is on and a server runs; nothing runs in `noodled`, and it uses no timers while idle (one timer per new connection, 10 s, until its first byte). It caps open connections at 64, forwards a chunk at a time so a slow reader slows the sender, passes half-closes through, and closes with the server. If it cannot start (port busy, no network address, certificate failure) the server keeps running and `noodle model status`, `endpoint` and `network` print why HTTPS is off. Loopback stays plain HTTP.
+
+The relay answers one request itself: `GET /chat` gets the phone chat page (`ModelPhonePage`), without a key. The page is static and holds no secret. Settings shows it as a QR code (`ModelPhoneSheet`) whose link carries the key in the `#fragment`, which browsers do not send; the page moves it to `localStorage` and drops it from the address. Its requests go to the server's own key check, its content security policy allows connections to the same origin only, and model text is set as `textContent`.
+
+`noodle model network tailscale on` (the phone sheet's "Use Tailscale" switch, `ModelTailscale`) asks the Tailscale already on the Mac to publish this relay inside the tailnet: `tailscale serve --bg --https=11347 https+insecure://127.0.0.1:<https port>`. Tailscale ends TLS with a certificate devices already trust and proxies over loopback to the relay, so the key check is unchanged. Funnel cannot reach port 11347. Noodle refuses to replace someone else's entry on that port. `models/tailscale.json` records the target of its own, and only an entry with that target is replaced or removed. The supervisor publishes when its relay starts and removes the entry before the relay stops, so no other program that later takes the relay's port is sent requests with the key; only a supervisor killed outright leaves it, until the next start, `tailscale off`, `network off` or uninstall. If removal fails, the record stays and the command prints the `tailscale` command to run. It needs HTTPS certificates turned on for the tailnet, checked first because `tailscale serve` would otherwise wait. Turning it on opens the page once from the Mac, because Tailscale fetches the certificate on the first visit (39 s measured).
+
+`noodle model endpoint` and `noodle model network` (text and `--json`) then add `httpsBaseURL` (`https://<host>.local:<port>/v1`), `httpsBaseURLByAddress`, `caCertificate` (the file to trust), `tailscaleBaseURL` and `httpsNote` (why it is off); existing fields are unchanged. A device must trust that file first. Noodle never changes any keychain or trust setting.
+
+The relay reaches the server through this Mac's own LAN address, not loopback, so the server sees a non-loopback peer and applies the same key check a device on the plain HTTP address gets. Loopback is not equal: mlx-serve (`router.zig`, `listen.zig`) exempts loopback from the key only without `--api-key-strict`, but its startup responder answers `/v1/load-progress` without a key to a loopback peer while a model loads, and llama-server (`server-http.cpp`) applies its Host-name check (DNS-rebinding guard) only to loopback connections, so a relayed `Host: <name>.local` would be refused there. Every other route needs the key from every peer on both engines; llama-server has no loopback exemption, and `/health` plus its web UI assets answer without it.
+
+The certificates come from their own authority in `tls/model-lan/` (never the localhost or noodle.local ones), name constraints allow only this Mac's exact `<name>.local` (the constraint also matches sub-names; the leaf names only the Mac) and the private IPv4 ranges 10/8, 172.16/12 and 192.168/16, and exclude IPv6. The leaf (RSA, 90 days) covers the name and the current private LAN IPv4. It is reissued at server start when either changed or fewer than 60 days remain; the authority (825 days) is replaced when the Mac's name changes or it expires within 30 days, and the server then logs that the new file must be trusted again on other devices (the notice persists until it was shown). The authority and leaf are built in a private folder and swapped in whole, so a failed run leaves the old files and the next start retries; a tool that cannot run never counts as expiry. Both certificate names are fixed (a CN is limited to 64 characters); the Mac's name is in the SAN and the constraint. The name and address printed by `endpoint` are the ones recorded in the session for the running certificate. If the address changes while a server runs, the by-address URL needs a restart; the name keeps working. Keys are mode 0600.
 
 ## Named local API
 
@@ -452,11 +466,11 @@ available according to the selected upstream server's API.
 
 ## Upstream files
 
-- mlx-serve `26.12.3` is MIT licensed, with Apache-2.0 Metal kernels and jinja.cpp
+- mlx-serve `26.12.6` is MIT licensed, with Apache-2.0 Metal kernels
   inside; its `LICENSE-APACHE-2.0` and `NOTICE` ship in the archive. The pin (URL,
-  98,355,792 bytes, SHA-256 `e50c47e6…47af0e`) is in `Sources/NoodleModels/MLXServeRuntime.swift`.
+  135,698,319 bytes, SHA-256 `0fc4cddd…635fdf`) is in `Sources/NoodleModels/MLXServeRuntime.swift`.
   Inkling 2 Mini (`inkling2_loop`) needs this release or later.
-  [Release](https://github.com/ddalcu/mlx-serve/releases/tag/v26.12.3)
+  [Release](https://github.com/ddalcu/mlx-serve/releases/tag/v26.12.6)
 - The MLX entry is `mlx-community/Qwen3-0.6B-4bit`, revision
   `73e3e38d981303bc594367cd910ea6eb48349da8`, licensed Apache-2.0.
   [Pinned model](https://huggingface.co/mlx-community/Qwen3-0.6B-4bit/tree/73e3e38d981303bc594367cd910ea6eb48349da8)
@@ -495,6 +509,10 @@ only the repository-built static client; its disposable key travels through stdi
 Run it with `just test-models-mlx-workloads`.
 It downloads the pinned model and runtime on first use, then removes its own VM/home.
 This does not replace a Compose or k3s pod acceptance test for MLX.
+
+Pin 26.12.6 (archive 135,698,319 bytes, SHA-256 `0fc4cddd1fdb2ec8735685be384a15e49909de6186fb05c8b172ffdd93635fdf`, downloaded and hashed 2026-12-19): every flag in
+`MLXServeLaunch` is in its `--help`. `MLXServeRealBinaryTests` passed with the Gemma 4 E2B GGUF as the GGUF fixture.
+With the Qwen3 0.6B GGUF it fails on this pin and on 26.12.2 and 26.12.3 alike (four 32K caches, see the backlog).
 
 Pin 26.12.3 (archive 98,355,792 bytes, SHA-256 `e50c47e6a0929af277bfd253fcca515332a48a55d23217db6aeb691c4347af0e`, downloaded and hashed 2026-12-13): every flag in
 `MLXServeLaunch` is still parsed by its `main.zig`, checked in source only. `MLXServeRealBinaryTests` and the

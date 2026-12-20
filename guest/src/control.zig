@@ -119,7 +119,7 @@ fn forkJob(id: i64, payload: []const u8) bool {
     if (pid == 0) {
         sys.close(p[0]);
         sys.close(@import("stream.zig").ctl_fd); // a stale copy would keep a dropped control connection open
-        container.closeStdinRelaysInChild();
+        container.closeContainerFilesInChild();
         resolver.closeConnsInChild();
         in_job = true;
         const resp = handle(payload);

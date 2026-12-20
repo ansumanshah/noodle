@@ -23,6 +23,18 @@ public actor RegistryClient {
 
     // MARK: URL helpers
 
+    /// Loopback `host:port` that answers Docker Hub pulls in the test suites (scripts/hub-cache.py), so repeated runs do not
+    /// use up Hub's hourly limit. Anything but a loopback address is ignored. Pushes and logins always go to Hub.
+    static let hubCache = hubCache(ProcessInfo.processInfo.environment)
+    nonisolated static func hubCache(_ environment: [String: String]) -> String? {
+        environment["NOODLE_TEST_HUB_CACHE"].flatMap { $0.hasPrefix("127.0.0.1:") && UInt16($0.dropFirst(10)) != nil ? $0 : nil }
+    }
+
+    func pullBase(for ref: ImageReference) async -> (scheme: String, host: String) {
+        if ref.domain == ImageReference.hubDomain, let cache = Self.hubCache { return ("http", cache) }
+        return await base(for: ref)
+    }
+
     func base(for ref: ImageReference) async -> (scheme: String, host: String) {
         await base(host: ref.registryHost, localHTTP: ref.isLocalHTTPAllowed)
     }

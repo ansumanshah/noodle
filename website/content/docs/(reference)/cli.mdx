@@ -54,7 +54,7 @@ description: "Find Noodle commands for setup, diagnostics, Docker commands, logs
 | `noodle model profile add <name> --model <id> \| list \| rm <name> [--temperature N] [--top-p N] [--top-k N] [--min-p N] [--thinking on\|off] [--system TEXT] [--json]` | named sampling, thinking and system-prompt setups for a model |
 | `noodle model parallel [1-16] [--reset]` | show or set how many requests a model serves at once |
 | `noodle model key [--rotate]` | print the API key |
-| `noodle model network [on\|off\|--json]` | show or set LAN access (`--json`) |
+| `noodle model network [on\|off\|--json\|tailscale on\|off]` | show or set LAN access, or share through Tailscale (`--json`) |
 | `noodle names list [--json]` | names the engine serves (same as `noodle names`) (`--json`) |
 | `noodle names add <name> <port>` | name a process on this Mac |
 | `noodle names remove <name>` | remove a host name |

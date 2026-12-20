@@ -34,11 +34,17 @@ if n serve "$model" --workloads 127.0.0.1; then exit 1; fi
 printf 'not a valid model file at all\n' > "$root/bad.gguf"
 if n import "$root/bad.gguf" broken; then exit 1; fi
 if n import "$root/bad.gguf" ../escaped; then exit 1; fi
+# The 3.3 GB download is kept for the next run; pull still checks its SHA-256.
+cache=$(dirname "$0")/../build/e2e-cache/models/$model.gguf
+[[ -n ${NOODLE_MODELS_GGUF:-} || ! -f $cache ]] || NOODLE_MODELS_GGUF=$cache
 if [[ -n ${NOODLE_MODELS_GGUF:-} ]]; then
   mkdir -p "$NOODLE_HOME/models/weights"
-  cp -c "$NOODLE_MODELS_GGUF" "$NOODLE_HOME/models/weights/$model.gguf"
+  cp "$NOODLE_MODELS_GGUF" "$NOODLE_HOME/models/weights/$model.gguf"
 fi
-n pull "$model" --progress-json > "$root/pull.jsonl"
+n pull "$model" --progress-json > "$root/pull.jsonl" || {
+  [[ ${NOODLE_MODELS_GGUF:-} != "$cache" ]] || rm -f "$cache" # a damaged copy: the next run downloads it again
+  exit 1
+}
 python3 - "$root/pull.jsonl" "${NOODLE_MODELS_GGUF:-}" <<'PY'
 import json, pathlib, sys
 events = [json.loads(line) for line in pathlib.Path(sys.argv[1]).read_text().splitlines()]
@@ -49,6 +55,10 @@ if not sys.argv[2]:
     assert any(event["phase"] == "downloading" and 0 < event["receivedBytes"] < event["totalBytes"]
                for event in events)
 PY
+if [[ -z ${NOODLE_MODELS_GGUF:-} ]]; then
+  mkdir -p "${cache%/*}"
+  cp "$NOODLE_HOME/models/weights/$model.gguf" "$cache.tmp" && mv "$cache.tmp" "$cache"
+fi
 n pull "$model"
 n list --json | python3 -c 'import json,sys; m = json.load(sys.stdin)[0]; assert m["installed"] and m["bytes"] == 3349516256'
 port=$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')

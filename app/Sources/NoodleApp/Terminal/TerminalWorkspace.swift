@@ -102,25 +102,32 @@ indirect enum TerminalLayout: Equatable {
 final class TerminalTab: Identifiable {
     let id = UUID()
     let title: String
-    let launch: TerminalLaunch
+    /// Nil until the docker lookup returns; panes made before then start when `begin` runs.
+    private(set) var launch: TerminalLaunch?
     var layout: TerminalLayout
     var activePane: UUID
     private(set) var sessions: [UUID: TerminalSession]
 
-    init(title: String, launch: TerminalLaunch, demo: Bool) {
+    init(title: String, launch: TerminalLaunch?, demo: Bool) {
         self.title = title
         self.launch = launch
-        let session = TerminalSession(launch: launch.forNewPane(), demo: demo)
+        let session = TerminalSession(launch: launch?.forNewPane(), demo: demo)
         layout = .pane(session.id)
         activePane = session.id
         sessions = [session.id: session]
     }
 
     func split(_ axis: TerminalSplitAxis, demo: Bool) {
-        let session = TerminalSession(launch: launch.forNewPane(), demo: demo)
+        let session = TerminalSession(launch: launch?.forNewPane(), demo: demo)
         sessions[session.id] = session
         layout = layout.splitting(activePane, with: session.id, axis: axis)
         activePane = session.id
+    }
+
+    func begin(_ launch: TerminalLaunch) {
+        guard self.launch == nil else { return }
+        self.launch = launch
+        for session in sessions.values { session.start(launch.forNewPane()) }
     }
 
     func closePane(_ id: UUID) -> Bool {
@@ -143,11 +150,13 @@ final class TerminalWorkspace {
     var selectedTab: UUID?
     private(set) var isOpen = false
     let socketPath: String
-    /// Looked up each time a terminal opens: finding it runs `docker --version`, which must not happen at launch.
-    private let docker: () -> URL
+    /// Finding docker runs `docker --version`, so it runs off the main actor, never at launch.
+    private let docker: @Sendable () -> URL
+    /// The last docker found; reused only while it is still executable.
+    private var knownDocker: URL?
     let demo: Bool
 
-    init(socketPath: String, docker: @autoclosure @escaping () -> URL, demo: Bool) {
+    init(socketPath: String, docker: @autoclosure @escaping @Sendable () -> URL, demo: Bool) {
         self.socketPath = socketPath
         self.docker = docker
         self.demo = demo
@@ -156,11 +165,22 @@ final class TerminalWorkspace {
     var selected: TerminalTab? { tabs.first { $0.id == selectedTab } }
 
     func open(container: ContainerSummary? = nil) {
-        let tab = TerminalTab(title: container?.name ?? "Shell",
-                              launch: .make(socketPath: socketPath, docker: docker(), containerID: container?.id), demo: demo)
+        let tab = TerminalTab(title: container?.name ?? "Shell", launch: nil, demo: demo)
         tabs.append(tab)
         selectedTab = tab.id
         isOpen = true
+        let begin = { [socketPath] (docker: URL) in
+            tab.begin(.make(socketPath: socketPath, docker: docker, containerID: container?.id))
+        }
+        if let known = knownDocker, FileManager.default.isExecutableFile(atPath: known.path) { return begin(known) }
+        let lookup = docker
+        Task { [weak self] in
+            let found = await blocking { lookup() }
+            // A tab closed meanwhile has no sessions left to start, so nothing launches.
+            guard let self, self.tabs.contains(where: { $0 === tab }) else { return }
+            self.knownDocker = found
+            begin(found)
+        }
     }
 
     func toggle() {

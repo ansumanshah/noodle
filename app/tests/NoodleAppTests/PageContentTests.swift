@@ -107,7 +107,7 @@ import Testing
 
     @Test func terminalPanel() {
         let env = Fixture.env()
-        let workspace = TerminalWorkspace(socketPath: env.paths.socket.path, docker: TerminalLaunch.docker(paths: env.paths), demo: true)
+        let workspace = TerminalWorkspace(socketPath: env.paths.socket.path, docker: URL(fileURLWithPath: "/usr/bin/docker"), demo: true)
         workspace.open()
         defer { workspace.closePanel() }
         Self.page(TerminalPanel(workspace: workspace), "terminal", shows: ["Shell"])

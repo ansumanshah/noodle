@@ -32,11 +32,11 @@ public struct StartRetry: Sendable {
     /// Runs `body` until it succeeds, fails with a non-retryable error, or the time budget is
     /// spent. `record` receives each failed attempt as it happens. On exhaustion the thrown
     /// error lists every attempt.
-    public func run(clock: ContinuousClock = ContinuousClock(),
+    public func run(now: @Sendable () -> ContinuousClock.Instant = { .now },
                     sleep: @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
                     record: @Sendable (Attempt) -> Void = { _ in },
                     body: @Sendable () async throws -> Void) async throws {
-        let start = clock.now
+        let start = now()
         var delay = firstDelay
         var attempts: [Attempt] = []
         while true {
@@ -48,7 +48,7 @@ public struct StartRetry: Sendable {
                     if attempts.isEmpty { throw error }
                     throw VMError.startFailed("\(error) (after \(attempts.count) retries of: \(attempts[0].error))")
                 }
-                let elapsed = clock.now - start
+                let elapsed = now() - start
                 let attempt = Attempt(number: attempts.count + 1, elapsedMs: Int(elapsed.components.seconds * 1000 + elapsed.components.attoseconds / 1_000_000_000_000_000), error: "\(error)")
                 attempts.append(attempt)
                 record(attempt)

@@ -98,6 +98,8 @@ s.bind(("127.0.0.1", int(sys.argv[1]))); s.listen(512); held = []
 while True: held.append(s.accept()[0])' "$1" >/dev/null 2>&1 &
   HOSTLO_HOLD_PID=$!
   wait_for 10 nc -z 127.0.0.1 "$1"
+  # A service left by a killed run answers on the same port while ours could not bind.
+  kill -0 "$HOSTLO_HOLD_PID" 2>/dev/null || { echo "port $1 is held by another process:"; lsof -nP -iTCP:"$1" -sTCP:LISTEN; return 1; }
 }
 
 t_host_access_host_internal_reaches_a_mac_loopback_service() {
@@ -323,6 +325,7 @@ t_host_access_mac_loopback_relay_does_not_pin_container_logs() { # finding 7: a 
   wait_until 90 0.25 sh -c "[ \"\$(\"$DOCKER\" logs --tail 1 e2e-hostlo-log 2>/dev/null)\" = LOG-DONE ]" || return 1
   # Opened while the 200 MB log is open in the agent, so the relay child is forked with it.
   d run -d --name e2e-hostlo-hold "$IMG" sh -c "sleep 300 | nc host.docker.internal $hold" >/dev/null || return 1
+  d exec -d e2e-hostlo-hold sleep 300 || return 1   # an exec session's worker is forked with it too
   sleep 3
   before=$(hostlo_used_kb) || return 1
   d rm -f e2e-hostlo-log >/dev/null || return 1
@@ -332,7 +335,7 @@ t_host_access_mac_loopback_relay_does_not_pin_container_logs() { # finding 7: a 
     [ $((before - after)) -ge 150000 ] && return 0
     sleep 0.25
   done
-  echo "removing a 200 MB log freed $((before - after)) KB while a relay stayed open"
+  echo "removing a 200 MB log freed $((before - after)) KB while a relay and an exec session stayed open"
   return 1
 }
 
@@ -346,4 +349,28 @@ t_host_access_add_host_lines_for_ipv6_and_host_gateway() {
   printf '%s\n' "$hosts" | awk '$2 == "mac" { found = 1; if ($1 !~ /^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$/) bad = 1 } END { exit !(found && !bad) }' \
     || { echo "no IPv4 line for mac in: $hosts"; return 1; }
   [ "$(printf '%s\n' "$hosts" | grep -c 'host.docker.internal')" = 1 ] || { echo "user's host.docker.internal did not replace the default: $hosts"; return 1; }
+}
+
+# A service that refuses a POST and closes without reading its body (the model endpoint does this without a key)
+# must still deliver its answer to the container: BusyBox wget prints the status line only if the reply arrives.
+t_host_access_refusal_sent_before_the_body_is_read_reaches_the_container() {
+  local rc=0 out port; port=$(port 175)
+  /usr/bin/python3 -c '
+import socket, sys
+s = socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+s.bind(("127.0.0.1", int(sys.argv[1]))); s.listen(8); s.settimeout(120)
+while True:
+    c, _ = s.accept(); buf = b""
+    while b"\r\n\r\n" not in buf:
+        d = c.recv(65536)
+        if not d: break
+        buf += d
+    if buf: c.sendall(b"HTTP/1.1 401 Unauthorized\r\nContent-Length: 3\r\nConnection: close\r\n\r\nno\n")
+    c.close()' "$port" >/dev/null 2>&1 &
+  local pid=$!
+  wait_for 10 nc -z 127.0.0.1 "$port" || { kill $pid 2>/dev/null; return 1; }
+  out=$(pg_d run --rm "$IMG" sh -c 'wget -S -T 10 -O- --post-data "$(head -c 20000 /dev/zero | tr "\0" x)" "$1" 2>&1' probe "http://host.docker.internal:$port/v1") || true
+  kill $pid 2>/dev/null
+  case $out in *401*) ;; *) echo "no 401 reached the container: $out"; rc=1 ;; esac
+  return $rc
 }

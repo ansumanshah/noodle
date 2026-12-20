@@ -61,10 +61,10 @@ struct BrowserSignInSection: View {
             case .github:
                 guard let docker else { throw BrowserSignIn.Failure("Docker command line tool not found.") }
                 // The token goes to docker over stdin into Docker's own credential store, never into arguments.
-                let code = await Task.detached { Self.feed(docker, ["login", "ghcr.io", "-u", account, "--password-stdin"], value) }.value
+                let code = await blocking { Self.feed(docker, ["login", "ghcr.io", "-u", account, "--password-stdin"], value) }
                 guard code == 0 else { throw BrowserSignIn.Failure("Docker could not save the sign-in. Try docker login in Terminal.") }
                 if useForGit {
-                    let helper = await Task.detached { Self.gitHelperConfigured() }.value
+                    let helper = await blocking { Self.gitHelperConfigured() }
                     guard helper else {
                         throw BrowserSignIn.Failure("""
                             Signed in for images. Git has no credential helper set, so the sign-in was not saved for git. Run git config \
@@ -74,7 +74,7 @@ struct BrowserSignInSection: View {
                     guard let input = BrowserSignIn.Provider.gitCredential(user: account, token: value) else {
                         throw BrowserSignIn.Failure("Signed in for images, but this token cannot be saved for git.")
                     }
-                    let git = await Task.detached { Self.feed("/usr/bin/git", ["credential", "approve"], input) }.value
+                    let git = await blocking { Self.feed("/usr/bin/git", ["credential", "approve"], input) }
                     guard git == 0 else { throw BrowserSignIn.Failure("Signed in for images, but git could not save the sign-in.") }
                 }
             case .ecr: return

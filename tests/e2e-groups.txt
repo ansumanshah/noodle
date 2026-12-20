@@ -1,6 +1,8 @@
-# name  jobs  areas (tests/e2e/<area>.sh). Each group should finish in under 10 minutes. Every area must appear exactly once:
-# `scripts/e2e-group.sh --check` verifies that. Serial-only groups use 1 job; sharded groups split their areas over 3 daemons.
-kube       1  managed-kubernetes local-kubernetes-yaml-workloads privileged-workloads
-workloads  1  model-workloads workload-vm-boundary finder-read-only-webdav
-heavy      3  public-links pods connections memory-reclaim build agent
-rest       3  network-compatibility compose host-access mounts-and-volumes containers images conn-stability restart-policies search-resume local-names-and-ssh-agent host-development-processes-and-shared-names run-io networking logs-rotation registry import-from-another-engine build-bases boot-console logs proxy exec security-and-limits docker-errors diagnostics testcontainers devcontainers ai-apps model-runner engine worktree-stacks
+# name  vms  ports  areas (tests/e2e/<area>.sh). Every area appears exactly once: `scripts/e2e-group.sh --check` verifies that.
+# The release gate runs the groups at the same time, as many as fit in GATE_VMS daemons, in this order. One VM: the areas share
+# one daemon of the default size. More: they are split over that many 1 GB daemons. `ports` is the first of 200 host ports per
+# daemon (a split group starts one block later), so no two groups may overlap.
+areas  4  18400  public-links pods memory-reclaim build agent network-compatibility compose host-access mounts-and-volumes containers images conn-stability restart-policies search-resume local-names-and-ssh-agent host-development-processes-and-shared-names run-io networking logs-rotation registry import-from-another-engine build-bases boot-console logs proxy exec security-and-limits docker-errors diagnostics devcontainers ai-apps model-runner engine worktree-stacks
+kube   1  18400  managed-kubernetes local-kubernetes-yaml-workloads privileged-workloads model-workloads
+boundary 1  19400  workload-vm-boundary testcontainers
+scans  1  19600  scan finder-read-only-webdav connections

@@ -33,6 +33,17 @@ private actor UnresponsiveShutdown {
         #expect(await vm.bootCount == 0)
     }
 
+    @Test func anOlderBusyReportArrivingLateDoesNotMarkAnIdleVMBusy() async {
+        let paths = tempPaths()
+        defer { try? FileManager.default.removeItem(at: paths.root) }
+        let vm = VMController(paths: paths, settings: VMSettings(cpus: 2, memoryMiB: 1024))
+        await vm.setBusy(false, order: 2)
+        await vm.setBusy(true, order: 1)
+        #expect(await vm.busy == false)
+        await vm.setBusy(true, order: 3)
+        #expect(await vm.busy == true)
+    }
+
     @Test(arguments: [true, false])
     func deadlineCoversBothAcknowledgementAndPowerOff(blockedRequest: Bool) async {
         let guest = UnresponsiveShutdown()

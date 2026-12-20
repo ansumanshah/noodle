@@ -9,7 +9,8 @@ private struct SharedFoldersReply: Codable { var Enabled: Bool?; var Restarted: 
 private func sharedFoldersRequest(_ enable: Bool?, restart: Bool = false) -> SharedFoldersReply {
     let body = enable.map { try? JSONEncoder().encode(SharedFoldersReply(Enabled: $0, Restart: restart ? true : nil)) } ?? nil
     do {
-        let data = try DevCommand.request(enable == nil ? "GET" : "POST", "/noodle/kubernetes/shared-folders", body: body)
+        let data = try DevCommand.request(enable == nil ? "GET" : "POST", "/noodle/kubernetes/shared-folders", body: body,
+                                           timeout: enable == nil ? 5 : 120)  // a change restarts the privileged VM
         return try JSONDecoder().decode(SharedFoldersReply.self, from: data)
     } catch { die(error, prefix: "cannot read or change the Kubernetes shared folders setting: ") }
 }

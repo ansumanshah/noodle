@@ -86,12 +86,21 @@ struct SidebarView: View {
         }
     }
 
+    private static let top = WindowToolbar.height + Space.s
+
     /// At a short window the list scrolls, and the selected row is kept in view so it is never the one that is clipped.
     private var navigation: some View {
         ScrollViewReader { proxy in
             navigationList
                 .onAppear { reveal(proxy) }
                 .onChange(of: selection.wrappedValue) { reveal(proxy) }
+                // Starts under the app's own header, like a page: the system title bar is taller and left an empty band.
+                .padding(.top, Self.top)
+                // AppKit draws a half-point line along the list's top edge, and a List ignores `scrollEdgeEffectHidden`.
+                .overlay(alignment: .top) {
+                    WorkspaceStyle.sidebar.frame(height: Self.top + 0.5).allowsHitTesting(false)
+                }
+                .ignoresSafeArea(.container, edges: .top)
         }
     }
 
@@ -133,8 +142,6 @@ struct SidebarView: View {
         .id(env.nav.mode)
         .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.97, anchor: .top)))
         .listStyle(.sidebar)
-        // The page margin under the header, as on every page, so the first row shares the page's first control line.
-        .safeAreaInset(edge: .top, spacing: 0) { Color.clear.frame(height: Space.page) }
         .scrollContentBackground(.hidden)
         // Short rows: a permanent scroller beside them is noise. Scrolling still works.
         .scrollIndicators(.never)

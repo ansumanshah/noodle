@@ -571,11 +571,12 @@ pub fn onStdin(idx: u32, writable: bool) void {
     }
 }
 
-/// A forked worker must not keep a container's stdin pipe open, or closing PID 1's end gives no EOF.
-pub fn closeStdinRelaysInChild() void {
+/// A forked worker must not keep a container's stdin pipe open, or closing PID 1's end gives no EOF, nor its log, or
+/// the disk space of a removed container's log stays taken while the worker lives (the host keeps spare ones waiting).
+pub fn closeContainerFilesInChild() void {
     for (&conts) |*c| {
         if (!c.used) continue;
-        for ([_]*i32{ &c.stdin_a, &c.stdin_r, &c.stdin_w }) |fd| {
+        for ([_]*i32{ &c.stdin_a, &c.stdin_r, &c.stdin_w, &c.log_fd }) |fd| {
             sys.close(fd.*);
             fd.* = -1;
         }
@@ -1318,6 +1319,12 @@ fn childMain(c: *Cont, spec: Value, dir: [:0]u8, go_r: i32, status_w: i32, tty_s
         const src = if (is_volume) util.zf("{s}/volumes/{s}", .{ util.base, src_s }) else util.zdup(src_s);
         var st: sys.Stat = undefined;
         var source_fd = sys.openat2(sys.AT_FDCWD, src.ptr, sys.O.PATH, 0, 0x04); // RESOLVE_NO_SYMLINKS
+        // The Mac applies a long share list late, so a folder it just shared can be missing for a moment.
+        var waited_ms: u32 = 0;
+        while (!is_volume and !is_agent and source_fd == -sys.E.NOENT and waited_ms < 500) : (waited_ms += 2) {
+            sys.sleep_ms(2);
+            source_fd = sys.openat2(sys.AT_FDCWD, src.ptr, sys.O.PATH, 0, 0x04);
+        }
         if (source_fd < 0) childDie(status_w, "open {s} source {s}: errno {d}", .{ kind, src_s, -source_fd });
         const subpath = m.strOr("subpath", "");
         if (is_volume and subpath.len > 0) {
@@ -1857,7 +1864,7 @@ fn teardown(dir: [:0]const u8, cg: [:0]const u8) void {
     } else null;
     const pid: isize = if (slot != null) sys.fork() else -1;
     if (pid == 0) {
-        closeStdinRelaysInChild();
+        closeContainerFilesInChild();
         teardownWork(dir, cg);
         sys.exit(0);
     }

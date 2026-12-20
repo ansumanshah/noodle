@@ -47,19 +47,22 @@ private func modelStatus(_ args: [String], runner: ModelRunner) {
     }
     out("\(status.phase.rawValue) \(status.model ?? "") \((status.namedBaseURL ?? status.baseURL)?.absoluteString ?? "")"
         .trimmingCharacters(in: .whitespaces))
+    if let note = ModelHTTPS.info(session: runner.liveSession(), root: paths.root)?.httpsNote { out("HTTPS network address is off: \(note)") }
     if status.pinned == true { out("Pinned: stays loaded; the memory guard unloads it only at critical pressure.") }
     if let note = status.memoryNote { out("Note: \(note)") }
     if let note = status.lastCrash, ModelMemoryWatchdog.isStopMessage(note) {
         out("Note: " + (note.split(separator: "\n").first.map(String.init) ?? note))
     } else if status.lastCrash != nil || (status.restarts ?? 0) > 0 {
         out("Note: the model runtime crashed (restarted \(status.restarts ?? 0) time(s)). See 'noodle model logs'.")
+        for line in (status.lastCrash ?? "").split(separator: "\n").suffix(5) { out("  \(line)") }
     }
 }
 
 private func modelEndpoint(_ args: [String], runner: ModelRunner) throws {
     let endpoint = try runner.endpoint()
+    let https = ModelHTTPS.info(session: runner.liveSession(), root: paths.root)
     if args.count == 2 {
-        printModelJSON(endpoint)
+        printModelJSON(ModelHTTPS.Merged(base: endpoint, https: https))
         return
     }
     out("Model: \(endpoint.model)\nOpenAI base URL: \((endpoint.namedBaseURL ?? endpoint.baseURL).absoluteString)")
@@ -68,6 +71,7 @@ private func modelEndpoint(_ args: [String], runner: ModelRunner) throws {
     if ModelNetworkSetting.enabled(root: paths.root),
        let address = ModelNetworkAddress.current(port: endpoint.baseURL.port ?? ModelBinding.defaultPort) {
         out("Network base URL: \(address.name)" + (address.ip.map { "\nNetwork base URL (by address): \($0)" } ?? ""))
+        for line in https?.lines ?? [] { out(line) }
     }
 }
 
@@ -104,6 +108,8 @@ private func modelNetwork(_ args: [String], store: ModelStore, runner: ModelRunn
         let on = args[1] == "on"
         try ModelNetworkSetting.set(on, root: paths.root)
         let restarted = try store.withLock("operation") { try runner.restart() }
+        // The server already refuses other devices here, so Tailscale being closed is only worth a note.
+        if !on { do { try ModelTailscale(root: paths.root).turnOff() } catch { err("\(error)") } }
         out("Other devices \(on ? "can now" : "can no longer") use your models" + (on ? " with your key (noodle model key)." : ".")
             + (restarted ? " The model server restarted." : " It applies the next time a model starts."))
         return
@@ -111,11 +117,31 @@ private func modelNetwork(_ args: [String], store: ModelStore, runner: ModelRunn
     let on = ModelNetworkSetting.enabled(root: paths.root)
     let port = runner.status().baseURL?.port ?? ModelBinding.defaultPort
     let address = on ? ModelNetworkAddress.current(port: port) : nil
+    let https = on ? ModelHTTPS.info(session: runner.liveSession(), root: paths.root) : nil
     if args.count == 2 {
-        printModelJSON(ModelNetworkAddress.Report(enabled: on, url: address?.name, ipURL: address?.ip))
+        printModelJSON(ModelHTTPS.Merged(base: ModelNetworkAddress.Report(enabled: on, url: address?.name, ipURL: address?.ip), https: https))
     } else if on {
         out("on \(address?.name ?? "")")
+        for line in https?.lines ?? [] { out(line) }
     } else { out("off") }
+}
+
+private func modelTailscale(on: Bool, store: ModelStore, runner: ModelRunner) throws {
+    let tailscale = ModelTailscale(root: paths.root)
+    guard on else {
+        try store.withLock("operation") { try tailscale.turnOff() }
+        return out("Your models are no longer shared through Tailscale.")
+    }
+    guard ModelNetworkSetting.enabled(root: paths.root) else { throw CLIError("network access is off. Run 'noodle model network on' first") }
+    // The lock keeps the server, and so its relay, running until the entry is made.
+    let url = try store.withLock("operation") { () -> String in
+        guard let session = runner.liveSession() else { throw CLIError("start a model first, then try again") }
+        guard let port = session.httpsPort else { throw CLIError("the HTTPS address is off: \(session.httpsNote ?? "restart the model")") }
+        try tailscale.publish(httpsPort: port)
+        return tailscale.baseURL(httpsPort: port) ?? ""
+    }
+    ModelTailscale.openPage(url)
+    out("Devices on your Tailscale network can use your models with your key (noodle model key): \(url)")
 }
 
 private func modelLogs(_ runner: ModelRunner) throws {
@@ -155,6 +181,8 @@ func cmdModel(_ args: [String]) {
             try modelKey(args, store: store, runner: runner)
         case ["network"], ["network", "--json"], ["network", "on"], ["network", "off"]:
             try modelNetwork(args, store: store, runner: runner)
+        case ["network", "tailscale", "on"], ["network", "tailscale", "off"]:
+            try modelTailscale(on: args[2] == "on", store: store, runner: runner)
         case _ where args.first == "profile":
             try cmdModelProfile(Array(args.dropFirst()), store: store)
         case ["logs"]:

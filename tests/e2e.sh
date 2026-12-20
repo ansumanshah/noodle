@@ -33,6 +33,7 @@
 #   E2E_JOBS=N         run area files across N isolated daemons (own NOODLE_HOME, socket, VM, port range). Default 1: serial,
 #                      unchanged. The serial group (below) runs alone afterwards.
 #   E2E_SHARD_MEMORY_MIB   guest memory per shard daemon (default 1024; the serial group keeps the daemon default)
+#   E2E_HUB_CACHE=0    pull from Docker Hub directly instead of through scripts/hub-cache.py
 #   E2E_IMAGE_CACHE    read-only seed of $E2E_IMAGE (blobs + images.json) cloned into every NOODLE_HOME (default build/e2e-cache)
 #   E2E_SEED_IMAGES    extra images to put in the seed (space separated; default none, so pull checks still pull for real)
 #   E2E_AREA=name      run only the cases of tests/e2e/<name>.sh (`just e2e-area name`)
@@ -47,6 +48,7 @@ set -u
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 SELF="${BASH_SOURCE[0]}"
 SCRIPT_DIR=$(cd "$(dirname "$SELF")" && pwd)
+. "$SCRIPT_DIR/stable-homes.sh"
 # Area files, sourced in this order. Registration order is file order, then definition order within a file.
 E2E_FILES=(
   "$SCRIPT_DIR/e2e/helpers.sh"
@@ -76,6 +78,7 @@ E2E_FILES=(
   "$SCRIPT_DIR/e2e/local-names-and-ssh-agent.sh"
   "$SCRIPT_DIR/e2e/search-resume.sh"
   "$SCRIPT_DIR/e2e/pods.sh"
+  "$SCRIPT_DIR/e2e/scan.sh"
   "$SCRIPT_DIR/e2e/finder-read-only-webdav.sh"
   "$SCRIPT_DIR/e2e/public-links.sh"
   "$SCRIPT_DIR/e2e/managed-kubernetes.sh"
@@ -93,7 +96,8 @@ E2E_FILES=(
   "$SCRIPT_DIR/e2e/devcontainers.sh"
   "$SCRIPT_DIR/e2e/worktree-stacks.sh"
 )
-# Serial group: areas that cannot share the machine with another VM, run alone after the shards.
+# Serial group: areas that need a daemon of their own, run after the shards. The release gate gives them their own lanes
+# (tests/e2e-groups.txt).
 #   managed-kubernetes, local-kubernetes-yaml-workloads  k3s on the host's fixed-name state, API/LB ports and a global `pgrep -f 'noodle kubernetes'`; heavy
 #   privileged-workloads, workload-vm-boundary           privileged guests and the workload VM boundary (lsof on the shared workload image)
 #   finder-read-only-webdav                              footprint and throughput limits measured against the daemon: timing-sensitive
@@ -341,6 +345,11 @@ if [ "$EXTERNAL" != 1 ]; then
     for c in "$ROOT/.build/release/noodled" "$ROOT/build/Noodle.app/Contents/MacOS/noodled" "$ROOT/.build/debug/noodled"; do
       [ -x "$c" ] && NOODLED=$c && break
     done
+  fi
+  # Docker Hub allows 100 anonymous pulls an hour. Pulls go through a cache on this Mac, so a run costs Hub almost nothing.
+  if [ "${E2E_HUB_CACHE:-1}" = 1 ]; then
+    if NOODLE_TEST_HUB_CACHE=$("$ROOT/scripts/hub-cache.py" --ensure "$ROOT/build/e2e-cache/hub"); then export NOODLE_TEST_HUB_CACHE
+    else unset NOODLE_TEST_HUB_CACHE; echo "e2e: warning: no Docker Hub cache, pulling directly" >&2; fi
   fi
   if [ -z "$NOODLED" ] || [ ! -x "$NOODLED" ]; then
     echo "e2e: noodled not built (run 'just daemon' or 'just app')" >&2

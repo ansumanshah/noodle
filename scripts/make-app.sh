@@ -52,7 +52,9 @@ elif [[ -n ${NOODLE_BIN_DIR:-} && -x $NOODLE_BIN_DIR/NoodleApp ]]; then
   app_bin=$NOODLE_BIN_DIR
 else
   # Const values feed the App Intents metadata extractor (scripts/extract-appintents.sh).
-  swift build --package-path "$root/app" -c release --product NoodleApp \
+  # NOODLE_APP_BUILD_FLAGS=--disable-sandbox when a build plugin hangs in the sandbox (seen after heavy memory pressure).
+  # shellcheck disable=SC2086
+  swift build --package-path "$root/app" -c release --product NoodleApp ${NOODLE_APP_BUILD_FLAGS:-} \
     -Xswiftc -emit-const-values -Xswiftc -Xfrontend -Xswiftc -const-gather-protocols-file \
     -Xswiftc -Xfrontend -Xswiftc "$root/scripts/appintents-protocols.json" & pids+=($!)
   build_app=1

@@ -138,7 +138,7 @@
     },
     {
       "id": "mlx-serve/llama.cpp",
-      "version": "26.12.3",
+      "version": "26.12.6",
       "license": "MIT",
       "source": "https://github.com/ggml-org/llama.cpp",
       "use": "Embedded GGUF engine in the unmodified mlx-serve release",
@@ -769,7 +769,7 @@
     },
     {
       "id": "mlx-serve",
-      "version": "26.12.3",
+      "version": "26.12.6",
       "license": "MIT",
       "source": "https://github.com/ddalcu/mlx-serve",
       "use": "On-demand macOS MLX model runtime; the upstream release binary, downloaded on first use and run unmodified",
@@ -782,10 +782,10 @@
     },
     {
       "id": "mlx-serve/apache-2.0-notice",
-      "version": "26.12.3",
+      "version": "26.12.6",
       "license": "Apache-2.0",
-      "source": "https://github.com/ddalcu/mlx-serve/blob/v26.12.3/NOTICE",
-      "use": "Apache-2.0 Metal kernels and jinja.cpp inside the mlx-serve release; its LICENSE, LICENSE-APACHE-2.0 and NOTICE stay beside the installed binary",
+      "source": "https://github.com/ddalcu/mlx-serve/blob/v26.12.6/NOTICE",
+      "use": "Apache-2.0 Metal kernels inside the mlx-serve release; its LICENSE, LICENSE-APACHE-2.0 and NOTICE stay beside the installed binary",
       "pin": {
         "kind": "regex",
         "path": "Sources/NoodleModels/MLXServeRuntime.swift",
@@ -795,7 +795,7 @@
     },
     {
       "id": "llama.cpp",
-      "version": "b13171",
+      "version": "b13494",
       "license": "MIT",
       "source": "https://github.com/ggml-org/llama.cpp",
       "use": "llama-server for the few GGUF models mlx-serve cannot run; the upstream release binary, downloaded on first use and run unmodified",
@@ -1013,6 +1013,19 @@
         "kind": "regex",
         "path": "Sources/NoodleCLI/Commands/Models/ModelCatalog+Large.swift",
         "pattern": "huggingface\\.co/unsloth/Qwen4\\-35B\\-A3B\\-GGUF/resolve/([a-f0-9]{40})/"
+      },
+      "ships": "download"
+    },
+    {
+      "id": "hf.co/bartowski/Muse-Glimmer-1.5-30B-GGUF:IQ2_XXS",
+      "version": "3c3ccdaf7ac7a143554f67852ad2979e7ceb3733",
+      "license": "Apache-2.0",
+      "source": "https://huggingface.co/bartowski/Muse-Glimmer-1.5-30B-GGUF",
+      "use": "On-demand chat model through llama.cpp, the Muse Glimmer 1.5 that fits 16 GB",
+      "pin": {
+        "kind": "regex",
+        "path": "Sources/NoodleCLI/Commands/Models/ModelCatalog+Large.swift",
+        "pattern": "huggingface\\.co/bartowski/Muse\\-Glimmer\\-1\\.5\\-30B\\-GGUF/resolve/([a-f0-9]{40})/"
       },
       "ships": "download"
     },

@@ -32,6 +32,7 @@ command -v footprint >/dev/null || { echo "memory: footprint(1) not found" >&2; 
 
 NOODLE_HOME=$(mktemp -d /tmp/noodle-mem.XXXXXX)
 export NOODLE_HOME
+printf '{"idle_sleep_seconds":10}\n' >"$NOODLE_HOME/vm.json"   # the product waits 60 s; the footprint asleep is the same
 export NOODLE_RESOURCES=${NOODLE_RESOURCES:-$ROOT/build/resources}
 export NOODLE_BOOT_CONSOLE=1  # vm.log carries NoodleGuest's resident size at shutdown
 SOCK=$NOODLE_HOME/run/docker.sock

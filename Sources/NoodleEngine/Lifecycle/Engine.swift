@@ -17,7 +17,7 @@ public actor Engine {
     nonisolated let hostEvents: HostFileEvents
     let log = Logger(subsystem: "app.noodle", category: "engine")
     let hub = EventHub()
-    nonisolated static let serverVersion = "26.12.8"
+    nonisolated static let serverVersion = "26.12.9"
     nonisolated static let apiVersion = "1.51"
     nonisolated static let minAPIVersion = "1.24"
 
@@ -72,6 +72,7 @@ public actor Engine {
     var releaseNativeBuilder: Task<Void, Never>?
     var healthTasks: [String: (token: UUID, task: Task<Void, Never>)] = [:]
     var activeOps = 0
+    var busyOrder: UInt64 = 0
     var saveScheduled = false
     var started = false
     /// Set once `shutdown()` begins: a VM stop then is the daemon leaving, not a crash that restart policies should answer.

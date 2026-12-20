@@ -29,22 +29,27 @@ import Testing
         #expect(calls.value == 1)
     }
 
+    /// Time only moves when the policy sleeps, so a loaded Mac cannot change the attempt count.
+    final class FakeTime: @unchecked Sendable {
+        private let lock = NSLock(); private var offset = Duration.zero; private let base = ContinuousClock.now
+        var now: ContinuousClock.Instant { lock.lock(); defer { lock.unlock() }; return base + offset }
+        func advance(_ d: Duration) { lock.lock(); offset += d; lock.unlock() }
+    }
+
     @Test func giveUpKeepsEveryAttemptAsEvidence() async {
-        let calls = Counter()
-        // The wait blocks its thread: a Task.sleep can resume seconds late when parallel tests fill the pool.
+        let calls = Counter(), time = FakeTime()
         let policy = StartRetry(maxElapsed: .seconds(3), firstDelay: .milliseconds(10), maxDelay: .milliseconds(20))
-        let t0 = ContinuousClock.now
         do {
-            try await policy.run(sleep: { _ in usleep(10_000) }, body: { _ = calls.next(); throw invalid })
+            try await policy.run(now: { time.now }, sleep: { time.advance($0) }, body: { _ = calls.next(); throw invalid })
             Issue.record("must throw")
         } catch {
             let text = "\(error)"
             #expect(text.contains("stayed in use"))
-            #expect(text.contains("#1 at"))
+            #expect(text.contains("#1 at 0 ms"))
+            #expect(text.contains("#151 at 2990 ms"))
             #expect(text.contains("storage device attachment is invalid"))
         }
-        #expect(calls.value >= 3)
-        #expect(ContinuousClock.now - t0 < .seconds(10))
+        #expect(calls.value == 151)
     }
 
     @Test func laterNonRetryableErrorMentionsEarlierAttachmentFailure() async {

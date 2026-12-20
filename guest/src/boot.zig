@@ -61,6 +61,13 @@ pub fn run() bool {
     _ = mountDir("proc", "/proc", "proc", 0, null);
     _ = mountDir("sysfs", "/sys", "sysfs", 0, null);
     _ = mountDir("devtmpfs", "/dev", "devtmpfs", 0, "mode=755");
+    // The kernel starts init with 0 to 2 closed. Keep them taken: a container log or pipe that landed there would be
+    // overwritten when a worker sets up the stdio of the process it starts ("exec exited before pty handoff").
+    while (true) {
+        const fd = sys.open("/dev/null", sys.O.RDWR, 0);
+        if (fd > 2) sys.close(fd);
+        if (fd < 0 or fd > 2) break;
+    }
     util.openLog();
     if (util.readFile("/proc/cmdline", 4096)) |t| util.workload = std.mem.indexOf(u8, t, "noodle.role=workload") != null;
     util.log("noodle-init {s} starting (pid {d})", .{ util.version, sys.getpid() });

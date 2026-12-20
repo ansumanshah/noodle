@@ -24,6 +24,13 @@ private final class RegistryProtocol: URLProtocol, @unchecked Sendable {
                               tempDirectory: FileManager.default.temporaryDirectory, sessionConfiguration: configuration)
     }
 
+    @Test func testHubCacheMustBeOnThisMac() {
+        #expect(RegistryClient.hubCache(["NOODLE_TEST_HUB_CACHE": "127.0.0.1:18390"]) == "127.0.0.1:18390")
+        for bad in ["", "example.com:80", "127.0.0.1:", "127.0.0.1:1@example.com", "127.0.0.1:99999"] {
+            #expect(RegistryClient.hubCache(["NOODLE_TEST_HUB_CACHE": bad]) == nil)
+        }
+    }
+
     @Test func concurrentCredentialsStayWithTheirRequests() async throws {
         RegistryProtocol.handler = { req in
             guard let url = req.url else { return (400, [:], Data()) }

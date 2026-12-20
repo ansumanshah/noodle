@@ -7,7 +7,7 @@
 LR_GEN='i=0; while [ $i -lt 3000 ]; do printf "line-%05d xxxxxxxxxxxxxxxxxxxx\n" $i; i=$((i+1)); done'
 # Prints "ok" when every line is line-N with N one more than the line before.
 # A read cut at the buffer size can leave the oldest kept line partial, which is not a gap.
-lr_consecutive() { awk 'NR == 1 && $1 !~ /^line-[0-9]+$/ { NR_skip = 1; next } { n = substr($1, 6) + 0; if (NR > 1 + NR_skip && n != prev + 1) { bad = 1 } prev = n } END { if (NR > NR_skip && !bad) print "ok"; else print "gap" }'; }
+lr_consecutive() { awk 'NR == 1 && $1 !~ /^line-[0-9]+$/ { NR_skip = 1; next } { n = substr($1, 6) + 0; if (NR > 1 + NR_skip && n != prev + 1) { bad = 1; if (!from) from = prev " to " n } prev = n } END { if (NR > NR_skip && !bad) print "ok"; else print "gap " from }'; }
 
 t_logs_rotation_bounds_disk_use() {
   d run --name e2e-lr-bound --log-opt max-size=10k --log-opt max-file=3 "$IMG" sh -c "$LR_GEN" >/dev/null
@@ -34,7 +34,8 @@ t_logs_rotation_tail_reads_across_rotated_files() {
 }
 t_logs_rotation_follow_continues_across_a_rotation() {
   d run -d --name e2e-lr-follow --log-opt max-size=5k --log-opt max-file=3 "$IMG" sh -c \
-    'i=0; while [ $i -lt 1500 ]; do j=0; while [ $j -lt 15 ]; do printf "line-%05d xxxxxxxxxxxxxxxxxxxx\n" $i; i=$((i+1)); j=$((j+1)); done; sleep 0.01; done' >/dev/null
+    'i=0; while [ $i -lt 1500 ]; do j=0; while [ $j -lt 15 ]; do printf "line-%05d xxxxxxxxxxxxxxxxxxxx\n" $i; i=$((i+1)); j=$((j+1)); done; sleep 0.03; done' >/dev/null
+  # 15k of kept files hold about 0.7 s of output: a busy Mac may delay the follower by less than that without losing lines
   local out; out=$(timeout 120 "$DOCKER" logs -f e2e-lr-follow)
   eq "$(printf '%s\n' "$out" | lr_consecutive)" ok
   eq "$(printf '%s\n' "$out" | tail -1 | cut -c1-10)" line-01499

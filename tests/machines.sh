@@ -17,9 +17,10 @@ NOODLED=${NOODLED:-$BIN/noodled}
 NOODLE=${NOODLE:-$BIN/noodle}
 export NOODLE_RESOURCES=${NOODLE_RESOURCES:-$ROOT/build/resources}
 export PATH="$ROOT/build/tools:$PATH"
+. "$ROOT/tests/stable-homes.sh"
 NOODLE_HOME=$(mktemp -d /tmp/nm.XXXXXX)
 export NOODLE_HOME
-export NOODLE_NAMES_HTTP_PORT=0 NOODLE_NAMES_HTTPS_PORT=0
+export NOODLE_NAMES_HTTP_PORT=0 NOODLE_NAMES_HTTPS_PORT=0 NOODLE_HTTP_PORT=19890 NOODLE_HTTPS_PORT=19891   # beside the e2e groups in the release gate
 export DOCKER_HOST=unix://$NOODLE_HOME/run/docker.sock
 export DOCKER_CONFIG=$NOODLE_HOME/dockercfg
 mkdir -p "$DOCKER_CONFIG" "$NOODLE_HOME/boot"

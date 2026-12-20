@@ -69,8 +69,10 @@ extension Engine {
         let mainBusy = inWorkload.contains(false) || main.streamCount > 0 || activeOps > 0
         let workloadBusy = inWorkload.contains(true) || workload.streamCount > 0
         let (mainVM, workloadVM) = (main.vm, workload.vm)
-        Task { await mainVM.setBusy(mainBusy) }
-        Task { await workloadVM.setBusy(workloadBusy) }
+        busyOrder += 1
+        let order = busyOrder
+        Task { await mainVM.setBusy(mainBusy, order: order) }
+        Task { await workloadVM.setBusy(workloadBusy, order: order) }
     }
 
     func streamCountChanged(_ rt: GuestRuntime, _ n: Int) { rt.streamCount = n; refreshBusy() }

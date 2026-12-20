@@ -4,16 +4,17 @@ import NoodleCore
 /// Upstream llama.cpp's `llama-server`, used only for GGUF architectures the pinned mlx-serve cannot run (ADR 0025).
 /// Installed through `MLXServeRuntime` with its own pin. Delete this engine once mlx-serve runs them.
 public enum LlamaServer {
-    public static let version = "b13171"
+    public static let version = "b13494"
     public static let pin = MLXServeRuntime.Pin(
         version: version,
         url: "https://github.com/ggml-org/llama.cpp/releases/download/\(version)/llama-\(version)-bin-macos-arm64.tar.gz",
-        size: 17_281_988,
-        sha256: "sha256:2aabc6be47f7287c30c734c6af2118a765b8e1db17bde84af3a34c134561d84b",
+        size: 17_850_180,
+        sha256: "sha256:053381b49aa55299ff5027523268c7b7f9ead1b5be71856a2ba221b5f4ee2318",
         folder: "llama-server", executable: "llama-server", library: "libllama.dylib", label: "llama.cpp")
 
-    /// GGUF `general.architecture` values mlx-serve 26.11.4 rejects.
-    public static let architectures: Set<String> = ["qwen4exp", "inkling2_loop"]
+    /// GGUF `general.architecture` values that go to llama.cpp: mlx-serve rejected the first two (last checked on 26.11.4), and
+    /// Muse Glimmer 1.5 needs llama.cpp b13494 or later, newer than the one inside mlx-serve.
+    public static let architectures: Set<String> = ["qwen4exp", "inkling2_loop", "muse-glimmer"]
 
     public static let tooLittleMemory = "This model needs a Mac with 16 GB of memory or more."
 
@@ -153,7 +154,10 @@ public enum LlamaServer {
 
     // shortcut: 24 GB and up is unmeasured; drop it there too if a bench shows swap.
     /// MTP speculative decoding pushed a 16 GB Mac into a memory warning with growing swap, so it starts at 24 GB.
-    public static func multiTokenPrediction(physicalMemory: UInt64) -> Bool { physicalMemory >= 24 << 30 }
+    /// Never for Muse Glimmer: its file has no MTP head.
+    public static func multiTokenPrediction(physicalMemory: UInt64, architecture: String? = nil) -> Bool {
+        physicalMemory >= 24 << 30 && architecture != "muse-glimmer"
+    }
 
     // shortcut: 24-47 GB, 128K and Inkling's 16K are unmeasured here; change after a bench on that tier.
     /// Context window per conversation (each of llama-server's slots gets all of it from one shared cache). Qwen 4
@@ -180,10 +184,14 @@ public enum LlamaServer {
         }
     }
 
-    /// Qwen's recommended sampling, used when a request sets none: llama-server's own defaults (temperature 0.8,
+    /// Each model's recommended sampling, used when a request sets none: llama-server's own defaults (temperature 0.8,
     /// top_k 40, min_p 0.05) are not what the model was tuned for.
     public static func sampling(architecture: String?) -> [String] {
-        architecture == "qwen4exp" ? ["--temp", "1.0", "--top-p", "0.95", "--top-k", "20", "--min-p", "0"] : []
+        switch architecture {
+        case "qwen4exp": ["--temp", "1.0", "--top-p", "0.95", "--top-k", "20", "--min-p", "0"]
+        case "muse-glimmer": ["--temp", "1.0", "--top-p", "0.95", "--top-k", "64"]  // from its model card
+        default: []
+        }
     }
 
     /// An explicit `-np` turns off the shared KV pool in b13007 (each slot gets n_ctx/N), so `--kv-unified` goes with it.

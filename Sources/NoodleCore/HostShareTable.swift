@@ -7,6 +7,9 @@
 /// back (moved away and back): pointing the key at it again would be a new share the guest still holds stale inodes
 /// for. A folder whose key is retired gets the next free one from `key(for:inode:readOnly:)`.
 /// A container still running on a retired key keeps the empty placeholder until it restarts.
+/// Each retired key has its own placeholder folder: Virtualization.framework's VM process crashes, and every container
+/// with it, once one folder listed under several names has been sent about 1,000 times over all share updates. A live
+/// folder bound both read-only and writable is still listed twice, so the list is sent only when it changed.
 public struct HostShareTable: Sendable, Equatable {
     public struct Entry: Sendable, Equatable {
         public var path: String
@@ -34,12 +37,12 @@ public struct HostShareTable: Sendable, Equatable {
         return key
     }
 
-    /// Every key with the folder it shows now. Retires keys whose folder is gone or replaced.
-    public mutating func resolve(placeholder: String, inodeOf: (String) -> UInt64?) -> [String: Entry] {
+    /// Every key with the folder it shows now, `<placeholders>/<key>` for a retired one. Retires keys whose folder is gone or replaced.
+    public mutating func resolve(placeholders: String, inodeOf: (String) -> UInt64?) -> [String: Entry] {
         for (key, entry) in entries where inodeOf(entry.path) != entry.inode { retired.insert(key) }
         return entries.reduce(into: [:]) { live, item in
             let (key, entry) = item
-            live[key] = retired.contains(key) ? Entry(path: placeholder, readOnly: entry.readOnly, inode: entry.inode) : entry
+            live[key] = retired.contains(key) ? Entry(path: placeholders + "/" + key, readOnly: entry.readOnly, inode: entry.inode) : entry
         }
     }
 }

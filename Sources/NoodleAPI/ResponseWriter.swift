@@ -169,8 +169,18 @@ public final class ResponseWriter: @unchecked Sendable {
             if let handler = parts.handler { pipeline.syncOperations.removeHandler(handler, promise: nil) }
             pipeline.syncOperations.removeHandler(parts.decoder, promise: nil)
             // Docker may half-close immediately on seeing 101. RawHandler must already own inbound EOF.
-            let written = channel.writeAndFlush(head)
-            pipeline.syncOperations.removeHandler(parts.encoder, promise: nil)
+            let written: EventLoopFuture<Void>
+            if status.code == 101 {
+                written = channel.writeAndFlush(head)
+                pipeline.syncOperations.removeHandler(parts.encoder, promise: nil)
+            } else {
+                // No Upgrade: the encoder would add `transfer-encoding: chunked`, but the body is the raw stream and a
+                // client that honours the header (docker-java) fails on the first frame. Docker sends no length either.
+                pipeline.syncOperations.removeHandler(parts.encoder, promise: nil)
+                var buf = channel.allocator.buffer(capacity: 256)
+                buf.writeString("HTTP/1.1 200 OK\r\n" + h.map { "\($0.name): \($0.value)\r\n" }.joined() + "\r\n")
+                written = channel.writeAndFlush(buf)
+            }
             _ = channel.setOption(ChannelOptions.autoRead, value: true)
             return written
         }.flatMap { $0 }.get()

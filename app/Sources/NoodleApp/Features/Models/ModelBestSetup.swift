@@ -41,11 +41,12 @@ struct ModelBestSetup: Equatable {
         return nil
     }
 
-    /// The two architectures llama.cpp serves, told apart by ID since the app does not open the weights.
+    /// The architectures llama.cpp serves, told apart by ID since the app does not open the weights.
     static func llamaArchitecture(_ model: LocalModel) -> String? {
         guard model.backend == .llamaCPP else { return nil }
         let id = model.id.lowercased()
         if id.contains("qwen4") { return "qwen4exp" }
+        if id.contains("glimmer") { return "muse-glimmer" }
         return id.contains("inkling-2") || id.contains("inkling2") ? "inkling2_loop" : nil
     }
 }
