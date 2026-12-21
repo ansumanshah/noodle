@@ -44,6 +44,11 @@
 # bash 3.2 compatible (macOS /bin/bash).
 # shellcheck disable=SC2016,SC2086  # single quotes are guest-side scripts; id lists are split on purpose
 set -u
+# Checks run with pipefail. A reader that leaves at its first match (`grep -q`, `head`) closes the pipe while the
+# writer may still be writing; the writer then dies of a broken pipe and the check fails or, behind a `!`, passes,
+# depending on timing. So both read their pipe to the end, and only the match decides.
+grep() { local rc=0; command grep "$@" || rc=$?; case ${1:-} in -[!-]*q*) [ ! -p /dev/stdin ] || cat >/dev/null ;; esac; return "$rc"; }
+head() { local rc=0; command head "$@" || rc=$?; [ ! -p /dev/stdin ] || cat >/dev/null; return "$rc"; }
 
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 SELF="${BASH_SOURCE[0]}"

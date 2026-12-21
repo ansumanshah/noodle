@@ -97,7 +97,8 @@ t_agent_run_keeps_the_folder_git_key_and_egress_inside_the_sandbox() {
   awk -v s="$spent" 'BEGIN { exit !(s > 0.29 && s < 0.31) }' || { echo "gateway spend $spent, want 0.30"; return 1; }
   local calls; calls=$(d logs e2e-agent-upstream 2>/dev/null | grep -c '"path":"/v1/messages"' || true)
   eq "$calls" 3
-  ! d logs e2e-agent-upstream 2>/dev/null | grep -q '"auth":"bad"' || { echo "upstream saw a wrong key"; return 1; }
+  # The readiness probe in ag_upstream posts /x with no key, so it is left out.
+  ! d logs e2e-agent-upstream 2>/dev/null | grep -v '"path":"/x"' | grep -q '"auth":"bad"' || { echo "upstream saw a wrong key"; return 1; }
   ! d logs e2e-agent-upstream 2>/dev/null | grep -q '"port":8444' || { echo "something reached 8444"; return 1; }
   has "$(cat "$runs/meta.json")" '"example.org:443"'
 

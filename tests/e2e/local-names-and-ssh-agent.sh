@@ -126,7 +126,7 @@ t_local_names_port_80_is_not_reachable_from_the_vm_without_a_port() {
   [ "$(id -u)" = 0 ] || has "$(lsof -nP -iTCP:80 -sTCP:LISTEN)" "*:80"
   # Two VM paths to the Mac: the gateway goes through Noodle's loopback relay (which refuses Noodle's own ports), the
   # Mac's LAN address goes over the VM network and reaches the socket itself, so only the loopback peer check stops it.
-  local gw lan; gw=$(nd run --rm --network host "$IMG" ip route | awk '/^default/ {print $3; exit}'); lan=$(nm_lan_ip)
+  local gw lan; gw=$(nd run --rm --network host "$IMG" ip route | awk '/^default/ && !n++ {print $3}'); lan=$(nm_lan_ip)
   nonempty "$gw" "Mac address on the VM network"; nonempty "$lan" "Mac LAN address"
   # control: a Mac listener on every interface answers a bridge container on both paths
   local cport=$((PORT_BASE + 96))
