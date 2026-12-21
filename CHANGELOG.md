@@ -7,6 +7,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 ### Fixed
 
 - The Linux VM could stay awake with nothing running. When a container or build ended on a busy Mac, an older "busy" report could arrive after the newer "idle" one and stick.
+- macOS runner jobs now keep SwiftPM and Xcode caches in the job's scratch home. They used the real home before, so a job could hang when a cache there sat on an external drive.
 
 ## [26.12.9]
 

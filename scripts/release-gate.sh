@@ -34,7 +34,7 @@ inputs() { # name command...
     update | tools | setup) skip=(':!website') ;; # these read the notices and the install docs
   esac
   { echo "$*"; sw_vers -buildVersion; git ls-files -s -- . "${skip[@]}"; git diff -- . "${skip[@]}"
-    git ls-files -o --exclude-standard -z -- . "${skip[@]}" | xargs -0 shasum; } | shasum | cut -c1-40
+    git ls-files -o --exclude-standard -z -- . "${skip[@]}" | xargs -0 shasum 2>/dev/null; } | shasum | cut -c1-40
 }
 step() { # name command...; exit code of the command, 0 when STEPS leaves the step out
   local n=$1 rc key; shift

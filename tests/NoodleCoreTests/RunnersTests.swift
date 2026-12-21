@@ -170,6 +170,8 @@ private final class FakePower: PowerAssertions, @unchecked Sendable {
         let env = RunnerPin.macJobEnvironment(jobDirectory: job, user: "me", path: "/usr/bin:/bin", tmp: "/tmp/", jit: "j")
         #expect(env["HOME"] == job.path + "/home")
         #expect(env["HOME"] != FileManager.default.homeDirectoryForCurrentUser.path)
+        // SwiftPM and xcodebuild ignore HOME; without this they read the real home's caches.
+        #expect(env["CFFIXED_USER_HOME"] == env["HOME"])
         #expect(env["GIT_CONFIG_NOSYSTEM"] == "1")
         #expect(env["PATH"] == "/usr/bin:/bin" && env["ACTIONS_RUNNER_INPUT_JITCONFIG"] == "j")
     }

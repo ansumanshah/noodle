@@ -3,7 +3,7 @@ description: Tools, build-queue wrappers and the build folder for one CI job.
 
 inputs:
   build-cache:
-    description: "Which build folder to keep between runs: engine (.build), app (app/.build), or empty for none."
+    description: "Which build folder the job uses: engine (.build), app (app/.build), or empty for none. Hosted runners cache it; a Noodle runner locks it."
     default: ""
 
 runs:
@@ -25,18 +25,31 @@ runs:
           echo "MISE_STATE_DIR=$real/.local/state/mise"
           echo "MISE_CACHE_DIR=$real/Library/Caches/mise"
         } >> "$GITHUB_ENV"
-        # One Noodle runner per Mac: the cache below is shared by repository, not by runner.
-        # Build folders live outside the throwaway job folder, so a run rebuilds only what changed instead of
-        # unpacking a cache. One lock per folder: two runs never build in the same one at once.
+        # A job folder has a new path on every run and a fresh checkout has new file times; either one makes SwiftPM
+        # compile everything again. So jobs build in one folder that stays: only files whose content changed are
+        # copied in, and .build, app/.build and build/ (tools, kernel, pulled test images) are left as they are.
+        # One Noodle runner per Mac: two jobs at once would copy into the same folder.
         cache="$real/.noodle/ci-cache/${GITHUB_REPOSITORY//\//-}"
-        mkdir -p "$cache/tools"
-        rm -rf build/tools && mkdir -p build && ln -s "$cache/tools" build/tools
-        # The guest kernel rebuilds only when its key changes (scripts/build-kernel.sh), so keep it between runs too.
-        mkdir -p "$cache/kernel" && rm -rf build/kernel && ln -s "$cache/kernel" build/kernel
+        src="$cache/src"; mkdir -p "$src"
+        rsync -rlpc --delete --exclude /.git --exclude /.build --exclude /app/.build --exclude /build \
+          --exclude /guest/zig-out --exclude /guest/.zig-cache "$GITHUB_WORKSPACE/" "$src/"
+        ln -sfn "$GITHUB_WORKSPACE/.git" "$src/.git"
+        # Last run's gate records and test homes go. The test timings that balance the next run stay for two weeks.
+        rm -rf "$src/build/gate"
+        if [ -d "$src/build/e2e" ]; then
+          find "$src/build/e2e" -mindepth 1 -maxdepth 1 ! -name 'results-*' -exec rm -rf {} +
+          find "$src/build/e2e" -name 'results-*' -mtime +14 -delete
+        fi
+        {
+          echo "CI_SRC=$src"
+          echo "MISE_TRUSTED_CONFIG_PATHS=$GITHUB_WORKSPACE:$src"
+          # Zig's cache is under HOME by default, a scratch folder here, so the guest was compiled from nothing in every job.
+          echo "NOODLE_ZIG_CACHE=$cache/zig"
+        } >> "$GITHUB_ENV"
         locks=""
         case "$BUILD_CACHE" in
-          engine) mkdir -p "$cache/engine"; rm -rf .build; ln -s "$cache/engine" .build; locks="/usr/bin/lockf -k $cache/engine.lock"; echo "ENGINE_LOCK=$locks" >> "$GITHUB_ENV" ;;
-          app) mkdir -p "$cache/app"; rm -rf app/.build; ln -s "$cache/app" app/.build; locks="/usr/bin/lockf -k $cache/app.lock" ;;
+          engine) locks="/usr/bin/lockf -k $cache/engine.lock"; echo "ENGINE_LOCK=$locks" >> "$GITHUB_ENV" ;;
+          app) locks="/usr/bin/lockf -k $cache/app.lock" ;;
         esac
         # This Mac also runs builds, VM suites and other repos' work. Timing tests miss their deadlines when they
         # share it, so tests wait for the VM lock E2E holds and then run alone under build-queue.
@@ -48,6 +61,11 @@ runs:
           queue="$queue --solo --timeout 3000"
         else queue=""; fi
         echo "QUEUE_TEST=$locks /usr/bin/lockf -k /tmp/noodle-vm.lock $queue" >> "$GITHUB_ENV"
+
+    - name: Trust this checkout's mise.toml
+      if: runner.environment == 'github-hosted'
+      shell: bash
+      run: echo "MISE_TRUSTED_CONFIG_PATHS=$GITHUB_WORKSPACE" >> "$GITHUB_ENV"
 
     - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b # v5.2.7
       if: runner.environment == 'github-hosted'

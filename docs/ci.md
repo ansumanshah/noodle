@@ -8,9 +8,9 @@
 | Job | Recipe | Runs on | Runs when | Time |
 |---|---|---|---|---|
 | Release checks | `just ci-release-checks` | hosted | always, first | seconds |
-| Engine: build and tests | `just ci-engine` | hosted | engine, guest, scripts or manifests changed | minutes (`--no-parallel` on three cores) |
-| App: tests | `just ci-app` | hosted | app, engine sources or manifests changed | minutes; every app test except the render suites |
-| App: rendered pages | `just ci-app-render` | Noodle runner | as App: tests | under a minute (six test processes, `scripts/test-app-shards.sh`) |
+| Engine: build and tests | `just ci-engine` | hosted | engine, guest, scripts or manifests changed | minutes (`--no-parallel` on the hosted three cores) |
+| App: tests | `just ci-app` | hosted | app, engine sources or manifests changed, and the render job will not run | minutes; every app test except the render suites |
+| App: rendered pages | `just ci-app-render` | Noodle runner | app, engine sources or manifests changed | under a minute; the render suites and every other app test (six test processes, `scripts/test-app-shards.sh`) |
 | Engine: VM end to end | `just ci-e2e <base>` | Noodle runner | `scripts/e2e-select.sh` picks any e2e area | one area: minutes; everything: about 25 minutes |
 
 Release checks verify the third-party notices, scan the source export for secrets with gitleaks and check the
@@ -44,9 +44,13 @@ requests always stay on hosted runners.
 
 On the Noodle runner (`.github/actions/setup`):
 
-- Build folders persist in `~/.noodle/ci-cache/<owner>-<repo>/` (engine, app, e2fsprogs, kernel), so a run
-  rebuilds only what changed. The guest kernel rebuilds only when its key changes. The cache is per repository,
-  not per runner, so register one Noodle runner per Mac.
+- Jobs build in `~/.noodle/ci-cache/<owner>-<repo>/src`, not in the job's own folder. That folder has a new
+  path on every run and a fresh checkout has new file times, and either one makes SwiftPM compile everything
+  again. The setup action copies in only the files whose content changed and leaves `.build`, `app/.build` and
+  `build/` (tools, kernel, pulled test images) alone, so a run rebuilds only what changed. Zig's cache is in
+  `zig/` beside it. The guest kernel rebuilds only when its key changes. The folder is per repository, not per
+  runner, so register one Noodle runner per Mac.
+- Engine tests run in parallel there; `--no-parallel` is for the hosted runners' three cores.
 - The E2E job builds under the engine folder's lock, then runs the e2e areas without it.
 - The render job waits for the VM lock E2E holds (`/tmp/noodle-vm.lock`), then runs alone under `build-queue`.
   The E2E job runs the release gate's build and e2e steps, which take the build-queue slots and the VM lock
@@ -55,7 +59,7 @@ On the Noodle runner (`.github/actions/setup`):
 ## Rerun or debug
 
 - Rerun only the failed jobs: `gh run rerun <run-id> --failed`.
-- A stuck build folder on the Noodle runner: delete `~/.noodle/ci-cache/<owner>-<repo>/<engine|app|kernel>`; the
+- A stuck build folder on the Noodle runner: delete `.build` or `app/.build` in `~/.noodle/ci-cache/<owner>-<repo>/src`; the
   next run rebuilds it.
 - An E2E failure: the job prints `build/gate/summary.txt` and the step logs.
 - Reproduce a job locally: run its recipe from the table.

@@ -380,8 +380,10 @@ public enum RunnerPin {
     /// A macOS job's environment. HOME is a scratch folder inside the job's work folder (deleted with it), so tools that
     /// read the home folder (git, ssh, gh, npm) see none of yours; GIT_CONFIG_NOSYSTEM drops the system git config and
     /// with it the osxkeychain credential helper. The job still runs as you: absolute paths stay readable.
+    /// Foundation tools (SwiftPM, xcodebuild) find the home through the user record and ignore HOME, so
+    /// CFFIXED_USER_HOME points them at the same scratch folder.
     public static func macJobEnvironment(jobDirectory: URL, user: String, path: String, tmp: String, jit: String) -> [String: String] {
-        ["HOME": macJobHome(jobDirectory).path, "USER": user, "LANG": "en_US.UTF-8", "TMPDIR": tmp, "PATH": path,
+        ["HOME": macJobHome(jobDirectory).path, "CFFIXED_USER_HOME": macJobHome(jobDirectory).path, "USER": user, "LANG": "en_US.UTF-8", "TMPDIR": tmp, "PATH": path,
          "GIT_CONFIG_NOSYSTEM": "1",
          // GitHub's runner reads the single-use JIT config only from here, so it stays in run.sh's
          // environment for the job's lifetime and any process running as this user can read it.
