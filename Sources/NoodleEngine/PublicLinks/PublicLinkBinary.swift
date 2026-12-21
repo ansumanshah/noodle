@@ -2,8 +2,8 @@ import Foundation
 import NoodleCore
 
 // SHA-256 of the cloudflared GitHub release asset for this version.
-private let cloudflaredPinnedVersion = "2026.12.0"
-private let cloudflaredDarwinARM64ArchiveSHA256 = "898c3fbb9660b56c1badc03e9cb978e9c503c206dc9ce611126da681de726d60"
+private let cloudflaredPinnedVersion = "2026.12.2"
+private let cloudflaredDarwinARM64ArchiveSHA256 = "9a01239dc2fbdb1af4b7ea7230db612069ae2e6a2ca4466ee70e18b04b7156e3"
 
 extension PublicLinkManager {
     static func binary(paths: NoodlePaths) throws -> (path: String, sha256: String) {

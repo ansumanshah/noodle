@@ -16,6 +16,9 @@ extension ModelsPageStore {
             guard let model = transcriptionModel else { throw ModelPromptError(audioUnavailableReason) }
             return try await ModelChatMedia.transcribe(clip, model: model, endpoint: try await endpoint())
         }
+        var attachments = attachments
+        // Passages from this chat's search folders go after the person's files and do not count toward their limit.
+        if let sources = await folderSources(for: prompt) { attachments.documents.append(sources) }
         await runPrompt(prompt, modelID: status.model, refreshOnFailure: true, attachments: attachments, transcribe: transcribe) { [self] messages, onText, onMetrics in
             let target = try await endpoint()
             try Task.checkCancellation()
@@ -24,7 +27,8 @@ extension ModelsPageStore {
             let (settings, definitions, runTool) = toolRunner()
             try await ModelMemoryRefusal.retrying(delay: memoryRetryDelay, onWait: { [self] in waitingForMemory = $0 }, {
                 try await ModelPromptStream.send(messages: messages, to: target, settings: settings, tools: definitions,
-                                                 runTool: runTool, takeImages: { [tools] in tools.takeImages() }, onText: onText, onMetrics: onMetrics)
+                                                 runTool: runTool, takeImages: { [tools] in tools.takeImages() },
+                                                 rounds: agent.isOn(for: chat.current?.id) ? agent.limits.rounds : ModelTools.maximumRounds, onText: onText, onMetrics: onMetrics)
             })
         }
     }
@@ -54,7 +58,8 @@ extension ModelsPageStore {
         var attachments = attachments
         attachments.images = Array(attachments.images.prefix(ModelChatAttachments.maximumPerMessage))
         // Documents only shrink to the budget when the chat sets one; otherwise each file's own cap applies.
-        attachments.documents = ModelDocumentText.fit(Array(attachments.documents.prefix(ModelDocumentText.maximumPerMessage)),
+        let documentCap = ModelDocumentText.maximumPerMessage + (folders.pending.isEmpty ? 0 : 1)
+        attachments.documents = ModelDocumentText.fit(Array(attachments.documents.prefix(documentCap)),
                                                       promptBytes: prompt.utf8.count,
                                                       budget: chat.current?.settings?.contextBudgetBytes == nil ? nil : budget)
         let text = ModelDocumentText.layout(prompt: prompt, documents: attachments.documents)
@@ -77,7 +82,7 @@ extension ModelsPageStore {
         case .cancelled: .cancelled
         default: .failed
         }
-        chat.appendAssistant(response.text, state: state, conversationID: conversationID, tools: tools.live,
+        chat.appendAssistant(folders.linked(response.text), state: state, conversationID: conversationID, tools: tools.live,
                              thinkingSeconds: response.thoughtSeconds)
         if state == .completed { recordSpeed(model: modelID) }
         if state == .completed, !demo { NotificationCenter.default.post(name: StarAsk.chatReplied, object: nil) }

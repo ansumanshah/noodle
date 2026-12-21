@@ -40,6 +40,15 @@ import Testing
         #expect(!out.contains("someoneelse"))
     }
 
+    @Test func spacedApiKeySignedUrlAndJitConfigAreRedacted() {
+        let out = Redactor(home: Self.home).redact("""
+        API key: abc123secretvalue
+        https://b.s3.amazonaws.com/f?X-Amz-Algorithm=x&X-Amz-Signature=deadbeef0123
+        ACTIONS_RUNNER_INPUT_JITCONFIG=eyJwYXlsb2Fk
+        """)
+        for leaked in ["abc123secretvalue", "deadbeef0123", "eyJwYXlsb2Fk"] { #expect(!out.contains(leaked), "leaked \(leaked)") }
+    }
+
     @Test func keepsContextReadable() {
         let out = Redactor(home: Self.home).redact(Self.planted)
         #expect(out.contains("DATABASE_PASSWORD=[redacted]"))

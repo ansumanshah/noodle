@@ -12,6 +12,7 @@ final class SettingsNetworkStore {
         let state: String
         let url: String?
         let detail: String?
+        var passwordProtected: Bool?
     }
 
     struct FinderStatus: Decodable {
@@ -33,6 +34,7 @@ final class SettingsNetworkStore {
     var proxy = ProxyConfiguration()
     var savedProxy = ProxyConfiguration()
     var busy = false
+    @ObservationIgnored private var passwordSaves: Task<Void, Never>?
     var loaded = false
     var linksNote: String?
     var finderNote: String?
@@ -81,6 +83,30 @@ final class SettingsNetworkStore {
             linksNote = nil
         } catch { linksNote = "Could not stop or refresh the link. \(error.localizedDescription)" }
         busy = false
+    }
+
+    /// Password on or rotated with a value, off with nil. The link keeps its URL. The password is sent only to noodled.
+    func setLinkPassword(_ id: String, password: String?, env: AppEnvironment) async {
+        guard !env.demo else { return }
+        // Saves run one at a time in the order asked, so "set" then "remove" cannot swap.
+        let earlier = passwordSaves
+        let save = Task { await earlier?.value; await self.applyLinkPassword(id, password: password, env: env) }
+        passwordSaves = save
+        await save.value
+    }
+
+    private func applyLinkPassword(_ id: String, password: String?, env: AppEnvironment) async {
+        // Waits instead of returning: a dropped save would leave the link open without a password.
+        while busy { try? await Task.sleep(for: .milliseconds(50)) }
+        busy = true
+        defer { busy = false }
+        do {
+            var body = ["id": id]
+            if let password { body["password"] = password }
+            _ = try await request(env, "POST", "/noodle/links/auth", body: try JSONEncoder().encode(body))
+            links = try JSONDecoder().decode([PublicLink].self, from: await request(env, "GET", "/noodle/links"))
+            linksNote = nil
+        } catch { linksNote = "Could not change the link password. Use 8 to 256 characters. \(error.localizedDescription)" }
     }
 
     func setFinder(enabled: Bool, env: AppEnvironment) async {

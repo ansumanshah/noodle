@@ -58,7 +58,7 @@ public struct Redactor: Sendable {
             rule(#"(?i)\b([A-Za-z0-9_]*(?:\#(words))[A-Za-z0-9_]*\s*=\s*)("[^"]*"|'[^']*'|\S+)"#, "$1\(m)"),
             // YAML/log style: password: value, api_key: value.
             // The secret word must be a whole key segment (split on _ - .), so passed, bypass and max_tokens stay readable.
-            rule(#"(?i)(?<![A-Za-z0-9])((?:[A-Za-z0-9]+[_\-.])*(?:pass|passwd|password|passphrase|secret|token|api[_\-]?key)(?:[_\-.][A-Za-z0-9]+)*[ \t]*:[ \t]+)(?!\[redacted\])("[^"\r\n]*"|'[^'\r\n]*'|[^\s,;]+)"#, "$1\(m)"),
+            rule(#"(?i)(?<![A-Za-z0-9])((?:[A-Za-z0-9]+[_\-.])*(?:pass|passwd|password|passphrase|secret|token|api[_\- ]?key)(?:[_\-.][A-Za-z0-9]+)*[ \t]*:[ \t]+)(?!\[redacted\])("[^"\r\n]*"|'[^'\r\n]*'|[^\s,;]+)"#, "$1\(m)"),
             // Registry and cloud account identifiers are private even when they are not credentials.
             rule(#"(?i)("(?:username|user|email|client_email|client_id|tenant_id|subscription_id|accountname|private_key_id)"\s*:\s*)"(?:[^"\\]|\\.)*""#, "$1\"\(m)\""),
             rule(#"(?i)\b((?:AccountName|AccountKey|SharedAccessSignature)\s*=\s*)[^;\s]+"#, "$1\(m)"),
@@ -74,7 +74,9 @@ public struct Redactor: Sendable {
             rule(#"\bsk-(?:ant-|proj-)?[A-Za-z0-9_\-]{20,}"#, m),
             rule(#"\bxox[abprs]-[A-Za-z0-9\-]{10,}"#, m),
             rule(#"\bxapp-[A-Za-z0-9\-]{16,}"#, m),
-            rule(#"(?i)([?&](?:sig|signature|token|key)=)[^&\s"']+"#, "$1\(m)"),
+            rule(#"(?i)((?:[?&]|\bx-amz-)(?:sig|signature|security-token|token|key)=)[^&\s"']+"#, "$1\(m)"),
+            // The runner's just-in-time config is a registration credential.
+            rule(#"(?i)\b(ACTIONS_RUNNER_INPUT_JITCONFIG\s*=\s*)("[^"]*"|'[^']*'|\S+)"#, "$1\(m)"),
             rule(#"\b(?:AKIA|ASIA)[A-Z0-9]{16}\b"#, m),
             rule(#"\beyJ[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{4,}"#, m),
             // Tunnel credentials are base64 JSON rather than a three-part JWT.

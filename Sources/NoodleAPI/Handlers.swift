@@ -15,6 +15,7 @@ struct Handlers: Sendable {
         systemRoutes(&t)
         modelRunnerRoutes(&t, runner: modelRunner)
         devRoutes(&t)
+        modelRequestRoutes(&t)
         finderRoutes(&t)
         publicLinkRoutes(&t)
         containerRoutes(&t)
@@ -29,11 +30,25 @@ struct Handlers: Sendable {
 
     // MARK: - shared helpers
 
-    static func filters(_ req: Request) -> Filters { Filters.parse(req.string("filters")) }
+    /// Parsed filters. A boolean filter Docker reads with `true`/`1`/`false`/`0` is refused with 400 for any other value.
+    static func filters(_ req: Request) throws -> Filters {
+        // Filters that do not parse are refused: read as "no filter" they would widen a prune to everything.
+        if let raw = req.string("filters"), !raw.isEmpty,
+           (try? JSONSerialization.jsonObject(with: Data(raw.utf8))) as? [String: Any] == nil {
+            throw EngineError.badRequest("invalid filter: not a JSON object")
+        }
+        let f = Filters.parse(req.string("filters"))
+        for key in ["all", "dangling", "is-automated", "is-official", "is-task"] {
+            for v in f[key] where !["true", "1", "false", "0"].contains(v.lowercased()) {
+                throw EngineError.badRequest("invalid filter '\(key)=\(v)'")
+            }
+        }
+        return f
+    }
 
     /// Parsed filters, refused with 400 when a key is not one Docker's list endpoint accepts.
     static func filters(_ req: Request, allowed: Set<String>) throws -> Filters {
-        let f = filters(req)
+        let f = try filters(req)
         if let bad = f.firstUnknownKey(allowed: allowed) { throw EngineError.badRequest("Invalid filter '\(bad)'") }
         if let bad = f.firstInvalidLabel() { throw EngineError.badRequest("Invalid filter 'label=\(bad)': empty label key") }
         return f

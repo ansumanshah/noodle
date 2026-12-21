@@ -18,6 +18,7 @@ let uid = getuid()
 let launchdTarget = "gui/\(uid)/\(agentLabel)"
 func launchdLoaded() -> Bool { launchctlAllowed && run("/bin/launchctl", ["print", launchdTarget]).code == 0 }
 func cmdStart() {
+    if let problem = paths.locationProblem { die(problem) }
     if ping() { out("Already running"); return }
     if FileManager.default.fileExists(atPath: plistURL.path), launchctlAllowed {
         do { _ = try setupMigrateAgentPriority() } catch { err("warning: cannot update the LaunchAgent: \(error.localizedDescription)") }

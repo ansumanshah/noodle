@@ -5,7 +5,7 @@ import Foundation
 
 public enum AgentSandbox {
     /// Claude Code CLI version in the sandbox image. Changing it means rebuilding the image.
-    public static let cliVersion = "2.1.322"
+    public static let cliVersion = "2.1.353"
     public static let defaultImage = "noodle-agent-sandbox:\(cliVersion)"
     public static let defaultModel = "claude-opus-5-5"
     /// Read-only package hosts reachable through the CONNECT proxy by default. Exact hostnames, port 443.

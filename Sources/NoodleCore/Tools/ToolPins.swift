@@ -53,6 +53,15 @@ public enum Tools {
                 sha256: "53e650238211e6af86458c252e896dac30497eb16fecf08dd7fef4d9ce6eec5b",
                 file: "act_Darwin_arm64.tar.gz", upstream: "https://github.com/nektos/act/releases/download/v0.2.99",
                 kind: .tarball(member: "act")),
+        // `noodle workflows check` fetches these two on first use. The actionlint hash is from its release checksums file.
+        ToolPin(name: "actionlint", version: "1.7.12",
+                sha256: "aba9ced2dee8d27fecca3dc7feb1a7f9a52caefa1eb46f3271ea66b6e0e6953f",
+                file: "actionlint_1.7.12_darwin_arm64.tar.gz", upstream: "https://github.com/rhysd/actionlint/releases/download/v1.7.12",
+                kind: .tarball(member: "actionlint")),
+        ToolPin(name: "shellcheck", version: "0.12.0",
+                sha256: "c014f7e5f766d68c9ce6f2cd322f8c2b7e531dc7ad7f008b30ec76b6d606a307",
+                file: "shellcheck-v0.12.0.darwin.aarch64.tar.gz", upstream: "https://github.com/koalaman/shellcheck/releases/download/v0.12.0",
+                kind: .tarball(member: "shellcheck-v0.12.0/shellcheck")),
         // Setup fetches this one when no kubectl is on PATH. Hash is the upstream kubectl.sha256 asset.
         ToolPin(name: "kubectl", version: "1.37.4",
                 sha256: "8d1fa50cc2f7d4bce004a0fd91c3e4d25cb4f8af4ba72c0ca2f6087c594b4e70",

@@ -57,8 +57,8 @@ public struct BuildOptions: Sendable {
 }
 
 extension Engine {
-    // Official moby/buildkit v0.35.0, linux/arm64. Only the pinned manifest can supply privileged tools.
-    static let builderDigest = "sha256:7dc61a9fab7c7f5a50b1cdbbefa4180829e68c6c0172206eb54ad934de097ddf"
+    // Official moby/buildkit v0.35.2, linux/arm64. Only the pinned manifest can supply privileged tools.
+    static let builderDigest = "sha256:4ced43efad7d811fc855b028a442164fc4fd1129a92bd3b92217740b150dee7b"
 
     public func buildImage(context: URL, options: BuildOptions,
                            progress: @escaping @Sendable (String) async throws -> Void) async throws -> String {
@@ -74,7 +74,7 @@ extension Engine {
                     let ref = "moby/buildkit@" + Self.builderDigest
                     try await ensureGuest()
                     if (try? await imageStore.resolve(ref)) == nil {
-                        try await progress("Downloading BuildKit v0.35.0…\n")
+                        try await progress("Downloading BuildKit v0.35.2…\n")
                         try await runPull(ref, platform: nil, credential: nil) { _ in }
                     }
                     // A build is a use: the builder must not look stale to the daily image check (ADR 0027).

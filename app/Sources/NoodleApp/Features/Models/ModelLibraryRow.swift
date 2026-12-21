@@ -38,6 +38,7 @@ struct ModelLibraryRow: View {
 
     /// Plain words only; the runtime and file format live under More options in the detail card.
     private var subtitle: String {
+        if let external = ExternalModelText.subtitle(model, running: state == .running) { return external }
         if state == .running { return "Running" }
         if model.installed { return model.downloadable ? "On this Mac" : "Imported" }
         return model.downloadable ? "Ready to download" : "Import needed"
@@ -65,11 +66,12 @@ struct ModelLibraryRow: View {
         }
         if let kindLabel { parts.append(kindLabel) }
         if let note = ModelLibraryPolicy.notes[model.id] { parts.append(note) }
-        if let fitReason { parts.append(fitReason) } else if let budgetLabel { parts.append(budgetLabel) }
+        if let reason = model.unsupported { parts.append(reason) } else if let fitReason { parts.append(fitReason) } else if let budgetLabel { parts.append(budgetLabel) }
         return Text(parts.joined(separator: " · "))
     }
 
     private var speedText: String? {
+        if model.unsupported != nil { return nil }
         if let measured { return "\(measured.formatted(.number.precision(.fractionLength(0)))) tok/s" }
         return fit?.wordsPerSecond.map { "~\($0) words/s" }
     }
@@ -81,7 +83,9 @@ struct ModelLibraryRow: View {
 
     /// Split out: Xcode 26.6 could not type-check it inline.
     private var rowLabel: String {
-        var parts: [String] = [model.name, state.rawValue, ModelLibraryPolicy.size(model.bytes)]
+        var parts: [String] = [model.name, ExternalModelText.subtitle(model, running: state == .running) ?? state.rawValue,
+                               ModelLibraryPolicy.size(model.bytes)]
+        if let reason = model.unsupported { parts.append(reason) }
         if let fit {
             parts.append("needs " + ModelLibraryPolicy.memory(fit))
             if let words = fit.wordsPerSecond { parts.append("about \(words) words per second") }
@@ -97,6 +101,9 @@ struct ModelLibraryRow: View {
                         Text(model.name).font(.callout.weight(.medium)).foregroundStyle(.primary)
                             .lineLimit(2).multilineTextAlignment(.leading)
                         statusLine.font(.caption).foregroundStyle(.secondary).lineLimit(2).multilineTextAlignment(.leading)
+                        if let location = ExternalModelText.location(model) {
+                            Text(location).font(.caption).foregroundStyle(.tertiary).lineLimit(1).truncationMode(.middle)
+                        }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     if !compact {
@@ -131,7 +138,7 @@ private struct ModelLibraryRowAction: View {
     // Start, Stop and Download fill the status column, so every row's button has one width and edge.
     var body: some View {
         HStack(spacing: Control.gap) {
-            if model.installed, state == .installed {
+            if model.installed, model.source == nil, state == .installed {
                 Button("Delete", systemImage: "trash", action: remove).labelStyle(.iconOnly).buttonStyle(.iconAction)
                     .disabled(busy).help("Remove the Noodle copy of \(model.name)")
                     .accessibilityLabel("Delete \(model.name)")
@@ -148,6 +155,8 @@ private struct ModelLibraryRowAction: View {
             case .available:
                 Button("Download", systemImage: "arrow.down") { perform(.download(model.id)) }
                     .buttonStyle(ControlButtonStyle(tint: .primary, fill: true)).disabled(busy)
+            case .importNeeded where model.unsupported != nil:
+                Text("Can't load").font(.caption).foregroundStyle(.secondary)
             default:
                 HStack(spacing: 5) {
                     if state != .importNeeded { ProgressView().controlSize(.mini).accessibilityHidden(true) }
@@ -181,23 +190,27 @@ struct ModelLibrarySelection: View {
                 } icon: { Image(systemName: "info.circle") }
                 .font(.callout).foregroundStyle(.secondary)
             }
-            if !model.downloadable {
+            if model.source != nil {
+                ExternalModelNote(model: model)
+            } else if !model.downloadable {
                 Text(model.installed ? "Imported from your own model files."
                      : "Import the original model file or folder to use this model.")
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
-            if model.installed || !model.downloadable {
+            if model.installed || (!model.downloadable && model.source == nil) {
             HStack(spacing: 10) {
                 if model.installed {
                     Button("Use in Chat", systemImage: "bubble.left.and.bubble.right", action: chat)
                         .buttonStyle(.primaryAction)
                         .disabled(busy)
                     Spacer()
-                    Button("Remove", systemImage: "trash", action: remove)
-                        .buttonStyle(.neutralAction)
-                        .disabled(busy || inUse)
-                        .help(inUse ? "Stop the model before removing its files"
-                              : "Remove the Noodle copy of this model")
+                    if model.source == nil {
+                        Button("Remove", systemImage: "trash", action: remove)
+                            .buttonStyle(.neutralAction)
+                            .disabled(busy || inUse)
+                            .help(inUse ? "Stop the model before removing its files"
+                                  : "Remove the Noodle copy of this model")
+                    }
                 } else if !model.downloadable {
                     Button("Import Model", systemImage: "square.and.arrow.down", action: importModel)
                         .buttonStyle(.neutralAction).disabled(busy)

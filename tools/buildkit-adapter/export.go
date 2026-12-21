@@ -123,12 +123,33 @@ func (a *adapter) write(t *exportTarget, s grpc.ServerStream) error {
 	}
 }
 
+// ensure puts the manifest or config into the export folder when BuildKit skipped it: a build that changes nothing
+// reuses a blob of its base, which the Mac already holds, so it never crossed. fetch reads it back from the Mac.
+func (t *exportTarget) ensure(hexPart string, fetch func(digest string) ([]byte, error)) error {
+	if t.has(hexPart) || fetch == nil {
+		return nil
+	}
+	data, err := fetch("sha256:" + hexPart)
+	if err != nil {
+		return err
+	}
+	if sum := sha256.Sum256(data); hex.EncodeToString(sum[:]) != hexPart {
+		return status.Error(codes.DataLoss, "blob sha256:"+hexPart+" from the Mac does not match its digest")
+	}
+	return os.WriteFile(filepath.Join(t.dir, hexPart), data, 0600)
+}
+
 // archive writes a docker-save tar for the exported manifest. Layers BuildKit skipped are named but absent.
-func (t *exportTarget) archive(path, manifestDigest, configDigest string) error {
+func (t *exportTarget) archive(path, manifestDigest, configDigest string, fetch func(digest string) ([]byte, error)) error {
 	mhex, ok := validDigest(manifestDigest)
 	chex, ok2 := validDigest(configDigest)
 	if !ok || !ok2 {
 		return status.Error(codes.FailedPrecondition, "worker returned no image digest")
+	}
+	for _, hexPart := range []string{mhex, chex} {
+		if err := t.ensure(hexPart, fetch); err != nil {
+			return err
+		}
 	}
 	data, err := os.ReadFile(filepath.Join(t.dir, mhex))
 	if err != nil {

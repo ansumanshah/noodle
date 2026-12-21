@@ -36,8 +36,9 @@ extension Engine {
                 "user": .string(cfg.User.isEmpty ? c.config.User : cfg.User),
                 "tty": .bool(tty ?? cfg.Tty), "stdin": .bool(cfg.AttachStdin && !detach), "privileged": .bool(cfg.Privileged)])
         } catch let failure as GuestError {
-            // Docker's exit codes for a command that never ran: 127 when it is missing, 126 otherwise.
-            execFinished(execID, code: failure.errno == 2 ? 127 : 126)
+            // Docker's exit codes for a command that never ran: 127 when it is missing, 126 otherwise. The guest reports
+            // every setup failure (an unknown user too) as ENOENT, so the message decides, as in the docker CLI.
+            execFinished(execID, code: Self.execStartExitCode(failure))
             throw failure
         }
         e.running = true; e.stream = stream; e.exitCode = nil
@@ -88,5 +89,10 @@ extension Engine {
     public func resizeExec(_ id: String, rows: Int, cols: Int) async throws {
         guard let e = execs[id] else { throw EngineError.notFound("No such exec instance: \(id)") }
         try await e.stream?.resize(rows: UInt16(clamping: rows), cols: UInt16(clamping: cols))
+    }
+
+    static func execStartExitCode(_ failure: GuestError) -> Int {
+        let text = failure.message.lowercased()
+        return failure.errno == 2 && (text.contains("not found") || text.contains("no such file")) ? 127 : 126
     }
 }

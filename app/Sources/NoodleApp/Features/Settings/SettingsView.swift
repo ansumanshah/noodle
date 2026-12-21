@@ -85,6 +85,7 @@ struct ResourcesSettings: View {
             } footer: {
                 Text("Images no container has used for this long are removed once a day. Volumes are never touched.")
             }
+            DataFolderSection(env: env)
             Section {
                 HStack {
                     Spacer()
@@ -177,7 +178,7 @@ struct AppearanceSettings: View {
                 }
                 Toggle("Show timestamps", isOn: $times).accessibilityLabel("Show timestamps")
             } header: { Text("Container logs") }
-            QuickAskSection()
+            LauncherSettingsSection()
         }
         .formStyle(.grouped)
     }

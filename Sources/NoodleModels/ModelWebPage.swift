@@ -10,9 +10,18 @@ public enum ModelWebPage {
 
     /// Loopback, link-local, private-range and `.local` hosts, by name or literal address.
     public static func isPrivate(host: String) -> Bool {
-        let host = host.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "[]"))
+        var host = host.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "[]"))
+        while host.hasSuffix(".") { host.removeLast() }  // "localhost." is the same name
         if host == "localhost" || host.hasSuffix(".localhost") || host.hasSuffix(".local") || host.hasSuffix(".internal") { return true }
-        if host.contains(":") { return host == "::1" || host == "::" || host.hasPrefix("fc") || host.hasPrefix("fd") || host.hasPrefix("fe80") || host.hasPrefix("::ffff:") }
+        if host.contains(":") {
+            // Parse so "0:0:0:0:0:0:0:1" matches ::1; an address that does not parse is refused.
+            var address = in6_addr()
+            guard inet_pton(AF_INET6, host, &address) == 1 else { return true }
+            let b = withUnsafeBytes(of: &address) { Array($0) }
+            let zeros = b[0..<10].allSatisfy { $0 == 0 }
+            return (zeros && b[10] == 0 && b[11] == 0 && b[12..<15].allSatisfy { $0 == 0 } && b[15] <= 1)
+                || (b[0] & 0xfe) == 0xfc || (b[0] == 0xfe && (b[1] & 0xc0) == 0x80) || (zeros && b[10] == 0xff && b[11] == 0xff)
+        }
         let p = host.split(separator: ".").compactMap { Int($0) }
         guard p.count == 4 else { return false }
         return p[0] == 10 || p[0] == 127 || p[0] == 0 || (p[0] == 169 && p[1] == 254) || (p[0] == 172 && (16...31).contains(p[1]))
@@ -25,6 +34,8 @@ public enum ModelWebPage {
             DispatchQueue.global().async {
                 var hints = addrinfo(); hints.ai_socktype = SOCK_STREAM
                 var list: UnsafeMutablePointer<addrinfo>?
+                // A failed lookup is not called private (offline, a typo, a name only the proxy knows): `refuses` still
+                // checks the address the connection really reached.
                 guard getaddrinfo(host.trimmingCharacters(in: CharacterSet(charactersIn: "[]")), nil, &hints, &list) == 0 else { return done.resume(returning: false) }
                 defer { freeaddrinfo(list) }
                 var next = list
@@ -151,7 +162,8 @@ public enum ModelWebPage {
 
     private static func markdown(_ html: String) -> String {
         var blocks: [String] = []
-        var s = html
+        // The sentinel is ours alone: a page's own \u{1} or &#1; must not forge a placeholder.
+        var s = html.replacingOccurrences(of: "\u{1}", with: "")
         // Code blocks first: their whitespace is kept.
         s = transform(s, "<pre\\b[^>]*>(.*?)</pre>") { m in
             blocks.append("\n\n```\n" + decode(strip(m[1])).trimmingCharacters(in: .newlines) + "\n```\n\n")
@@ -179,8 +191,8 @@ public enum ModelWebPage {
     public static func decode(_ s: String) -> String {
         transform(s, "&(#x[0-9a-fA-F]+|#[0-9]+|[a-zA-Z]+);") { m in
             let name = m[1]
-            if name.hasPrefix("#x") { return UInt32(name.dropFirst(2), radix: 16).flatMap(Unicode.Scalar.init).map(String.init) ?? m[0] }
-            if name.hasPrefix("#") { return UInt32(name.dropFirst()).flatMap(Unicode.Scalar.init).map(String.init) ?? m[0] }
+            if name.hasPrefix("#x") { return UInt32(name.dropFirst(2), radix: 16).flatMap(Unicode.Scalar.init).map { $0.value == 1 ? "" : String($0) } ?? m[0] }
+            if name.hasPrefix("#") { return UInt32(name.dropFirst()).flatMap(Unicode.Scalar.init).map { $0.value == 1 ? "" : String($0) } ?? m[0] }
             return entities[name] ?? m[0]
         }
     }

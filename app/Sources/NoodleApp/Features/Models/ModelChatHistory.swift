@@ -303,6 +303,16 @@ final class ModelChatHistory {
         purgeUnreferenced(before)
     }
 
+    /// The cap applies to unpinned chats only, so an old pinned chat is never dropped on load.
+    static func cappedKeepingPinned(_ list: [ModelConversation]) -> [ModelConversation] {
+        var unpinned = 0
+        return list.filter { chat in
+            if chat.pinned == true { return true }
+            unpinned += 1
+            return unpinned <= maximumConversations
+        }
+    }
+
     /// Pinned chats first; each group keeps its order.
     static func pinnedFirst(_ list: [ModelConversation]) -> [ModelConversation] {
         list.filter { $0.pinned == true } + list.filter { $0.pinned != true }
@@ -380,8 +390,7 @@ final class ModelChatHistory {
             guard Set(saved.map(\.id)).count == saved.count else { throw CocoaError(.coderReadCorrupt) }
             try manager.setAttributes([.posixPermissions: 0o700], ofItemAtPath: file.deletingLastPathComponent().path)
             try manager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
-            conversations = saved.filter { !$0.messages.isEmpty }.sorted { $0.updatedAt > $1.updatedAt }
-                .prefix(Self.maximumConversations).map {
+            conversations = Self.cappedKeepingPinned(saved.filter { !$0.messages.isEmpty }.sorted { $0.updatedAt > $1.updatedAt }).map {
                 ModelConversation(id: $0.id, title: String($0.title.prefix(64)), modelID: $0.modelID,
                                   messages: Self.bounded($0.messages), updatedAt: $0.updatedAt,
                                   assistantID: $0.assistantID, settings: $0.settings,

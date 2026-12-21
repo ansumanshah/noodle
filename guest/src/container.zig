@@ -125,18 +125,30 @@ fn capBit(name_in: []const u8) ?u6 {
     return null;
 }
 
+fn hasAll(names: []const Value) bool {
+    for (names) |v| if (v == .str and std.ascii.eqlIgnoreCase(v.str, "ALL")) return true;
+    return false;
+}
+
 pub fn capMask(spec: Value) u64 {
     if (spec.boolOr("privileged", false)) return all_caps;
+    // Docker's order: `--cap-add ALL` is everything minus the drops, `--cap-drop ALL` is only the adds, otherwise
+    // the defaults minus the drops plus the adds.
+    const add_all = hasAll(spec.list("cap_add"));
     var m: u64 = 0;
-    for (default_caps) |n| m |= @as(u64, 1) << capBit(n).?;
-    for (spec.list("cap_add")) |v| {
-        if (v != .str) continue;
-        if (std.ascii.eqlIgnoreCase(v.str, "ALL")) m = all_caps else if (capBit(v.str)) |b| m |= @as(u64, 1) << b;
+    if (add_all) m = all_caps else if (!hasAll(spec.list("cap_drop"))) {
+        for (default_caps) |n| m |= @as(u64, 1) << capBit(n).?;
     }
     for (spec.list("cap_drop")) |v| {
-        if (v != .str) continue;
-        if (std.ascii.eqlIgnoreCase(v.str, "ALL")) m = 0 else if (capBit(v.str)) |b| m &= ~(@as(u64, 1) << b);
+        if (v == .str) if (capBit(v.str)) |b| {
+            m &= ~(@as(u64, 1) << b);
+        };
     }
+    if (!add_all) for (spec.list("cap_add")) |v| {
+        if (v == .str) if (capBit(v.str)) |b| {
+            m |= @as(u64, 1) << b;
+        };
+    };
     return m;
 }
 
@@ -1741,13 +1753,23 @@ pub const ExecPlumb = struct {
 pub fn execInContainer(c: *Cont, req: Value, p: ExecPlumb) isize {
     const spec = loadSpec(c.idStr()) catch return -sys.E.NOENT;
     checkSecurity(spec) catch return -sys.E.INVAL;
-    if (req.boolOr("privileged", false) and !util.workload) return -sys.E.INVAL;
+    if (req.boolOr("privileged", false) and (!util.workload or !devcg.active)) return -sys.E.INVAL;
     const pid_c = c.pid;
     const tty = req.boolOr("tty", false);
     // Only the exec'd process joins the cgroup, never this helper: from the container's pid namespace the helper is
     // invisible, so a nested init (k3s) could not evacuate it and enabling its subtree_control would fail with EBUSY.
     const cg_procs = sys.open(util.zf("/sys/fs/cgroup/noodle/{s}/cgroup.procs", .{c.idStr()}).ptr, sys.O.WRONLY, 0);
     defer sys.close(cg_procs);
+    // A nested runtime (k3s, systemd) makes the container's group a non-leaf, which refuses new processes. The exec
+    // then joins the group the container's init moved to, so it stays under the container's limits and device policy.
+    var leaf_procs: isize = -sys.E.BUSY;
+    if (util.readFile(util.zf("/proc/{d}/cgroup", .{pid_c}).ptr, 512)) |t| {
+        const line = std.mem.trim(u8, t, "\n");
+        const prefix = util.zf("0::/noodle/{s}/", .{c.idStr()});
+        if (std.mem.startsWith(u8, line, prefix) and std.mem.indexOf(u8, line, "..") == null)
+            leaf_procs = sys.open(util.zf("/sys/fs/cgroup{s}/cgroup.procs", .{line[3..]}).ptr, sys.O.WRONLY, 0);
+    }
+    defer if (leaf_procs >= 0) sys.close(leaf_procs);
     // One pidfd joins every namespace in one call. The cgroup namespace is joined by the child after it moved into
     // the container's cgroup (see below).
     const pidfd = sys.pidfd_open(pid_c);
@@ -1759,10 +1781,11 @@ pub fn execInContainer(c: *Cont, req: Value, p: ExecPlumb) isize {
     const child = sys.fork();
     if (child < 0) return child;
     if (child == 0) {
-        // Still in the agent's cgroup namespace, so the move is allowed; EBUSY (a nested runtime made the group a
-        // non-leaf) leaves the process where it was, as before.
-        const moved = if (cg_procs >= 0) sys.write(cg_procs, "0") else cg_procs;
-        if (moved < 0 and moved != -sys.E.BUSY) childDie(p.status_w, "exec: join container cgroup: errno {d}", .{-moved});
+        // Still in the agent's cgroup namespace, so the move is allowed. A process that joins neither group would run
+        // outside the container's limits and device policy, so the exec fails instead.
+        var moved = if (cg_procs >= 0) sys.write(cg_procs, "0") else cg_procs;
+        if (moved == -sys.E.BUSY) moved = if (leaf_procs >= 0) sys.write(leaf_procs, "0") else leaf_procs;
+        if (moved < 0) childDie(p.status_w, "exec: join container cgroup: errno {d}", .{-moved});
         const joined = sys.setns(pidfd, sys.CLONE.NEWCGROUP);
         if (joined < 0) childDie(p.status_w, "exec: join cgroup namespace: errno {d}", .{-joined});
         sys.close(pidfd);

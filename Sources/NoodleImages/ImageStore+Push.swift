@@ -36,19 +36,35 @@ extension ImageStore {
             var config: Descriptor
             var layers: [Descriptor]
         }
-        let enc = JSONEncoder(); enc.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
-        let manifestData = try enc.encode(Out(config: Descriptor(mediaType: MediaType.dockerConfig, digest: img.id, size: Int64(cfgData.count)), layers: descriptors))
-        let digest = try await registry.pushManifest(ref, reference: tag, data: manifestData, mediaType: MediaType.dockerManifest, credential: credential)
+        let manifestData: Data, manifestType: String
+        if let original = originalManifest(img, layers: descriptors) {
+            (manifestData, manifestType) = original
+        } else {
+            let enc = JSONEncoder(); enc.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+            manifestData = try enc.encode(Out(config: Descriptor(mediaType: MediaType.dockerConfig, digest: img.id, size: Int64(cfgData.count)), layers: descriptors))
+            manifestType = MediaType.dockerManifest
+        }
+        let digest = try await registry.pushManifest(ref, reference: tag, data: manifestData, mediaType: manifestType, credential: credential)
         progress(ProgressEvent(status: "\(tag): digest: \(digest) size: \(manifestData.count)"))
         // Keep the pushed manifest, so a build pinned to `name@digest` finds it here (prune keeps repo digests' blobs).
         _ = try? blobs.put(manifestData)
+        // The catalog may have changed during the upload: the digest goes on the image as it is now, if it still exists.
+        guard var updated = images[img.id] else { return digest }
         var images = images
-        var updated = img
         let rd = ref.familiarName + "@" + digest
         if !updated.repoDigests.contains(rd) { updated.repoDigests.append(rd) }
         images[img.id] = updated
         try persist(images)
         return digest
+    }
+
+    /// The manifest the image was pulled with, when it still names exactly this config and these layer blobs. Pushing
+    /// those bytes keeps the manifest digest, so an unchanged pulled image keeps its repo digest.
+    func originalManifest(_ img: LocalImage, layers: [Descriptor]) -> (Data, String)? {
+        guard let d = img.manifestDigest, blobs.has(d), let data = try? blobs.read(d),
+              let m = try? JSONDecoder().decode(Manifest.self, from: data), m.manifests == nil, m.config?.digest == img.id,
+              m.layers?.map(\.digest) == layers.map(\.digest), m.layers?.map(\.mediaType) == layers.map(\.mediaType) else { return nil }
+        return (data, m.mediaType ?? MediaType.ociManifest)
     }
 
     /// Uploads one layer (or finds the registry already has it) and returns the descriptor the manifest refers to it by.

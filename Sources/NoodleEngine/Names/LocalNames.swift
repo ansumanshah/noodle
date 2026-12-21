@@ -6,6 +6,8 @@ import NoodleCore
 public enum LocalNames {
     public static let suffix = "localhost"
     public static let brandedSuffix = LocalNameDomain.brandedSuffix
+    /// The name the model server is published under.
+    public static let modelsHost = "models." + brandedSuffix
     public static let domainLabel = "app.noodle.domain"
     public static let portLabel = "app.noodle.http.port"
     static let composeProject = "com.docker.compose.project"

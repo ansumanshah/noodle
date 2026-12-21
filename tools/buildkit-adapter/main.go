@@ -186,7 +186,15 @@ func (a *adapter) solve(s grpc.ServerStream) (result error) {
 	}
 	if output != "" {
 		digest := resp.ExporterResponse["containerimage.config.digest"]
-		if err := export.archive(output, resp.ExporterResponse["containerimage.digest"], digest); err != nil {
+		// Manifests and configs are small; the cap keeps a wrong digest from pulling a layer into memory.
+		fetch := func(d string) ([]byte, error) {
+			data, size, err := a.blob(s.Context(), d, 0, 4<<20)
+			if err == nil && size != int64(len(data)) {
+				err = status.Error(codes.FailedPrecondition, "blob "+d+" is too large for an image manifest or config")
+			}
+			return data, err
+		}
+		if err := export.archive(output, resp.ExporterResponse["containerimage.digest"], digest, fetch); err != nil {
 			return err
 		}
 		payload, err := json.Marshal(struct {

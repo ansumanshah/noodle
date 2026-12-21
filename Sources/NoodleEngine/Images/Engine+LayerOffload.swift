@@ -68,3 +68,31 @@ extension Engine {
         return UnpackSource(file: tar, media: "tar", size: size, fromTar: true)
     }
 }
+
+extension Engine {
+    /// After the main VM boots: layers it unpacked before tar indexes existed are unpacked again from the Mac blob,
+    /// one at a time, so the guest indexes them and their blob can go. Nothing is deleted here; the exact reply does that,
+    /// and only for layers a registry still serves.
+    func migrateLayerCopies() async {
+        let store = imageStore
+        let todo = await store.migrationServable(await store.migrationCandidates())
+        guard !todo.isEmpty, let r = try? await main.guest.call(GuestOp.layerHas, [
+            "digests": .strings(todo.map(\.digest)), "diff_ids": .strings(todo.map(\.diffID))]) else { return }
+        let present = Set(r["present"]?.array?.compactMap(\.string) ?? [])
+        let exact = Set(r["exact"]?.array?.compactMap(\.string) ?? [])
+        if !exact.isEmpty { try? await store.noteExact(Array(exact)) }
+        // A layer the VM does not hold is unpacked when an image needs it; that unpack indexes it too.
+        await store.markMigrationTried(todo.map(\.digest).filter { !present.contains($0) || exact.contains($0) })
+        let epoch = main.epoch
+        let redo = todo.filter { present.contains($0.digest) && !exact.contains($0.digest) }
+        let done = await store.migrate(redo, unpack: { l in try await self.unpackForMigration(l) },
+                                       vmGone: { await self.mainEpoch() != epoch })
+        if done > 0 { scheduleTrim() }
+    }
+
+    func unpackForMigration(_ l: LayerRef) async throws {
+        try await withActivity { try await unpackLayerOnce(l, imageID: nil, in: main) }
+    }
+
+    func mainEpoch() -> Int { main.epoch }
+}

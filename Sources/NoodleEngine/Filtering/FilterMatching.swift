@@ -36,7 +36,8 @@ extension Filters {
 
     /// The first filter key outside `allowed`, which Docker answers with 400 "Invalid filter".
     public func firstUnknownKey(allowed: Set<String>) -> String? {
-        values.keys.sorted().first { !allowed.contains($0) && !(allowed.contains($0.hasSuffix("!") ? String($0.dropLast()) : $0)) }
+        // Only `label` has a negated form.
+        values.keys.sorted().first { !allowed.contains($0) && !($0 == "label!" && allowed.contains("label")) }
     }
 }
 
@@ -48,4 +49,9 @@ public enum FilterKeys {
     public static let networks: Set<String> = ["driver", "id", "label", "name", "scope", "type", "dangling"]
     public static let volumes: Set<String> = ["dangling", "driver", "label", "name"]
     public static let images: Set<String> = ["before", "dangling", "label", "reference", "since", "until"]
+    public static let imagePrune: Set<String> = ["dangling", "label", "label!", "until"]
+    public static let prune: Set<String> = ["label", "label!", "until"]
+    public static let volumePrune: Set<String> = ["label", "label!", "all"]
+    public static let networkTypes: Set<String> = ["builtin", "custom"]
+    public static let scopes: Set<String> = ["local", "swarm", "global"]
 }

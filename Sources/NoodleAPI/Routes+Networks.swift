@@ -5,14 +5,19 @@ import NoodleEngine
 extension Handlers {
     func networkRoutes(_ t: inout RouteTable) {
         let engine = self.engine
-        t.get("networks") { req, w in try await w.json(await engine.listNetworks(filters: try Self.filters(req, allowed: FilterKeys.networks))) }
+        t.get("networks") { req, w in
+            let f = try Self.filters(req, allowed: FilterKeys.networks)
+            for v in f["type"] where !FilterKeys.networkTypes.contains(v) { throw EngineError.badRequest("invalid filter: 'type'='\(v)'") }
+            for v in f["scope"] where !FilterKeys.scopes.contains(v) { throw EngineError.badRequest("invalid filter: 'scope'='\(v)'") }
+            try await w.json(await engine.listNetworks(filters: f))
+        }
         t.post("networks/create") { req, w in
             struct Out: Encodable { var Id: String; var Warning: String }
             let body = try await req.json(NetworkCreateRequest.self) ?? NetworkCreateRequest()
             let r = try await engine.createNetwork(body)
             try await w.json(Out(Id: r.id, Warning: r.warning), status: .created)
         }
-        t.post("networks/prune") { req, w in try await w.json(await engine.pruneNetworks(filters: Self.filters(req))) }
+        t.post("networks/prune") { req, w in try await w.json(try await engine.pruneNetworks(filters: try Self.filters(req, allowed: FilterKeys.prune))) }
         t.get("networks/{id}") { req, w in try await w.json(try await engine.inspectNetwork(req.param("id"))) }
         t.action(.DELETE, "networks/{id}") { req in try await engine.removeNetwork(req.param("id")) }
         t.action(.POST, "networks/{id}/connect", status: .ok) { req in
@@ -37,7 +42,7 @@ extension Handlers {
             try await w.json(try await engine.createVolume(b), status: .created)
         }
         t.post("volumes/prune") { req, w in
-            let f = Self.filters(req)
+            let f = try Self.filters(req, allowed: FilterKeys.volumePrune)
             try await w.json(await engine.pruneVolumes(filters: f, all: f.bool("all") ?? false))
         }
         t.get("volumes/{name}") { req, w in try await w.json(try await engine.inspectVolume(req.param("name"))) }

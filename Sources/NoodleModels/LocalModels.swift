@@ -32,6 +32,11 @@ public struct LocalModel: Codable, Identifiable, Sendable {
     public let kind: LocalModelKind
     /// Memory the loaded model keeps resident when less than `bytes` (a split GGUF whose table stays on disk).
     public let residentBytes: UInt64?
+    /// Set for a model another app downloaded ("LM Studio"), with the file or folder it is read from.
+    public var source: String?
+    public var location: String?
+    /// Why Noodle cannot load that other app's model, in plain words.
+    public var unsupported: String?
 
     public init(id: String, name: String, bytes: UInt64, installed: Bool, downloadable: Bool,
                 backend: LocalModelBackend = .llamaCPP, kind: LocalModelKind = .chat, residentBytes: UInt64? = nil) {
@@ -50,7 +55,7 @@ public struct LocalModel: Codable, Identifiable, Sendable {
         (try? LocalModelHuggingFace.Reference(id))?.displayName ?? id
     }
 
-    private enum CodingKeys: String, CodingKey { case id, name, bytes, installed, downloadable, backend, kind, residentBytes }
+    private enum CodingKeys: String, CodingKey { case id, name, bytes, installed, downloadable, backend, kind, residentBytes, source, location, unsupported }
 
     public init(from decoder: any Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
@@ -62,6 +67,9 @@ public struct LocalModel: Codable, Identifiable, Sendable {
         backend = try values.decodeIfPresent(LocalModelBackend.self, forKey: .backend) ?? .llamaCPP
         kind = try values.decodeIfPresent(LocalModelKind.self, forKey: .kind) ?? .chat
         residentBytes = try values.decodeIfPresent(UInt64.self, forKey: .residentBytes)
+        source = try values.decodeIfPresent(String.self, forKey: .source)
+        location = try values.decodeIfPresent(String.self, forKey: .location)
+        unsupported = try values.decodeIfPresent(String.self, forKey: .unsupported)
     }
 }
 

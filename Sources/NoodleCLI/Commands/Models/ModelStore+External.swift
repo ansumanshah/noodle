@@ -2,7 +2,7 @@ import CryptoKit
 import Foundation
 import NoodleModels
 
-/// Models other tools already downloaded: LM Studio and the Hugging Face hub cache. Read-only, never copied.
+/// Models other tools already downloaded: LM Studio, Ollama and the Hugging Face hub cache. Read-only, never copied.
 /// shortcut: scans on every call (two or three directory levels, no hashing), cache it if lists get slow.
 extension ModelStore {
     struct ExternalModel {
@@ -13,6 +13,8 @@ extension ModelStore {
         let bytes: UInt64
         let slug: String
         let prefix: String
+        var kind: LocalModelKind = .chat
+        var unsupported: String?
     }
 
     /// Process-wide scan, so listing N models does not scan N times. The CLI is short-lived; `list` refreshes it.
@@ -28,75 +30,13 @@ extension ModelStore {
 
     private static let lmPrefix = "lmstudio-"
     private static let hfPrefix = "hf-"
+    static let ollamaPrefix = "ollama-"
 
-    private static var externalEnabled: Bool { ProcessInfo.processInfo.environment["NOODLE_MODEL_EXTERNAL"] != "0" }
-
-    /// Same rules as mlx-serve: settings.json downloadsFolder, else ~/.lmstudio/models.
-    static func lmStudioRoot(_ env: [String: String] = ProcessInfo.processInfo.environment) -> URL? {
-        let home = env["HOME"] ?? NSHomeDirectory()
-        var path = home + "/.lmstudio/models"
-        if let data = FileManager.default.contents(atPath: home + "/.lmstudio/settings.json"),
-           let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-           let folder = json["downloadsFolder"] as? String, !folder.isEmpty {
-            path = (folder as NSString).expandingTildeInPath
-        }
-        return existingDirectory(path)
-    }
-
-    /// Same order as huggingface_hub: HF_HUB_CACHE, HF_HOME/hub, XDG_CACHE_HOME/huggingface/hub, ~/.cache/huggingface/hub.
-    static func huggingFaceRoot(_ env: [String: String] = ProcessInfo.processInfo.environment) -> URL? {
-        func value(_ key: String) -> String? {
-            guard let raw = env[key]?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty else { return nil }
-            return (raw as NSString).expandingTildeInPath
-        }
-        let path: String
-        if let hub = value("HF_HUB_CACHE") {
-            path = hub
-        } else if let home = value("HF_HOME") {
-            path = home + "/hub"
-        } else if let xdg = value("XDG_CACHE_HOME") {
-            path = xdg + "/huggingface/hub"
-        } else {
-            path = (env["HOME"] ?? NSHomeDirectory()) + "/.cache/huggingface/hub"
-        }
-        return existingDirectory(path)
-    }
-
-    private static func existingDirectory(_ path: String) -> URL? {
-        // Touching another volume makes macOS ask for removable-volume access and blocks the scan until the user answers.
-        // shortcut: caches on other volumes are skipped; add an opt-in setting if users ask to list them.
-        if onOtherVolume(path) { return nil }
-        var isDir: ObjCBool = false
-        guard FileManager.default.fileExists(atPath: path, isDirectory: &isDir), isDir.boolValue else { return nil }
-        return URL(fileURLWithPath: path, isDirectory: true).resolvingSymlinksInPath()
-    }
-
-    /// Follows symlinks with readlink only (never stats the target), so the check itself cannot trigger the prompt.
-    static func onOtherVolume(_ path: String) -> Bool {
-        let fm = FileManager.default
-        var components: [String] = []
-        var pending = (path as NSString).standardizingPath.split(separator: "/").map(String.init)
-        var hops = 0
-        while !pending.isEmpty {
-            let next = pending.removeFirst()
-            let candidate = "/" + (components + [next]).joined(separator: "/")
-            if candidate.hasPrefix("/Volumes/") { return true }
-            if hops < 32, let target = try? fm.destinationOfSymbolicLink(atPath: candidate) {
-                hops += 1
-                let absolute = target.hasPrefix("/") ? target : "/" + (components + [target]).joined(separator: "/")
-                // Not standardizingPath here: it strips /private and would loop on /var -> private/var.
-                pending = absolute.split(separator: "/").map(String.init).filter { $0 != "." } + pending
-                components = []
-            } else {
-                components.append(next)
-            }
-        }
-        return false
-    }
+    private var externalEnabled: Bool { environment["NOODLE_MODEL_EXTERNAL"] != "0" }
 
     func externalRoots() -> [URL] {
-        guard Self.externalEnabled else { return [] }
-        return [Self.lmStudioRoot(), Self.huggingFaceRoot()].compactMap { $0 }
+        guard externalEnabled else { return [] }
+        return [Self.lmStudioRoot(environment), Self.huggingFaceRoot(environment)].compactMap { $0 }
     }
 
     /// Every model store path lives under `directory` or the chosen weights folder; anything else is borrowed.
@@ -106,44 +46,58 @@ extension ModelStore {
     }
 
     func externalModel(_ id: String) -> ExternalModel? {
-        guard id.hasPrefix(Self.lmPrefix) || id.hasPrefix(Self.hfPrefix) else { return nil }
-        let hf = id.hasPrefix(Self.hfPrefix)
-        return externalCache.get(hf ? "hf" : "lm") { scanExternal(lmStudio: !hf, huggingFace: hf) }.first { $0.id == id }
+        guard [Self.lmPrefix, Self.hfPrefix, Self.ollamaPrefix].contains(where: id.hasPrefix) else { return nil }
+        return externalModels(refresh: false).first { $0.id == id }
     }
 
-    func externalSource(_ id: String) -> String { id.hasPrefix(Self.lmPrefix) ? "LM Studio" : "the Hugging Face cache" }
+    func externalSource(_ id: String) -> String {
+        id.hasPrefix(Self.lmPrefix) ? "LM Studio" : id.hasPrefix(Self.ollamaPrefix) ? "Ollama" : "the Hugging Face cache"
+    }
 
     func checkExternal(_ url: URL) throws {
-        let ok = url.pathExtension == "gguf" ? (try? checkGGUF(url)) != nil
+        if let reason = externalModels(refresh: false).first(where: { $0.url.path == url.path })?.unsupported { throw CLIError(reason) }
+        let ok = !isDirectory(url) ? (try? checkGGUF(url)) != nil
             : externalRoots().contains { externalMLXSize(url, within: $0) != nil }
         guard ok else { throw CLIError("the borrowed model at \(url.path) is no longer readable") }
     }
 
-    /// Fresh scan of both roots; also what later `externalModel` lookups reuse.
-    func externalModels() -> [ExternalModel] {
-        externalCache.get("all", refresh: true) { scanExternal(lmStudio: true, huggingFace: true) }
+    /// The other app's model read from `url`, even when a chosen model folder puts it inside Noodle's own.
+    /// Parents are resolved but not the last name, so a person's own symlink to such a file is still theirs.
+    func borrowedModel(at url: URL, refresh: Bool = false) -> ExternalModel? {
+        func place(_ url: URL) -> String {
+            url.deletingLastPathComponent().resolvingSymlinksInPath().appendingPathComponent(url.lastPathComponent).path
+        }
+        let target = place(url)
+        return externalModels(refresh: refresh).first { place($0.url) == target }
     }
 
-    private func scanExternal(lmStudio: Bool, huggingFace: Bool) -> [ExternalModel] {
-        guard Self.externalEnabled else { return [] }
+    /// Scans once per process; only the library and the profile command ask again (the watchdog lists every second).
+    func externalModels(refresh: Bool = false) -> [ExternalModel] {
+        externalCache.get("all", refresh: refresh) { scanExternal() }
+    }
+
+    private func scanExternal() -> [ExternalModel] {
+        guard externalEnabled else { return [] }
         var found: [ExternalModel] = []
-        if lmStudio, let root = Self.lmStudioRoot() { found += lmStudioModels(root) }
-        if huggingFace, let root = Self.huggingFaceRoot() { found += huggingFaceCacheModels(root) }
+        if let root = Self.lmStudioRoot(environment) { found += lmStudioModels(root) }
+        if let root = Self.huggingFaceRoot(environment) { found += huggingFaceCacheModels(root) }
+        if let root = Self.ollamaRoot(environment) { found += ollamaModels(root) }
         // Models that still collide all take a hash of their path, so none is dropped.
         let clashing = Dictionary(grouping: found, by: \.id).filter { $0.value.count > 1 }.keys
         return found.map { model in
             guard clashing.contains(model.id) else { return model }
             return ExternalModel(id: Self.externalID(model.prefix, model.slug, hash: model.slug + "\0" + model.url.path), name: model.name,
-                                 url: model.url, backend: model.backend, bytes: model.bytes, slug: model.slug, prefix: model.prefix)
+                                 url: model.url, backend: model.backend, bytes: model.bytes, slug: model.slug, prefix: model.prefix,
+                                 kind: model.kind, unsupported: model.unsupported)
         }.sorted { $0.id < $1.id }
     }
 
-    private func children(_ url: URL) -> [URL] {
+    func children(_ url: URL) -> [URL] {
         let items = (try? files.contentsOfDirectory(at: url, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])) ?? []
         return Array(items.sorted { $0.lastPathComponent < $1.lastPathComponent }.prefix(2_000))
     }
 
-    private func isDirectory(_ url: URL) -> Bool {
+    func isDirectory(_ url: URL) -> Bool {
         (try? url.resolvingSymlinksInPath().resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true
     }
 
@@ -186,15 +140,24 @@ extension ModelStore {
         if let bytes = externalMLXSize(folder, within: root) {
             return [make(name, name, folder, .mlx, bytes)].compactMap { $0 }
         }
-        return children(folder).compactMap { file in
+        let ggufs = children(folder).compactMap { file -> ExternalModel? in
             let stem = file.deletingPathExtension().lastPathComponent
             // Only the first shard of a split GGUF is a model.
             let shard = stem.range(of: #"-\d{5}-of-\d{5}$"#, options: .regularExpression)
             guard file.pathExtension.lowercased() == "gguf", !stem.lowercased().contains("mmproj"),
                   shard == nil || stem.contains("-00001-of-"),
                   let bytes = externalGGUFSize(file, within: root) else { return nil }
-            return make(name + "/" + stem, name + " " + stem, file, .llamaCPP, bytes)
+            var model = make(name + "/" + stem, name + " " + stem, file, .llamaCPP, bytes)
+            model?.kind = Self.kind(ofGGUF: file)
+            model?.unsupported = Self.unsupportedGGUF(file)
+            return model
         }
+        // Only a folder with nothing loadable is explained: a GGUF often sits beside the original PyTorch weights.
+        if ggufs.isEmpty, let other = unsupportedWeights(folder, within: root), var model = make(name, name, folder, .mlx, other.bytes) {
+            model.unsupported = other.reason
+            return [model]
+        }
+        return ggufs
     }
 
     /// Lowercase letters, digits and periods only, hyphen-separated, at most 63 characters.
@@ -209,58 +172,5 @@ extension ModelStore {
         guard out.count > budget || hash != nil else { return prefix + out.trimmingCharacters(in: dash) }
         let digest = SHA256.hash(data: Data((hash ?? slug).utf8)).prefix(3).map { String(format: "%02x", $0) }.joined()
         return prefix + String(out.prefix(budget - 7)).trimmingCharacters(in: dash) + "-" + digest
-    }
-
-    /// MLX weights carry `__metadata__.format == "mlx"` in the safetensors header; plain PyTorch exports do not.
-    private func isMLXWeights(_ file: URL) -> Bool {
-        guard let handle = try? FileHandle(forReadingFrom: file) else { return false }
-        defer { try? handle.close() }
-        guard let lengthBytes = try? handle.read(upToCount: 8), lengthBytes.count == 8 else { return false }
-        let length = lengthBytes.reversed().reduce(UInt64(0)) { $0 << 8 | UInt64($1) }
-        guard length > 0, length <= 1 << 20, let header = try? handle.read(upToCount: Int(length)), header.count == Int(length),
-              let json = (try? JSONSerialization.jsonObject(with: header)) as? [String: Any] else { return false }
-        return (json["__metadata__"] as? [String: Any])?["format"] as? String == "mlx"
-    }
-
-    private func contained(_ url: URL, in root: URL) -> URL? {
-        let real = url.resolvingSymlinksInPath()
-        return real.path.hasPrefix(root.path + "/") ? real : nil
-    }
-
-    private func externalGGUFSize(_ file: URL, within root: URL) -> UInt64? {
-        guard let real = contained(file, in: root), (try? checkGGUF(real)) != nil,
-              let size = try? real.resourceValues(forKeys: [.fileSizeKey]).fileSize else { return nil }
-        return UInt64(size)
-    }
-
-    /// Mirrors checkMLX, but follows symlinks that stay inside `root` (Hugging Face snapshots link into blobs/).
-    func externalMLXSize(_ folder: URL, within root: URL) -> UInt64? {
-        guard contained(folder, in: root) != nil else { return nil }
-        let allowed = Set(["json", "safetensors", "txt", "model", "jinja", "tiktoken", "md"])
-        var names = Set<String>()
-        var firstWeights: URL?
-        var total: UInt64 = 0
-        for item in children(folder) where allowed.contains(item.pathExtension) || item.lastPathComponent == "LICENSE" {
-            guard let real = contained(item, in: root),
-                  let info = try? real.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey]),
-                  info.isRegularFile == true else { return nil }
-            names.insert(item.lastPathComponent)
-            if item.pathExtension == "safetensors", firstWeights == nil { firstWeights = real }
-            total += UInt64(max(0, info.fileSize ?? 0))
-        }
-        func object(_ name: String) -> [String: Any]? {
-            guard let real = contained(folder.appendingPathComponent(name), in: root),
-                  let size = try? real.resourceValues(forKeys: [.fileSizeKey]).fileSize, size > 0, size <= 4 << 20,
-                  let data = try? Data(contentsOf: real) else { return nil }
-            return (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
-        }
-        guard names.contains("config.json"), names.contains("tokenizer.json") || names.contains("tokenizer.model"),
-              let weights = firstWeights, isMLXWeights(weights),
-              (object("config.json")?["model_type"] as? String)?.isEmpty == false else { return nil }
-        if names.contains("model.safetensors.index.json") {
-            guard let map = object("model.safetensors.index.json")?["weight_map"] as? [String: String], !map.isEmpty,
-                  map.values.allSatisfy({ !$0.contains("/") && names.contains($0) }) else { return nil }
-        }
-        return total
     }
 }

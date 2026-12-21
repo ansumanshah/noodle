@@ -18,6 +18,13 @@ Opt-in per link: `noodle link CONTAINER --password`.
 6. **Streaming and WebSockets.** After the request head is checked the proxy forwards bytes untouched in both directions, so bodies, server-sent events and upgraded WebSocket connections pass. Every request is checked because cloudflared reuses origin connections across visitors: the proxy forces `Connection: close` on the request and on the response head (except `101`), so one connection carries one request.
 7. **Teardown.** Stopping a link, a container stop or a daemon exit stops the proxy and drops the hash and key. `noodle link list` marks protected links.
 
+## Update: --auth, Basic auth and live changes (26.12.10)
+
+- `--auth PASSCODE` or `--auth USER:PASS` sets the password on create; `--auth -` reads it from stdin. A value given in argv is visible in the process list while the CLI runs, so `--password-stdin` and `--auth -` stay the private forms. With a user name the login form asks for it too.
+- HTTP Basic credentials (`curl -u`) are accepted when there is no valid session, checked with the same limiter and constant-time comparison, and stripped before forwarding. The last verified header is remembered as an HMAC so a script pays PBKDF2 once.
+- Every link now has the proxy, with no check when no password is set, in which case it relays bytes untouched. `noodle link auth ID (--auth VALUE | --password | --password-stdin | --off)` and `POST /noodle/links/auth` swap the check on a live link: same tunnel and URL, a new session key so earlier sign-ins end, and open connections closed so pooled ones are checked again. Settings > Network has the same control per link.
+- Stopping a link quiesces the proxy (refuses connections, keeps the port bound) and releases its port only after the helper is confirmed dead, as the relay already does. Before this, a protected link released the proxy port at once.
+
 ## Consequences
 
 - A local process can send a fake `CF-Connecting-IP` to the loopback port. It can already reach the relay's port, so this adds no exposure.

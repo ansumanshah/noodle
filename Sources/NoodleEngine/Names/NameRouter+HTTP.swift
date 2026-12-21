@@ -2,7 +2,7 @@ import Foundation
 import NoodleCore
 
 extension NameRouter {
-    func serve(_ client: FDChannel) async {
+    func serve(_ client: FDChannel, viaTLS: Bool = false, peerIsLoopback: Bool = false) async {
         var head = Data()
         let end = Data("\r\n\r\n".utf8)
         // One deadline for the whole header, so trickling a byte at a time cannot extend it.
@@ -23,6 +23,7 @@ extension NameRouter {
                 hint: "A name points at the router's own port. Point it at the app's port instead."))
             return
         }
+        if await serveIndex(client, head: head, host: host, viaTLS: viaTLS, peerIsLoopback: peerIsLoopback) { return }
         // A DNS-rebinding page arrives with its own domain in Host; only Noodle's own suffixes are routed.
         guard Self.servesHost(host) else {
             await fail(client, html: html, Failure(
@@ -38,6 +39,10 @@ extension NameRouter {
             return
         }
         let forwarded = Self.markHop(head)
+        // Calls to the model server's name are listed in the app's request inspector.
+        let tap = host == LocalNames.modelsHost ? ModelRequestHTTPTap() : nil
+        tap?.fromClient(forwarded)
+        defer { tap?.close() }
         do {
             if let open {
                 let stream = try await open("relay_tcp", target.ip, target.port)
@@ -47,14 +52,27 @@ extension NameRouter {
                 let upstream = try await Self.connectHost(port: target.port)
                 defer { upstream.close() }
                 try await upstream.write(forwarded)
-                await Self.bridgeHost(client, upstream)
+                await Self.bridgeHost(client, upstream, tap: tap)
             }
         } catch {
+            tap?.close(failure: "Nothing answered on port \(target.port).", status: 502)
             await fail(client, html: html, Failure(
                 status: html ? 503 : 502, reason: html ? "Service Unavailable" : "Bad Gateway", name: host,
                 error: "Nothing answered on port \(target.port).", hint: "Start the app on port \(target.port), then retry.",
                 page: "Noodle could not reach \(Self.escape(host)) on port \(target.port) yet.", retryAfter: 5))
         }
+    }
+
+    /// The listing at the bare router name, under `NamesIndex.allows`. False when the request is not for it.
+    private func serveIndex(_ client: FDChannel, head: Data, host: String, viaTLS: Bool, peerIsLoopback: Bool) async -> Bool {
+        let words = String(decoding: head.prefix(while: { $0 != 13 }), as: UTF8.self).split(separator: " ").map(String.init)
+        guard words.count == 3, NamesIndex.allows(host: host, method: words[0], path: words[1], viaTLS: viaTLS, peerIsLoopback: peerIsLoopback),
+              let source = lock.withLock({ indexSource }) else { return false }
+        let html = NamesIndex.render(await source(), routerPort: port)
+        try? await client.write(NamesIndex.response(html, head: words[0] == "HEAD"))
+        client.shutdownWrite()
+        client.close()
+        return true
     }
 
     private struct Failure {
@@ -122,13 +140,18 @@ extension NameRouter {
         }
     }
 
-    private static func bridgeHost(_ client: FDChannel, _ upstream: FDChannel) async {
+    private static func bridgeHost(_ client: FDChannel, _ upstream: FDChannel, tap: ModelRequestHTTPTap?) async {
         await withTaskCancellationHandler {
             await withTaskGroup(of: Void.self) { group in
-                for (from, to) in [(client, upstream), (upstream, client)] {
+                for (from, to, sending) in [(client, upstream, true), (upstream, client, false)] {
                     group.addTask {
                         do {
-                            while let data = try await from.read() { try await to.write(data) }
+                            while let data = try await from.read() {
+                                // Requests are read before they leave so replies pair with them; replies after, so reading never delays the client.
+                                if sending { tap?.fromClient(data) }
+                                try await to.write(data)
+                                if !sending { tap?.fromServer(data) }
+                            }
                         } catch { from.close(); to.close(); return }
                         to.shutdownWrite()
                     }

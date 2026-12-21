@@ -8,6 +8,14 @@ extension Handlers {
         var confirmed: Bool?
         var allowPrivileged: Bool?
         var password: String?
+        var user: String?
+    }
+
+    /// No password turns protection off.
+    private struct PublicLinkAuthRequest: Decodable {
+        var id: String
+        var password: String?
+        var user: String?
     }
 
     private struct PublicLinkStopRequest: Decodable {
@@ -29,7 +37,11 @@ extension Handlers {
             try await w.json(try await engine.startPublicLink(request.container, port: request.port,
                                                             confirmed: request.confirmed ?? false,
                                                             allowPrivileged: request.allowPrivileged ?? false,
-                                                            password: request.password))
+                                                            password: request.password, user: request.user))
+        }
+        t.post("noodle/links/auth") { req, w in
+            let request = try await req.decode(PublicLinkAuthRequest.self, limit: 16 << 10)
+            try await w.json(try await engine.setPublicLinkAuth(request.id, password: request.password, user: request.user))
         }
         t.post("noodle/links/stop") { req, w in
             let request = try await req.decode(PublicLinkStopRequest.self, limit: 16 << 10)

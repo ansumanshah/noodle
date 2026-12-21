@@ -41,7 +41,9 @@ public enum MLXServeLaunch {
         let link = folder.appendingPathComponent(modelID(id))
         try files.createDirectory(at: link.deletingLastPathComponent(), withIntermediateDirectories: true,
                                   attributes: [.posixPermissions: 0o700])
-        if weights.pathExtension == "gguf" {
+        // Ollama keeps GGUF weights in blob files with no extension.
+        let isFile = (try? weights.resolvingSymlinksInPath().resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true
+        if weights.pathExtension == "gguf" || isFile {
             if (try? files.destinationOfSymbolicLink(atPath: link.path)) != nil { try files.removeItem(at: link) }
             try files.createDirectory(at: link, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
             let shards = LocalModelHuggingFace.siblingShards(of: weights)

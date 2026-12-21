@@ -45,6 +45,43 @@ t_local_names_follow_container_stop_restart_and_remove() {
   d rm -f e2e-nm-cycle >/dev/null
   wait_for 10 fails curl -s --max-time 2 "$(name_url e2e-nm-cycle.localhost)"
 }
+# The listing at http://localhost/: loopback browsers on this Mac only, never containers, other machines or foreign hosts.
+index_page() { curl -s --max-time 5 "$@"; }
+t_local_names_index_lists_a_started_container() {
+  serve e2e-nm-index --expose 80 --label com.docker.compose.project=e2eindex --label com.docker.compose.service=web
+  wait_for 20 url_says "$(name_url web.e2eindex.localhost)" hi
+  local page; page=$(index_page -H 'Accept: text/html' "http://localhost:$NOODLE_HTTP_PORT/")
+  has "$page" "Compose project e2eindex"
+  has "$page" "e2e-nm-index"
+  has "$page" "href=\"http://web.e2eindex.localhost:$NOODLE_HTTP_PORT/\""
+  case $page in *"<script"*) echo "the index carries a script"; return 1 ;; esac
+  has "$(curl -sI --max-time 5 "http://localhost:$NOODLE_HTTP_PORT/")" "default-src 'none'"
+  has "$(index_page "http://noodle.local:$NOODLE_HTTP_PORT/" --resolve "noodle.local:$NOODLE_HTTP_PORT:127.0.0.1")" "e2e-nm-index"
+}
+t_local_names_index_is_not_served_for_a_foreign_host() {
+  serve e2e-nm-index2 --expose 80
+  wait_for 20 url_says "$(name_url e2e-nm-index2.localhost)" hi
+  local host page
+  for host in evil.example 127.0.0.1 localhost.evil.example e2e-nm-index2.localhost.evil.example; do
+    page=$(index_page -H "Host: $host" "http://127.0.0.1:$NOODLE_HTTP_PORT/")
+    case $page in *"Running on this Mac"*|*e2e-nm-index2*) echo "Host $host got the listing"; return 1 ;; esac
+  done
+  eq "$(curl -s -o /dev/null -w '%{http_code}' --max-time 3 -H 'Host: evil.example' "http://127.0.0.1:$NOODLE_HTTP_PORT/")" 421
+  # Over HTTPS the router cannot see the visitor, so the bare name never gets the listing there.
+  page=$(curl -sk --max-time 5 --resolve "localhost:$NOODLE_HTTPS_PORT:127.0.0.1" "https://localhost:$NOODLE_HTTPS_PORT/" || true)
+  case $page in *"Running on this Mac"*) echo "HTTPS served the listing"; return 1 ;; esac
+}
+t_local_names_index_is_not_served_to_containers() {
+  serve e2e-nm-index3 --expose 80
+  wait_for 20 url_says "$(name_url e2e-nm-index3.localhost)" hi
+  # Both VM paths to the Mac: the gateway (Noodle's loopback relay refuses its own ports) and the NAT address itself.
+  local out
+  out=$(d run --rm "$IMG" sh -c "
+    gw=\$(awk '\$2 == \"host.docker.internal\" { print \$1 }' /etc/hosts); [ -n \"\$gw\" ] || gw=\$(ip route | awk '/^default/ {print \$3; exit}')
+    for h in localhost noodle.local; do wget -qO- -T 4 --header \"Host: \$h\" http://\$gw:$NOODLE_HTTP_PORT/ 2>&1; done; echo done" || true)
+  has "$out" done
+  case $out in *"Running on this Mac"*|*e2e-nm-index3*) echo "a container read the listing: $out"; return 1 ;; esac
+}
 t_local_names_open_no_listener_without_a_named_container() {
   sleeper e2e-nm-idle
   fails curl -s --max-time 2 "http://127.0.0.1:$NOODLE_HTTP_PORT/"

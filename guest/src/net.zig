@@ -1021,11 +1021,14 @@ fn inNetns(pid: i32, peer: []const u8, a_opt: ?AttachSpec) isize {
 
 fn exitCode(child: isize) u32 {
     var status: u32 = 0;
+    var w: isize = 0;
     while (true) {
-        const w = sys.wait4(@intCast(child), &status, 0);
+        w = sys.wait4(@intCast(child), &status, 0);
         if (w == -sys.E.INTR) continue;
         break;
     }
+    // A child that a signal killed, or that was never reaped, did not succeed: its exit byte is 0.
+    if (w != child or (status & 0x7f) != 0) return sys.E.IO;
     return (status >> 8) & 0xff;
 }
 
@@ -1105,7 +1108,8 @@ pub fn installEgress(pid: i32, rules: []const nl.EgressRule) isize {
         if (fd < 0) sys.exit(@intCast(-fd));
         const rc = sys.setns(@intCast(fd), sys.CLONE.NEWNET);
         if (rc < 0) sys.exit(@intCast(-rc));
-        var buf: [12288]u8 = undefined;
+        // 616 bytes of table and chain, then up to 524 per rule: 17384 at max_egress_rules.
+        var buf: [24576]u8 = undefined;
         var b = nl.Builder.init(&buf);
         nl.egressBatch(&b, nextSeq(), rules);
         const r = exchange(NETLINK_NETFILTER, b.bytes(), 4 + rules.len, null, null);

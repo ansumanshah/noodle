@@ -60,8 +60,11 @@ final class ModelsPageStore {
     let response = ModelPromptResponse()
     /// Tool calls of the reply in progress, the pending write approval and undo.
     let tools = ModelToolSession()
+    let agent = ChatAgentSession()
     let chat: ModelChatHistory
     let assistants: ModelAssistantStore
+    /// Folders attached for search, with their indexes.
+    let folders: ModelFolderStore
     var generationMetrics: ModelGenerationMetrics?
     var waitingForMemory = false
     /// The last send was refused for memory; the prompt panel shows a note with Try Again.
@@ -71,7 +74,7 @@ final class ModelsPageStore {
     /// The model the picker has chosen. It lives here so the sidebar card's Start acts on the same choice.
     var selectedModelID: String? { didSet { dropProfileForSelection() } }
     /// What the chat picker offers. Embedding and speech models are served as API only.
-    var chatModels: [LocalModel] { models.filter { $0.kind == .chat } }
+    var chatModels: [LocalModel] { models.filter { $0.kind == .chat && $0.unsupported == nil } }
     var selectedModel: LocalModel? {
         let chat = chatModels
         let installed = chat.filter(\.installed)
@@ -111,6 +114,9 @@ final class ModelsPageStore {
         demoChat = demo && demoState == .streaming
         chat = chatHistory ?? ModelChatHistory(home: demo ? nil : NoodlePaths.resolve().root)
         tools.undoFolder = chat.home.map(ModelToolSession.undoFolder)
+        folders = ModelFolderStore(home: chat.home)
+        // Only the real app, which owns a history on disk; previews and tests never touch the engine.
+        if !demo, chatHistory == nil { agent.sweepLeftovers() }
         guard demo else { return }
         hasLoaded = true
         let bytes: UInt64 = 3_349_516_256

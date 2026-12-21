@@ -78,6 +78,7 @@ import Testing
         #expect(Platform.parse("x86_64") == .amd64)
         #expect(Platform.parse("arm64")?.variant == "v8")
         #expect(Platform.parse("linux/arm64/v8")?.architecture == "arm64")
+        #expect(Platform.parse("linux") == .arm64)
         #expect(Platform.arm64.matches(os: "linux", architecture: "arm64", variant: nil))
         #expect(Platform.arm64.matches(os: "linux", architecture: "arm64", variant: "v8"))
         #expect(!Platform.arm64.matches(os: "linux", architecture: "amd64", variant: nil))

@@ -1,0 +1,125 @@
+import CryptoKit
+import Foundation
+import NoodleModels
+
+/// One file the agent changed in the copy.
+struct ChatAgentChange: Identifiable, Equatable, Sendable {
+    enum Kind: Equatable, Sendable { case added, modified, deleted }
+    let path: String
+    let kind: Kind
+    /// Applying it can make code run later on the Mac: a hook, task, workflow or a file that became executable.
+    var runsCode = false
+    var id: String { path }
+
+    static func runsCode(_ path: String) -> Bool {
+        // Case-insensitive: on APFS `.Git/hooks` is the real `.git/hooks`.
+        let path = path.lowercased()
+        let name = (path as NSString).lastPathComponent
+        let folders = [".husky/", ".githooks/", ".github/workflows/", ".git/", ".devcontainer/"]
+        let files: Set<String> = [".envrc", "tasks.json", "launch.json", "package.json", "makefile", "justfile", ".bashrc", ".zshrc", ".profile"]
+        return files.contains(name) || folders.contains { path.hasPrefix($0) || path.contains("/" + $0) }
+    }
+}
+
+/// The copy the container works on, and the fingerprint of the folder at the moment it was copied.
+/// The live folder is only read here, except by `apply`, which the person starts.
+struct ChatAgentWorkspace: Sendable {
+    let source: URL
+    let work: URL
+    /// Relative path to a SHA-256 of a regular file, or `link:<target>` for a symbolic link.
+    var baseline: [String: String]
+
+    /// Secret-looking files the copy leaves out unless the person includes them; the bar says how many.
+    var secretsLeftOut: [String] = []
+    /// Folders the review and Apply never look at; Apply never writes into them.
+    static let skipped: Set<String> = [".git", "node_modules", ".venv", "venv", "__pycache__", ".build", "target", ".DS_Store"]
+    static let maximumFiles = 20_000
+    static let maximumBytes: Int64 = 2_000_000_000
+
+    /// Clones `source` into `<root>/<session>/work` (APFS clone, so near free) and fingerprints it. Refuses folders
+    /// that would copy Noodle's own data (`protected`) or too much, before copying anything.
+    static func prepare(source: URL, root: URL, session: String, protected: [URL] = [], includeSecrets: Bool = false) throws -> ChatAgentWorkspace {
+        let source = source.standardizedFileURL.resolvingSymlinksInPath()
+        try ChatAgentFolderCheck.refuse(source, protected: protected + [root])
+        let plan = try ChatAgentFolderCheck.plan(source, includeSecrets: includeSecrets)
+        let work = root.appendingPathComponent(session, isDirectory: true).appendingPathComponent("work", isDirectory: true)
+        let fm = FileManager.default
+        try? fm.removeItem(at: work)
+        try fm.createDirectory(at: work, withIntermediateDirectories: true)
+        for folder in plan.folders { try fm.createDirectory(at: work.appendingPathComponent(folder), withIntermediateDirectories: true) }
+        // copyItem keeps links as links and clones on APFS; skipped dependency folders are cloned whole.
+        for item in plan.items { try fm.copyItem(at: source.appendingPathComponent(item), to: work.appendingPathComponent(item)) }
+        var workspace = ChatAgentWorkspace(source: source, work: work, baseline: try manifest(work))
+        workspace.secretsLeftOut = plan.secrets
+        return workspace
+    }
+
+    /// Fingerprints every file under `folder` without following links. Skips `.git` and dependency folders.
+    static func manifest(_ folder: URL) throws -> [String: String] {
+        let root = folder.standardizedFileURL.path
+        var result: [String: String] = [:]
+        var pending = [""]
+        let fm = FileManager.default
+        while let relative = pending.popLast() {
+            let directory = relative.isEmpty ? root : root + "/" + relative
+            for name in try fm.contentsOfDirectory(atPath: directory) where !skipped.contains(name) {
+                let path = relative.isEmpty ? name : relative + "/" + name
+                switch try fm.attributesOfItem(atPath: root + "/" + path)[.type] as? FileAttributeType {
+                case .typeDirectory?: pending.append(path)
+                case .typeRegular?, .typeSymbolicLink?: result[path] = try fingerprint(root + "/" + path)
+                default: continue
+                }
+                guard result.count <= maximumFiles else {
+                    throw ModelToolError(String(localized: "The folder has more than \(maximumFiles) files. Pick a smaller folder."))
+                }
+            }
+        }
+        return result
+    }
+
+    /// nil when nothing is at `path`.
+    static func fingerprint(_ path: String) throws -> String? {
+        let fm = FileManager.default
+        guard let type = (try? fm.attributesOfItem(atPath: path))?[.type] as? FileAttributeType else { return nil }
+        if type == .typeSymbolicLink { return "link:" + (try fm.destinationOfSymbolicLink(atPath: path)) }
+        guard type == .typeRegular else { return "other" }
+        let data = try Data(contentsOf: URL(fileURLWithPath: path), options: .mappedIfSafe)
+        return SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+    }
+
+    func changes() throws -> [ChatAgentChange] {
+        let now = try Self.manifest(work)
+        let paths = Set(now.keys).union(baseline.keys)
+        return paths.sorted().compactMap { path in
+            switch (baseline[path], now[path]) {
+            case (nil, _?): ChatAgentChange(path: path, kind: .added, runsCode: runsCode(path))
+            case (_?, nil): ChatAgentChange(path: path, kind: .deleted)
+            case let (old?, new?) where old != new: ChatAgentChange(path: path, kind: .modified, runsCode: runsCode(path))
+            default: nil
+            }
+        }
+    }
+
+    /// A flagged name, or a file in the copy that is executable when the folder's version is not.
+    private func runsCode(_ path: String) -> Bool {
+        func executable(_ url: URL) -> Bool {
+            ((try? FileManager.default.attributesOfItem(atPath: url.path))?[.posixPermissions] as? Int).map { $0 & 0o111 != 0 } ?? false
+        }
+        return ChatAgentChange.runsCode(path) || (executable(work.appendingPathComponent(path)) && !executable(source.appendingPathComponent(path)))
+    }
+
+    /// A short unified diff for the review, from the live folder's file to the copy's.
+    func diff(_ change: ChatAgentChange) -> String {
+        func text(_ url: URL) -> String? {
+            guard (try? Self.fingerprint(url.path)).flatMap({ $0 }).map({ !$0.hasPrefix("link:") }) == true,
+                  let data = try? Data(contentsOf: url), data.count <= ModelToolFiles.maximumFileBytes else { return nil }
+            return String(data: data, encoding: .utf8)
+        }
+        let old = text(source.appendingPathComponent(change.path))
+        if change.kind == .deleted { return String(localized: "Deleted") }
+        guard let new = text(work.appendingPathComponent(change.path)) else { return String(localized: "Binary or large file") }
+        return ModelToolFiles.diff(old: old, new: new, limit: 200)
+    }
+
+    func remove() { try? FileManager.default.removeItem(at: work.deletingLastPathComponent()) }
+}

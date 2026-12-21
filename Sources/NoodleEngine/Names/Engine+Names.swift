@@ -89,6 +89,7 @@ extension Engine {
         let router = try NameRouter(config: Self.namesConfig, ca: LocalCA(paths: paths)) { [weak self] in
             Task { await self?.refreshNames() }
         }
+        router.indexSource = { [weak self] in await self?.namesIndexEntries() ?? [] }
         nameRouter = router
         namesError = nil
         if let notice = namesNotice() { FileHandle.standardError.write(Data("noodled: local names: \(notice)\n".utf8)) }
@@ -105,6 +106,8 @@ extension Engine {
         if let off = r.httpsOff { lines.append("HTTPS is off: \(off)") }
         return lines.isEmpty ? nil : lines.joined(separator: " ")
     }
+
+    func namesIndexEntries() -> [NamesIndex.Container] { NamesIndex.entries(Array(containers.values), names: nameTable) }
 
     func nameCandidates() -> [LocalNames.Candidate] {
         containers.values.compactMap { c in

@@ -120,6 +120,10 @@ struct ModelPromptPanel: View {
         return { store.chooseFolder() }
     }
 
+    private var searchFolder: (() -> Void)? {
+        store.demo ? nil : { store.chooseSearchFolder() }
+    }
+
     private func messageAction(_ action: ModelMessageAction, _ message: ModelChatMessage) {
         let messages = store.chat.current?.messages ?? []
         switch action {
@@ -183,14 +187,17 @@ struct ModelPromptPanel: View {
                     .font(.caption).foregroundStyle(.secondary).padding(.horizontal, Space.xs)
             }
             if !store.chatFolders.isEmpty { ModelToolFolderChips(folders: store.chatFolders, remove: store.removeFolder) }
-            ModelPromptComposer(text: $prompt, state: composerState, send: send, stop: { if editing == nil { store.cancelPrompt() } else { cancelEdit() } },
+            if !store.searchFolders.isEmpty { ModelFolderChips(store: store) }
+            ChatAgentBar(store: store)
+            ModelPromptComposer(text: $prompt, state: composerState, send: send, stop: {
+                                    if editing != nil { cancelEdit() } else if store.agentOn { store.stopAgentRun() } else { store.cancelPrompt() } },
                                 modelName: chatModelName, modelReady: store.status.phase == .ready,
                                 modelChoices: store.chatModels.filter(\.installed).map { PickerOption(id: $0.id, label: $0.name) },
                                 selectedModelID: store.selectedModel?.id, selectModel: { store.selectedModelID = $0 },
                                 images: $images, canAttach: store.acceptsImages,
                                 video: $video, audio: $audio, documents: $documents, cancelsEdit: editing != nil, canAttachVideo: store.acceptsVideo,
                                 canAttachAudio: store.canAttachAudio, audioUnavailableReason: store.audioUnavailableReason,
-                                addFolder: addFolder, conversationID: store.chat.current?.id)
+                                addFolder: addFolder, searchFolder: searchFolder, conversationID: store.chat.current?.id)
             ModelChatStatsFooter(metrics: store.generationMetrics, modelName: chatModelName, streaming: store.activity == .prompt,
                                  contextLimit: store.contextLimit)
         }

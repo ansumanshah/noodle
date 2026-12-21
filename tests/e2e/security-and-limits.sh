@@ -30,6 +30,9 @@ t_limits_shm_size_sets_the_dev_shm_size() {
 t_security_cap_drop_all_clears_every_capability() {
   eq "$(d run --rm --cap-drop ALL "$IMG" sh -c 'awk "/CapEff/{print \$2}" /proc/self/status')" 0000000000000000
 }
+t_security_cap_drop_all_with_cap_add_keeps_only_the_added_one() {
+  eq "$(d run --rm --cap-drop ALL --cap-add CHOWN "$IMG" sh -c 'awk "/CapEff/{print \$2}" /proc/self/status')" 0000000000000001
+}
 t_security_cap_add_grants_net_admin() {
   local v; v=$(d run --rm --cap-add NET_ADMIN "$IMG" sh -c 'awk "/CapEff/{print \$2}" /proc/self/status')
   [ $(( 16#$v & 0x1000 )) -ne 0 ] || { echo "NET_ADMIN missing from CapEff=$v"; return 1; }

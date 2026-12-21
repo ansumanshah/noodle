@@ -63,7 +63,11 @@ struct ModelLibraryView: View {
                 }
                 ModelMacFooter(installedCount: store.models.filter(\.installed).count)
             }
-            .task { await store.loadContainerMemory() }
+            .task {
+                // Opening the library again picks up what other apps downloaded since; the page loads it the first time.
+                if store.hasLoaded { await store.refreshWhenIdle() }
+                await store.loadContainerMemory()
+            }
             .pageSummary(Fmt.count(store.models.count, "model"))
         }
     }
@@ -79,7 +83,8 @@ struct ModelLibraryView: View {
     }
 
     @ViewBuilder private func list(_ shown: [LocalModel], selected: LocalModel?, compact: Bool) -> some View {
-        let groups = ModelLibraryPolicy.sections(shown, totalMemory: totalMemory, bandwidth: bandwidth,
+        let others = shown.filter { $0.source != nil }
+        let groups = ModelLibraryPolicy.sections(shown.filter { $0.source == nil }, totalMemory: totalMemory, bandwidth: bandwidth,
                                                  picks: query.isEmpty && filter == .all && kind == nil)
         VStack(alignment: .leading, spacing: Space.l) {
             if !groups.picked.isEmpty {
@@ -87,6 +92,9 @@ struct ModelLibraryView: View {
             }
             ForEach(groups.tiers, id: \.tier) { group in
                 section(Text(group.tier.title), group.models, selected: selected, compact: compact)
+            }
+            if !others.isEmpty {
+                section(Text("On this Mac from other apps"), others, selected: selected, compact: compact)
             }
         }
         .motion(Motion.snappy, value: shown.map(\.id))

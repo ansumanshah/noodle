@@ -115,9 +115,13 @@ extension Engine {
         imageRemovals += 1
         defer { endImageRemoval() }
         let before = Set(await imageStore.all().flatMap { $0.layers.map(\.digest) })
+        let cutoff = try Self.untilCutoff(filters)
         let used = Set(containers.values.map(\.imageID))   // after the last await before the store call
         let dangling = only == nil && filters.bool("dangling") ?? true
-        let r = try await imageStore.prune(danglingOnly: dangling, inUse: used, only: only)
+        // Images outside the `label`, `label!` and `until` filters are kept, checked inside the store's own pass.
+        let r = try await imageStore.prune(danglingOnly: dangling, inUse: used, only: only) { img in
+            !filters.matchLabels(img.config.config?.labels ?? [:]) || cutoff.map { img.created >= $0 } == true
+        }
         await dropOrphanLayers(before: before)
         var out = ImagePruneResponse()
         for u in r.untagged { var d = ImageDeleteItem(); d.Untagged = u; out.ImagesDeleted.append(d) }

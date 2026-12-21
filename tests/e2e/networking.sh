@@ -108,7 +108,8 @@ t_network_internal_network_blocks_outbound_traffic() {
   target=$(insp e2e-internal-web '{{.NetworkSettings.IPAddress}}')
   answer=$(d exec e2e-internal-client nslookup internal-api "$gw")
   has "$answer" "$target"
-  answer=$(d run --rm "$IMG" nslookup -timeout=2 example.com "$ordinary_gw")
+  # Control over the real internet: one slow answer must not fail the check.
+  answer=""; for _ in 1 2 3; do answer=$(d run --rm "$IMG" nslookup -timeout=5 example.com "$ordinary_gw") && break; done
   has "$answer" example.com
   fails d exec e2e-internal-client nslookup example.com "$gw"
   d exec e2e-internal-client ip route replace default via "$gw"

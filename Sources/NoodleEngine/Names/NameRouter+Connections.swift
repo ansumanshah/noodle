@@ -28,21 +28,22 @@ extension NameRouter {
     func accept(_ c: Int32, tls: Bool) {
         if tls {
             TLSSession.start(fd: c, identities: identities, allowed: { [weak self] in self?.hasName($0) ?? false }, onPlain: { [weak self] plain in
-                if let self { self.route(plain) } else { Darwin.close(plain) }
+                if let self { self.route(plain, viaTLS: true) } else { Darwin.close(plain) }
             })
         } else {
-            route(c)
+            route(c, viaTLS: false)
         }
     }
 
-    private func route(_ fd: Int32) {
+    private func route(_ fd: Int32, viaTLS: Bool) {
+        let loopback = !viaTLS && NameListener.isLoopback(peer: fd)
         let client = FDChannel(fd: fd, label: "app.noodle.names.client")
         let id = UUID()
         lock.lock()
         if stopped { lock.unlock(); client.close(); return }
         clients[id] = client
         tasks[id] = Task { [weak self] in
-            await self?.serve(client)
+            await self?.serve(client, viaTLS: viaTLS, peerIsLoopback: loopback)
             self?.finish(id)
         }
         lock.unlock()

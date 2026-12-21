@@ -26,9 +26,17 @@ t_logs_with_driver_none_are_refused() {
 }
 
 t_logs_follow_with_tail_shows_new_lines() {
-  d run -d --name e2e-lft "$IMG" sh -c 'echo old1; echo old2; sleep 1.5; echo new1; sleep 0.5' >/dev/null
-  sleep 0.5
-  eq "$(d logs -f --tail 1 e2e-lft | tr '\n' ' ')" "old2 new1 "
+  # The container prints its new line only after the follower showed the old one, so a slow start on a busy Mac
+  # cannot let the new line arrive before the follower is there.
+  d run -d --name e2e-lft "$IMG" sh -c 'echo old1; echo old2; until [ -e /tmp/go ]; do sleep 0.1; done; echo new1; sleep 0.5' >/dev/null
+  lft_logged() { [ "$(d logs e2e-lft 2>/dev/null | count)" = 2 ]; }
+  wait_for 20 lft_logged
+  d logs -f --tail 1 e2e-lft >"$WORK/lft.out" &
+  local follow=$!
+  wait_for 20 grep -qx old2 "$WORK/lft.out"
+  d exec e2e-lft touch /tmp/go
+  wait "$follow"
+  eq "$(tr '\n' ' ' <"$WORK/lft.out")" "old2 new1 "
 }
 
 t_logs_large_output_stays_intact() {

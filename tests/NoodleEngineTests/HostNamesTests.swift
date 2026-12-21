@@ -39,6 +39,12 @@ import Testing
         #expect(NameRouter.RequestHead(marked).hop)
     }
 
+    @Test func aHostLineInTheBodyIsNotAHeader() {
+        let raw = "POST / HTTP/1.1\r\nHost: evil.example\r\n\r\n\r\nHost: models.noodle.local\r\nNoodle-Hop: 1\r\n"
+        let parsed = NameRouter.RequestHead(raw)
+        #expect(parsed.host == "evil.example" && !parsed.hop)
+    }
+
     @Test func jsonBodyHasTheThreeFields() throws {
         let object = try JSONSerialization.jsonObject(with: Data(NameRouter.jsonBody(error: "e", name: "n\"x", hint: "h").utf8)) as? [String: String]
         #expect(object == ["error": "e", "name": "n\"x", "hint": "h"])

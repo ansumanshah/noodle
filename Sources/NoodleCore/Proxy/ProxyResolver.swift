@@ -84,7 +84,7 @@ public enum ProxyResolver {
 
     /// Network.framework carries the name to the proxy, so URLSession always resolves remotely.
     public static func configuration(for route: SocksRoute) -> ProxyConfiguration? {
-        guard let port = NWEndpoint.Port(rawValue: UInt16(route.proxy.port)) else { return nil }
+        guard let value = UInt16(exactly: route.proxy.port), let port = NWEndpoint.Port(rawValue: value) else { return nil }
         let c = ProxyConfiguration(socksv5Proxy: .hostPort(host: NWEndpoint.Host(route.proxy.host), port: port))
         if let u = route.proxy.user { c.applyCredential(username: u, password: route.proxy.password ?? "") }
         return c

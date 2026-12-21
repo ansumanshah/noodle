@@ -12,10 +12,12 @@ Noodle does not ship or host these. Your Mac fetches each one from the upstream 
 | [docker-model](https://github.com/docker/model-runner) | 1.2.10 | Apache-2.0 | On-demand upstream Docker Model Runner CLI plugin |
 | [mlx-serve/llama.cpp](https://github.com/ggml-org/llama.cpp) | 26.12.6 | MIT | Embedded GGUF engine in the unmodified mlx-serve release |
 | [gemma-4-e2b-qat-gguf](https://huggingface.co/google/gemma-4-E2B-it-qat-q4_0-gguf) | 347eef722ec7f151f37d1ef0b5c7c77d8de4efcb | Apache-2.0 | On-demand catalog model, Q4_0 GGUF weights |
-| [grype](https://github.com/anchore/grype) | 0.122.1 | Apache-2.0 | On-demand vulnerability scanner |
-| [syft](https://github.com/anchore/syft) | 1.57.2 | Apache-2.0 | On-demand SBOM generator |
-| [cloudflared](https://github.com/cloudflare/cloudflared) | 2026.12.0 | Apache-2.0 | On-demand tunnel helper |
+| [grype](https://github.com/anchore/grype) | 0.124.0 | Apache-2.0 | On-demand vulnerability scanner |
+| [syft](https://github.com/anchore/syft) | 1.58.0 | Apache-2.0 | On-demand SBOM generator |
+| [cloudflared](https://github.com/cloudflare/cloudflared) | 2026.12.2 | Apache-2.0 | On-demand tunnel helper |
 | [act](https://github.com/nektos/act) | 0.2.99 | MIT | Optional local GitHub Actions runner, installed only on request |
+| [actionlint](https://github.com/rhysd/actionlint) | 1.7.12 | MIT | Workflow file checker for noodle workflows check, downloaded on first use |
+| [shellcheck](https://github.com/koalaman/shellcheck) | 0.12.0 | GPL-3.0-only | Shell checker actionlint runs on run: blocks, downloaded unmodified from upstream on first use |
 | [actions-runner](https://github.com/actions/runner) | 2.339.0 | MIT | GitHub Actions runner for Noodle Runners, downloaded on first use |
 | [kubectl](https://github.com/kubernetes/kubernetes) | 1.37.4 | Apache-2.0 | Kubernetes CLI, installed by setup when none is on PATH |
 | [mlx-serve](https://github.com/ddalcu/mlx-serve) | 26.12.6 | MIT | On-demand macOS MLX model runtime; the upstream release binary, downloaded on first use and run unmodified |

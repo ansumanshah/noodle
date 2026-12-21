@@ -10,6 +10,7 @@ extension Handlers {
             for s in filters["status"] where !FilterKeys.containerStatuses.contains(s) {
                 throw EngineError.badRequest("Unrecognised filter value for status: \(s)")
             }
+            for e in filters["exited"] where Int(e) == nil { throw EngineError.badRequest("invalid filter 'exited=\(e)'") }
             for h in filters["health"] where !FilterKeys.healthValues.contains(h) {
                 throw EngineError.badRequest("Unrecognised filter value for health: \(h)")
             }
@@ -26,7 +27,7 @@ extension Handlers {
                                                      relayed: req.relayed)
             try await w.json(Out(Id: r.id, Warnings: r.warnings), status: .created)
         }
-        t.post("containers/prune") { req, w in try await w.json(await engine.pruneContainers(filters: Self.filters(req))) }
+        t.post("containers/prune") { req, w in try await w.json(try await engine.pruneContainers(filters: try Self.filters(req, allowed: FilterKeys.prune))) }
         t.post("commit") { req, w in
             struct Out: Encodable { var Id: String }
             let cfg = try await req.json(ContainerConfig.self)

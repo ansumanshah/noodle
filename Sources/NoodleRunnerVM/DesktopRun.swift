@@ -102,5 +102,6 @@ func macDesktopRun(_ arguments: [String]) -> Never {
         }
     }
     term.resume()
-    dispatchMain()
+    // Swift may release `term` after its last use, which would silently drop the SIGTERM handler.
+    withExtendedLifetime(term) { dispatchMain() }
 }

@@ -1,3 +1,4 @@
+import NoodleCore
 import SwiftUI
 
 // MARK: - Disk
@@ -10,8 +11,12 @@ struct DiskCard: View {
     var body: some View {
         OverviewCard(title: String(localized: "Disk")) {
             Text("\(Fmt.bytes(disk.used)) used").font(.title3.weight(.semibold).monospacedDigit()).contentTransition(.numericText())
+            if !disk.segments.isEmpty { StorageBar(segments: disk.segments) }
             if let freed = model.freed {
                 Text("Freed \(Fmt.bytes(freed))").font(.callout).foregroundStyle(.secondary).transition(.opacity)
+            } else if disk.showsNotice {
+                Label("\(Fmt.bytes(disk.reclaimable)) can be freed", systemImage: "externaldrive.badge.exclamationmark")
+                    .font(.body.monospacedDigit()).foregroundStyle(Status.warning).transition(.opacity)
             } else if disk.reclaimable > 0 {
                 Text("\(Fmt.bytes(disk.reclaimable)) reclaimable").font(.body.monospacedDigit()).contentTransition(.numericText())
             }
@@ -45,7 +50,8 @@ struct DiskCard: View {
             } catch { env.connection.message = error.localizedDescription }
         }
         await env.sync.refreshNow()
-        model.setDisk(env.demo ? OverviewDisk(used: max(0, disk.used - disk.reclaimable)) : await OverviewDiskSource.load(socketPath: socket))
+        let demoAfter = OverviewDisk(used: max(0, disk.used - disk.reclaimable), segments: disk.segments.filter { $0.kind != .unused })
+        model.setDisk(env.demo ? demoAfter : await OverviewDiskSource.load(socketPath: socket))
     }
 }
 

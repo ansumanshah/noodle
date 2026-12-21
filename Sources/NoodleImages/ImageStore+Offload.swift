@@ -24,10 +24,12 @@ extension ImageStore {
         offloading = true
         defer { offloading = false }
         var ready = Set<String>()
+        // An image that still counts on the Mac blob keeps it, whatever another image recorded for the same layer.
+        let needed = Set(images.values.flatMap { $0.layers.filter { !$0.isVMOnly }.map(\.digest) })
         for img in images.values {
             for l in img.layers where pinned[l.digest] == nil {
                 // A blob restored for a reader goes again once its lease ends.
-                if l.isVMOnly { if blobs.has(l.digest) { blobs.remove(l.digest) }; continue }
+                if l.isVMOnly { if blobs.has(l.digest), !needed.contains(l.digest) { blobs.remove(l.digest) }; continue }
                 if exactInVM.contains(l.digest), canRestore(l) { ready.insert(l.digest) }
             }
         }

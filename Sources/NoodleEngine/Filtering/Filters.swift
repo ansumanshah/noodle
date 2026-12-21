@@ -24,7 +24,7 @@ public struct Filters: Sendable, Equatable {
     public func has(_ key: String) -> Bool { !(values[key] ?? []).isEmpty }
     public func bool(_ key: String) -> Bool? {
         guard let v = values[key]?.first else { return nil }
-        return v == "true" || v == "1"
+        return v.lowercased() == "true" || v == "1"
     }
     /// The first `label`/`label!` term with an empty key, which Docker answers with 400.
     public func firstInvalidLabel() -> String? {

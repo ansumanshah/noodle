@@ -23,7 +23,7 @@ extension RunnersHelper {
                 if let job = found { recordJob(job, of: child, seconds: seconds) }
             }
             crashes.ended(RunnerExit(kind: child.kind, repo: child.repo, name: child.name, seconds: seconds,
-                                     status: child.process.terminationStatus, stopped: child.stopped, job: lookup,
+                                     status: child.process.isRunning ? SIGKILL : child.process.terminationStatus, stopped: child.stopped, job: lookup,
                                      lastLine: lastLogLine(child)))
         }
         if !finished.isEmpty {
@@ -47,7 +47,7 @@ extension RunnersHelper {
         guard children.contains(where: \.unused) else { return }
         for c in children where c.unused && c.idle {
             crashes.ended(RunnerExit(kind: c.kind, repo: c.repo, name: c.name, seconds: RunnerClock.now() - c.started,
-                                     status: c.process.terminationStatus, stopped: true, job: .none, lastLine: nil))
+                                     status: c.process.isRunning ? SIGKILL : c.process.terminationStatus, stopped: true, job: .none, lastLine: nil))
         }
         children.removeAll(where: \.unused)
         runnerStore.pruneLogs(running: Set(children.map { $0.name + ".log" }))

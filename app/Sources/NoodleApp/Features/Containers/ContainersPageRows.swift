@@ -48,7 +48,14 @@ struct ContainerRow: View {
             if let words = pending ?? (container.isRunning ? nil : container.state.capitalized) {
                 Text(words).font(.caption).foregroundStyle(.secondary).lineLimit(1).fixedSize()
             }
-            port.fixedSize()
+            // Clear of the hover pill, at a fixed inset so nothing moves when the pill appears.
+            if env.containers.names.link(for: container) != nil || !container.openablePorts.isEmpty {
+                HStack(spacing: Space.xs) {
+                    port.fixedSize()
+                    PortsChip(env: env, container: container)
+                }
+                .padding(.trailing, ActionSlots.pill)
+            }
         }
         .overlay(alignment: .trailing) { actions }
         .onHover { hovering = $0 }
@@ -71,7 +78,7 @@ struct ContainerRow: View {
                 .accessibilityLabel(Text(verbatim: "Open \(container.name) at \(name.host)"))
                 .help(Text(verbatim: "Open \(name.url.absoluteString)" + (container.openablePorts.first?.publicPort.map { " (port \($0))" } ?? "")))
                 .disabled(!env.connection.isUp)
-        } else if let port = container.openablePorts.first(where: { $0.type == "tcp" }), let url = port.url,
+        } else if let port = container.openablePorts.first(where: { $0.type == "tcp" }), let url = PortLinks.link(port)?.url,
            let number = port.publicPort {
             Link(destination: url) { Text(verbatim: ":\(number)").font(.caption.monospaced()) }
                 .buttonStyle(.borderless).hoverFill().foregroundStyle(.tint)
@@ -129,7 +136,9 @@ struct ContainerRow: View {
 enum ActionSlots {
     static let icon: CGFloat = 17
     static let gap: CGFloat = 8
-    }
+    /// The row's hover pill: three slots, two gaps, its padding and its trailing inset.
+    static let pill: CGFloat = 3 * icon + 2 * gap + 2 * Space.s + Space.xxs
+}
 
 /// Shared by row context menu and the Container menu in the menu bar.
 struct ContainerMenu: View {

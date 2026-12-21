@@ -13,6 +13,9 @@ public actor ImageStore {
     /// Layers the main VM reported it can give back byte for byte; their blobs go once nothing holds them (ADR 0030).
     var exactInVM: Set<String> = []
     var offloading = false
+    /// Layers already offered to the VM to index again (images pulled before ADR 0030); kept in `layer-migration.json`.
+    var migrationTried: Set<String> = []
+    var migrationLoaded = false
     /// Gives the exact tar of a VM-only layer as a temporary file, checked against its diff ID. Set by the engine.
     public var vmLayerTar: (@Sendable (LayerRef) async throws -> URL)?
     public func setVMLayerTar(_ f: @escaping @Sendable (LayerRef) async throws -> URL) { vmLayerTar = f }

@@ -4,8 +4,52 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+### Added
+### Added
+
+- `noodle workflows suggest` offers edits to a repo's workflow files: move a job to this Mac, fall back to GitHub's runners when the Mac is off, cancel older pull request runs, add a timeout, read-only token permissions and package caching. Each edit is shown as a diff and written only with `--write`. Comments and formatting are kept.
+- `noodle workflows check` finds mistakes in workflow files and shell errors in `run:` steps. It fetches actionlint and shellcheck on first use.
+- `noodle workflows run` runs a workflow in containers on Noodle, with fake secrets and variables, stand-in or skipped steps for deploys, publishing and cloud logins, and a sample event. `noodle workflows mock init` writes the starter file. The output marks each step real, mocked or skipped.
+- **Workflows…** on a repo in Runners > Repos shows the suggestions with Apply, and has Check, Edit Mocks and Run Locally.
+
+### Added
+
+- Open a Dockerfile in Noodle to see it with line numbers and colour, beside plain suggestions for a smaller image and faster builds: unpinned or large base images, code copied before dependencies install, package files left behind, missing cache mounts, a missing `.dockerignore`, running as root, secrets in `ARG` or `ENV`, and more. Where a fix is safe, **Review Fix…** shows the change before writing it. **Build** builds the file's folder as `<folder>:dockerfile`, and the build shows in Builds.
+- Noodle is listed under Open With for files ending in `.dockerfile` or `.containerfile`, and never becomes their default app on its own. Files named just `Dockerfile` have no extension, so open them with Open With > Other… in Finder, drop them on Noodle in the Dock, or run `noodle open Dockerfile`.
+- Settings > Docker > **Open Dockerfiles with Noodle** makes Noodle the default app for `.dockerfile` files, and **Restore Previous App** undoes it.
+- `noodle dockerfile check <file>` prints the same suggestions, with `--json` for scripts.
+
 ### Fixed
 
+- Other apps can read recent model requests (client, tokens, timing, cache hit) from a local endpoint. No prompt or reply text is kept.
+- `docker save` archives now hold an OCI image layout (`oci-layout`, `index.json` and `blobs/sha256/`) beside `manifest.json`, as current Docker writes, so OCI tools can read them. The pulled image keeps its config digest.
+- The Linux kernel has Landlock, so tools in containers can sandbox themselves with it.
+- Open `http://localhost` in a browser to see what is running: containers grouped by Compose project, with links to their names and published ports. Only browsers on this Mac get it, never containers, other machines or a public link. Set `NOODLE_NAMES_INDEX=0` to turn it off.
+- `noodle link CONTAINER --auth PASSCODE` or `--auth USER:PASS` asks visitors for a password, and scripts can send it with `curl -u`.
+- `noodle link auth ID` turns a live link's password on, changes it or removes it, keeping the same URL. Settings > Network has the same control on each link.
+- The Disk card on the Overview shows what uses Noodle's disk space as one bar: images, containers, volumes, models, unused data and other files, each with its size. When more than 2 GB can be freed it says so, and Clean Up lists what it removes before it frees it. `noodle storage show` prints the same numbers.
+- Move Noodle's data folder to another disk, such as an external drive: **Move…** in Settings > Resources, or `noodle storage move <folder>`. Noodle stops, copies and checks the folder, starts from the new place, and only then deletes the old copy. If anything fails, the old folder stays in use. If the disk holding the folder is not connected, Noodle says so and does not start with an empty folder.
+- A container with more than one published port shows the first and a `+N`. Click it for the local name and every port, each with **Open in Browser** and **Copy Link**. Ports open on `localhost`, or on the address they are bound to, and over HTTPS when the container port is 443 or 8443.
+- Images groups tags of one repository under a single row with its tag count, total size, containers using it and newest Created date. Click the name, or press Right and Left arrow, to show or hide the tags. **List Every Tag** in the toolbar turns grouping off, and the choice is remembered.
+- Untagged images show their short ID. Deleting a tag removes only that tag; the image goes with its last tag.
+- Press Control-Option-Space in any app to ask the local model from a small floating box. It used to open the Models chat. Follow-ups keep the conversation, Esc hides it, and Command-Return continues it in the Models chat. Change or turn off the shortcut in Settings > Appearance.
+- The model library lists models that LM Studio, Ollama and the Hugging Face cache already downloaded, under **On this Mac from other apps**. Start one without downloading it again. Noodle reads it where it is and never changes or deletes it. Ones it cannot load say why.
+- **Search a folder** in Models chat: attach a folder of PDFs, Markdown, text or code and ask about it. Answers cite the passages they used as [1], [2], and clicking a citation opens the file (Option-click shows it in Finder). Indexing runs on this Mac with the Qwen 3 Embedding model, offered as a one-click download, shows progress on the folder chip, can be stopped, and skips unchanged files next time. A folder is searched up to 2,000 files and 200 MB; hidden, binary and left-out files are counted on the chip. The folder is never copied.
+- **Agent** in Models chat. Turn it on, pick a folder, and the model can run shell commands and read, write and list files in a throwaway Linux container that works on a copy of that folder. It has no network unless you turn on **Internet**, which stays visible while on. You choose what asks first: every command, only writes and network (the default), or nothing. Each step shows its command, output, exit status and time, and Stop ends it at once. When a reply ends you see the changed files as a diff, and **Apply** copies them into your folder (it never commits and never deletes a file outside the list) or **Discard** starts over. Commands stop after 60 seconds, output to the model is cut at 16 KB, and a message gets at most 25 steps; each limit says so when hit. The copy leaves out `.git` and secret-looking files such as `.env` and keys unless you include them, and Noodle refuses your home folder or any folder holding its own data. The review flags files that could run code later, such as hooks and workflows, and you can leave any file out of Apply.
+
+### Changed
+
+- Images pulled before 26.12.8 now give up their second copy too: after the Linux VM starts, their layers are unpacked once more, and the copy on the Mac is deleted once the VM layer is checked.
+- Pushing a pulled image you have not changed sends its original manifest, so its digest stays the same.
+- Runners pick up the next job of a run sooner: the helper checks GitHub the moment a job ends, not up to 10 seconds later.
+
+### Fixed
+
+- `docker pull --platform linux` and `docker run --platform linux` use this Mac's CPU instead of asking for an architecture called "linux".
+- `docker image prune --filter label=...` and `--filter until=...` remove only the images that match. Before, the filters were ignored, so `prune -a` with a label removed every unused image. A filter key `image prune` does not know, or an `until` it cannot read, is now refused instead of ignored, for `container prune` too, and `until` takes durations such as `1h30m`.
+- Filters Docker refuses are refused: `dangling=yes` and other non-boolean values, `ps --filter exited=abc`, `network ls --filter type=` or `scope=` with an unknown value.
+- `network ls --filter dangling=true` no longer lists the built-in networks, and `--filter scope=local` works.
+- `docker events` filters match Docker's: `container=web` also hides other kinds of events, names match by prefix, `image=alpine` matches any tag, and `event=exec_start` matches each exec.
 - The Linux VM could stay awake with nothing running. When a container or build ended on a busy Mac, an older "busy" report could arrive after the newer "idle" one and stick.
 - macOS runner jobs now keep SwiftPM and Xcode caches in the job's scratch home. They used the real home before, so a job could hang when a cache there sat on an external drive.
 

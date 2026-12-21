@@ -58,7 +58,7 @@ Constraints:
 
 ### Agent and orchestrator
 
-Headless Claude Code runs in the container, driven by a Swift orchestrator on the host (`Sources/NoodleCLI/Commands/Agent`, Foundation only, behind `noodle agent`). The orchestrator never sees model traffic. The CLI (`@anthropic-ai/claude-code`, pinned 2.1.322) runs with `--output-format stream-json --verbose`, `--max-budget-usd`, `--model`, `--effort` and `--permission-mode bypassPermissions`. Bypassing permission prompts is acceptable only because the container is the sandbox, and it is never used on the host. All built-in tools act on the container's filesystem. The host parses the stream (`system/init`, `assistant`, `result`) and checks that `init.apiKeySource` is `ANTHROPIC_API_KEY`, so a run can never fall back to an OAuth login or subscription.
+Headless Claude Code runs in the container, driven by a Swift orchestrator on the host (`Sources/NoodleCLI/Commands/Agent`, Foundation only, behind `noodle agent`). The orchestrator never sees model traffic. The CLI (`@anthropic-ai/claude-code`, pinned 2.1.353) runs with `--output-format stream-json --verbose`, `--max-budget-usd`, `--model`, `--effort` and `--permission-mode bypassPermissions`. Bypassing permission prompts is acceptable only because the container is the sandbox, and it is never used on the host. All built-in tools act on the container's filesystem. The host parses the stream (`system/init`, `assistant`, `result`) and checks that `init.apiKeySource` is `ANTHROPIC_API_KEY`, so a run can never fall back to an OAuth login or subscription.
 
 ### Image
 

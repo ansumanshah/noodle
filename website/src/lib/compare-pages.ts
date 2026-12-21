@@ -334,7 +334,7 @@ export const comparePages: ComparePage[] = [
     lede: 'Chat with GGUF and MLX models and serve them to your own scripts and agents. No account, and the source is on GitHub under Apache-2.0.',
     points: [
       { title: 'Source on GitHub', text: 'The app, the server and the CLI. Build it yourself if you would rather not trust a download.' },
-      { title: 'Control-Option-Space', text: 'Opens chat over whatever app you are in. Shortcuts and Spotlight work too.' },
+      { title: 'Control-Option-Space', text: 'Asks a question over whatever app you are in. Shortcuts and Spotlight work too.' },
       { title: 'Your agent, your model', text: 'One click points Claude Code or Codex at the model you have running.' },
       { title: 'Containers if you want them', text: 'Docker containers and GitHub Actions runners live in the same app. They stay off until you open them.' },
     ],
@@ -366,7 +366,7 @@ export const comparePages: ComparePage[] = [
     points: [
       { title: 'MLX and GGUF', text: 'Both formats run through one runtime. Pull from the catalog or name a Hugging Face repo.' },
       { title: 'Pictures, audio and video in chat', text: 'Drop up to four images, a video and an audio clip into a message, when the model can read them.' },
-      { title: 'Control-Option-Space', text: 'Chat opens over whatever app you are in. Ask Noodle also works from Shortcuts and Spotlight.' },
+      { title: 'Control-Option-Space', text: 'A question box opens over whatever app you are in. Ask Noodle also works from Shortcuts and Spotlight.' },
       { title: 'A Create tab', text: 'Pictures, speech and short video clips from a prompt, made on your Mac.' },
       { title: 'OpenAI and Anthropic on one URL', text: 'Chat Completions, Responses and Anthropic Messages, plus embeddings and speech, behind one local key.' },
     ],
@@ -400,7 +400,7 @@ export const comparePages: ComparePage[] = [
     h1: 'MLX models, a chat window and the rest of your dev tools.',
     lede: 'oMLX is a fast MLX server with a menu bar app. Noodle serves MLX too, and wraps it in a chat app with Docker containers and GitHub Actions runners next door.',
     points: [
-      { title: 'Chat that takes media', text: 'Images, a video clip and an audio clip in one message, plus Control-Option-Space to open chat from any app.' },
+      { title: 'Chat that takes media', text: 'Images, a video clip and an audio clip in one message, plus Control-Option-Space to ask from any app.' },
       { title: 'GGUF in the same runtime', text: 'MLX and GGUF models run through one mlx-serve process. No second engine to set up.' },
       { title: 'Claude Code and Codex in one click', text: 'Models > Connections > Set Up points either agent at the model you have running. Your own agent settings stay untouched.' },
       { title: 'One app, about 7 MB idle', text: 'Containers and runners live beside your models and stay off until you open them.' },

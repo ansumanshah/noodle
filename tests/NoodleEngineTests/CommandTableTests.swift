@@ -57,7 +57,7 @@ import Testing
         let runners = CommandTable.groupHelp("runners")
         for entry in CommandTable.entries("runners") { #expect(runners.contains(entry.sub ?? ""), "\(entry.sub ?? "")") }
         #expect(top.contains("pause"))
-        #expect(top.contains("proxy [set]") && top.contains("link [list|stop]"))
+        #expect(top.contains("proxy [set]") && top.contains("link [list|stop|auth]"))
         #expect(top.contains("confirmation needed with no terminal"))
         #expect(CommandTable.groupHelp("status").contains("Usage: noodle status [--json]"))
     }

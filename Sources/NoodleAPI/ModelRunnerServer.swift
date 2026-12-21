@@ -150,6 +150,8 @@ final class ModelRunnerGuard: ChannelInboundHandler {
             let peer = context.channel.remoteAddress?.ipAddress
             do {
                 head.uri = try access.target(head.uri, method: head.method, loopback: peer == "127.0.0.1" || peer == "::1")
+                // Tells the request inspector a container made this call.
+                head.headers.replaceOrAdd(name: "x-noodle-container", value: peer == "127.0.0.1" || peer == "::1" ? "0" : "1")
                 part = .head(head)
             } catch {
                 rejected = true

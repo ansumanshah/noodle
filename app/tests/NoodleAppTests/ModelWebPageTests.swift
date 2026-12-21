@@ -56,6 +56,21 @@ import NoodleModels
         #expect(ModelWebPage.refuses(remotes: ["127.0.0.1"], host: "localhost", forModel: true))
     }
 
+    @Test func privateHostsIncludeTrailingDotAndSpelledOutLoopback() {
+        for host in ["localhost.", "0:0:0:0:0:0:0:1", "[::1]", "::ffff:127.0.0.1", "fd00::1", "fe80::1", "not:an:address"] {
+            #expect(ModelWebPage.isPrivate(host: host), "\(host)")
+        }
+        for host in ["example.com", "2606:4700:4700::1111", "8.8.8.8"] { #expect(!ModelWebPage.isPrivate(host: host), "\(host)") }
+    }
+
+    @Test func pageCannotForgeCodeBlockPlaceholders() throws {
+        let filler = String(repeating: "Plain words that make the page long enough to read. ", count: 20)
+        let html = "<html><body><main><p>\(filler)</p><p>start &#1;0&#1; \u{1}0\u{1} end</p><pre>code</pre></main></body></html>"
+        let doc = try ModelWebPage.document(html: Data(html.utf8), url: URL(string: "https://a.dev")!)
+        #expect(doc.text.components(separatedBy: "code").count == 2)
+        #expect(!doc.text.contains("\u{1}"))
+    }
+
     @Test func emptyPageIsExplained() {
         #expect(throws: (any Error).self) { try ModelWebPage.document(html: Data("<html><body><script>x</script></body></html>".utf8), url: URL(string: "https://a.dev")!) }
     }

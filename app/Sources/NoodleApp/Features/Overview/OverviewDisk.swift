@@ -1,20 +1,25 @@
 import Foundation
+import NoodleCore
 
 extension Notification.Name {
     /// Posted after an explicit Refresh, so the Overview reads the disk figures again.
     static let overviewRefresh = Notification.Name("dev.noodle.overview.refresh")
 }
 
-/// Disk numbers for the Overview. `reclaimable` is exactly what Clean Up frees: what Docker's standard
-/// prune removes (stopped containers, images with no tag and no digest that no remaining container uses,
-/// unused networks), never volumes or tagged images.
+/// Disk numbers for the Overview, from the daemon's `GET /noodle/storage`. `reclaimable` is exactly what Clean Up frees:
+/// what Docker's standard prune removes (stopped containers, images with no tag and no digest that no remaining container
+/// uses, unused networks), never volumes or tagged images.
 struct OverviewDisk: Equatable, Sendable {
     var used = 0
     var reclaimable = 0
     var stoppedContainers = 0
     var untaggedImages = 0
+    /// The storage bar, in order; empty in older demo data.
+    var segments: [StorageUsage.Segment] = []
+    var location = ""
     /// Removable things count even when the daemon reports no bytes for them.
     var canClean: Bool { reclaimable > 0 || stoppedContainers > 0 || untaggedImages > 0 }
+    var showsNotice: Bool { Int64(reclaimable) > StorageUsage.noticeBytes }
 
     /// What Clean Up would remove, in plain words.
     var summary: String {
@@ -26,54 +31,30 @@ struct OverviewDisk: Equatable, Sendable {
     }
 }
 
-enum OverviewDiskSource {
-    private struct Image: Decodable { var Id: String?; var RepoTags: [String]?; var RepoDigests: [String]?; var Size: Int? }
-    private struct Container: Decodable { var State: String?; var SizeRw: Int?; var ImageID: String? }
-    private struct Volume: Decodable { struct Usage: Decodable { var Size: Int? }; var UsageData: Usage? }
-    private struct DF: Decodable { var LayersSize: Int?; var Images: [Image]?; var Containers: [Container]?; var Volumes: [Volume]? }
-
-    /// Reads the daemon's own `/system/df`.
-    static func load(socketPath: String) async -> OverviewDisk? {
-        guard let r = try? await DockerSocket(path: socketPath).request("GET", "/system/df", timeout: 30), r.status < 300 else { return nil }
-        return summarize(r.body)
+extension OverviewDisk {
+    init(_ usage: StorageUsage) {
+        self.init(used: Int(usage.total), reclaimable: Int(usage.reclaimable), stoppedContainers: usage.stoppedContainers,
+                  untaggedImages: usage.untaggedImages, segments: usage.segments, location: usage.location)
     }
+}
 
-    /// Turns a `/system/df` body into the Overview numbers. Clean Up removes stopped containers first and then
-    /// images nothing uses, so an image counts when only stopped containers still point at it.
-    static func summarize(_ body: Data) -> OverviewDisk? {
-        guard let df = try? JSONDecoder().decode(DF.self, from: body) else { return nil }
-        var disk = OverviewDisk()
-        let images = df.Images ?? []
-        let layers = df.LayersSize ?? images.reduce(0) { $0 + max(0, $1.Size ?? 0) }
-        disk.used = layers
-            + (df.Volumes ?? []).reduce(0) { $0 + max(0, $1.UsageData?.Size ?? 0) }
-            + (df.Containers ?? []).reduce(0) { $0 + max(0, $1.SizeRw ?? 0) }
-        var staying = Set<String>()
-        for c in df.Containers ?? [] {
-            if stopped(c.State) {
-                disk.stoppedContainers += 1; disk.reclaimable += max(0, c.SizeRw ?? 0)
-            } else if let image = c.ImageID {
-                staying.insert(image)
-            }
-        }
-        for i in images where isDangling(tags: i.RepoTags, digests: i.RepoDigests) && !staying.contains(i.Id ?? "") {
-            disk.untaggedImages += 1; disk.reclaimable += max(0, i.Size ?? 0)
-        }
-        return disk
+enum OverviewDiskSource {
+    /// One daemon call, made when the Overview asks; never on a timer.
+    static func load(socketPath: String) async -> OverviewDisk? {
+        guard let r = try? await DockerSocket(path: socketPath).request("GET", "/noodle/storage", timeout: 120), r.status < 300,
+              let usage = try? JSONDecoder().decode(StorageUsage.self, from: r.body) else { return nil }
+        return OverviewDisk(usage)
     }
 
     /// Demo mode has no daemon, so the same numbers come from the demo lists.
     static func demo(images: [ImageSummary], containers: [ContainerSummary]) -> OverviewDisk {
-        var disk = OverviewDisk()
-        disk.used = images.reduce(0) { $0 + $1.size }
-        disk.stoppedContainers = containers.filter { !$0.isRunning }.count
-        for i in images where isDangling(tags: i.repoTags, digests: nil) && i.containers <= 0 {
-            disk.untaggedImages += 1; disk.reclaimable += i.size
-        }
-        return disk
+        let layers = Int64(images.reduce(0) { $0 + $1.size })
+        let usage = StorageUsage.split(
+            folder: .init(total: layers, engine: layers, models: 0), layers: layers,
+            images: images.map { .init(id: $0.id, dangling: isDangling(tags: $0.repoTags, digests: nil) && $0.containers <= 0, size: Int64($0.size)) },
+            containers: containers.map { .init(running: $0.isRunning, imageID: "", size: 0) }, volumes: 0)
+        return OverviewDisk(usage)
     }
-
-    private static func stopped(_ state: String?) -> Bool { !["running", "paused", "restarting"].contains(state ?? "") }
 
     /// The image store prunes only an image with no tag and no digest. The daemon lists the placeholders
     /// `<none>:<none>` and `<none>@<none>` for the missing half, which are not real references.

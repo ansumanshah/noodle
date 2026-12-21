@@ -44,33 +44,15 @@ struct SettingsNetworkSections: View {
                 Text("No public links. Create one with noodle link CONTAINER.").foregroundStyle(.secondary)
             }
             ForEach(store.links) { link in
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack {
-                        Text(verbatim: "\(link.containerName):\(link.containerPort)")
-                        Spacer()
-                        Text(link.state).foregroundStyle(.secondary)
-                        Button("Stop", role: .destructive) {
-                            Task { await store.stopLink(link.id, env: env) }
-                        }.buttonStyle(ControlButtonStyle(tint: Status.stopped))
-                    }
-                    if let url = link.url {
-                        HStack {
-                            Text(url).textSelection(.enabled).font(.callout)
-                            Spacer()
-                            Button("Copy URL") {
-                                copyToPasteboard(url)
-                            }.accessibilityLabel("Copy public URL for \(link.containerName)")
-                        }
-                    }
-                    if let detail = link.detail { Text(detail).font(.caption).foregroundStyle(.secondary) }
-                }
+                PublicLinkRow(link: link, store: store, env: env)
             }
         } header: {
             Text("Public links")
         } footer: {
             Text("""
-                Anyone with the link can connect, and Noodle adds no sign-in. Traffic passes through Cloudflare, which can \
-                read it, passwords included. The app behind a link keeps its mounted folders and network access.
+                Anyone with the link can connect unless it has a password, which Noodle checks on this Mac before a request \
+                reaches the app. Traffic passes through Cloudflare, which can read it, passwords included. The app behind \
+                a link keeps its mounted folders and network access.
                 """)
         }
     }

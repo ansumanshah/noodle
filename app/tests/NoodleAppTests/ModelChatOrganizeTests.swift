@@ -36,6 +36,14 @@ import Testing
         #expect(history.conversations.contains { $0.id == fresh })
     }
 
+    @Test func capOnLoadKeepsOldPinnedChats() {
+        var list = (0..<(ModelChatHistory.maximumConversations + 5)).map { _ in ModelConversation() }
+        list[list.count - 1].pinned = true
+        let kept = ModelChatHistory.cappedKeepingPinned(list)
+        #expect(kept.count == ModelChatHistory.maximumConversations + 1)
+        #expect(kept.contains { $0.id == list[list.count - 1].id })
+    }
+
     @Test func renamedDraftKeepsItsNameOnFirstSend() throws {
         let history = ModelChatHistory()
         history.beginNewConversation()

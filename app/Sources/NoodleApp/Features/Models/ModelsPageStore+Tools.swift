@@ -9,6 +9,8 @@ extension ModelsPageStore {
         tools.acceptsImages = acceptsImages
         tools.home = demo ? nil : NoodlePaths.resolve().root
         let settings = chat.current?.settings ?? .init()
+        tools.external = nil
+        if let agentTools = agentToolRunner() { return (settings, agentTools.0, agentTools.1) }
         guard settings.usesTools, let conversationID = chat.current?.id else { return (settings, [], nil) }
         let folders = chat.current?.folders ?? []
         return (settings, ModelTools.definitions(folders: folders), { [self] request in

@@ -23,7 +23,7 @@ Licence: Apache-2.0
 Source: https://github.com/apple/swift-collections
 Use: Linked host dependency
 
-swift-nio 2.106.0
+swift-nio 2.106.1
 Licence: Apache-2.0
 Source: https://github.com/apple/swift-nio
 Use: Linked host dependency
@@ -33,7 +33,7 @@ Licence: Apache-2.0
 Source: https://github.com/apple/swift-system
 Use: Linked host dependency
 
-linux 6.18.67
+linux 6.18.70
 Licence: GPL-2.0-only
 Source: https://www.kernel.org/
 Use: Guest kernel
@@ -48,7 +48,7 @@ Licence: MIT
 Source: https://github.com/krallin/tini
 Use: Guest init
 
-swiftterm 1.99.3
+swiftterm 1.99.6
 Licence: MIT
 Source: https://github.com/migueldeicaza/SwiftTerm
 Use: Terminal panel in the app. Linked into NoodleApp only, not noodled or noodle.

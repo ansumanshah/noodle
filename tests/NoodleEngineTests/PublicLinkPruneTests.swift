@@ -19,7 +19,9 @@ import NoodleCore
         }
         defer { listener.stop() }
         let target = PublicLinkTarget(containerID: "other", containerName: "o", containerIP: "10.0.0.3", containerPort: 80)
-        _ = try? manager.prepare(target, listener: listener, liveContainers: [])
+        let proxy = try PublicLinkProxy(gate: nil, upstreamPort: 1)
+        defer { proxy.stop() }
+        _ = try? manager.prepare(target, listener: listener, proxy: proxy, protected: false, liveContainers: [])
         #expect(manager.entries["alive"] != nil)
         #expect(manager.entries["done"] == nil)
     }

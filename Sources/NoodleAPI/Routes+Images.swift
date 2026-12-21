@@ -25,9 +25,9 @@ extension Handlers {
             try await streamProgress(await engine.pullImage(from, tag: req.string("tag"), platform: req.string("platform"), registryAuth: auth), w)
         }
         t.get("images/search") { req, w in
-            try await w.json(try await engine.searchImages(term: req.string("term") ?? "", limit: req.int("limit") ?? 25, filters: Self.filters(req)))
+            try await w.json(try await engine.searchImages(term: req.string("term") ?? "", limit: req.int("limit") ?? 25, filters: try Self.filters(req)))
         }
-        t.post("images/prune") { req, w in try await w.json(try await engine.pruneImages(filters: Self.filters(req))) }
+        t.post("images/prune") { req, w in try await w.json(try await engine.pruneImages(filters: try Self.filters(req, allowed: FilterKeys.imagePrune))) }
         t.post("images/load") { req, w in
             let spool = try await spoolBody(req)
             defer { spool.remove() }
@@ -62,14 +62,10 @@ extension Handlers {
         defer { spool.remove() }
         try spool.close()
         try await engine.saveImages(names, to: spool.url)
-        let size = (try? FileManager.default.attributesOfItem(atPath: spool.url.path)[.size] as? Int64) ?? nil
-        let handle = try FileHandle(forReadingFrom: spool.url)
-        defer { try? handle.close() }
-        if let size, size <= 1 << 20 {
-            try await w.sendFile(spool.url, offset: 0, count: size, contentType: "application/x-tar")
-            return
+        guard let size = try FileManager.default.attributesOfItem(atPath: spool.url.path)[.size] as? Int64 else {
+            throw APIError(status: 500, message: "could not read the saved archive")
         }
-        try await w.beginStream(contentType: "application/x-tar")
-        while let chunk = try handle.read(upToCount: 1 << 20), !chunk.isEmpty { try await w.write(chunk) }
+        // Every size goes through sendFile: it reads off the event loop and frees each chunk as it goes.
+        try await w.sendFile(spool.url, offset: 0, count: size, contentType: "application/x-tar")
     }
 }

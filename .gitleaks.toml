@@ -21,4 +21,6 @@ regexes = [
   '''token": "[0-9a-f]{32}"''',
   # RFC 6455's sample WebSocket handshake nonce ("the sample nonce" in base64), used by an e2e check.
   '''dGhlIHNhbXBsZSBub25jZQ==''',
+  # The made-up login the public link e2e checks try against a test link.
+  '''correct horse battery''',
 ]

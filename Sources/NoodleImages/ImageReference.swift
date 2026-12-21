@@ -158,6 +158,8 @@ public struct Platform: Sendable, Hashable, Codable, CustomStringConvertible {
         }
         switch parts.count {
         case 1:
+            // Docker reads a lone OS name (`linux`) as that OS on the engine's own CPU.
+            if ["linux", "windows", "darwin", "freebsd"].contains(parts[0]) { return Platform(os: parts[0], architecture: "arm64", variant: "v8") }
             let (a, v) = arch(parts[0]); return Platform(architecture: a, variant: v)
         case 2:
             let (a, v) = arch(parts[1]); return Platform(os: parts[0], architecture: a, variant: v)

@@ -17,6 +17,7 @@ enum ModelPromptStream {
                      settings: ModelChatSettings = .init(), tools: [[String: Any]] = [],
                      runTool: (@MainActor (ModelToolRequest) async -> String)? = nil,
                      takeImages: (@MainActor () -> [String])? = nil,
+                     rounds: Int = ModelTools.maximumRounds,
                      onText: @MainActor (String) -> Void,
                      onMetrics: @MainActor (ModelGenerationMetrics) -> Void = { _ in }) async throws {
         let clock = ContinuousClock()
@@ -60,7 +61,7 @@ enum ModelPromptStream {
                 roundStart = clock.now
                 prefill = nil
                 let request = try request(messages: messages, to: endpoint, settings: settings, extra: extra,
-                                          tools: round < ModelTools.maximumRounds ? offered : [])
+                                          tools: round < rounds ? offered : [])
                 let (bytes, response) = try await session.bytes(for: request, delegate: ModelPromptRedirectPolicy())
                 guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
                     let status = (response as? HTTPURLResponse)?.statusCode
@@ -95,7 +96,7 @@ enum ModelPromptStream {
                 // A round that only thought (then called a tool, or hit the length limit) closes its block here.
                 if let close = decoder.closeReasoning() { said += close; onText(close) }
                 let calls = decoder.toolCalls
-                guard let runTool, !calls.isEmpty, round < ModelTools.maximumRounds, !offered.isEmpty else {
+                guard let runTool, !calls.isEmpty, round < rounds, !offered.isEmpty else {
                     if decoder.finishReason == "length" { onText(Self.lengthNotice) }
                     return
                 }

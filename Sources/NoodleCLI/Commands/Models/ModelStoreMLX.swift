@@ -99,6 +99,6 @@ extension ModelStore {
     }
 
     func checkWeights(_ url: URL) throws {
-        if isExternal(url) { try checkExternal(url) } else if url.pathExtension == "mlx" { try checkMLX(url) } else { try checkGGUF(url) }
+        if isExternal(url) || borrowedModel(at: url) != nil { try checkExternal(url) } else if url.pathExtension == "mlx" { try checkMLX(url) } else { try checkGGUF(url) }
     }
 }

@@ -56,10 +56,10 @@ extension PublicLinkManager {
         lock.unlock()
         // The relay stays bound, refusing connections, until the helper is confirmed dead: a helper that outlived its
         // supervisor would otherwise keep a public URL pointing at a port another Mac service could bind.
-        entry.proxy?.stop()
+        entry.proxy?.quiesce()
         entry.listener?.quiesce()
-        let helper = entry.helperPID, start = entry.helperStart, listener = entry.listener
-        Task.detached { await Self.reapHelper(pid: helper, start: start); listener?.stop() }
+        let helper = entry.helperPID, start = entry.helperStart, listener = entry.listener, proxy = entry.proxy
+        Task.detached { await Self.reapHelper(pid: helper, start: start); proxy?.stop(); listener?.stop() }
         entry.output?.fileHandleForReading.readabilityHandler = nil
         try? entry.control?.fileHandleForWriting.close()
         if let directory = entry.directory { try? FileManager.default.removeItem(at: directory) }
@@ -72,7 +72,7 @@ extension PublicLinkManager {
         try? saveLocked()
         lock.unlock()
         // Refuse traffic now but keep the port bound; `exited` releases it once the helper is dead.
-        entry.proxy?.stop()
+        entry.proxy?.quiesce()
         entry.listener?.quiesce()
         try? entry.control?.fileHandleForWriting.close()
         if entry.process?.isRunning != true { exited(id, code: 1) }

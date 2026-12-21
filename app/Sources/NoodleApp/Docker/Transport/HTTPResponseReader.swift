@@ -43,7 +43,7 @@ final class HTTPResponseReader: @unchecked Sendable {
             framing = .length(0)
         } else if headers["transfer-encoding"]?.lowercased().contains("chunked") == true {
             framing = .chunked
-        } else if let n = headers["content-length"].flatMap({ Int($0) }) {
+        } else if let n = headers["content-length"].flatMap({ Int($0) }), n >= 0 {
             framing = .length(n)
         } else {
             framing = .untilClose
@@ -75,7 +75,7 @@ final class HTTPResponseReader: @unchecked Sendable {
                 if let r = buffer.range(of: crlf) {
                     let line = String(decoding: buffer[buffer.startIndex..<r.lowerBound], as: UTF8.self)
                     let hex = line.split(separator: ";").first.map(String.init) ?? ""
-                    guard let size = Int(hex.trimmingCharacters(in: .whitespaces), radix: 16) else {
+                    guard let size = Int(hex.trimmingCharacters(in: .whitespaces), radix: 16), (0...1 << 30).contains(size) else {
                         throw TransportError.malformed("chunk size \(line)")
                     }
                     if size == 0 { finished = true; return nil }

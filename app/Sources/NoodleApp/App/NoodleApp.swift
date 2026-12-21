@@ -61,6 +61,8 @@ enum Relaunch {
         var args = original.dropFirst().filter { arg in
             arg != "--menubar-only" && !Destination.argumentPrefixes.contains { arg.hasPrefix($0) } && !arg.hasPrefix("--demo-select=")
                 && !arg.hasPrefix("--demo-page=") && !arg.hasPrefix("--demo-tab=") && arg != "--demo-setup" && arg != QuickAsk.focusArgument
+                && arg != LauncherController.openArgument
+                && !arg.hasPrefix(DockerfileOpening.argumentPrefix)
         }
         if menuBarOnly { args.append("--menubar-only") }
         if let destination { args += destination.arguments }
@@ -78,17 +80,22 @@ enum Relaunch {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         if CommandLine.arguments.contains(QuickAsk.focusArgument) { ModelComposerFocus.pending = true }
-        QuickAsk.apply()
+        LauncherHotKey.apply()
         if Relaunch.isMenuBarOnly {
             NSApp.setActivationPolicy(.accessory)
             AppEnvironment.shared.sync.setWindowVisible(false)
         } else {
             NSApp.setActivationPolicy(.regular)
+            // Started by the launcher shortcut in the menu bar copy: the app the person is in stays in front.
+            let launcher = CommandLine.arguments.contains(LauncherController.openArgument)
             // Test runs stay behind whatever the user is doing.
             if ProcessInfo.processInfo.environment["NOODLE_NO_ACTIVATE"] == nil {
-                NSApp.activate()
+                if !launcher { NSApp.activate() }
             } else { BackgroundMainWindow.presentIfRequested() }
+            // After the main window has opened, so it cannot take key from the panel and dismiss it.
+            if launcher { Task { try? await Task.sleep(for: .milliseconds(500)); LauncherController.toggle() } }
             if !AppEnvironment.shared.demo { Updater.shared.launch(); warnIfTemporaryLocation() }
+            DockerfileOpening.files(fromArguments: CommandLine.arguments).forEach(DockerfileWindows.live.present)
         }
         // Debug aid for memory measurement: NOODLE_DEBUG_CLOSE_AFTER=<seconds> closes the main window.
         if let after = ProcessInfo.processInfo.environment["NOODLE_DEBUG_CLOSE_AFTER"].flatMap(Double.init) {
@@ -146,6 +153,11 @@ enum Relaunch {
         terminating = true
         TerminalWindows.closeAll()
         return .terminateNow
+    }
+
+    /// Dockerfiles from Finder, the Dock or `noodle open`.
+    func application(_ application: NSApplication, open urls: [URL]) {
+        DockerfileOpening.handle(urls, menuBarOnly: Relaunch.isMenuBarOnly, presenter: DockerfileWindows.live)
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }

@@ -248,6 +248,23 @@ t_build_uses_buildkit_by_default() {
   d build -q -t e2e/bk:1 "$c" >/dev/null
   eq "$(d run --rm e2e/bk:1)" bk
 }
+# The image is its base: BuildKit sends no manifest or config, because the Mac already holds them.
+t_build_that_changes_nothing_still_makes_an_image() {
+  local c; c=$(mkctx)
+  printf 'FROM %s\n' "$IMG" >"$c/Dockerfile"
+  d build -q -t e2e/same-as-base:1 "$c" >/dev/null
+  eq "$(d run --rm e2e/same-as-base:1 echo ran)" ran
+  d rmi -f e2e/same-as-base:1 >/dev/null
+}
+# The worker has its own cgroup namespace; a step must still get controllers from it (measured: cpuset cpu pids).
+t_build_steps_keep_cpu_and_process_controllers() {
+  local c out; c=$(mkctx)
+  printf 'FROM %s\nRUN cat /sys/fs/cgroup/cgroup.controllers > /controllers\n' "$IMG" >"$c/Dockerfile"
+  d build -q -t e2e/step-controllers:1 "$c" >/dev/null
+  out=$(d run --rm e2e/step-controllers:1 cat /controllers)
+  has "$out" cpu; has "$out" pids
+  d rmi -f e2e/step-controllers:1 >/dev/null
+}
 t_buildx_load_puts_the_built_image_in_the_engine() {
   [ -x "$ROOT/build/tools/cli-plugins/docker-buildx" ] || skip "buildx plugin missing (scripts/fetch-tools.sh)"
   local c; c=$(mkctx)

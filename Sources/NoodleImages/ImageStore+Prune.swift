@@ -20,12 +20,13 @@ extension ImageStore {
         return freed
     }
 
-    /// `only` narrows the prune to those image IDs.
-    public func prune(danglingOnly: Bool, inUse: Set<String>, only: Set<String>? = nil) throws -> PruneImagesResult {
+    /// `only` narrows the prune to those image IDs; `keep` spares images a caller's filters leave out.
+    public func prune(danglingOnly: Bool, inUse: Set<String>, only: Set<String>? = nil,
+                      keep: @Sendable (LocalImage) -> Bool = { _ in false }) throws -> PruneImagesResult {
         try validateCatalog()
         var images = images
         var result = PruneImagesResult()
-        for img in images.values where img.id != buildProvider && !inUse.contains(img.id) && only?.contains(img.id) != false {
+        for img in images.values where img.id != buildProvider && !inUse.contains(img.id) && only?.contains(img.id) != false && !keep(img) {
             let candidate = danglingOnly ? img.isDangling : true
             if candidate && (img.isDangling || !danglingOnly) {
                 if !danglingOnly { result.untagged += img.repoTags }

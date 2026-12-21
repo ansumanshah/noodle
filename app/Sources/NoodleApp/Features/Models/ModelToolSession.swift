@@ -47,6 +47,8 @@ final class ModelToolSession {
     @ObservationIgnored var home: URL?
     @ObservationIgnored private var imageResult: Data?
     @ObservationIgnored private var queuedImages: [String] = []
+    /// Agent mode: runs every call in its container instead of the built-in tools (`ChatAgentSession`).
+    @ObservationIgnored var external: (@MainActor (ModelToolRequest) async throws -> (String, String))?
 
     /// Images the last calls returned, as data URLs for the model; empties the queue.
     func takeImages() -> [String] { defer { queuedImages = [] }; return queuedImages }
@@ -155,11 +157,13 @@ final class ModelToolSession {
         case "read_web_page", "read_file": String(localized: "Reading \(name)…")
         case "list_folder": String(localized: "Listing \(name)…")
         case "write_file": String(localized: "Writing \(name)…")
-        default: String(localized: "Running \(request.name)…")
+        default: (try? ModelTools.argument("command", in: request.arguments)).map { String(localized: "Running \($0)…") }
+            ?? String(localized: "Running \(request.name)…")
         }
     }
 
     private func perform(_ request: ModelToolRequest, id: String, context: Context) async throws -> (String, String) {
+        if let external { return try await external(request) }
         let arguments = request.arguments
         switch request.name {
         case "read_web_page":

@@ -89,7 +89,9 @@ extension Engine {
                 if !filters["id"].isEmpty, !filters["id"].contains(where: { n.id.hasPrefix($0) }) { return false }
                 if !filters["driver"].isEmpty, !filters["driver"].contains(n.driver) { return false }
                 if !filters["type"].isEmpty, !filters["type"].contains(n.builtin ? "builtin" : "custom") { return false }
-                if let dangling = filters.bool("dangling"), dangling != containersOn(n).isEmpty { return false }
+                if !filters["scope"].isEmpty, !filters["scope"].contains("local") { return false }
+                // Docker never calls a built-in network dangling.
+                if let dangling = filters.bool("dangling"), dangling != (!n.builtin && containersOn(n).isEmpty) { return false }
                 return filters.matchLabels(n.labels)
             }
             .sorted { $0.created < $1.created }
@@ -140,9 +142,10 @@ extension Engine {
         emit("network", "destroy", id: id, attributes: ["name": n.name, "type": n.driver])
     }
 
-    public func pruneNetworks(filters: Filters = Filters()) async -> NetworkPruneResponse {
+    public func pruneNetworks(filters: Filters = Filters()) async throws -> NetworkPruneResponse {
         var out = NetworkPruneResponse()
-        for n in networks.values where !n.builtin && containers.values.allSatisfy({ $0.endpoints[n.name] == nil }) && filters.matchLabels(n.labels) {
+        let cutoff = try Self.untilCutoff(filters)
+        for n in networks.values where cutoff.map({ n.created < $0 }) ?? true && !n.builtin && containers.values.allSatisfy({ $0.endpoints[n.name] == nil }) && filters.matchLabels(n.labels) {
             if (try? await removeNetwork(n.id)) != nil { out.NetworksDeleted.append(n.name) }
         }
         return out

@@ -6,12 +6,9 @@ import NoodleCore
 extension Engine {
 
     public func startPublicLink(_ ref: String, port: Int?, confirmed: Bool, allowPrivileged: Bool,
-                                password: String? = nil) async throws -> PublicLinkStatus {
+                                password: String? = nil, user: String? = nil) async throws -> PublicLinkStatus {
         guard confirmed else { throw EngineError.invalid("publishing requires --yes or interactive confirmation") }
-        if let password, !(8...256).contains(password.utf8.count) { throw EngineError.invalid("the password must be 8 to 256 bytes") }
-        // PBKDF2 is slow on purpose: keep it off this actor, and finish before the target is resolved.
-        var gate: LinkAuthGate?
-        if let secret = password { gate = await Task.detached { LinkAuthGate(password: PasswordHash(password: secret)) }.value }
+        let gate = try await Self.linkGate(password: password, user: user)
         let target = try publicLinkTarget(ref, port: port, allowPrivileged: allowPrivileged)
         let startedAt = containers[target.containerID]?.startedAt
         let binary = try await Task.detached { try PublicLinkManager.binary(paths: self.paths) }.value
@@ -39,16 +36,17 @@ extension Engine {
         }
         // The manager owns the listener, not Engine.listeners: container teardown must not free the port while the helper may
         // still be alive. Per-connection checks and the lifecycle events stop traffic instead.
-        var proxy: PublicLinkProxy?
-        if let gate {
-            do {
-                let made = try PublicLinkProxy(gate: gate, upstreamPort: listener.hostPort)
-                try await Task.detached { try made.start() }.value
-                proxy = made
-            } catch { listener.stop(); throw error }
-        }
+        // Every link gets the proxy, so a password can be added later without a new URL.
+        let proxy: PublicLinkProxy
+        do {
+            let made = try PublicLinkProxy(gate: gate, upstreamPort: listener.hostPort)
+            try await Task.detached { try made.start() }.value
+            proxy = made
+        } catch { listener.stop(); throw error }
         let id: String
-        do { id = try manager.prepare(target, listener: listener, proxy: proxy, liveContainers: Set(containers.keys)) } catch { proxy?.stop(); throw error }
+        do {
+            id = try manager.prepare(target, listener: listener, proxy: proxy, protected: gate != nil, liveContainers: Set(containers.keys))
+        } catch { proxy.stop(); throw error }
         do {
             try await Task.detached { try manager.launch(id, binary: binary) }.value
             for _ in 0..<150 {
@@ -63,6 +61,26 @@ extension Engine {
             manager.stop(id, reason: "link startup failed")
             throw error
         }
+    }
+
+    /// Password on (or rotated) with a password, off with nil. The link keeps its URL.
+    public func setPublicLinkAuth(_ id: String, password: String?, user: String? = nil) async throws -> PublicLinkStatus {
+        let gate = try await Self.linkGate(password: password, user: user)
+        guard let manager = PublicLinkRegistry.shared.manager(self, create: false) else { throw EngineError.notFound("No live public link: \(id)") }
+        return try manager.setAuth(id, gate: gate)
+    }
+
+    /// PBKDF2 is slow on purpose: it runs off this actor. The secret is never logged or kept beyond the hash.
+    static func linkGate(password: String?, user: String?) async throws -> LinkAuthGate? {
+        guard let password else {
+            if user != nil { throw EngineError.invalid("a user name needs a password") }
+            return nil
+        }
+        guard (8...256).contains(password.utf8.count) else { throw EngineError.invalid("the password must be 8 to 256 bytes") }
+        if let user, user.isEmpty || user.utf8.count > 64 || user.contains(":") || user.unicodeScalars.contains(where: { $0.value < 0x21 }) {
+            throw EngineError.invalid("the user name must be 1 to 64 characters with no colon or spaces")
+        }
+        return await Task.detached { LinkAuthGate(password: PasswordHash(password: password), user: user) }.value
     }
 
     private func publicLinkStillValid(_ target: PublicLinkTarget, startedAt: Date?) -> Bool {

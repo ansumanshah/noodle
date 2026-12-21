@@ -10,7 +10,7 @@ let package = Package(
     ],
     dependencies: [
         .package(name: "Noodle", path: ".."),
-        .package(url: "https://github.com/migueldeicaza/SwiftTerm.git", exact: "1.99.3"),
+        .package(url: "https://github.com/migueldeicaza/SwiftTerm.git", exact: "1.99.6"),
         // Test-only: read the SwiftUI view tree.
         .package(url: "https://github.com/nalexn/ViewInspector.git", exact: "0.10.5"),
     ],

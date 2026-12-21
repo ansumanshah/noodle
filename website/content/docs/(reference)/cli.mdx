@@ -88,6 +88,10 @@ description: "Find Noodle commands for setup, diagnostics, Docker commands, logs
 | `noodle runners doctor [--json]` | check this Mac can run jobs, read-only (`--json`) |
 | `noodle runners clean [--dry-run] [--older-than DAYS] [--json]` | free disk Runners used (`--json`) |
 | `noodle runners toolchains [--json]` | build tools a macOS job sees (`--json`) |
+| `noodle workflows suggest [path] [--json] [--apply ID] [--all] [--write]` | suggested edits to workflow files (`--json`) |
+| `noodle workflows check [path]` | find mistakes in workflow files |
+| `noodle workflows mock init <workflow> [--force]` | write fake secrets and stand-in steps |
+| `noodle workflows run <workflow> [--job NAME] [--event NAME\|FILE] [--mocks FILE]` | run a workflow in Noodle containers with mocks |
 | `noodle proxy [--json]` | show the proxy settings (JSON) (`--json`) |
 | `noodle proxy set --stdin` | replace the proxy settings from JSON on stdin |
 | `noodle logs [engine\|linux\|privileged] [-n N] [--tail N] [--grep TEXT] [-f] [--follow] [--raw]` | component logs |

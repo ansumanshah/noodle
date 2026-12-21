@@ -232,6 +232,18 @@ fn rootFd(c: *container.Cont) isize {
 /// rootfs. `docker cp` must still reach the volume, as it does on a running container: resolve such a path inside the volume.
 const VolumePath = struct { fd: isize, rest: []const u8, name: []const u8 };
 
+/// A stopped container's volume mount as the container would see it: the volume, or the `subpath` folder inside it.
+pub fn openVolumeMount(m: Value) isize {
+    const source = m.strOr("source", "");
+    if (!util.validVolumeName(source)) return -sys.E.ACCES;
+    const fd = sys.openat2(sys.AT_FDCWD, util.zf("{s}/volumes/{s}", .{ util.base, source }).ptr, sys.O.PATH | sys.O.DIRECTORY, 0, 0x04); // RESOLVE_NO_SYMLINKS
+    const subpath = m.strOr("subpath", "");
+    if (fd < 0 or subpath.len == 0) return fd;
+    defer sys.close(fd);
+    // No O_DIRECTORY: a subpath that is a file must fail the copy, not fall back to the image's placeholder file.
+    return sys.openat2(fd, util.zdup(subpath).ptr, sys.O.PATH, 0, sys.RESOLVE_BENEATH | sys.RESOLVE_NO_MAGICLINKS);
+}
+
 fn volumePath(c: *container.Cont, clean: []const u8) ?VolumePath {
     if (c.state == .running) return null;
     const spec = container.loadSpec(c.idStr()) catch return null;
@@ -243,10 +255,7 @@ fn volumePath(c: *container.Cont, clean: []const u8) ?VolumePath {
         if (target.len == 0 or target.len < best_len) continue;
         const exact = std.mem.eql(u8, clean, target);
         if (!exact and !(clean.len > target.len and std.mem.startsWith(u8, clean, target) and clean[target.len] == '/')) continue;
-        const source = m.strOr("source", "");
-        if (!util.validVolumeName(source)) continue;
-        const dir = util.zf("{s}/volumes/{s}", .{ util.base, source });
-        const fd = sys.openat2(sys.AT_FDCWD, dir.ptr, sys.O.PATH | sys.O.DIRECTORY, 0, 0x04); // RESOLVE_NO_SYMLINKS
+        const fd = openVolumeMount(m);
         if (fd < 0) continue;
         if (best) |old| sys.close(old.fd);
         const slash = std.mem.lastIndexOfScalar(u8, target, '/');
@@ -290,10 +299,10 @@ fn opArchiveGet(conn: isize, req: Value) i32 {
     var vol_fd: isize = -1;
     defer if (vol_fd >= 0) sys.close(vol_fd);
     var whole: [1024]u8 = undefined;
+    var rb: [1024]u8 = undefined; // `sp` points into it after the block below
     if (tar.cleanPath(path, &whole)) |clean| if (volumePath(c, clean)) |v| {
         vol_fd = v.fd;
         root = v.fd;
-        var rb: [1024]u8 = undefined;
         sp = splitPath(v.rest, &rb) orelse sp;
         if (v.rest.len == 0) forced_name = v.name;
     };

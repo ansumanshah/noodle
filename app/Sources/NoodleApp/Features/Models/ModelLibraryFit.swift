@@ -104,7 +104,7 @@ extension ModelLibraryPolicy {
         let needed = weights * 1.15 + 0.5
         let usable = max(3, Double(totalMemory >> 30) - 5)
         var tier: ModelTier = needed <= 0.8 * usable ? .well : needed <= usable ? .tight : .big
-        if tier == .big, model.installed || (streamsFromDiskMinGiB[model.id].map { totalMemory >> 30 >= $0 } ?? false) {
+        if tier == .big, (model.installed && model.source == nil) || (streamsFromDiskMinGiB[model.id].map { totalMemory >> 30 >= $0 } ?? false) {
             tier = .tight
         }
         let perWord = bandwidth / (activeGB[model.id] ?? weights) * (bandwidthUse[model.id] ?? 0.6) * 0.75

@@ -45,6 +45,8 @@ struct ModelPromptComposer: View {
     var audioUnavailableReason = "The selected model can’t hear audio"
     /// Shares a folder with the model's file tools; nil when this chat has tools off.
     var addFolder: (() -> Void)?
+    /// Attaches a folder to search for this chat's answers.
+    var searchFolder: (() -> Void)?
     /// The open chat; the attach error belongs to the chat it happened in.
     var conversationID: UUID?
     @State private var attachProblem: String?
@@ -225,6 +227,15 @@ struct ModelPromptComposer: View {
                     .contentShape(Rectangle())
                     .help("Let the model read the files in a folder. Writing asks first")
                     .accessibilityIdentifier("model-prompt-add-folder")
+            }
+            if let searchFolder {
+                Button("Search a folder", systemImage: "text.magnifyingglass", action: searchFolder)
+                    .labelStyle(.iconOnly).buttonStyle(.plain)
+                    .font(.system(size: 16, weight: .medium)).foregroundStyle(.secondary)
+                    .frame(width: ModelsChrome.composerControl, height: ModelsChrome.composerControl)
+                    .contentShape(Rectangle())
+                    .help("Ask about the files in a folder. Answers cite them, and the files stay on this Mac")
+                    .accessibilityIdentifier("model-prompt-search-folder")
             }
             if let modelName {
                 let status = modelReady ? "Model \(modelName), running" : "Model \(modelName), stopped"

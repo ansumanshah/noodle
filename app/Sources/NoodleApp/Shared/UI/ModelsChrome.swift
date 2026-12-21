@@ -11,6 +11,9 @@ enum ModelsChrome {
     static let bubbleRadius: CGFloat = 14
     static let composerRadius: CGFloat = 18
     static let composerControl: CGFloat = 30
+    /// Name and status column of an attachment chip, and the progress line under a search folder chip.
+    static let chipTextWidth: CGFloat = 200
+    static let chipProgress: CGFloat = 2
 
     /// The user's turn: the Models brand wash under label-coloured text, so it reads in both appearances.
     static let userBubble = WorkspaceStyle.models.soft

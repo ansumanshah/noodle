@@ -45,6 +45,7 @@ extension Engine {
         // Removals made while this VM slept were just applied: their blocks go back to the Mac too (ADR 0026).
         if !r.layers.isEmpty || !r.containers.isEmpty || !r.volumes.isEmpty { scheduleTrim() }
         rt.epoch = boot
+        if rt === main { Task { await self.migrateLayerCopies() } }
     }
 
     func vmDidStop(_ rt: GuestRuntime) async {

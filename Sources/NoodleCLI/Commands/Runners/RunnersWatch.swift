@@ -281,7 +281,7 @@ func end(_ child: RunnerChild, api: GitHubRunnersAPI, stopped: Bool = true) {
             child.process.terminate()
             let until = RunnerClock.now() + 10
             while child.process.isRunning, RunnerClock.now() < until { Thread.sleep(forTimeInterval: 0.1) }
-            if child.process.isRunning { kill(pid, SIGKILL) }
+            if child.process.isRunning { kill(pid, SIGKILL); child.process.waitUntilExit() }
         }
     }
     if child.kind == .linux, let docker = which("docker") { _ = runWithTimeout(docker, ["rm", "-f", child.name], environment: engineDockerEnvironment, timeout: 20) }

@@ -48,6 +48,7 @@ struct DockerSettings: View {
             }
             RegistrySettings(docker: tool, demo: env.demo)
             BrowserSignInSection(providers: BrowserSignIn.Provider.allCases, docker: tool, demo: env.demo)
+            DockerfileDefaultSection()
             Section("Build cache") {
                 Button("Check Cache Usage") { Task { await cache(prune: false) } }.disabled(busy || tool == nil)
                 Button("Clear Unused Cache…") { confirmingPrune = true }.disabled(busy || tool == nil)

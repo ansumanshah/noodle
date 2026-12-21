@@ -24,9 +24,10 @@ extension Handlers {
         }
         t.post("noodle/disk/reclaim") { _, w in try await w.json(["trimmedBytes": try await engine.reclaimDisk()]) }
         t.get("noodle/names") { _, w in try await w.json(await engine.namesStatus()) }
+        t.get("noodle/storage") { _, w in try await w.json(await engine.storageUsage()) }
         t.get("system/df") { _, w in try await w.json(await engine.diskUsage()) }
         t.get("events") { req, w in
-            let events = await engine.events(since: req.seconds("since"), until: req.seconds("until"), filters: Self.filters(req))
+            let events = await engine.events(since: req.seconds("since"), until: req.seconds("until"), filters: try Self.filters(req))
             try await w.beginStream(contentType: Self.jsonStream)
             for await e in events { try await w.writeJSON(e) }
         }

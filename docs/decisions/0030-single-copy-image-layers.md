@@ -20,6 +20,9 @@ The unpacked layer on the VM disk is the only copy. The Mac blob is deleted once
 6. **Push keeps digests stable.** For each layer: a `HEAD` for the original compressed digest; if missing, a cross-repository mount from the recorded source repository on the same registry; only if both fail, download the original blob again and upload it, so the digest still does not change. A plain-tar layer is compressed as before. Pushing an unchanged pulled image back to its registry uploads no layer.
 7. **A layer missing from the guest is pulled again** from its recorded source by its original digest. A layer with no source (built, loaded or imported here) that is missing fails with an error naming the layer and telling the user to build or load the image again.
 
+8. **Homes from before this change catch up lazily.** After the main VM boots, the engine asks it about every layer that still has a Mac blob that could be made again. A pulled layer is offered only if one HEAD request shows a registry it came from still serves the blob; otherwise, or when the registry cannot be reached, it keeps its Mac blob for good. Layers the VM holds without an index are unpacked again from that blob, one at a time; the guest adds the index to the verified bundle, and the blob goes through step 4. A layer whose image was removed meanwhile is skipped. Each layer is offered once, ever (`layer-migration.json` beside the catalog), and a failed unpack counts; only the VM stopping leaves the rest for the next boot. Freed blocks go back to the Mac with a trim afterwards.
+9. **An unchanged pulled image pushes its own manifest.** When the stored manifest still names the same config and the same layer digests and media types, push sends those bytes, so the manifest digest and the repo digest do not change.
+
 ## Consequences
 
 - Disk use for images roughly halves. The index costs about one 512-byte header per file, a few percent of a typical layer.

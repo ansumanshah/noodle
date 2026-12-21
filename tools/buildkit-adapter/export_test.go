@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"io"
 	"net"
 	"net/http"
@@ -112,7 +113,7 @@ func TestExportSkipsMacBlobsAndVerifiesTheRest(t *testing.T) {
 	if err := os.WriteFile(out, nil, 0600); err != nil {
 		t.Fatal(err)
 	}
-	if err := tg.archive(out, digestOf(manifest), digestOf(config)); err != nil {
+	if err := tg.archive(out, digestOf(manifest), digestOf(config), nil); err != nil {
 		t.Fatal(err)
 	}
 	f, _ := os.Open(out)
@@ -125,9 +126,45 @@ func TestExportSkipsMacBlobsAndVerifiesTheRest(t *testing.T) {
 	if !names["manifest.json"] || !names[entryName(config)] || !names[entryName(layer)] || names[entryName(base)] {
 		t.Fatalf("archive entries %v: want manifest, config and the new layer only", names)
 	}
-	if err := tg.archive(out, digestOf(manifest), digestOf(layer)); err == nil {
+	if err := tg.archive(out, digestOf(manifest), digestOf(layer), nil); err == nil {
 		t.Fatal("archive accepted a config digest the manifest does not name")
 	}
 }
 
 func entryName(b []byte) string { return "blobs/sha256/" + digestOf(b)[7:] }
+
+// A build that changes nothing reuses its base's config, which BuildKit never sends because the Mac holds it.
+func TestArchiveFetchesAConfigTheMacAlreadyHolds(t *testing.T) {
+	config := []byte(`{"rootfs":{}}`)
+	manifest, _ := json.Marshal(map[string]any{"config": map[string]string{"digest": digestOf(config)}, "layers": []map[string]string{}})
+	out := filepath.Join(t.TempDir(), "image.tar")
+	if err := os.WriteFile(out, nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	held := func(d string) ([]byte, error) {
+		for _, b := range [][]byte{config, manifest} {
+			if d == digestOf(b) {
+				return b, nil
+			}
+		}
+		return nil, errors.New("not held")
+	}
+	tg := &exportTarget{dir: t.TempDir()}
+	if err := tg.archive(out, digestOf(manifest), digestOf(config), held); err != nil {
+		t.Fatal(err)
+	}
+	f, _ := os.Open(out)
+	defer f.Close()
+	names := map[string]bool{}
+	tr := tar.NewReader(f)
+	for h, err := tr.Next(); err == nil; h, err = tr.Next() {
+		names[h.Name] = true
+	}
+	if !names["manifest.json"] || !names[entryName(config)] {
+		t.Fatalf("archive entries %v: want manifest and config", names)
+	}
+	wrong := func(string) ([]byte, error) { return []byte("other bytes"), nil }
+	if err := (&exportTarget{dir: t.TempDir()}).archive(out, digestOf(manifest), digestOf(config), wrong); err == nil {
+		t.Fatal("archive accepted bytes that do not match the digest")
+	}
+}

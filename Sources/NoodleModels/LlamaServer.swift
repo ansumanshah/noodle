@@ -20,7 +20,8 @@ public enum LlamaServer {
 
     /// Whether `weights` must run on llama.cpp. Everything else stays on mlx-serve.
     public static func handles(_ weights: URL) -> Bool {
-        weights.pathExtension == "gguf" && architecture(ofGGUF: weights).map(architectures.contains) == true
+        // Ollama stores GGUF weights as blobs with no extension.
+        ["gguf", ""].contains(weights.pathExtension) && architecture(ofGGUF: weights).map(architectures.contains) == true
     }
 
     // shortcut: 24 GB and up keep 4 on the CPU, unmeasured; lower it after a bench on that tier.

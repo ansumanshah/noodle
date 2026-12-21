@@ -36,7 +36,10 @@ extension NameRouter {
     struct RequestHead {
         var host = "", accept: String?, hop = false
         init(_ text: String) {
-            for line in text.split(separator: "\r\n").dropFirst() {
+            // Only the header block counts: body bytes read with it must not be parsed as headers, or a page on
+            // another site could name any host in a POST body.
+            let head = text.components(separatedBy: "\r\n\r\n")[0]
+            for line in head.components(separatedBy: "\r\n").dropFirst() {
                 guard let colon = line.firstIndex(of: ":") else { continue }
                 let value = line[line.index(after: colon)...].trimmingCharacters(in: .whitespaces)
                 switch line[..<colon].lowercased() {

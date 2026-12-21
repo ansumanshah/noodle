@@ -130,6 +130,9 @@ fn build(conn: isize, req: Value, size: ?u64, base_size: u64) Error!void {
         const console = if (size == null) sys.open("/dev/hvc0", sys.O.WRONLY | sys.O.NOCTTY, 0) else -1;
         // "0" moves the writer itself; every later descendant inherits the group.
         if (util.writeSys(worker_cgroup ++ "/cgroup.procs", "0") < 0) sys.exit(125);
+        // Its own cgroup namespace: the worker's group is the top of the tree it can see, so nothing in it can move
+        // to the VM's root group and out of the device policy.
+        if (sys.unshare(sys.CLONE.NEWCGROUP) < 0) sys.exit(125);
         var alive = [_]sys.PollFd{.{ .fd = life[0], .events = sys.POLLIN, .revents = 0 }};
         if (sys.poll(&alive, 1, 0) != 0) sys.exit(125);
         if (sys.sigprocmask(2, 0) < 0) sys.exit(125);
@@ -365,18 +368,22 @@ fn launch(req: Value, is_native: bool) Error!void {
         dirs.writer.writeAll(layers.layerPath(util.hexOf(layer.str))) catch return error.Workspace;
     }
     const overlay = util.zf("lowerdir={s},upperdir=" ++ work ++ "/upper,workdir=" ++ work ++ "/overlay-work", .{dirs.written()});
-    if (sys.mount("overlay", root, "overlay", 0, overlay.ptr) < 0) return error.Mount;
+    if (sys.mount("overlay", root, "overlay", sys.MS.NODEV, overlay.ptr) < 0) return error.Mount;
     for ([_][]const u8{ "/proc", "/sys", "/dev", "/run", "/tmp", "/var/lib/buildkit", "/noodle/context", "/noodle/bases", "/noodle/output" }) |dir| {
         if (util.mkdirp(util.sf(root ++ "{s}", .{dir}), 0o755) < 0) return error.Mount;
     }
     if (util.mkdirp(work ++ "/out", 0o700) < 0) return error.Workspace;
     for ([_][2][*:0]const u8{
-        .{ "/sys", root ++ "/sys" },                        .{ base ++ "/cache", root ++ "/var/lib/buildkit" },
-        .{ context, root ++ "/noodle/context" },            .{ bases, root ++ "/noodle/bases" },
-        .{ work ++ "/out", root ++ "/noodle/output" },
+        .{ base ++ "/cache", root ++ "/var/lib/buildkit" }, .{ context, root ++ "/noodle/context" },
+        .{ bases, root ++ "/noodle/bases" },                .{ work ++ "/out", root ++ "/noodle/output" },
     }) |pair| {
         if (sys.mount(pair[0], pair[1], null, sys.MS.REC | sys.MS.BIND, null) < 0) return error.Mount;
     }
+    // A fresh sysfs with the worker's own cgroup tree on it, not the VM's /sys: that one carries the whole cgroup
+    // tree, writable.
+    const sys_flags = sys.MS.NOSUID | sys.MS.NODEV | sys.MS.NOEXEC;
+    if (sys.mount("sysfs", root ++ "/sys", "sysfs", sys_flags, null) < 0) return error.Mount;
+    if (sys.mount("cgroup2", root ++ "/sys/fs/cgroup", "cgroup2", sys_flags, null) < 0) return error.Mount;
     if (sys.mount("proc", root ++ "/proc", "proc", 0, null) < 0) return error.Mount;
     try minimalDev();
     // The VM's DHCP resolver bypasses the agent's Mac resolver fallback. BuildKit
@@ -387,7 +394,13 @@ fn launch(req: Value, is_native: bool) Error!void {
     if (util.writeFile(root ++ "/etc/resolv.conf", dns, 0o644) < 0) return error.Mount;
     // The agent only accepts default-bridge DNS from its containers or this worker bridge.
     if (util.writeFile(root ++ "/noodle/output/buildkitd.toml", "[worker.oci]\nbridgeName = \"" ++ net.builder_bridge ++ "\"\n", 0o600) < 0) return error.Mount;
-    if (sys.chdir(root) < 0 or sys.chroot(".") < 0 or sys.chdir("/") < 0) return error.Mount;
+    // pivot_root, not chroot: a chroot leaves the VM's mount tree (shares, engine data, sockets) reachable to
+    // anything with CAP_SYS_CHROOT.
+    if (sys.chdir(root) < 0) return error.Mount;
+    if (sys.pivot_root(".", ".") >= 0) {
+        _ = sys.umount2(".", 2); // MNT_DETACH
+    } else if (sys.mount(".", "/", null, sys.MS.MOVE, null) < 0 or sys.chroot(".") < 0) return error.Mount;
+    if (sys.chdir("/") < 0) return error.Mount;
     const devnull = sys.open("/dev/null", sys.O.RDONLY, 0);
     if (devnull < 0 or (devnull != 0 and sys.dup3(devnull, 0, 0) < 0)) return error.Isolation;
     if (devnull != 0) sys.close(devnull);

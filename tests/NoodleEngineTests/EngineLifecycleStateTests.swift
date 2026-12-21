@@ -77,7 +77,7 @@ extension EngineLifecycleTests {
         #expect(info.NetworkSettings.Networks["backend"]?.NetworkID == nid)
         #expect(info.NetworkSettings.Networks["backend"]?.IPAddress == "")
         try await engine.removeContainer(cid)
-        let pruned = await engine.pruneNetworks()
+        let pruned = try await engine.pruneNetworks()
         #expect(Set(pruned.NetworksDeleted) == ["backend", "second"])
 
         // volumes
@@ -165,13 +165,12 @@ extension EngineLifecycleTests {
         #expect(del2.contains { $0.Deleted == img.id })
         #expect(await engine.listImages().isEmpty)
         let loaded = try await engine.loadImages(from: tar)
-        #expect(loaded.count == 1); #expect(loaded[0].id == img.id); #expect(Set(loaded[0].repoTags) == ["app:1", "registry.example.com/team/app:stable"])
+        #expect(loaded.count == 1); #expect(loaded[0].id == img.id); #expect(loaded[0].repoTags == ["app:1"])   // save writes only the tags it was asked for
         #expect(try await engine.inspectImage("app:1").Id == img.id)
         // history shows the single layer
         #expect(try await engine.imageHistory("app:1").count >= 1)
 
-        // images used by containers cannot be removed without force (once only one tag is left)
-        _ = try await engine.removeImage("registry.example.com/team/app:stable")
+        // images used by containers cannot be removed without force
         var req = ContainerCreateRequest(); req.config.Image = "app:1"
         let (cid, _) = try await engine.createContainer(name: nil, request: req)
         await #expect(throws: EngineError.self) { try await engine.removeImage("app:1") }

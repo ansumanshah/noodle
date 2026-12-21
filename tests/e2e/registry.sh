@@ -195,6 +195,65 @@ t_image_single_layer_copy_keeps_save_push_and_build_working() {
   d rmi e2e/sc-built:1 "$ref:1" "127.0.0.1:$p/e2e/sc-other:1" >/dev/null
 }
 
+# Single copy of each layer: a local registry holding one image with a 2 MB layer that does not compress.
+# Sets SC_REF and SC_ACCEPT; leaves the image pulled from the registry, so the VM holds the only copy of its layers.
+single_copy_registry() { # port-offset name
+  local p; p=$(port "$1")
+  d run -d --name "e2e-$2-reg" -p "$p:5000" registry:2 >/dev/null
+  wait_for 30 curl -s -o /dev/null --max-time 2 "http://127.0.0.1:$p/v2/"
+  SC_REF=127.0.0.1:$p/e2e/$2 SC_ACCEPT='Accept: application/vnd.docker.distribution.manifest.v2+json'
+  d run --name "e2e-$2-src" "$IMG" sh -c 'head -c 2000000 /dev/urandom >/payload' >/dev/null
+  d commit "e2e-$2-src" "$SC_REF:1" >/dev/null; d rm "e2e-$2-src" >/dev/null
+  d push -q "$SC_REF:1" >/dev/null; d rmi "$SC_REF:1" >/dev/null
+}
+blob_store_kb() { du -sk "$NOODLE_HOME/blobs" | cut -f1; }
+# The layer the image adds over $IMG. The base layer is shared: a build in an earlier check leases its Mac copy for an hour.
+added_layer() { curl -s -H "$SC_ACCEPT" "http://${SC_REF%%/*}/v2/${SC_REF#*/}/manifests/$1" | python3 -c 'import json,sys; print(json.load(sys.stdin)["layers"][-1]["digest"].split(":")[1])'; }
+
+t_pull_leaves_only_manifest_and_config_blobs_on_the_mac() {
+  single_copy_registry 16 scdisk
+  local before after l
+  before=$(blob_store_kb)
+  d pull -q "$SC_REF:1" >/dev/null
+  after=$(blob_store_kb)
+  for l in $(added_layer 1); do [ ! -f "$NOODLE_HOME/blobs/sha256/$l" ] || { echo "layer $l stayed on the Mac after the pull"; return 1; }; done
+  # the 2 MB layer would add about 1950 KB; the manifest and config add a few KB
+  [ $((after - before)) -lt 100 ] || { echo "blob store grew by $((after - before)) KB on pull"; return 1; }
+  d image inspect "$SC_REF:1" >/dev/null
+  eq "$(d run --rm "$SC_REF:1" sh -c 'wc -c </payload')" 2000000
+}
+
+t_image_save_load_round_trips_a_pulled_image_whose_blobs_left_the_mac() {
+  single_copy_registry 17 scsave
+  d pull -q "$SC_REF:1" >/dev/null
+  local id sum l
+  id=$(d image inspect -f '{{.Id}}' "$SC_REF:1"); sum=$(d run --rm "$SC_REF:1" sha256sum /payload)
+  for l in $(added_layer 1); do [ ! -f "$NOODLE_HOME/blobs/sha256/$l" ] || { echo "layer $l stayed on the Mac"; return 1; }; done
+  d save -o "$WORK/scsave.tar" "$SC_REF:1"
+  d rmi "$SC_REF:1" >/dev/null
+  d load -i "$WORK/scsave.tar" >/dev/null
+  eq "$(d image inspect -f '{{.Id}}' "$SC_REF:1")" "$id"
+  eq "$(d run --rm "$SC_REF:1" sha256sum /payload)" "$sum"
+}
+
+# The registry's manifest is reformatted first, so only pushing the stored bytes gives back the same digest.
+t_push_of_an_unchanged_pulled_image_uploads_no_layer_and_keeps_its_digest() {
+  single_copy_registry 18 sckeep
+  local reg=${SC_REF%%/*} repo=${SC_REF#*/} want out l
+  curl -s -H "$SC_ACCEPT" "http://$reg/v2/$repo/manifests/1" | python3 -c 'import json,sys; sys.stdout.write(json.dumps(json.load(sys.stdin), indent=3))' >"$WORK/sckeep.json"
+  curl -sf -o /dev/null -X PUT -H 'Content-Type: application/vnd.docker.distribution.manifest.v2+json' \
+    --data-binary @"$WORK/sckeep.json" "http://$reg/v2/$repo/manifests/2"
+  want="sha256:$(shasum -a 256 "$WORK/sckeep.json" | cut -d' ' -f1)"
+  d pull -q "$SC_REF:2" >/dev/null
+  for l in $(added_layer 2); do [ ! -f "$NOODLE_HOME/blobs/sha256/$l" ] || { echo "layer $l stayed on the Mac"; return 1; }; done
+  out=$(d push "$SC_REF:2")
+  lacks "$out" "Pushed"
+  has "$out" "Layer already exists"
+  has "$out" "digest: $want"
+  for l in $(added_layer 2); do [ ! -f "$NOODLE_HOME/blobs/sha256/$l" ] || { echo "push brought layer $l back to the Mac"; return 1; }; done
+  has "$(d image inspect -f '{{json .RepoDigests}}' "$SC_REF:2")" "@$want"
+}
+
 t_pull_of_a_cached_image_keeps_platforms_apart() {
   local arch
   d pull -q --platform linux/amd64 "$IMG" >/dev/null

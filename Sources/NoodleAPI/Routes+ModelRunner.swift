@@ -1,5 +1,6 @@
 import Foundation
 import NIOHTTP1
+import NoodleCore
 import NoodleEngine
 
 extension Handlers {
@@ -71,14 +72,8 @@ extension Handlers {
                         guard (try? JSONSerialization.jsonObject(with: data)) is [String: Any] else {
                             throw DockerModelRunnerError(400, "invalid request")
                         }
-                        let inference = try await runner.beginInference(data, backend: request.param("backend"))
-                        do {
-                            try await Self.forwardModelInference(inference, path: path, writer: writer, configuration: sessionConfiguration)
-                            await runner.endInference()
-                        } catch {
-                            await runner.endInference()
-                            throw error
-                        }
+                        try await Self.recordedInference((path, data), request: request, writer: writer, runner: runner,
+                                                         configuration: sessionConfiguration)
                     }
                 }
             }
@@ -90,8 +85,32 @@ extension Handlers {
         }
     }
 
+    /// Forwards one inference call and lists it in the request inspector, refusals included.
+    private static func recordedInference(_ call: (path: String, body: Data), request: Request, writer: ResponseWriter,
+                                          runner: DockerModelRunner, configuration: URLSessionConfiguration?) async throws {
+        let (path, data) = call
+        var tracker = ModelRequestTracker(path: "/v1/" + path, userAgent: request.headers.first(name: "user-agent"),
+                                          container: request.headers.first(name: "x-noodle-container") == "1")
+        tracker.request(data)
+        let inference: DockerModelRunner.Inference
+        do { inference = try await runner.beginInference(data, backend: request.param("backend")) } catch {
+            // The error's text is left out: it can quote the request.
+            tracker.finish(failure: "Noodle could not start this request.", status: (error as? DockerModelRunnerError)?.status)
+            throw error
+        }
+        do {
+            try await forwardModelInference(inference, path: path, writer: writer, configuration: configuration, tracker: &tracker)
+            tracker.finish()
+            await runner.endInference()
+        } catch {
+            tracker.finish(failure: "The reply did not finish: \(error.localizedDescription)")
+            await runner.endInference()
+            throw error
+        }
+    }
+
     private static func forwardModelInference(_ inference: DockerModelRunner.Inference, path: String, writer: ResponseWriter,
-                                              configuration: URLSessionConfiguration?) async throws {
+                                              configuration: URLSessionConfiguration?, tracker: inout ModelRequestTracker) async throws {
         let url = inference.endpoint.baseURL.appendingPathComponent(path)
         var request = URLRequest(url: url, timeoutInterval: 600)
         request.httpMethod = "POST"
@@ -107,6 +126,7 @@ extension Handlers {
         let (bytes, response) = try await session.bytes(for: request)
         guard let response = response as? HTTPURLResponse else { throw DockerModelRunnerError(502, "Invalid model response") }
         let contentType = response.value(forHTTPHeaderField: "Content-Type") ?? "application/json"
+        tracker.response(status: response.statusCode, contentType: contentType)
         try await writer.beginStream(.init(statusCode: response.statusCode), contentType: contentType)
         var chunk = Data()
         let sse = contentType.hasPrefix("text/event-stream")
@@ -114,10 +134,14 @@ extension Handlers {
             chunk.append(byte)
             if chunk.count >= 16 << 10 || sse && byte == 10 {
                 try await writer.write(chunk)
+                tracker.body(chunk)
                 chunk.removeAll(keepingCapacity: true)
             }
         }
-        if !chunk.isEmpty { try await writer.write(chunk) }
+        if !chunk.isEmpty {
+            try await writer.write(chunk)
+            tracker.body(chunk)
+        }
     }
 }
 

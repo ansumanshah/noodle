@@ -76,11 +76,12 @@ struct ContainerSummary: Identifiable, Hashable, Sendable, Decodable {
     /// Ports a browser can reach right now: only a running container serves them.
     var openablePorts: [PortMapping] { state == "running" ? publishedPorts : [] }
     var publishedPorts: [PortMapping] {
-        var seen = Set<Int>()
+        // IPv4 and IPv6 bindings of one port are one entry; 53/tcp and 53/udp are two.
+        var seen = Set<String>()
         return ports.filter { p in
             guard let pub = p.publicPort else { return false }
-            return seen.insert(pub).inserted
-        }.sorted { ($0.publicPort ?? 0) < ($1.publicPort ?? 0) }
+            return seen.insert("\(pub)/\(p.type)").inserted
+        }.sorted { ($0.publicPort ?? 0, $0.type) < ($1.publicPort ?? 0, $1.type) }
     }
 }
 

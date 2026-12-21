@@ -68,9 +68,9 @@ public struct AgentWorkspace: Sendable {
 
     /// Binary-safe patch from `base` to `after`, applied with `git apply` in the original folder.
     public func diff(from base: String, to after: String) throws -> (patch: Data, files: [String]) {
-        let patch = try gitRun(["diff", "--binary", "--no-color", "--no-ext-diff", base, after])
+        let patch = try gitRun(["-c", "core.quotePath=false", "diff", "--binary", "--no-color", "--no-ext-diff", base, after])
         guard patch.code == 0 else { throw AgentError.workspace("git diff failed") }
-        let names = try gitRun(["diff", "--name-only", "--no-color", base, after])
+        let names = try gitRun(["-c", "core.quotePath=false", "diff", "--name-only", "--no-color", base, after])
         return (patch.data, names.out.split(separator: "\n").map(String.init))
     }
 

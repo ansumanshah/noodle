@@ -6,7 +6,7 @@ extension ImageStore {
 
     /// The tar is written off the actor; the images' blobs stay pinned so a concurrent prune cannot delete them mid-write.
     public func save(_ names: [String], to url: URL) async throws {
-        let imgs = try names.map { try resolve($0) }
+        let imgs = SaveOCILayout.named(try names.map { ($0, try resolve($0)) })
         let digests = imgs.flatMap { [$0.id] + $0.layers.map(\.digest) }
         pin(digests)
         defer { unpin(digests) }
@@ -21,32 +21,42 @@ extension ImageStore {
         var written = Set<String>()
         var manifest: [[String: Any]] = []
         var repositories: [String: [String: String]] = [:]
+        var layout = SaveOCILayout()
+        var vmSizes: [String: Int64] = [:]   // VM tars already written, so a shared layer is fetched once
         for img in imgs {
-            let cfgName = img.id.dropFirst(7) + ".json"
-            if written.insert(String(cfgName)).inserted { try w.addFile(String(cfgName), data: blobs.read(img.id)) }
+            let cfgName = SaveOCILayout.blobPath(img.id)
+            let cfgData = try blobs.read(img.id)
+            if written.insert(cfgName).inserted { try w.addFile(cfgName, data: cfgData) }
             var layerPaths: [String] = []
+            var layerBlobs: [(digest: String, size: Int64, mediaType: String)] = []
             for l in img.layers {
-                let dir = String(l.digest.dropFirst(7))
-                let path = dir + "/layer.tar"
-                layerPaths.append(path)
-                if written.insert(path).inserted {
-                    try w.addDirectory(dir)
-                    if l.isVMOnly, !blobs.has(l.digest) {
+                if l.isVMOnly, !blobs.has(l.digest) {
+                    // The VM gives back the uncompressed tar, whose digest is the diff ID.
+                    let path = SaveOCILayout.blobPath(l.diffID)
+                    if vmSizes[path] == nil {
                         guard let vmTar else { throw ImageError.io("layer \(Digest.short(l.digest)) is stored in the Noodle VM, which is not available") }
                         let tar = try await vmTar(l)
                         defer { try? FileManager.default.removeItem(at: tar) }
+                        vmSizes[path] = (try FileManager.default.attributesOfItem(atPath: tar.path)[.size] as? NSNumber)?.int64Value ?? 0
+                        written.insert(path)
                         try w.addFile(path, from: tar)
-                    } else {
-                        try w.addFile(path, from: blobs.url(l.digest))
                     }
+                    layerPaths.append(path); layerBlobs.append((l.diffID, vmSizes[path] ?? 0, MediaType.ociLayerTar))
+                } else {
+                    let path = SaveOCILayout.blobPath(l.digest)
+                    if written.insert(path).inserted { try w.addFile(path, from: blobs.url(l.digest)) }
+                    let size = (try FileManager.default.attributesOfItem(atPath: blobs.url(l.digest).path)[.size] as? NSNumber)?.int64Value ?? l.size
+                    layerPaths.append(path); layerBlobs.append((l.digest, size, l.mediaType))
                 }
             }
-            manifest.append(["Config": String(cfgName), "RepoTags": img.repoTags, "Layers": layerPaths])
+            try layout.add(img, configSize: cfgData.count, layers: layerBlobs, to: w, written: &written)
+            manifest.append(["Config": cfgName, "RepoTags": img.repoTags, "Layers": layerPaths])
             for t in img.repoTags {
                 let parts = t.split(separator: ":", maxSplits: 1).map(String.init)
                 if parts.count == 2 { repositories[parts[0], default: [:]][parts[1]] = String(img.id.dropFirst(7)) }
             }
         }
+        try layout.finish(w)
         try w.addFile("manifest.json", data: JSONSerialization.data(withJSONObject: manifest, options: [.sortedKeys, .withoutEscapingSlashes]))
         try w.addFile("repositories", data: JSONSerialization.data(withJSONObject: repositories, options: [.sortedKeys]))
         try w.finish()

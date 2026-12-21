@@ -88,7 +88,11 @@ extension Engine {
         let t = Task { [guest = rt.guest, imageStore] in
             // The blob must outlive the send: a concurrent offload would delete it once the VM reports it exact.
             await imageStore.pin([layer.digest])
-            let src = try await unpackSource(layer, for: rt)
+            let src: UnpackSource
+            do { src = try await unpackSource(layer, for: rt) } catch {
+                await imageStore.unpin([layer.digest])
+                throw error
+            }
             defer { if src.temporary { try? FileManager.default.removeItem(at: src.file) } }
             var args: [String: JSONValue] = [
                 "digest": .string(layer.digest), "diff_id": .string(layer.diffID), "media": .string(src.media), "size": .int(src.size)]

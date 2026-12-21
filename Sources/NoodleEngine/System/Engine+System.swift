@@ -82,16 +82,6 @@ extension Engine {
         }
     }
 
-    nonisolated static func eventMatches(_ e: EventMessage, _ f: Filters) -> Bool {
-        if !f["type"].isEmpty, !f["type"].contains(e.Type) { return false }
-        if !f["event"].isEmpty, !f["event"].contains(e.Action) { return false }
-        if !f["container"].isEmpty, e.Type == "container", !f["container"].contains(where: { e.Actor.ID.hasPrefix($0) || e.Actor.Attributes["name"] == $0 }) { return false }
-        if !f["image"].isEmpty, !f["image"].contains(where: { e.Actor.Attributes["image"] == $0 || e.Actor.ID == $0 }) { return false }
-        if !f["network"].isEmpty, e.Type == "network", !f["network"].contains(where: { e.Actor.ID.hasPrefix($0) || e.Actor.Attributes["name"] == $0 }) { return false }
-        if !f["volume"].isEmpty, e.Type == "volume", !f["volume"].contains(e.Actor.ID) { return false }
-        return f.matchLabels(e.Actor.Attributes)
-    }
-
     // MARK: VM control (for the app and CLI)
 
     public func vmStatus(includeUsage: Bool = false) async -> VMStatus {

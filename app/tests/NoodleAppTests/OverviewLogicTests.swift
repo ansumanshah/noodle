@@ -1,4 +1,5 @@
 import Foundation
+import NoodleCore
 import Testing
 @testable import NoodleApp
 
@@ -37,29 +38,12 @@ private final class InspectOnly: DockerService, @unchecked Sendable {
 
     // MARK: disk
 
-    @Test func digestOnlyImageStaysAndStoppedContainersFreeTheirImages() throws {
-        let body = #"""
-        {"LayersSize":1000,
-         "Images":[{"Id":"a","RepoTags":[],"RepoDigests":[],"Size":100},
-                   {"Id":"b","RepoTags":["<none>:<none>"],"RepoDigests":["app@sha256:1"],"Size":200},
-                   {"Id":"c","RepoTags":[],"RepoDigests":[],"Size":300},
-                   {"Id":"d","RepoTags":[],"RepoDigests":[],"Size":400},
-                   {"Id":"e","RepoTags":["app:1"],"RepoDigests":["<none>@<none>"],"Size":500}],
-         "Containers":[{"State":"exited","SizeRw":10,"ImageID":"c"},{"State":"running","SizeRw":5,"ImageID":"d"}],
-         "Volumes":[{"UsageData":{"Size":50}}]}
-        """#
-        let disk = try #require(OverviewDiskSource.summarize(Data(body.utf8)))
-        // a: nothing uses it. b: has a digest, which prune keeps. c: only a stopped container uses it. d: a running one does.
-        #expect(disk.untaggedImages == 2 && disk.stoppedContainers == 1)
-        #expect(disk.reclaimable == 410)
-        #expect(disk.used == 1065)
-    }
-
-    @Test func removableThingsWithZeroBytesStillOfferCleanUp() throws {
-        let body = #"{"Images":[{"Id":"a","RepoTags":[],"Size":0}],"Containers":[{"State":"exited","SizeRw":0,"ImageID":"a"}]}"#
-        let disk = try #require(OverviewDiskSource.summarize(Data(body.utf8)))
-        #expect(disk.used == 0 && disk.reclaimable == 0)
-        #expect(disk.canClean)
+    @Test func storageReplyBecomesTheDiskCard() throws {
+        let body = #"{"total":3000,"segments":[{"kind":"images","bytes":1000},{"kind":"unused","bytes":0}],"reclaimable":0,"stoppedContainers":1,"untaggedImages":0,"location":"/Volumes/Ext/noodle"}"#
+        let disk = OverviewDisk(try JSONDecoder().decode(StorageUsage.self, from: Data(body.utf8)))
+        #expect(disk.used == 3000 && disk.segments.count == 2 && disk.location == "/Volumes/Ext/noodle")
+        // A stopped container with no bytes still offers Clean Up.
+        #expect(disk.canClean && !disk.showsNotice)
     }
 
     // MARK: endpoints

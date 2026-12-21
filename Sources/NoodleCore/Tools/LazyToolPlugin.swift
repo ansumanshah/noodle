@@ -43,6 +43,21 @@ public enum LazyToolPlugin {
         return target == recorded || target == receipt["pending-link:" + link.path]
     }
 
+    /// After the data folder moves: links setup made that point into the old folder (Docker plugin stubs, a
+    /// downloaded docker) follow it, and the receipt in the new folder records the new targets.
+    public static func retargetLinks(receiptFile: URL, from old: URL, to new: URL) {
+        guard let data = try? Data(contentsOf: receiptFile),
+              var receipt = try? JSONDecoder().decode([String: String].self, from: data) else { return }
+        let fm = FileManager.default
+        for (key, target) in receipt where key.hasPrefix("link:") && target.hasPrefix(old.path + "/") {
+            let link = String(key.dropFirst(5)), moved = new.path + target.dropFirst(old.path.count)
+            guard (try? fm.destinationOfSymbolicLink(atPath: link)) == target, (try? fm.removeItem(atPath: link)) != nil,
+                  (try? fm.createSymbolicLink(atPath: link, withDestinationPath: moved)) != nil else { continue }
+            receipt[key] = moved
+        }
+        try? JSONEncoder().encode(receipt).write(to: receiptFile, options: .atomic)
+    }
+
     public static func ownsStub(_ link: URL, name: String, paths: NoodlePaths, receipt: [String: String]) -> Bool {
         owns(link, receipt: receipt) && (try? FileManager.default.destinationOfSymbolicLink(atPath: link.path))
             == directory(paths).appendingPathComponent(name).path

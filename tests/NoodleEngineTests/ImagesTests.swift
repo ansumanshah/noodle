@@ -154,7 +154,7 @@ import Testing
         let loaded = try await other.load(from: out)
         #expect(loaded.count == 1)
         #expect(loaded[0].id == img.id)
-        #expect(Set(loaded[0].repoTags) == ["a/b:1", "a/b:latest"])
+        #expect(loaded[0].repoTags == ["a/b:1"])   // save writes only the tags it was asked for
         #expect(loaded[0].layers.first?.digest == ld)
         // gzip-wrapped archives load as well
         let gz = dir.appendingPathComponent("out.tar.gz")

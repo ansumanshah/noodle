@@ -9,6 +9,8 @@ struct ModelStore {
     let externalCache = ExternalScan()
     /// A folder the user chose for weights (`ModelLocation`); nil keeps them in `<directory>/weights`.
     var customWeights: URL?
+    /// Where other apps' model folders are looked for; tests point HOME at fixtures.
+    var environment = ProcessInfo.processInfo.environment
     var weights: URL { customWeights ?? directory.appendingPathComponent("weights", isDirectory: true) }
     /// Staging and partial downloads sit on the same volume as the weights so installs stay a rename.
     var scratch: URL { customWeights ?? directory }
@@ -37,7 +39,8 @@ struct ModelStore {
 
     func backend(for id: String) throws -> LocalModelBackend {
         let url = try path(for: id)
-        return (isExternal(url) ? url.pathExtension != "gguf" : url.pathExtension == "mlx") ? .mlx : .llamaCPP
+        // A folder is MLX whoever owns it; Ollama's weight files have no extension.
+        return isDirectory(url) || url.pathExtension == "mlx" ? .mlx : .llamaCPP
     }
 
     static func validID(_ id: String) -> Bool {
@@ -64,10 +67,8 @@ struct ModelStore {
             byID[id] = LocalModel(id: id, name: pin?.name ?? id, bytes: size,
                                   installed: true, downloadable: pin != nil, backend: backend, kind: pin?.kind ?? .chat)
         }
-        for model in externalModels() where byID[model.id] == nil {
-            byID[model.id] = LocalModel(id: model.id, name: model.name, bytes: model.bytes, installed: true, downloadable: false, backend: model.backend)
-        }
         for model in huggingFaceModels() { byID[model.id] = model }
+        addExternalModels(to: &byID, library: includeCatalog)
         if includeCatalog {
             for (id, pin) in ModelCatalog.entries where byID[id] == nil && ProcessInfo.processInfo.physicalMemory >= pin.minimumMemory {
                 byID[id] = LocalModel(id: id, name: pin.name, bytes: pin.bytes, installed: false, downloadable: true, backend: pin.backend,
@@ -196,7 +197,10 @@ struct ModelStore {
             return
         }
         let target = try path(for: id)
-        if isExternal(target) { throw CLIError("This model belongs to \(externalSource(id)). Remove it there.") }
+        let other = borrowedModel(at: target, refresh: true)
+        if other != nil || isExternal(target) {
+            throw CLIError("This model belongs to \(externalSource(other?.id ?? id)). Remove it there.")
+        }
         try files.removeItem(at: target)
     }
 

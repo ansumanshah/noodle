@@ -52,6 +52,27 @@ import NoodleCore
         #expect(!s.blobs.has(pulledD))
     }
 
+    /// An image made after a restart shares a layer with one that is already VM-only: its Mac blob stays until the
+    /// VM confirms the layer again.
+    @Test func aBlobAnotherImageStillNeedsIsKept() async throws {
+        let (s, root) = try store()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let (d, n) = try blob(s, "shared tar")
+        let layer = LayerRef(digest: d, diffID: d, mediaType: MediaType.ociLayerTar, size: n)
+        var cfg = ImageConfig(); cfg.created = "2026-01-01T00:00:00Z"
+        _ = try await s.register(config: cfg, layers: [layer], tags: ["a:1"])
+        try await s.noteExact([d])
+        #expect(!s.blobs.has(d))
+
+        await s.forgetExact([d])
+        _ = try s.blobs.put(Data("shared tar".utf8))
+        cfg.created = "2026-01-02T00:00:00Z"
+        let second = try await s.register(config: cfg, layers: [layer], tags: ["b:1"])
+        try #require(await s.get(id: second.id)?.layers.first?.isVMOnly == false)
+        await s.pin([d]); await s.unpin([d])
+        #expect(s.blobs.has(d))
+    }
+
     /// A layer shared by images from two registries can be fetched from either; the first may be gone.
     @Test func everyKnownSourceIsACandidate() async throws {
         let (s, root) = try store()

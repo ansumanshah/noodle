@@ -32,7 +32,7 @@ Warm `docker pull -q alpine`, which only checks the manifest, took 645-654 ms ov
 
 ## Tests
 
-In `tests/NoodleEngineTests`: `ImageReferenceTests`, `ImagesTests`, `ImageBoundsTests`, `ImageCatalogSafetyTests`, `ImageCompatibilityTests`, `LayerOffloadTests`, `PartialBlobTests`, `PullTagRaceTests`, `RegistryHardeningTests`, `RegistrySafetyTests`, `ProxySettingsTests`, `TarPathStatTests`. These run against local fixtures, not a live registry.
+In `tests/NoodleEngineTests`: `ImageReferenceTests`, `ImagesTests`, `ImageBoundsTests`, `ImageCatalogSafetyTests`, `ImageCompatibilityTests`, `LayerOffloadTests`, `LayerMigrationTests`, `PartialBlobTests`, `PullTagRaceTests`, `RegistryHardeningTests`, `RegistrySafetyTests`, `ProxySettingsTests`, `TarPathStatTests`. These run against local fixtures, not a live registry.
 
 ## Boundary notes
 

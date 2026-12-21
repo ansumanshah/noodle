@@ -28,6 +28,7 @@ import Testing
         #expect(LlamaServer.handles(try gguf("muse-glimmer", name: "glimmer.gguf")))
         #expect(!LlamaServer.handles(try gguf("gemma4", name: "gemma.gguf")))
         #expect(!LlamaServer.handles(try gguf("qwen4exp", name: "model.mlx")))
+        #expect(LlamaServer.handles(try gguf("qwen4exp", name: "sha256-0f3a")))   // an Ollama blob has no extension
         let junk = root.appendingPathComponent("junk.gguf")
         try Data("not a gguf".utf8).write(to: junk)
         #expect(!LlamaServer.handles(junk))

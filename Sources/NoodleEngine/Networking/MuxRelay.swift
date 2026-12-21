@@ -114,7 +114,7 @@ final class MuxRelay: @unchecked Sendable {
                 let id = buf[off..<off + 4].reduce(UInt32(0)) { $0 << 8 | UInt32($1) }
                 let kind = buf[off + 4]
                 let len = Int(buf[off + 5..<off + 9].reduce(UInt32(0)) { $0 << 8 | UInt32($1) })
-                guard len <= Self.maxPayload else { buf = Data(); s.close(); break }
+                guard len <= Self.maxPayload else { buf = Data(); off = buf.startIndex; s.close(); break }
                 guard buf.endIndex - off >= Self.headerLength + len else { break }
                 let payload = buf.subdata(in: off + Self.headerLength..<off + Self.headerLength + len)
                 off += Self.headerLength + len

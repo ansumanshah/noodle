@@ -30,7 +30,7 @@ enum ModelLibraryPolicy {
     static func fit(_ model: LocalModel, totalMemory: UInt64 = ProcessInfo.processInfo.physicalMemory) -> ModelMemoryFit? {
         guard model.bytes > 0 else { return nil }
         let fit = ModelMemoryFit(modelBytes: model.residentBytes ?? model.bytes, totalMemory: totalMemory)
-        return model.installed && fit == .tooBig ? .tight : fit
+        return model.installed && model.source == nil && fit == .tooBig ? .tight : fit
     }
 
     /// Only when nothing is installed: the preferred model for this memory tier if the catalog has it, else the smallest that is not too big.
@@ -60,14 +60,14 @@ enum ModelLibraryPolicy {
         return models.filter { model in
             switch filter {
             case .all: break
-            case .installed: guard model.installed else { return false }
+            case .installed: guard model.installed || model.source != nil else { return false }
             case .available: guard !model.installed, model.downloadable else { return false }
             case .downloading: guard model.id == downloading else { return false }
             }
             if terms.isEmpty { return true }
             let format = model.backend == .mlx ? "MLX" : "GGUF"
             let origin = model.downloadable ? "" : "imported"
-            let searchable = "\(model.name) \(model.id) \(model.backend.displayName) \(format) \(origin)"
+            let searchable = "\(model.name) \(model.id) \(model.backend.displayName) \(format) \(origin) \(model.source ?? "")"
             return terms.allSatisfy { searchable.localizedStandardContains($0) }
         }
     }

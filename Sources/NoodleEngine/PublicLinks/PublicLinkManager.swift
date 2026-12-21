@@ -41,7 +41,7 @@ final class PublicLinkManager: @unchecked Sendable {
         try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: history.path)
     }
 
-    func prepare(_ target: PublicLinkTarget, listener: PortListener, proxy: PublicLinkProxy? = nil, liveContainers: Set<String>) throws -> String {
+    func prepare(_ target: PublicLinkTarget, listener: PortListener, proxy: PublicLinkProxy, protected: Bool, liveContainers: Set<String>) throws -> String {
         lock.lock(); defer { lock.unlock() }
         // History would grow forever: a stopped link whose container is gone is dropped on the next save.
         // A stopped link keeps its entry until `exited` has reaped its helper and listener.
@@ -52,11 +52,22 @@ final class PublicLinkManager: @unchecked Sendable {
         let id = UUID().uuidString.lowercased()
         let status = PublicLinkStatus(id: id, containerID: target.containerID, containerName: target.containerName,
                                       containerIP: target.containerIP, containerPort: target.containerPort,
-                                      target: "http://127.0.0.1:\(proxy?.port ?? listener.hostPort)", state: "starting",
-                                      passwordProtected: proxy == nil ? nil : true)
+                                      target: "http://127.0.0.1:\(proxy.port)", state: "starting",
+                                      passwordProtected: protected ? true : nil)
         entries[id] = Entry(status: status, listener: listener, proxy: proxy)
-        do { try saveLocked() } catch { entries[id] = nil; proxy?.stop(); listener.stop(); throw error }
+        do { try saveLocked() } catch { entries[id] = nil; proxy.stop(); listener.stop(); throw error }
         return id
+    }
+
+    /// Turns a live link's password on, off or to a new one. The URL and the tunnel stay; old sessions end.
+    func setAuth(_ id: String, gate: LinkAuthGate?) throws -> PublicLinkStatus {
+        lock.lock(); defer { lock.unlock() }
+        guard let entry = entries[id], entry.status.state == "running" || entry.status.state == "starting",
+              let proxy = entry.proxy else { throw EngineError.notFound("No live public link: \(id)") }
+        proxy.setGate(gate)
+        entries[id]?.status.passwordProtected = gate == nil ? nil : true
+        try saveLocked()
+        return entries[id]?.status ?? entry.status
     }
 
     func launch(_ id: String, binary: (path: String, sha256: String)) throws {

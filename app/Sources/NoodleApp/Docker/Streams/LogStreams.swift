@@ -48,7 +48,8 @@ struct LogDemuxer {
     private var buf = Data()
     private var partial: [Bool: String] = [:]
     static let maxPartialBytes = 64 * 1024
-    nonisolated(unsafe) private static let iso: ISO8601DateFormatter = {
+    /// One per stream: merged Compose logs parse several streams at once, and a shared formatter is not safe for that.
+    nonisolated(unsafe) private let iso: ISO8601DateFormatter = {
         let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]; return f
     }()
 
@@ -117,7 +118,7 @@ struct LogDemuxer {
         var body = line
         var time: Date?
         if timestamps, let sp = line.firstIndex(of: " "), line.first?.isNumber == true, sp < line.index(line.startIndex, offsetBy: 40, limitedBy: line.endIndex) ?? line.endIndex {
-            time = Self.iso.date(from: String(line[..<sp]))
+            time = iso.date(from: String(line[..<sp]))
             if time != nil { body = String(line[line.index(after: sp)...]) }
         }
         return LogEntry(stderr: stderr, time: time, text: body, level: LogLevel.detect(body, stderr: stderr))

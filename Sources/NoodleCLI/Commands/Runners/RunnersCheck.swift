@@ -26,7 +26,10 @@ func runnersCheck(_ repo: String, json: Bool = false) {
             if json { workflows.append((name, unreadable ? ["\(name): could not be read as a workflow"] : findings.map(\.line))); continue }
             if findings.isEmpty { out(unreadable ? "\(name): could not be read as a workflow" : "\(name): no jobs found") }
             findings.forEach { out($0.line) }
+            WorkflowSuggest.suggestions(yaml: yaml, file: name, xcodeMajor: xcode).forEach { out("  suggest: \($0.title)") }
         }
-        if json { jsonOut(runnersCheckJSON(repo: repo, workflows: workflows)) }
+        if json { jsonOut(runnersCheckJSON(repo: repo, workflows: workflows)) } else {
+            out("To see and apply suggestions, run `noodle workflows suggest` in a checkout of \(repo).")
+        }
     } catch { die("cannot read workflows: \(error.localizedDescription)") }
 }

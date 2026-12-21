@@ -139,14 +139,14 @@ pub fn serve(conn: isize, req: json.Value) i32 {
                 };
                 const clean = std.mem.trim(u8, path, "/");
                 var best: []const u8 = "";
-                var source: []const u8 = "";
+                var mount = spec;
                 for (spec.list("mounts")) |m| {
                     if (!std.mem.eql(u8, m.strOr("kind", ""), "volume")) continue;
                     const target = std.mem.trim(u8, m.strOr("target", ""), "/");
                     if (!validPath(target) or target.len == 0 or target.len < best.len) continue;
                     if (!std.mem.eql(u8, clean, target) and !(clean.len > target.len and std.mem.startsWith(u8, clean, target) and clean[target.len] == '/')) continue;
                     best = target;
-                    source = m.strOr("source", "");
+                    mount = m;
                 }
                 if (best.len > 0) {
                     const targetfd = confined(root, best);
@@ -157,7 +157,7 @@ pub fn serve(conn: isize, req: json.Value) i32 {
                     }
                     if (targetfd >= 0) sys.close(targetfd);
                     sys.close(root);
-                    root = if (util.validVolumeName(source)) sys.openat2(sys.AT_FDCWD, util.zf("{s}/volumes/{s}", .{ util.base, source }).ptr, sys.O.PATH | sys.O.DIRECTORY, 0, 0x04) else -sys.E.ACCES;
+                    root = stream.openVolumeMount(mount);
                     path = if (clean.len == best.len) "" else clean[best.len + 1 ..];
                 }
             }

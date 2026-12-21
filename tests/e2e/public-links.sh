@@ -154,7 +154,7 @@ t_public_link_helper_with_a_wrong_digest_is_refused() {
 t_public_link_tampered_cached_executable_is_refused() {
   link_up cached
   link_serve e2e-link-cached-tamper
-  local binary=$LINK_HOME/tools/cloudflared-2026.12.0 response
+  local binary=$LINK_HOME/tools/cloudflared-2026.12.2 response
   mkdir -p "$LINK_HOME/tools"
   cp "$LINK_HOME/cloudflared" "$binary"
   printf 'sha256:%s' "$LINK_DIGEST" >"$binary.sha256"
@@ -168,7 +168,7 @@ t_public_link_tampered_cached_executable_is_refused() {
 t_public_link_cached_executable_needs_a_recorded_hash() {
   link_up cached
   link_serve e2e-link-cached-nohash
-  local binary=$LINK_HOME/tools/cloudflared-2026.12.0 response
+  local binary=$LINK_HOME/tools/cloudflared-2026.12.2 response
   mkdir -p "$LINK_HOME/tools"
   cp "$LINK_HOME/cloudflared" "$binary"
   if response=$(lc link e2e-link-cached-nohash:80 --yes --json 2>&1); then
@@ -401,7 +401,7 @@ t_public_link_downloaded_archive_mismatch_is_refused() {
 }
 t_public_link_downloaded_archive_installs_a_verified_executable() {
   link_up archive-ok; link_serve e2e-link-arch-ok; link_create e2e-link-arch-ok:80
-  local binary=$LINK_HOME/tools/cloudflared-2026.12.0
+  local binary=$LINK_HOME/tools/cloudflared-2026.12.2
   [ -x "$binary" ]
   eq "$(cat "$binary.sha256")" "sha256:$LINK_DIGEST"
   wait_for 20 link_state_is "$LINK_ID" running
@@ -409,7 +409,7 @@ t_public_link_downloaded_archive_installs_a_verified_executable() {
 }
 t_public_link_cached_executable_with_recorded_hash_runs() {
   link_up cached; link_serve e2e-link-cached-ok
-  local binary=$LINK_HOME/tools/cloudflared-2026.12.0
+  local binary=$LINK_HOME/tools/cloudflared-2026.12.2
   mkdir -p "$LINK_HOME/tools"; cp "$LINK_HOME/cloudflared" "$binary"; printf 'sha256:%s' "$LINK_DIGEST" >"$binary.sha256"
   local json; json=$(lc link e2e-link-cached-ok:80 --yes --json)
   eq "$(printf '%s' "$json" | link_field state)" running
@@ -628,3 +628,36 @@ t_public_link_with_password_stop_closes_the_proxy_and_forgets_the_password() {
   ! grep -q 'correct horse battery' "$LINK_HOME/public-links.json" "$LINK_HOME/noodled.log"
 }
 link_proxy_closed() { ! curl -s --max-time 2 -o /dev/null "$LINK_TARGET/"; }
+
+# A live link's password changes without a new URL; --auth takes a passcode or user:pass, and Basic auth works for scripts.
+link_body() { curl -s --max-time 5 "$@" "$LINK_TARGET/"; }
+t_public_link_auth_refuses_without_the_password_and_passes_with_it() {
+  link_up
+  link_serve e2e-link-auth1 --hostname auth-one
+  LINK_JSON=$(lc link e2e-link-auth1:80 --yes --json --auth 'ann:correct horse battery')
+  LINK_TARGET=$(printf '%s' "$LINK_JSON" | link_field target)
+  has "$(curl -si --max-time 5 "$LINK_TARGET/")" "401"
+  has "$(link_body)" 'name="username"'
+  has "$(curl -si --max-time 5 -u 'bob:correct horse battery' -H 'CF-Connecting-IP: 203.0.113.20' "$LINK_TARGET/")" "401"
+  eq "$(link_body -u 'ann:correct horse battery')" auth-one
+  ! grep -q 'correct horse battery' "$LINK_HOME/public-links.json" "$LINK_HOME/noodled.log"
+}
+t_public_link_password_turns_on_rotates_and_off_on_a_live_link() {
+  link_up
+  link_serve e2e-link-auth2 --hostname auth-two
+  link_create e2e-link-auth2:80
+  local url; url=$(printf '%s' "$LINK_JSON" | link_field url)
+  eq "$(link_body)" auth-two
+  printf '%s\n' 'first password here' | lc link auth "$LINK_ID" --auth -
+  has "$(curl -si --max-time 5 "$LINK_TARGET/")" "401"
+  eq "$(link_body -u ':first password here')" auth-two
+  has "$(lc link list)" "[password]"
+  lc link auth "$LINK_ID" --auth 'second password here'
+  has "$(curl -si --max-time 5 -u ':first password here' -H 'CF-Connecting-IP: 203.0.113.21' "$LINK_TARGET/")" "401"
+  eq "$(link_body -u ':second password here')" auth-two
+  lc link auth "$LINK_ID" --off
+  eq "$(link_body)" auth-two
+  # Same tunnel and URL the whole time.
+  eq "$(lc link list --json | python3 -c 'import json,sys; print([r["url"] for r in json.load(sys.stdin) if r["id"]==sys.argv[1]][0])' "$LINK_ID")" "$url"
+  eq "$(cat "$LINK_HOME/helper.pid")" "$LINK_HELPER_PID"
+}

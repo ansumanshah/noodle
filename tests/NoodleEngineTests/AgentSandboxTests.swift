@@ -275,6 +275,15 @@ private func config(_ folder: URL) -> AgentRunConfig {
     #expect(paths == ["link", ".claude/settings.json", ".envrc", ".github/workflows/ci.yml"])
 }
 
+@Test func agentPatchReviewIgnoresCaseOfRiskyNames() {
+    let patch = """
+    diff --git a/.Envrc b/.Envrc
+    diff --git a/.GitHub/Workflows/ci.yml b/.GitHub/Workflows/ci.yml
+    diff --git a/claude.MD b/claude.MD
+    """
+    #expect(AgentPatchReview.findings(in: patch).map(\.path) == [".Envrc", ".GitHub/Workflows/ci.yml", "claude.MD"])
+}
+
 @Test func agentWorkspaceReplacesASymlinkedGitDirectory() throws {
     let other = try makeRepo()
     let folder = try scratchDir("symlinked").resolvingSymlinksInPath()

@@ -1,0 +1,68 @@
+---
+title: Workflows
+description: Improve a repo's workflow files, check them for mistakes, and try them on this Mac with mocks.
+---
+
+These commands work on a checkout of the repo. In the app, open **Workflows…** on a repo in Runners > Repos and choose its folder.
+
+## Suggestions
+
+```sh
+noodle workflows suggest            # every workflow in this repo
+noodle workflows suggest --apply .github/workflows/ci.yml:timeout:test --write
+```
+
+Each suggestion has a reason, an id and the exact diff:
+
+- **Run on this Mac**: the `runs-on` line for Noodle's Linux or macOS runner.
+- **Fall back to GitHub**: `runs-on` picks this Mac unless the repository variable `NOODLE_RUNNERS` is `off`. Set it when the Mac will be away.
+- **Cancel older pull request runs**: a `concurrency` group, so a new push stops the run for the last one. Pushes to branches still finish.
+- **Timeout**: `timeout-minutes`, so a stuck job does not hold a runner for 6 hours.
+- **Read-only token**: `permissions: contents: read`, offered only when no step seems to push, release or comment.
+- **Caching**: the `cache` input of setup-node, setup-python or setup-java, for the package manager the job uses.
+
+Nothing is written without `--write`. Only the shown lines change; comments and formatting stay.
+
+## Check for mistakes
+
+```sh
+noodle workflows check
+```
+
+Runs [actionlint](https://github.com/rhysd/actionlint) with [shellcheck](https://github.com/koalaman/shellcheck) on every workflow file: syntax, expressions, unknown keys, `needs` and outputs that do not exist, and shell mistakes in `run:` steps. Both are downloaded from their upstream releases on first use and checked against a pinned hash.
+
+## Run locally with mocks
+
+```sh
+noodle workflows mock init ci.yml
+noodle workflows run ci.yml --job test
+```
+
+`mock init` writes `.noodle/mocks/ci.yml` (named after the workflow file, extension included) and sample event payloads in `.noodle/events/`. The `.noodle` folder ignores itself, so none of it reaches git. The mock file lists every `secrets.*`, `vars.*` and input the workflow reads, filled with values like `fake-npm-token`, and marks steps that cannot run here (deploys, publishing, cloud logins, artifact uploads) as skipped:
+
+```yaml
+event: ".noodle/events/push.json"
+secrets:
+  NPM_TOKEN: "fake-npm-token"
+vars: {}
+inputs: {}
+steps:
+  - match: Deploy            # a step id, name or action
+    skip: true
+    why: publishes
+  - match: version
+    outputs:
+      tag: v0.0.0-local      # set as the step's output
+    exit: 0
+  - match: notify
+    run: echo "would notify"
+services: {postgres: "postgres:17-alpine"}
+```
+
+`run` executes the job with [act](https://github.com/nektos/act), fetched on first use, against Noodle's engine. The job gets a copy of the checkout without git-ignored files, never the checkout itself. Before it starts, it lists every step as `real`, `mocked` or `skipped`, and it stops if a name the workflow reads has no fake value or a mock matches no step. It prints the same count at the end (steps set to run; one skipped by its own `if:` still counts), so a green local run is never mistaken for a full one. `--event` takes an event name or a payload file.
+
+Run only workflows you trust: the job has open network access, including to services listening on this Mac. A run is refused when a job's container or service mounts volumes or asks for host access (`--privileged`, `-v`, `--mount`, `--network host`, `--device` and similar), when the repo has an `.actrc`, or when a job's steps cannot all be mapped.
+
+Fake values go only into private temporary files for the run, never into command arguments or the output, and the repo's own `.env` is not read. Real secrets are never needed.
+
+A local run cannot reproduce macOS or Windows jobs (they are skipped), GitHub's OIDC tokens, its artifact store, most cache restores, or outside services that no mock stands in for. Service containers run on Noodle as written, or with the image the mock file names. Canned HTTP replies for outside hosts are not supported.

@@ -239,9 +239,9 @@ pub const Buf = struct {
         try self.list.append(self.a, c);
     }
     pub fn print(self: *Buf, comptime fmt: []const u8, args: anytype) !void {
-        var tmp: [128]u8 = undefined;
-        const s = std.fmt.bufPrint(&tmp, fmt, args) catch return error.OutOfMemory;
-        try self.raw(s);
+        // Sized to fit: a fixed buffer dropped long values (stats counters, DNS queries) without a word.
+        const dst = try self.list.addManyAsSlice(self.a, @intCast(std.fmt.count(fmt, args)));
+        _ = std.fmt.bufPrint(dst, fmt, args) catch unreachable;
     }
     pub fn int(self: *Buf, v: anytype) !void {
         try self.print("{d}", .{v});
@@ -308,4 +308,12 @@ test "buf emits escaped json" {
     try b.str("a\"b\\c\n\x01");
     try b.byte('}');
     try std.testing.expectEqualStrings("{\"error\":\"a\\\"b\\\\c\\n\\u0001\"}", b.bytes());
+}
+
+test "print fits values longer than any fixed buffer" {
+    var b = Buf.init(std.testing.allocator);
+    defer b.list.deinit(std.testing.allocator);
+    const long: [600]u8 = @splat('x');
+    try b.print("{{\"a\":{d},\"q\":\"{s}\"}}", .{ std.math.maxInt(u64), &long });
+    try std.testing.expectEqual(@as(usize, 633), b.bytes().len);
 }

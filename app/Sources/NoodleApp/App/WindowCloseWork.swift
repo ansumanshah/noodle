@@ -19,7 +19,7 @@ struct WindowCloseWork: Equatable {
     /// make, and one made here holds no work, so the window closes as before.
     @MainActor static func current(_ env: AppEnvironment) -> WindowCloseWork {
         let models = ModelsPage.existingStore(demo: env.demo)
-        return WindowCloseWork(macMachine: env.macMachine.isActive, models: models?.busy ?? false,
+        return WindowCloseWork(macMachine: env.macMachine.isActive, models: (models?.busy ?? false) || LauncherController.isStreaming,
                                modelCreate: models.map { ModelCreateStore.existing(models: $0)?.running ?? false } ?? false,
                                appInstalls: env.apps.progress.count, composeActions: env.compose.progress.count,
                                kubernetes: env.kubernetes.action)

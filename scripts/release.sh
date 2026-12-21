@@ -122,7 +122,7 @@ cmd_source() (
     [[ $recorded == "$kernel_hash" ]] || { echo "release: source provenance does not match bundled kernel" >&2; return 1; }
     cp -R "$NOODLE_KERNEL_SOURCE_DIR/." "$stage/"
   else
-    local kver=${KERNEL_VERSION:-6.18.67} archive
+    local kver=${KERNEL_VERSION:-6.18.70} archive
     archive=$root/build/kernel-src/linux-$kver.tar.xz
     for required in "$archive" "$root/build/kernel/config" "$root/build/kernel/vmlinux"; do
       [[ -s $required ]] || { echo "release: missing $required; build the custom kernel or set NOODLE_KERNEL_SOURCE_DIR" >&2; return 1; }

@@ -43,6 +43,8 @@ final class NameRouter: @unchecked Sendable {
     }
     var devRoutes: [String: DevRoute] = [:]
     let onDevChange: @Sendable () -> Void
+    /// Supplies the `http://localhost/` listing; set by the engine. Read under `lock`.
+    var indexSource: (@Sendable () async -> [NamesIndex.Container])?
     var stopped = false
 
     /// Throws only when no HTTP port at all could be bound. HTTPS is optional: its absence is reported in `notices`.

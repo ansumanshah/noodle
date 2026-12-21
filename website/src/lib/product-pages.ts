@@ -53,7 +53,7 @@ export const pages: Record<Product['id'], ProductPage> = {
       { title: 'OpenAI and Anthropic compatible endpoint', text: 'Chat Completions, Responses, Anthropic Messages, embeddings and speech on a local URL with a key.', code: 'noodle model serve qwen3.5-4b' },
       { title: 'Bring any GGUF or MLX model', text: 'From the catalog, or straight from Hugging Face.', code: 'noodle model pull hf.co/<org>/<repo>' },
       { title: 'Chat with pictures, video and audio', text: 'Drop an image, video or audio clip into the message box, if the model supports it.' },
-      { title: 'Ask from anywhere', text: 'Control-Option-Space opens chat from any app. Shortcuts and Spotlight work too.' },
+      { title: 'Ask from anywhere', text: 'Control-Option-Space opens a question box over any app. Shortcuts and Spotlight work too.' },
       { title: 'Create images, speech and clips', text: 'Images, speech and short videos, generated on this Mac.' },
       { title: 'Control memory and disk location', text: 'Unload after 30 seconds, 5 minutes or 1 hour. Keep downloads on an external drive.', code: 'noodle model location /Volumes/Fast/models' },
       { title: 'Share on your local network', text: 'Off by default. Devices on your network need your API key.', code: 'noodle model network on' },

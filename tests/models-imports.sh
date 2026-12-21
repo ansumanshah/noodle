@@ -102,9 +102,11 @@ python3 - "$ext" "$work/source-mlx" <<'PY'
 import json, os, pathlib, shutil, struct, sys
 root, src = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
 def weights(path, mlx=True):
+    # Equal weights are listed once, so each fixture gets its own bytes.
+    size = 4 + sum(str(path).encode()) % 4000
     meta = {'__metadata__': {'format': 'mlx'}} if mlx else {}
     header = json.dumps({**meta, 'w': {'dtype': 'F32', 'shape': [1], 'data_offsets': [0, 4]}}).encode()
-    pathlib.Path(path).write_bytes(struct.pack('<Q', len(header)) + header + b'\0' * 4)
+    pathlib.Path(path).write_bytes(struct.pack('<Q', len(header)) + header + b'\0' * size)
 lm = root / 'home/.lmstudio/models'
 shutil.copytree(src, lm / 'Acme/Tiny-MLX-4bit')
 (lm / 'Acme/Tiny-MLX-4bit/unsafe.py').unlink(missing_ok=True)
@@ -117,7 +119,7 @@ for tail in 'ab':
 for n in (1, 2):
     (lm / f'Acme/Split/Big-0000{n}-of-00002.gguf').write_bytes(b'GGUF' + b'\0' * 28)
 (lm / 'Acme/Tiny-GGUF').mkdir(parents=True)
-(lm / 'Acme/Tiny-GGUF/Tiny-Q4_K_M.gguf').write_bytes(b'GGUF' + b'\0' * 28)
+(lm / 'Acme/Tiny-GGUF/Tiny-Q4_K_M.gguf').write_bytes(b'GGUF' + b'\0' * 40)
 (lm / 'Acme/Tiny-GGUF/mmproj-Tiny.gguf').write_bytes(b'GGUF' + b'\0' * 28)
 (root / 'outside').mkdir()
 shutil.copytree(src, root / 'outside/stolen')

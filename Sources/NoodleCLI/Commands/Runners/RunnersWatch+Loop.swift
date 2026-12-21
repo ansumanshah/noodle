@@ -77,7 +77,11 @@ final class RunnersHelper {
         while !stopping() {
             guard tick() else { return }
             let until = RunnerClock.now() + 10
-            while RunnerClock.now() < until, !stopping() { Thread.sleep(forTimeInterval: 1) }
+            // A runner that just ended has the run's next job queued behind it: poll now, not up to 10 s later.
+            // The tick reaps every ended runner, so this cannot spin.
+            while RunnerClock.now() < until, !stopping(), !children.contains(where: { !$0.process.isRunning }) {
+                Thread.sleep(forTimeInterval: 1)
+            }
         }
         shutDown()
     }

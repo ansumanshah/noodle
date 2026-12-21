@@ -437,6 +437,32 @@ Ports 80 and 443 are preferred. If another app holds them, use the actual fallba
 
 The real resolver, authenticated HTTP/SSE and scoped TLS fixture check is `python3 tests/local-domains.py`. It creates and removes its own temporary home and starts no VM.
 
+## Recent requests
+
+`GET /noodle/models/requests` on the daemon's Docker socket returns the last 200 model calls, newest first, so another app can show them. Containers get 403. It is read-only, held in `noodled`'s memory and empty after a restart. No prompt or reply text is stored.
+
+```sh
+curl --unix-socket "${NOODLE_HOME:-$HOME/.noodle}/run/docker.sock" http://localhost/noodle/models/requests
+```
+
+The body is `{"requests": [...]}`. Absent fields are omitted.
+
+| Field | Meaning |
+|---|---|
+| `id` | Counter, unique until `noodled` restarts |
+| `started` | Unix seconds |
+| `client` | Name read from the User-Agent ("Claude Code", "Cursor"), else the User-Agent itself; "Container · ..." for container calls to Model Runner |
+| `userAgent` | As sent, at most 200 characters |
+| `route`, `model` | API path without its query, and the model asked for |
+| `status` | `running`, `done` or `failed` |
+| `httpStatus`, `error` | The reply's status, and the server's `error.type` or `error.code`. Never its message or body, which can quote the prompt |
+| `promptTokens`, `outputTokens` | As the server counted them |
+| `cachedTokens` | Prompt tokens reused from the prefix cache; above 0 is a hit, absent means the server did not say |
+| `firstTokenSeconds` | To the first generated token; streamed replies only |
+| `totalSeconds`, `tokensPerSecond` | Whole call, and writing speed |
+
+Requests are recorded where they already pass through `noodled`: the `models.noodle.local` route (the default base URL) and Docker Model Runner. Calls straight to the model port (`127.0.0.1`, `host.docker.internal`) and the HTTPS relay for other devices are not seen.
+
 ## Docker Compose and k3s
 
 Opt in to guest access by serving on the Mac address assigned to the VM's NAT

@@ -35,7 +35,7 @@ private func modelList(_ args: [String], store: ModelStore) {
         return
     }
     for entry in entries {
-        out("\(entry.id)\t\(fmtBytes(entry.bytes))\t\(entry.installed ? "installed" : "available")")
+        out("\(entry.id)\t\(fmtBytes(entry.bytes))\t\(entry.unsupported.map { "unsupported: \($0)" } ?? (entry.installed ? "installed" : "available"))")
     }
 }
 

@@ -23,7 +23,7 @@ Licence: Apache-2.0
 Source: https://github.com/apple/swift-collections
 Use: Linked host dependency
 
-swift-nio 2.106.0
+swift-nio 2.106.1
 Licence: Apache-2.0
 Source: https://github.com/apple/swift-nio
 Use: Linked host dependency
@@ -33,7 +33,7 @@ Licence: Apache-2.0
 Source: https://github.com/apple/swift-system
 Use: Linked host dependency
 
-linux 6.18.67
+linux 6.18.70
 Licence: GPL-2.0-only
 Source: https://www.kernel.org/
 Use: Guest kernel
@@ -48,7 +48,7 @@ Licence: MIT
 Source: https://github.com/krallin/tini
 Use: Guest init
 
-swiftterm 1.99.3
+swiftterm 1.99.6
 Licence: MIT
 Source: https://github.com/migueldeicaza/SwiftTerm
 Use: Terminal panel in the app. Linked into NoodleApp only, not noodled or noodle.
@@ -438,17 +438,17 @@ Licence: Apache-2.0
 Source: https://huggingface.co/google/gemma-4-E2B-it-qat-q4_0-gguf
 Use: On-demand catalog model, Q4_0 GGUF weights
 
-grype 0.122.1
+grype 0.124.0
 Licence: Apache-2.0
 Source: https://github.com/anchore/grype
 Use: On-demand vulnerability scanner
 
-syft 1.57.2
+syft 1.58.0
 Licence: Apache-2.0
 Source: https://github.com/anchore/syft
 Use: On-demand SBOM generator
 
-cloudflared 2026.12.0
+cloudflared 2026.12.2
 Licence: Apache-2.0
 Source: https://github.com/cloudflare/cloudflared
 Use: On-demand tunnel helper
@@ -457,6 +457,16 @@ act 0.2.99
 Licence: MIT
 Source: https://github.com/nektos/act
 Use: Optional local GitHub Actions runner, installed only on request
+
+actionlint 1.7.12
+Licence: MIT
+Source: https://github.com/rhysd/actionlint
+Use: Workflow file checker for noodle workflows check, downloaded on first use
+
+shellcheck 0.12.0
+Licence: GPL-3.0-only
+Source: https://github.com/koalaman/shellcheck
+Use: Shell checker actionlint runs on run: blocks, downloaded unmodified from upstream on first use
 
 actions-runner 2.339.0
 Licence: MIT

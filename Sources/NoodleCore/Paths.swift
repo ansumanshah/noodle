@@ -3,23 +3,44 @@ import Foundation
 /// Filesystem layout. Root defaults to `~/.noodle`, overridable with `NOODLE_HOME`.
 public struct NoodlePaths: Sendable, Equatable {
     public let root: URL
+    /// The root came from `DataLocation` (a moved data folder): it must already exist and is never created.
+    public let storedLocation: Bool
+    /// The location file exists but names no usable folder. Noodle refuses to start rather than fall back to `~/.noodle`.
+    public let invalidLocation: String?
 
     private let resources: URL?
     /// Bundled tools and boot files (the app's Resources, or `NOODLE_RESOURCES`).
     public var resourcesDirectory: URL? { resources }
 
-    public init(root: URL, resources: URL? = nil) {
+    public init(root: URL, resources: URL? = nil, storedLocation: Bool = false, invalidLocation: String? = nil) {
         self.root = root
         self.resources = resources
+        self.storedLocation = storedLocation
+        self.invalidLocation = invalidLocation
     }
 
     public static func resolve(environment: [String: String] = ProcessInfo.processInfo.environment,
                                executableURL: URL? = Bundle.main.executableURL) -> NoodlePaths {
-        let root = environment["NOODLE_HOME"].flatMap { $0.isEmpty ? nil : URL(fileURLWithPath: ($0 as NSString).expandingTildeInPath, isDirectory: true) }
-            ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".noodle", isDirectory: true)
+        let home = environment["NOODLE_HOME"].flatMap { $0.isEmpty ? nil : URL(fileURLWithPath: ($0 as NSString).expandingTildeInPath, isDirectory: true) }
+        var stored: URL?, invalid: String?
+        if home == nil {
+            switch DataLocation.stored(DataLocation.file(environment: environment)) {
+            case .none: break
+            case .folder(let url): stored = url
+            case .invalid(let why): invalid = why
+            }
+        }
+        let root = home ?? stored ?? DataLocation.defaultRoot
         let resources = environment["NOODLE_RESOURCES"].flatMap { $0.isEmpty ? nil : URL(fileURLWithPath: ($0 as NSString).expandingTildeInPath, isDirectory: true) }
             ?? executableURL?.deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Resources", isDirectory: true)
-        return NoodlePaths(root: root, resources: resources)
+        return NoodlePaths(root: root, resources: resources, storedLocation: stored != nil || invalid != nil, invalidLocation: invalid)
+    }
+
+    /// Why Noodle must not start from this root: a location file it cannot use, or a moved folder whose disk is not
+    /// connected. nil when the root is fine. Never answered by creating a folder.
+    public var locationProblem: String? {
+        if let invalidLocation { return invalidLocation }
+        return storedLocation ? DataLocation.unavailable(root) : nil
     }
 
     public var runDir: URL { root.appendingPathComponent("run", isDirectory: true) }
@@ -59,6 +80,9 @@ public struct NoodlePaths: Sendable, Equatable {
 
     public func ensureDirectories() throws {
         let fm = FileManager.default
+        if let locationProblem {
+            throw NSError(domain: "NoodlePaths", code: 2, userInfo: [NSLocalizedDescriptionKey: locationProblem])
+        }
         let previous = root.appendingPathComponent("workload", isDirectory: true)
         if fm.fileExists(atPath: previous.path) {
             guard !fm.fileExists(atPath: workloadDir.path) else {

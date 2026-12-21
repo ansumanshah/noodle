@@ -8,11 +8,11 @@ struct ScanTool {
     let version: String
     let archiveSHA256: String
 
-    static let grypeDarwinArm64ArchiveSHA256 = "8bbb3c01695d1e954875cf9f7403c5d3cdb652caf763867955fad520e3cd6c00"
-    static let syftDarwinArm64ArchiveSHA256 = "38afbcc03a9d9afac2d7572432fd2c435e051e03930582ea90f4710ffb515224"
-    static let grype = ScanTool(name: "grype", version: "0.122.1",
+    static let grypeDarwinArm64ArchiveSHA256 = "0b7a3ebc5060c8b5d45c3f888c8d51c7d07b722326618c4bd3b1cfcffc5ed2e8"
+    static let syftDarwinArm64ArchiveSHA256 = "24818be31c9473ad791e80802412e0942da8a2747facb53432b0c3053a699053"
+    static let grype = ScanTool(name: "grype", version: "0.124.0",
                                archiveSHA256: grypeDarwinArm64ArchiveSHA256)
-    static let syft = ScanTool(name: "syft", version: "1.57.2",
+    static let syft = ScanTool(name: "syft", version: "1.58.0",
                               archiveSHA256: syftDarwinArm64ArchiveSHA256)
 
     private struct Receipt: Codable {

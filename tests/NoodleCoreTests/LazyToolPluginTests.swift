@@ -156,4 +156,30 @@ import Testing
         defer { close(second) }
         withExtendedLifetime(lock) { #expect(flock(second, LOCK_EX | LOCK_NB) == -1) }
     }
+
+    @Test func linksIntoTheDataFolderFollowItWhenItMoves() throws {
+        let fm = FileManager.default
+        let box = fm.temporaryDirectory.appendingPathComponent("retarget-" + UUID().uuidString)
+        defer { try? fm.removeItem(at: box) }
+        let old = box.appendingPathComponent("old"), new = box.appendingPathComponent("new")
+        try fm.createDirectory(at: new, withIntermediateDirectories: true)
+        let ours = box.appendingPathComponent("docker-compose").path, theirs = box.appendingPathComponent("docker-buildx").path
+        let outside = box.appendingPathComponent("docker").path
+        try fm.createSymbolicLink(atPath: ours, withDestinationPath: old.path + "/tools/lazy-plugins/docker-compose")
+        try fm.createSymbolicLink(atPath: theirs, withDestinationPath: "/somewhere/else") // replaced by the user since setup
+        try fm.createSymbolicLink(atPath: outside, withDestinationPath: "/usr/local/bin/docker")
+        let receipt = new.appendingPathComponent("setup.json")
+        try JSONEncoder().encode(["link:" + ours: old.path + "/tools/lazy-plugins/docker-compose",
+                                  "link:" + theirs: old.path + "/tools/lazy-plugins/docker-buildx",
+                                  "link:" + outside: "/usr/local/bin/docker"]).write(to: receipt)
+
+        LazyToolPlugin.retargetLinks(receiptFile: receipt, from: old, to: new)
+
+        let after = try JSONDecoder().decode([String: String].self, from: Data(contentsOf: receipt))
+        #expect(try fm.destinationOfSymbolicLink(atPath: ours) == new.path + "/tools/lazy-plugins/docker-compose")
+        #expect(after["link:" + ours] == new.path + "/tools/lazy-plugins/docker-compose")
+        #expect(try fm.destinationOfSymbolicLink(atPath: theirs) == "/somewhere/else")
+        #expect(after["link:" + theirs] == old.path + "/tools/lazy-plugins/docker-buildx")
+        #expect(try fm.destinationOfSymbolicLink(atPath: outside) == "/usr/local/bin/docker")
+    }
 }

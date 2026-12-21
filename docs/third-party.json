@@ -25,7 +25,7 @@
     },
     {
       "id": "swift-nio",
-      "version": "2.106.0",
+      "version": "2.106.1",
       "license": "Apache-2.0",
       "source": "https://github.com/apple/swift-nio",
       "use": "Linked host dependency",
@@ -47,7 +47,7 @@
     },
     {
       "id": "linux",
-      "version": "6.18.67",
+      "version": "6.18.70",
       "license": "GPL-2.0-only",
       "source": "https://www.kernel.org/",
       "use": "Guest kernel",
@@ -164,7 +164,7 @@
     },
     {
       "id": "grype",
-      "version": "0.122.1",
+      "version": "0.124.0",
       "license": "Apache-2.0",
       "source": "https://github.com/anchore/grype",
       "use": "On-demand vulnerability scanner",
@@ -177,7 +177,7 @@
     },
     {
       "id": "syft",
-      "version": "1.57.2",
+      "version": "1.58.0",
       "license": "Apache-2.0",
       "source": "https://github.com/anchore/syft",
       "use": "On-demand SBOM generator",
@@ -190,7 +190,7 @@
     },
     {
       "id": "cloudflared",
-      "version": "2026.12.0",
+      "version": "2026.12.2",
       "license": "Apache-2.0",
       "source": "https://github.com/cloudflare/cloudflared",
       "use": "On-demand tunnel helper",
@@ -211,6 +211,32 @@
         "kind": "regex",
         "path": "Sources/NoodleCore/Tools/ToolPins.swift",
         "pattern": "name: \"act\", version: \"([^\"]+)\""
+      },
+      "ships": "download"
+    },
+    {
+      "id": "actionlint",
+      "version": "1.7.12",
+      "license": "MIT",
+      "source": "https://github.com/rhysd/actionlint",
+      "use": "Workflow file checker for noodle workflows check, downloaded on first use",
+      "pin": {
+        "kind": "regex",
+        "path": "Sources/NoodleCore/Tools/ToolPins.swift",
+        "pattern": "name: \"actionlint\", version: \"([^\"]+)\""
+      },
+      "ships": "download"
+    },
+    {
+      "id": "shellcheck",
+      "version": "0.12.0",
+      "license": "GPL-3.0-only",
+      "source": "https://github.com/koalaman/shellcheck",
+      "use": "Shell checker actionlint runs on run: blocks, downloaded unmodified from upstream on first use",
+      "pin": {
+        "kind": "regex",
+        "path": "Sources/NoodleCore/Tools/ToolPins.swift",
+        "pattern": "name: \"shellcheck\", version: \"([^\"]+)\""
       },
       "ships": "download"
     },
@@ -674,7 +700,7 @@
     },
     {
       "id": "swiftterm",
-      "version": "1.99.3",
+      "version": "1.99.6",
       "license": "MIT",
       "source": "https://github.com/migueldeicaza/SwiftTerm",
       "use": "Terminal panel in the app. Linked into NoodleApp only, not noodled or noodle.",

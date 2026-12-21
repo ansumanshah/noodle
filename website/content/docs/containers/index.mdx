@@ -113,7 +113,7 @@ noodle kubernetes delete --yes
 
 | Command | What it does |
 | --- | --- |
-| `start [--api-port N] [--ports LIST] [--timeout SECONDS]` | Creates or resumes the `noodle-k3s` container. The first start pulls `rancher/k3s` v1.37.2+k3s1, pinned by digest, so the engine checks the download. The size was not measured. API server on `127.0.0.1:6443` unless `--api-port` says otherwise. |
+| `start [--api-port N] [--ports LIST] [--timeout SECONDS]` | Creates or resumes the `noodle-k3s` container. The first start pulls `rancher/k3s` v1.37.4+k3s1, pinned by digest, so the engine checks the download. The size was not measured. API server on `127.0.0.1:6443` unless `--api-port` says otherwise. |
 | `stop`, `status [--json]` | A stopped cluster is a stopped container: no k3s process, no host helper. |
 | `delete [--yes]` | Removes the container, the data volume `noodle-k3s-data` and the kubeconfig folder. Refuses without a terminal unless `--yes` is given. |
 | `kubeconfig` | Prints the path of the kubeconfig, `~/.noodle/kubernetes/kubeconfig`, mode 0600. |

@@ -4,7 +4,7 @@
 # an uncompressed arm64 Image that Virtualization.framework boots.
 #
 #   just kernel                      # = scripts/build-kernel.sh
-#   KERNEL_VERSION=6.18.67 scripts/build-kernel.sh
+#   KERNEL_VERSION=6.18.70 scripts/build-kernel.sh
 #   scripts/build-kernel.sh --check  # exit 0 when build/kernel/vmlinux matches its key
 #
 # The key (build/kernel/key) is the SHA-256 of the version, Resources/kernel (config and
@@ -20,7 +20,7 @@
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/.." && pwd)
-version=${KERNEL_VERSION:-6.18.67}
+version=${KERNEL_VERSION:-6.18.70}
 major=${version%%.*}
 out=$root/build/kernel
 cache_root=${NOODLE_CACHE:-$HOME/Library/Caches/noodle}

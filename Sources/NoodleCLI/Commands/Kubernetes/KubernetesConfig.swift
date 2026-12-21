@@ -4,8 +4,8 @@ import NoodleCore
 enum K8s {
     /// The official k3s image, pinned by the digest of its multi-arch index (pulling by digest makes the engine
     /// verify every byte against it). Update both lines together.
-    static let version = "v1.37.2+k3s1"
-    static let image = "rancher/k3s@sha256:21ea6e0fac4e3930c2ce8aa40ddd41a8b18cb3e9a0222c030dc005e7e88c4332"
+    static let version = "v1.37.4+k3s1"
+    static let image = "rancher/k3s@sha256:df13d70f3ae9f8b4fc60516ef6c78d6f7da7367e41016611ed9a7f2e9b804f9a"
     static let container = "noodle-k3s"
     static let volume = "noodle-k3s-data"
     /// k3s exits when its node address changes, and the engine hands out addresses round-robin, so the
