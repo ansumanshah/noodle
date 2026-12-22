@@ -308,6 +308,10 @@ fn dispatch(r: *Resp, req: Value, op: []const u8, payload: []const u8) container
         if (util.readFile("/proc/stat", 16 << 10)) |text| {
             if (meminfo.cpuUsage(text)) |cpu| b.print(",\"cpu_busy\":{d},\"cpu_total\":{d}", .{ cpu.busy, cpu.total }) catch {};
         }
+        var fs: sys.StatFs = undefined;
+        if (sys.statfs(util.base, &fs) == 0) {
+            b.print(",\"disk_free\":{d},\"disk_total\":{d}", .{ meminfo.diskFree(fs.f_bavail, fs.f_frsize), meminfo.diskFree(fs.f_blocks, fs.f_frsize) }) catch {};
+        }
     } else if (eq(op, "top")) {
         try container.top(cid, b);
     } else if (eq(op, "list_ports")) {

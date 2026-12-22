@@ -13,7 +13,7 @@ struct JSONOutputTests {
 
     @Test func everyDocumentCarriesSchemaVersionAndDecodes() throws {
         let docs: [[String: Any]] = [
-            doctorJSON(issues: [("dead socket", true)], unresolved: 0, repairable: 1),
+            doctorJSON(issues: [("dead socket", true, nil)], unresolved: 0, repairable: 1),
             toolsStatusJSON([("docker", "29.9.3", true)]),
             updateCheckJSON(currentBuild: 7, version: nil, build: nil),
             updateStatusJSON(phase: nil, version: nil, build: nil, launchAttempts: nil),
@@ -32,9 +32,11 @@ struct JSONOutputTests {
     }
 
     @Test func fixturesKeepTheirShape() throws {
-        let doctor = try decode(doctorJSON(issues: [("dead socket", false)], unresolved: 1, repairable: 0))
+        let doctor = try decode(doctorJSON(issues: [("dead socket", false, "Run `noodle start`."), ("stale link", true, nil)], unresolved: 1, repairable: 0))
         #expect(doctor["healthy"] as? Bool == false)
         #expect((doctor["issues"] as? [[String: Any]])?.first?["message"] as? String == "dead socket")
+        #expect((doctor["issues"] as? [[String: Any]])?.first?["fix"] as? String == "Run `noodle start`.")
+        #expect((doctor["issues"] as? [[String: Any]])?.last?["fix"] == nil)
         let update = try decode(updateCheckJSON(currentBuild: 7, version: "1.2", build: 8))
         #expect(update["updateAvailable"] as? Bool == true)
         let listed = try decode(runnersListJSON([RunnerRepoRow(repo: "o/r", kinds: "linux+macos", mode: "on", lastJob: nil)]))

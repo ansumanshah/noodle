@@ -8,17 +8,21 @@ import NoodleEngine
 actor ModelRunnerServer {
     private struct Listener: Sendable { let channel: Channel; let connections: HTTPConnections }
     private let home: URL
+    private let socket: String
     private let group: MultiThreadedEventLoopGroup
     private let router: Router
     private var access: ModelRunnerAccess?
     private var starting: Task<ModelRunnerConnection, Error>?
     private var local: Listener?
+    /// Containers arrive here through the Mac loopback relay. No IP address, so the guard treats them as containers.
+    private var containers: Listener?
     private var bridges: [String: Listener] = [:]
     private var refreshing = false
     private var bridgeActive = false
 
     init(engine: Engine, group: MultiThreadedEventLoopGroup, runner: DockerModelRunner) {
         home = engine.paths.root
+        socket = engine.paths.modelSocket.path
         self.group = group
         var table = RouteTable()
         Handlers(engine: engine).modelRunnerRoutes(&table, runner: runner)
@@ -49,7 +53,7 @@ actor ModelRunnerServer {
                                                        port: Int.random(in: 49152...65535))
             try await DockerModelRunner.disk { NoodleOwnedPorts.shared.claim(candidate.port) }
             let listener: Listener
-            do { listener = try await bind("127.0.0.1", access: candidate) } catch {
+            do { listener = try await bind(access: candidate) { $0.bind(host: "127.0.0.1", port: candidate.port) } } catch {
                 try await DockerModelRunner.disk { NoodleOwnedPorts.shared.release(candidate.port) }
                 if saved != nil { throw DockerModelRunnerError(503, "Saved Model Runner port is unavailable") }
                 continue
@@ -65,6 +69,9 @@ actor ModelRunnerServer {
             }
             access = candidate
             local = listener
+            let path = socket
+            containers = try? await bind(access: candidate) { $0.bind(unixDomainSocketPath: path, cleanupExistingSocketFile: true) }
+            chmod(path, 0o600)
             await refreshBridges(active: true)
             return candidate.connection
         }
@@ -86,7 +93,7 @@ actor ModelRunnerServer {
             }
             for address in addresses where bridges[address] == nil {
                 // A failed bridge bind never broadens the listener to a wildcard interface.
-                if let listener = try? await bind(address, access: access) {
+                if let listener = try? await bind(access: access, to: { $0.bind(host: address, port: access.port) }) {
                     if bridgeActive {
                         bridges[address] = listener
                     } else { await close(listener) }
@@ -103,14 +110,16 @@ actor ModelRunnerServer {
         bridges.removeAll()
         if let local { await close(local) }
         local = nil
+        if let containers { await close(containers) }
+        containers = nil
         if let access { try? await DockerModelRunner.disk { NoodleOwnedPorts.shared.release(access.port) } }
         access = nil
     }
 
-    private func bind(_ address: String, access: ModelRunnerAccess) async throws -> Listener {
+    private func bind(access: ModelRunnerAccess, to address: (ServerBootstrap) -> EventLoopFuture<Channel>) async throws -> Listener {
         let connections = HTTPConnections()
         let router = self.router
-        let channel = try await ServerBootstrap(group: group)
+        let bootstrap = ServerBootstrap(group: group)
             .serverChannelOption(ChannelOptions.backlog, value: 64)
             .serverChannelOption(ChannelOptions.socketOption(.so_reuseaddr), value: 1)
             .childChannelInitializer { channel in
@@ -123,7 +132,8 @@ actor ModelRunnerServer {
                     parts.handler = handler
                     try channel.pipeline.syncOperations.addHandlers([decoder, encoder, ModelRunnerGuard(access: access), handler])
                 }
-            }.bind(host: address, port: access.port).get()
+            }
+        let channel = try await address(bootstrap).get()
         return Listener(channel: channel, connections: connections)
     }
 

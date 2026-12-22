@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import NoodleCore
 import NoodleModels
 
 /// One file the agent changed in the copy.
@@ -9,11 +10,13 @@ struct ChatAgentChange: Identifiable, Equatable, Sendable {
     let kind: Kind
     /// Applying it can make code run later on the Mac: a hook, task, workflow or a file that became executable.
     var runsCode = false
+    /// Fingerprint of the copy's file when it was listed. Apply refuses any other content.
+    var content: String?
     var id: String { path }
 
     static func runsCode(_ path: String) -> Bool {
-        // Case-insensitive: on APFS `.Git/hooks` is the real `.git/hooks`.
-        let path = path.lowercased()
+        // As APFS compares names: `.Git/hooks` is the real `.git/hooks`.
+        let path = DiskName.folded(path)
         let name = (path as NSString).lastPathComponent
         let folders = [".husky/", ".githooks/", ".github/workflows/", ".git/", ".devcontainer/"]
         let files: Set<String> = [".envrc", "tasks.json", "launch.json", "package.json", "makefile", "justfile", ".bashrc", ".zshrc", ".profile"]
@@ -84,17 +87,19 @@ struct ChatAgentWorkspace: Sendable {
         if type == .typeSymbolicLink { return "link:" + (try fm.destinationOfSymbolicLink(atPath: path)) }
         guard type == .typeRegular else { return "other" }
         let data = try Data(contentsOf: URL(fileURLWithPath: path), options: .mappedIfSafe)
-        return SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+        return hex(SHA256.hash(data: data))
     }
+
+    static func hex(_ digest: SHA256.Digest) -> String { digest.map { String(format: "%02x", $0) }.joined() }
 
     func changes() throws -> [ChatAgentChange] {
         let now = try Self.manifest(work)
         let paths = Set(now.keys).union(baseline.keys)
         return paths.sorted().compactMap { path in
             switch (baseline[path], now[path]) {
-            case (nil, _?): ChatAgentChange(path: path, kind: .added, runsCode: runsCode(path))
+            case (nil, _?): ChatAgentChange(path: path, kind: .added, runsCode: runsCode(path), content: now[path])
             case (_?, nil): ChatAgentChange(path: path, kind: .deleted)
-            case let (old?, new?) where old != new: ChatAgentChange(path: path, kind: .modified, runsCode: runsCode(path))
+            case let (old?, new?) where old != new: ChatAgentChange(path: path, kind: .modified, runsCode: runsCode(path), content: now[path])
             default: nil
             }
         }
@@ -108,7 +113,7 @@ struct ChatAgentWorkspace: Sendable {
         return ChatAgentChange.runsCode(path) || (executable(work.appendingPathComponent(path)) && !executable(source.appendingPathComponent(path)))
     }
 
-    /// A short unified diff for the review, from the live folder's file to the copy's.
+    /// The changed lines for the review, from the live folder's file to the copy's, with invisible characters written out.
     func diff(_ change: ChatAgentChange) -> String {
         func text(_ url: URL) -> String? {
             guard (try? Self.fingerprint(url.path)).flatMap({ $0 }).map({ !$0.hasPrefix("link:") }) == true,
@@ -117,8 +122,13 @@ struct ChatAgentWorkspace: Sendable {
         }
         let old = text(source.appendingPathComponent(change.path))
         if change.kind == .deleted { return String(localized: "Deleted") }
-        guard let new = text(work.appendingPathComponent(change.path)) else { return String(localized: "Binary or large file") }
-        return ModelToolFiles.diff(old: old, new: new, limit: 200)
+        guard let new = text(work.appendingPathComponent(change.path)) else {
+            return String(localized: "Binary or large file, so its content is not shown here. Uncheck it if you do not trust it.")
+        }
+        let lines = ChatAgentPolicy.visibleLines(ModelToolFiles.diff(old: old, new: new))
+        // Without this a wiped large file would read as a small new one.
+        guard change.kind == .modified, old == nil else { return lines }
+        return String(localized: "Replaces a binary or large file. What it held before is not shown.") + "\n" + lines
     }
 
     func remove() { try? FileManager.default.removeItem(at: work.deletingLastPathComponent()) }

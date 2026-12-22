@@ -11,9 +11,11 @@ import https from "node:https";
 import net from "node:net";
 import dns from "node:dns/promises";
 
-// USD per million tokens. Read from the Claude API model table cached 2026-11-03.
+// USD per million tokens, from the Claude API pricing page (2026-12-22).
 // Cache writes are priced at 2x input (the 1-hour rate) so the cap errs high.
 export const PRICES = {
+  "claude-opus-5-6": { input: 4, output: 20, cacheRead: 0.2 },
+  "claude-sonnet-5-6": { input: 2, output: 10, cacheRead: 0.1 },
   "claude-opus-5-5": { input: 4, output: 20, cacheRead: 0.2 },
   "claude-sonnet-5-5": { input: 2, output: 10, cacheRead: 0.1 },
   "claude-haiku-5-5": { input: 0.5, output: 2.5, cacheRead: 0.05 }, // long-prompt tier, errs high

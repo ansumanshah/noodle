@@ -37,6 +37,7 @@ private func storageShow(json: Bool) {
 
 private func storageMove(_ folder: String) {
     guard env["NOODLE_HOME"]?.isEmpty != false else { die("NOODLE_HOME is set, so the data folder is chosen by it. Change NOODLE_HOME instead.") }
+    guard openApps().isEmpty else { die("Quit the Noodle app first, or use Move… in its Settings > Resources.") }
     let expanded = (folder as NSString).expandingTildeInPath
     let target = expanded.hasPrefix("/") ? URL(fileURLWithPath: expanded, isDirectory: true)
         : URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent(expanded, isDirectory: true)
@@ -60,6 +61,14 @@ private func storageMove(_ folder: String) {
         if r.code != 0 { err("warning: could not update the Docker context; run `noodle setup`: \(r.out)") }
     }
     out("Moved. Noodle's data folder is now \(move.target.path)")
+}
+
+/// Noodle apps other than the one that started this command. An open app keeps saving chats to the old folder; the app's
+/// own Move… pauses them and runs this command itself. `-a` also finds the app this terminal runs in.
+private func openApps() -> [Int32] {
+    guard env["NOODLE_LOCATION_FILE"]?.isEmpty != false else { return [] }   // tests move their own folder
+    return run("/usr/bin/pgrep", ["-a", "-x", "-U", String(getuid()), "Noodle"]).out
+        .split(whereSeparator: \.isNewline).compactMap { Int32($0) }.filter { $0 != getppid() }
 }
 
 /// Stops and starts the engine through this CLI, so the new process reads the stored location afresh.
@@ -90,6 +99,7 @@ struct CLIEngineControl: EngineControl {
         var pids: [Int32] = []
         _ = waitFor({
             pids = run(lsof, ["-t", "+D", folder.path]).out.split(separator: "\n").compactMap { Int32($0) }.filter { $0 != getpid() }
+            pids += openApps()   // one opened during the copy
             return pids.isEmpty
         }, seconds: 15)
         return pids

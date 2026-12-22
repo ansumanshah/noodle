@@ -99,6 +99,9 @@ final class ContainersModel {
         await withTaskGroup(of: (String, String?).self) { group in
             for id in ids {
                 group.addTask {
+                    // One return after the do/catch: Swift 6.4 can hand back a wrong first element in optimized builds
+                    // when both arms return the tuple (swiftlang/swift#93118).
+                    var failure: String?
                     do {
                         switch action {
                         case .start: try await svc.start(id)
@@ -106,8 +109,8 @@ final class ContainersModel {
                         case .restart: try await svc.restart(id)
                         case .remove: try await svc.removeContainer(id)
                         }
-                        return (id, nil)
-                    } catch { return (id, error.localizedDescription) }
+                    } catch { failure = error.localizedDescription }
+                    return (id, failure)
                 }
             }
             for await (id, err) in group {

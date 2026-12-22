@@ -18,7 +18,7 @@ rules=$(cat <<'EOF'
 ^app/                                                             none
 ^tests/(NoodleCoreTests|NoodleEngineTests)/                       none
 ^tests/(machines|setup|wake|memory|update|tools|runners|models|cli-status|names|names-host|models-imports|source-preview|recovery)\.sh$  none
-^scripts/(release|release-gate|ci-changes|e2e-select|gen-notice|gen-cli-docs\.py|preview-source|check-doc-refs|test-app-shards|check-engine-alone|capture-site-shots|make-app|clean-test-homes)(\.sh)?$  none
+^scripts/(release|release-gate|ci-changes|e2e-select|gen-notice|gen-cli-docs\.py|preview-source|check-doc-refs|test-app-shards|capture-site-shots|make-app|clean-test-homes)(\.sh)?$  none
 ^Sources/Noodle(Machine|RunnerVM)/|^guest/src/machine                        none
 ^Sources/NoodleCLI/Commands/(Update|Bench)/|^Sources/NoodleCore/Update/  none
 ^Sources/NoodleEngine/HostShares/|^Sources/NoodleCore/HostShare|^guest/src/fspoke\.zig  mounts-and-volumes

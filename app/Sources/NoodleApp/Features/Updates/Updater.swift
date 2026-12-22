@@ -162,6 +162,7 @@ import NoodleCore
 extension Relaunch {
     /// Open a fresh instance of this bundle (after an install or rollback) and quit the running one.
     @MainActor static func reopenApp(restartError: String? = nil) {
+        isRestarting = true
         let cfg = NSWorkspace.OpenConfiguration()
         cfg.createsNewApplicationInstance = true
         cfg.activates = ProcessInfo.processInfo.environment["NOODLE_NO_ACTIVATE"] == nil

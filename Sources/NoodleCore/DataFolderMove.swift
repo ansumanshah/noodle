@@ -34,6 +34,9 @@ public struct DataFolderMove {
         self.locationFile = locationFile; self.control = control
     }
 
+    /// Starts the line that says the old folder is still there; the app looks for it.
+    public static let runsFrom = "Noodle now runs from"
+
     /// Symlinks resolved on the deepest existing ancestor, with the missing rest appended.
     static func resolved(_ url: URL) -> URL {
         var existing = url.standardizedFileURL, rest: [String] = []
@@ -84,7 +87,7 @@ public struct DataFolderMove {
         let users = control.othersUsing(source)
         guard users.isEmpty, let fd = DataFolderCopy.lock(source) else { try? control.start(); throw Failure.inUse(users) }
         var held: Int32? = fd
-        func release() { if let h = held { close(h); held = nil } }
+        func release() { if let h = held { DataFolderCopy.unlock(h); held = nil } }
         defer { release() }
         let createdTarget = !FileManager.default.fileExists(atPath: target.path)
         func undo(_ failure: Failure, restoreLocation: Bool = false, repointed: Bool = false) -> Failure {
@@ -97,6 +100,8 @@ public struct DataFolderMove {
         }
         var stopped: Bool { DataFolderCopy.cancelled.load(ordering: .relaxed) }
         progress("Copying \(source.path) to \(target.path)")
+        let checked: [String: String]
+        do { checked = try DataFolderCopy.stamps(source) } catch { throw undo(.copyFailed(error.localizedDescription)) }
         do { try copy(source, target) } catch { throw undo(stopped ? .cancelled : .copyFailed(error.localizedDescription)) }
         // copyfile does not flush: without this a drive unplugged right after the move could lose the new copy.
         do { try DataFolderCopy.flush(target) } catch { throw undo(.copyFailed(error.localizedDescription)) }
@@ -104,6 +109,7 @@ public struct DataFolderMove {
         if let mismatch = DataFolderCopy.mismatch(source, target) { throw undo(.verifyFailed(mismatch)) }
         let late = control.othersUsing(source)
         guard late.isEmpty else { throw undo(.changedDuringCopy(late)) }
+        if let file = DataFolderCopy.changed(source, since: checked) { throw undo(.verifyFailed("\(file) was saved during the copy. Try again when nothing is saving there")) }
         if stopped { throw undo(.cancelled) }
         do { try DataLocation.write(target, to: locationFile) } catch { throw undo(.switchFailed(error.localizedDescription), restoreLocation: true) }
         do { try control.repoint(from: source, to: target) } catch {
@@ -112,9 +118,14 @@ public struct DataFolderMove {
         release()
         progress("Starting Noodle from \(target.path)")
         do { try control.start() } catch { throw startFailed(error.localizedDescription, createdTarget: createdTarget) }
+        // The app saves chats without holding a file open, so nothing above would have seen it.
+        if let file = DataFolderCopy.changed(source, since: checked) {
+            progress("\(Self.runsFrom) \(target.path). The old folder was kept, because \(file) was saved there during the move. Copy what you need from \(source.path), then delete it yourself.")
+            return
+        }
         progress("Removing the old folder")
         do { try FileManager.default.removeItem(at: source) } catch {
-            progress("Noodle now runs from \(target.path), but the old folder could not be removed: \(error.localizedDescription). Delete \(source.path) yourself.")
+            progress("\(Self.runsFrom) \(target.path), but the old folder could not be removed: \(error.localizedDescription). Delete \(source.path) yourself.")
         }
     }
 
@@ -125,7 +136,7 @@ public struct DataFolderMove {
         try? DataLocation.write(source, to: locationFile)
         try? control.repoint(from: target, to: source)
         if stoppedCleanly, control.othersUsing(target).isEmpty, let fd = DataFolderCopy.lock(target) {
-            close(fd)
+            DataFolderCopy.unlock(fd)
             DataFolderCopy.removeCopy(target, wholeFolder: createdTarget)
         } else {
             progress("The copy at \(target.path) was kept because something may still use it. Delete it once Noodle is stopped.")

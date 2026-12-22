@@ -29,7 +29,10 @@ final class UnixConnection: @unchecked Sendable {
                 case .ready:
                     if once.fire() { c.resume() }
                 case .failed(let e), .waiting(let e):
-                    if once.fire() { c.resume(throwing: TransportError.unreachable(e.localizedDescription)) }
+                    // Once ready, the read in progress reports the error itself. Cancelling here would drop the bytes still
+                    // to be read and turn the end of a reply into "Operation canceled"; the owner closes.
+                    guard once.fire() else { return }
+                    c.resume(throwing: TransportError.unreachable(e.localizedDescription))
                     conn.cancel()
                 case .cancelled:
                     if once.fire() { c.resume(throwing: CancellationError()) }

@@ -35,6 +35,78 @@ import Testing
         #expect(!LlamaServer.handles(root.appendingPathComponent("missing.gguf")))
     }
 
+    /// A GGUF header with the layer, head and window keys a cache estimate reads, written in the order llama.cpp does.
+    private func gguf(_ architecture: String, name: String, numbers: [(String, UInt32)], perLayerKVHeads: [UInt32]? = nil) throws -> URL {
+        var data = Data("GGUF".utf8)
+        func append<T: FixedWidthInteger>(_ value: T) { withUnsafeBytes(of: value.littleEndian) { data.append(contentsOf: $0) } }
+        func string(_ text: String) { append(UInt64(text.utf8.count)); data.append(contentsOf: text.utf8) }
+        append(UInt32(3)); append(UInt64(0)); append(UInt64(2 + numbers.count + (perLayerKVHeads == nil ? 0 : 1)))
+        string("general.architecture"); append(UInt32(8)); string(architecture)
+        for (key, value) in numbers { string("\(architecture).\(key)"); append(UInt32(4)); append(value) }
+        if let heads = perLayerKVHeads {
+            string("\(architecture).attention.head_count_kv"); append(UInt32(9)); append(UInt32(4)); append(UInt64(heads.count))
+            heads.forEach { append($0) }
+        }
+        string("tokenizer.ggml.model"); append(UInt32(8)); string("gpt2")
+        let url = root.appendingPathComponent(name)
+        try data.write(to: url)
+        return url
+    }
+
+    private static let qwen3Small: [(String, UInt32)] = [("block_count", 28), ("attention.head_count", 16), ("attention.head_count_kv", 8),
+                                                         ("attention.key_length", 128), ("attention.value_length", 128)]
+
+    @Test func aGGUFWhoseCacheOnMLXServeWouldNotFitMovesToLlamaCPP() throws {
+        let gib: UInt64 = 1 << 30
+        let qwen3 = try gguf("qwen3", name: "qwen3-0.6b.gguf", numbers: Self.qwen3Small)
+        // 28 layers x 8 KV heads x 256 values x 2 bytes = 114,688 bytes a token; 4 x 32,768 tokens is 15 GB.
+        #expect(LlamaServer.kvBytesPerToken(ofGGUF: qwen3) == 114_688)
+        #expect(LlamaServer.mlxServeCacheBytes(ofGGUF: qwen3, physicalMemory: 16 * gib) == 114_688 * 4 * 32768)
+        #expect(LlamaServer.handles(qwen3, physicalMemory: 16 * gib))
+        #expect(LlamaServer.handles(qwen3, physicalMemory: 8 * gib))
+        #expect(!LlamaServer.needsLargeMac(qwen3))
+        #expect(!LlamaServer.handles(qwen3, physicalMemory: 64 * gib))   // a big Mac holds the cache
+        #expect(LlamaServer.contextTokens(physicalMemory: 16 * gib, architecture: "qwen3", kvBytesPerToken: 114_688) == 32768)
+        #expect(LlamaServer.contextTokens(physicalMemory: 16 * gib, architecture: "qwen3", kvBytesPerToken: 400_000) == 8192)
+    }
+
+    @Test func aSlidingWindowModelStaysOnMLXServe() throws {
+        // Gemma 4 E2B keeps most layers to a 512-token window, so the full-window arithmetic does not apply to it.
+        let gemma = try gguf("gemma4", name: "gemma-e2b.gguf", numbers: [("block_count", 35), ("attention.head_count", 8),
+                                                                          ("attention.head_count_kv", 1), ("attention.key_length", 512),
+                                                                          ("attention.value_length", 512), ("attention.sliding_window", 512)])
+        #expect(LlamaServer.kvBytesPerToken(ofGGUF: gemma) == nil)
+        #expect(!LlamaServer.handles(gemma, physicalMemory: 16 << 30))
+        // No cache keys at all: unchanged.
+        #expect(!LlamaServer.handles(try gguf("llama", name: "bare.gguf"), physicalMemory: 16 << 30))
+    }
+
+    @Test func absurdHeaderNumbersAreRefusedInsteadOfCrashing() throws {
+        let keys = ["block_count", "attention.head_count", "attention.head_count_kv", "attention.key_length", "attention.value_length"]
+        for (index, bad) in keys.enumerated() {
+            let numbers = keys.map { ($0, $0 == bad ? UInt32.max : 8) }
+            #expect(LlamaServer.kvBytesPerToken(ofGGUF: try gguf("qwen3", name: "bad-\(index).gguf", numbers: numbers)) == nil)
+        }
+    }
+
+    @Test func embeddingModelsKeepTheirEngineAndHugeNumbersNeverFit() throws {
+        let large: [(String, UInt32)] = [("block_count", 24), ("attention.head_count", 16), ("embedding_length", 1024)]
+        let bert = try gguf("bert", name: "bge.gguf", numbers: large)
+        let pooled = try gguf("qwen3", name: "embed.gguf", numbers: Self.qwen3Small + [("pooling_type", 3)])
+        #expect(!LlamaServer.handles(bert, physicalMemory: 16 << 30) && !LlamaServer.handles(pooled, physicalMemory: 16 << 30))
+        let huge = try gguf("qwen3", name: "huge.gguf", numbers: [("block_count", 1023), ("attention.head_count", 16), ("attention.head_count_kv", (1 << 24) - 1),
+                                                                  ("attention.key_length", (1 << 20) - 1), ("attention.value_length", (1 << 20) - 1)])
+        #expect(LlamaServer.handles(huge, physicalMemory: 16 << 30))
+        #expect(LlamaServer.contextTokens(physicalMemory: 16 << 30, architecture: "qwen3", kvBytesPerToken: .max) == 8192)
+    }
+
+    @Test func perLayerKVHeadsAreSummed() throws {
+        let hybrid = try gguf("qwen3x", name: "hybrid.gguf", numbers: [("block_count", 4), ("attention.head_count", 16),
+                                                                         ("attention.key_length", 128), ("attention.value_length", 128)],
+                              perLayerKVHeads: [0, 2, 0, 2])
+        #expect(LlamaServer.kvBytesPerToken(ofGGUF: hybrid) == 4 * 256 * 2)
+    }
+
     @Test func expertLayersOnTheCPUFollowInstalledMemory() {
         #expect(LlamaServer.cpuMoELayers(physicalMemory: 8 << 30) == nil)
         #expect(LlamaServer.cpuMoELayers(physicalMemory: (16 << 30) - 1) == nil)

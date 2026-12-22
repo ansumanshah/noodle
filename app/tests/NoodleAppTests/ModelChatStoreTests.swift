@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Testing
 @testable import NoodleApp
 import NoodleModels
@@ -142,6 +143,24 @@ import NoodleModels
 }
 
 @Suite struct ModelChatPersistenceTests {
+    @Test func aSaveMadeDuringADataFolderMoveLandsInTheNewFolder() async throws {
+        let old = scratchPath("move-old"), new = scratchPath("move-new")
+        defer { for url in [old, new] { try? FileManager.default.removeItem(at: url) } }
+        let moving = Mutex(true), saved = Mutex(false)
+        let writer = ModelChatWriter(file: old.appendingPathComponent("models/chat-history.json"), paused: { moving.withLock { $0 } },
+                                     finished: { ok in saved.withLock { $0 = ok } })
+        writer.enqueue(Data("edited during the move".utf8))
+        writer.flush()   // returns instead of waiting for the move
+        #expect(!FileManager.default.fileExists(atPath: old.path))
+        ModelChatPersistence.resume(moved: (old, new))
+        defer { ModelChatPersistence.resume() }
+        moving.withLock { $0 = false }
+        writer.flush()
+        #expect(saved.withLock { $0 })
+        #expect(try String(contentsOf: new.appendingPathComponent("models/chat-history.json"), encoding: .utf8) == "edited during the move")
+        #expect(!FileManager.default.fileExists(atPath: old.path))
+    }
+
     @Test func writeReplacesAtomicallyAndLeavesNoTemporaryFiles() throws {
         let directory = scratchPath("chat")
         defer { try? FileManager.default.removeItem(at: directory) }

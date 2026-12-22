@@ -16,10 +16,12 @@ final class FakeDefaultApp: DefaultAppSetting {
     let thisApp = URL(fileURLWithPath: "/Applications/Noodle.app")
     var handlers: [String: URL] = [:]
     var fails = false
+    var changes = 0
     func defaultApp(for type: UTType) -> URL? { handlers[type.identifier] }
     func setDefaultApp(_ app: URL, for type: UTType) async throws {
         if fails { throw CocoaError(.fileWriteNoPermission) }
         handlers[type.identifier] = app
+        changes += 1
     }
 }
 
@@ -70,8 +72,10 @@ final class FakeDefaultApp: DefaultAppSetting {
 
     // MARK: - Default app
 
-    private func makeModel(_ fake: FakeDefaultApp) throws -> DockerfileDefaultApp {
-        DockerfileDefaultApp(setting: fake, defaults: try #require(UserDefaults(suiteName: "dockerfile-default-\(UUID().uuidString)")))
+    /// Fixed types: what macOS returns for the two extensions depends on whether a Noodle app is registered on this Mac.
+    private func makeModel(_ fake: FakeDefaultApp, types: [UTType] = [.json, .xml]) throws -> DockerfileDefaultApp {
+        let defaults = try #require(UserDefaults(suiteName: "dockerfile-default-\(UUID().uuidString)"))
+        return DockerfileDefaultApp(setting: fake, defaults: defaults, lookUpTypes: { types })
     }
 
     @Test func makingNoodleTheDefaultRemembersThePreviousApp() async throws {
@@ -86,6 +90,13 @@ final class FakeDefaultApp: DefaultAppSetting {
         #expect(model.types.allSatisfy { fake.handlers[$0.identifier] == fake.thisApp })
         await model.restorePrevious()
         #expect(model.current == editor && model.previous.isEmpty)
+    }
+
+    @Test func extensionsThatShareATypeChangeItOnce() async throws {
+        let fake = FakeDefaultApp()
+        let model = try makeModel(fake, types: [.json, .json])
+        await model.makeNoodleDefault()
+        #expect(model.types == [.json] && fake.changes == 1 && model.isNoodle)
     }
 
     @Test func nothingChangesUntilThePersonAsks() throws {

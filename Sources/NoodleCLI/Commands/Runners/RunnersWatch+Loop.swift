@@ -114,7 +114,8 @@ final class RunnersHelper {
         refreshXcode()
         do { vm = try runnerStore.vmSettings(); vmError = nil } catch { vm = nil; vmError = error.localizedDescription }
         let hold = health.check(SystemRunnerHealth())
-        heldText = hold?.text
+        let linuxHold = hold == nil ? health.checkLinux(SystemRunnerHealth()) : nil
+        heldText = (hold ?? linuxHold)?.text
         let tick = RunnersHelperTick()
         // An unreadable list keeps the last good one, so a bad edit does not stop running repos.
         do { knownRepos = try runnerStore.loadRepos() } catch { tick.note(error.localizedDescription) }
@@ -125,7 +126,9 @@ final class RunnersHelper {
         if !tick.aborted { tick.aborted = endUnpolled(polled: Set(polled.keys), tick) }
         if !tick.aborted, !stopping() {
             // Low disk or memory: start nothing new; queued jobs stay on GitHub and running jobs are left alone.
-            if hold != nil { for i in demands.indices where demands[i].queued > 0 || demands[i].warm { demands[i].blocked = true } }
+            if let active = hold ?? linuxHold {
+                for i in demands.indices where active.blocks(demands[i].kind) && (demands[i].queued > 0 || demands[i].warm) { demands[i].blocked = true }
+            }
             planAndStart(demands, polled: polled, tick)
         }
         if tick.gaveUp { stopForSignIn(); return false }

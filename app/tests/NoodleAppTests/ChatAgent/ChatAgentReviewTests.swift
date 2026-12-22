@@ -33,6 +33,39 @@ import Testing
         #expect(session.changes.map(\.path) == ["src/b.txt"])
     }
 
+    /// The Chat page is not on screen here, as when the person moved to another page before the reply ended.
+    @Test func aReplyThatEndsAwayFromTheChatPageStillListsItsChanges() async throws {
+        let (session, parent) = try await ready(FakeChatAgentContainer())
+        defer { try? FileManager.default.removeItem(at: parent) }
+        let store = ModelsPageStore(demo: false, chatHistory: ModelChatHistory(), agent: session)
+        store.newChat()
+        let chat = store.chat.appendUser("hi", modelID: "local", attachments: [], documents: [])
+        await session.start(folder: parent.appendingPathComponent("source"), conversation: chat)
+        #expect(!store.agentHasUnappliedWork)
+        await store.runPrompt("Change a.txt", modelID: "local") { _, emit, _ in
+            #expect(store.agentHasUnappliedWork)   // quitting mid-reply would lose work too
+            let work = try #require(session.workspace?.work)
+            try "agent".write(to: work.appendingPathComponent("a.txt"), atomically: true, encoding: .utf8)
+            emit("Done.")
+        }
+        #expect(session.changes.map(\.path) == ["a.txt"])
+        #expect(store.agentHasUnappliedWork && !store.busy)
+    }
+
+    @Test func aCopyThatCannotBeReadCountsAsUnappliedWork() async throws {
+        let (session, parent) = try await ready(FakeChatAgentContainer())
+        defer { try? FileManager.default.removeItem(at: parent) }
+        let store = ModelsPageStore(demo: false, chatHistory: ModelChatHistory(), agent: session)
+        let locked = try #require(session.workspace?.work).appendingPathComponent("locked.txt")
+        try "x".write(to: locked, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: locked.path)
+        await session.endTurn()
+        #expect(session.changes.isEmpty && session.changesUnknown && store.agentHasUnappliedWork)
+        #expect(session.notice?.contains("Could not list") == true)
+        await session.end()
+        #expect(!store.agentHasUnappliedWork)
+    }
+
     @Test func aFailedRemoveKeepsInternetAsItWas() async throws {
         let fake = FakeChatAgentContainer()
         let (session, parent) = try await ready(fake)

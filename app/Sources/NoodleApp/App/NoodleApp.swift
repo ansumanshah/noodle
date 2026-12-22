@@ -44,6 +44,8 @@ struct MenuBarOnlyApp: App {
 /// menu bar item (16 MB). "Open Noodle" in that copy starts the full app and exits.
 enum Relaunch {
     static var isMenuBarOnly: Bool { CommandLine.arguments.contains("--menubar-only") }
+    /// Set once the app starts its own replacement (update, data folder move, hand-over), so quitting asks nothing.
+    @MainActor static var isRestarting = false
 
     @discardableResult
     @MainActor static func spawn(menuBarOnly: Bool, open destination: Destination? = nil, extraArguments: [String] = []) -> Bool {
@@ -54,6 +56,7 @@ enum Relaunch {
         p.arguments = arguments(from: CommandLine.arguments, menuBarOnly: menuBarOnly, open: destination) + extraArguments
         p.standardInput = FileHandle.nullDevice
         do { try p.run() } catch { return false }
+        isRestarting = true
         return true
     }
 
@@ -143,16 +146,36 @@ enum Relaunch {
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         let env = environment
-        if env.nav.installationBusy { return .terminateCancel }
+        // A restart that is refused here is over: the next quit is the person's own and must ask.
+        if env.nav.installationBusy {
+            Relaunch.isRestarting = false
+            return .terminateCancel
+        }
         if env.macMachine.isActive {
+            Relaunch.isRestarting = false
             env.macMachine.error = "Finish or cancel installation, or shut down the macOS machine before quitting Noodle."
             env.nav.open(.macMachine)
             if ProcessInfo.processInfo.environment["NOODLE_NO_ACTIVATE"] == nil { env.showMainWindow() }
             return .terminateCancel
         }
+        let unapplied = ModelsPage.existingStore(demo: env.demo)?.agentHasUnappliedWork ?? false
+        if ChatAgentQuitGuard.needsConfirmation(unappliedWork: unapplied, appIsRelaunching: Relaunch.isRestarting, demo: env.demo),
+           !confirmDiscardingAgentChanges() {
+            return .terminateCancel
+        }
         terminating = true
         TerminalWindows.closeAll()
         return .terminateNow
+    }
+
+    /// Cancel is the default button, so Return keeps the changes.
+    private func confirmDiscardingAgentChanges() -> Bool {
+        let alert = NSAlert()
+        alert.messageText = String(localized: "The agent has changes you have not applied")
+        alert.informativeText = String(localized: "Quitting now throws them away. Your own folder is not touched.")
+        alert.addButton(withTitle: String(localized: "Cancel"))
+        alert.addButton(withTitle: String(localized: "Quit and Discard"))
+        return alert.runModal() == .alertSecondButtonReturn
     }
 
     /// Dockerfiles from Finder, the Dock or `noodle open`.

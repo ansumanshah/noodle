@@ -88,6 +88,17 @@ pub fn cpuUsage(text: []const u8) ?CpuUsage {
     return .{ .busy = busy, .total = total };
 }
 
+/// Bytes a non-root writer can still use: free blocks available to it times the fragment size.
+pub fn diskFree(bavail: u64, frsize: i64) u64 {
+    return bavail *| @as(u64, @intCast(@max(frsize, 0)));
+}
+
+test "disk free is available blocks times fragment size" {
+    try std.testing.expectEqual(@as(u64, 4096 * 1000), diskFree(1000, 4096));
+    try std.testing.expectEqual(@as(u64, 0), diskFree(1000, -1));
+    try std.testing.expectEqual(std.math.maxInt(u64), diskFree(std.math.maxInt(u64), 4096));
+}
+
 test "vm memory requires all fields and excludes cache" {
     const text = "Cached: 900 kB\nAnonPages: 10 kB\nShmem: 20 kB\nSUnreclaim: 3 kB\nKernelStack: 4 kB\nPageTables: 5 kB\n";
     try std.testing.expectEqual(@as(?u64, 42 * 1024), memoryUsed(text));

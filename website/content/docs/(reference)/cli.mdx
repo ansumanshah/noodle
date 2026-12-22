@@ -42,6 +42,8 @@ description: "Find Noodle commands for setup, diagnostics, Docker commands, logs
 | `noodle memory reclaim [--idle] [--json]` | unload an idle model and sleep the idle VM (`--json`) |
 | `noodle disk autoprune [DAYS\|off]` | remove images no container has used for DAYS days; `off` stops it, no argument shows the setting |
 | `noodle disk reclaim [--json]` | shrink the Linux disk file after images, containers or volumes were removed (`--json`) |
+| `noodle storage show [--json]` | the data folder and what uses it: images, containers, volumes, models, unused data (`--json`) |
+| `noodle storage move <folder>` | move the data folder to another local disk; stops and restarts Noodle |
 | `noodle model stop` | stop the running model |
 | `noodle model status [--json]` | running model and URL (`--json`) |
 | `noodle model endpoint [--json]` | base URL and API key (`--json`) |
@@ -131,12 +133,15 @@ description: "Find Noodle commands for setup, diagnostics, Docker commands, logs
 | `noodle image layers <image> [--json]` | image layers (`--json`) |
 | `noodle scan [image] [--json] [--fail-on SEVERITY] [--history] [--clear-cache]` | scan an image for vulnerabilities; the image is optional with --history and not allowed with --clear-cache (`--json`) |
 | `noodle sbom <image> [--output FILE]` | CycloneDX bill of materials (JSON) |
-| `noodle link <container[:port]> [--yes] [--allow-privileged] [--password] [--password-stdin] [--json]` | open a public HTTPS link; --password puts a login page in front of it and prints the password once (`--json`, asks first; `--yes` skips) |
+| `noodle link <container[:port]> [--yes] [--allow-privileged] [--auth VALUE] [--password] [--password-stdin] [--json]` | open a public HTTPS link; --auth or --password puts a login page in front of it (--auth - reads it from stdin, out of the process list) (`--json`, asks first; `--yes` skips) |
 | `noodle link list [--json]` | active links (`--json`) |
 | `noodle link stop <id>\|--all` | stop a link |
+| `noodle link auth <id> [--auth VALUE] [--password] [--password-stdin] [--off] [--json]` | turn a live link's password on, off or to a new one; the URL stays (`--json`) |
 | `noodle finder mount [mountpoint\|--serve-only]` | mount the read-only view |
 | `noodle finder unmount` | unmount the view |
 | `noodle finder status` | mount state (JSON) |
+| `noodle dockerfile check <file\|folder> [--json]` | list suggestions for a Dockerfile (`--json`) |
+| `noodle open <file\|folder>` | open a Dockerfile, or the one in a folder, in the app |
 | `noodle debug boot-console [--disable]` | print the captured boot console |
 | `noodle debug run <rootfs-dir\|stored-image> <command> [args...]` | one throwaway VM |
 | `noodle debug bench [--run [IMAGE]]` | latency of the API, optionally of `docker run` |

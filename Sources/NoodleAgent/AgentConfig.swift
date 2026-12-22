@@ -7,7 +7,7 @@ public enum AgentSandbox {
     /// Claude Code CLI version in the sandbox image. Changing it means rebuilding the image.
     public static let cliVersion = "2.1.353"
     public static let defaultImage = "noodle-agent-sandbox:\(cliVersion)"
-    public static let defaultModel = "claude-opus-5-5"
+    public static let defaultModel = "claude-opus-5-6"
     /// Read-only package hosts reachable through the CONNECT proxy by default. Exact hostnames, port 443.
     /// Hosts that take writes on the same name (registry.npmjs.org, crates.io) or fetch from any origin the request
     /// names (proxy.golang.org, sum.golang.org) are not here: see ADR 0010, "Package registries".
@@ -18,7 +18,7 @@ public enum AgentSandbox {
     /// Addresses pinned per allowed host. The guest policy holds at most 32 rules in all.
     public static let maxPinsPerHost = 2
     /// Models the gateway prices. Anything else is refused there too.
-    public static let pricedModels = ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5", "claude-haiku-4-5", "claude-fable-5-2"]
+    public static let pricedModels = ["claude-opus-5-6", "claude-sonnet-5-6", "claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5", "claude-haiku-4-5", "claude-fable-5-2"]
     public static let efforts = ["low", "medium", "high", "xhigh", "max"]
     public static let maxCPUs = 4.0
     public static let maxMemoryMiB = 6 * 1024

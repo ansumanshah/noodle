@@ -72,7 +72,7 @@ struct ModelFolderIndex: Equatable, Sendable {
         guard data.count - 8 - length == floats * MemoryLayout<Float>.size,
               header.files.reduce(0, { $0 + $1.chunkCount }) == header.chunks.count else { throw Failure() }
         var vectors = [Float](repeating: 0, count: floats)
-        vectors.withUnsafeMutableBufferPointer { _ = data.copyBytes(to: $0, from: (8 + length) ..< data.count) }
+        vectors.withUnsafeMutableBufferPointer { data.copyBytes(to: $0, from: (8 + length) ..< data.count) }
         model = header.model
         dimensions = header.dimensions
         files = header.files

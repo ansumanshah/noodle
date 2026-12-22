@@ -6,9 +6,13 @@ import NoodleRunners
 
 func jsonOut(_ document: [String: Any]) { out(jsonLine(document)) }
 
-func doctorJSON(issues: [(message: String, fixed: Bool)], unresolved: Int, repairable: Int) -> [String: Any] {
+func doctorJSON(issues: [(message: String, fixed: Bool, fix: String?)], unresolved: Int, repairable: Int) -> [String: Any] {
     ["schemaVersion": 1, "healthy": issues.isEmpty, "unresolved": unresolved, "repairable": repairable,
-     "issues": issues.map { ["message": $0.message, "fixed": $0.fixed] as [String: Any] }]
+     "issues": issues.map { issue in
+        var row: [String: Any] = ["message": issue.message, "fixed": issue.fixed]
+        if let fix = issue.fix { row["fix"] = fix }
+        return row
+    }]
 }
 
 func toolsStatusJSON(_ rows: [(name: String, version: String, installed: Bool)]) -> [String: Any] {

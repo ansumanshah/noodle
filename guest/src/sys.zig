@@ -267,6 +267,14 @@ pub fn fstatat(dirfd: isize, path: [*:0]const u8, st: *Stat, flags: usize) isize
 pub fn fstat(fd: isize, st: *Stat) isize {
     return sc(.fstat, u(fd), p(st), 0, 0, 0, 0);
 }
+/// aarch64 `struct statfs`.
+pub const StatFs = extern struct {
+    f_type: i64, f_bsize: i64, f_blocks: u64, f_bfree: u64, f_bavail: u64, f_files: u64, f_ffree: u64,
+    f_fsid: [2]i32, f_namelen: i64, f_frsize: i64, f_flags: i64, f_spare: [4]i64,
+};
+pub fn statfs(path: [*:0]const u8, st: *StatFs) isize {
+    return sc(.statfs, p(path), p(st), 0, 0, 0, 0);
+}
 pub fn readlinkat(dirfd: isize, path: [*:0]const u8, buf: []u8) isize {
     return sc(.readlinkat, u(dirfd), p(path), p(buf.ptr), buf.len, 0, 0);
 }

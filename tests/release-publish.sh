@@ -13,13 +13,14 @@ fail() { echo "FAIL $1" >&2; sed 's/^/  | /' "$work/out" >&2; exit 1; }
 fixture=$work/tree stub=$work/bin
 mkdir -p "$fixture/scripts" "$fixture/build/Noodle.app" "$fixture/build/release/1.2.3" "$stub"
 cp "$root/scripts/release.sh" "$fixture/scripts/"
-: >"$fixture/build/release/1.2.3/Noodle-1.2.3.dmg"
-# The other release assets, and a cask carrying the (empty) dmg's hash. No update zip: publishing must not need one.
+dmg=$fixture/build/release/1.2.3/Noodle-1.2.3.dmg
+mkfile -n 6m "$dmg" # over the least size release.sh accepts
+# The other release assets, and a cask carrying the dmg's hash. No update zip: publishing must not need one.
 : >"$fixture/build/release/1.2.3/Noodle-1.2.3-kernel-source.tar.gz"
 : >"$fixture/build/release/1.2.3/Noodle-1.2.3-e2fsprogs-source.tar.gz"
 mkdir -p "$fixture/packaging/homebrew/Casks"
 cask=$fixture/packaging/homebrew/Casks/noodle.rb
-printf '  sha256 "%s"\n' "$(shasum -a 256 </dev/null | awk '{print $1}')" >"$cask"
+printf '  sha256 "%s"\n' "$(shasum -a 256 <"$dmg" | awk '{print $1}')" >"$cask"
 
 # STUB_KEYCHAIN=1 lists a Developer ID identity; STUB_DMG_SIGN=devid|adhoc|none; STUB_STAPLED=1 has a ticket.
 cat >"$stub/security" <<'SH'

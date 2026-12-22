@@ -82,6 +82,9 @@ enum ChatAgentPolicy {
         command.unicodeScalars.map { isInvisible($0) ? "<U+\(String($0.value, radix: 16, uppercase: true))>" : String($0) }.joined()
     }
 
+    /// `visible` for file content, where Windows line endings are normal.
+    static func visibleLines(_ text: String) -> String { visible(text.components(separatedBy: "\n").map { $0.hasSuffix("\r") ? String($0.dropLast()) : $0 }.joined(separator: "\n")) }
+
     static func isInvisible(_ scalar: Unicode.Scalar) -> Bool {
         switch scalar.value {
         case 0x200B...0x200F, 0x202A...0x202E, 0x2060...0x2064, 0x2066...0x2069, 0xFEFF, 0x00AD, 0x061C: true

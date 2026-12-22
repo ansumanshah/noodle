@@ -963,7 +963,7 @@
     "Binary file, %@. Save it to Downloads to open it." : {
 
     },
-    "Binary or large file" : {
+    "Binary or large file, so its content is not shown here. Uncheck it if you do not trust it." : {
 
     },
     "Browse container files and volumes through a read-only mount. Browsing a stopped container does not start it." : {
@@ -1081,6 +1081,9 @@
 
     },
     "Changed" : {
+
+    },
+    "Changed in the copy after you reviewed it, so it was not applied. Look at it again." : {
 
     },
     "Changed in your folder since the copy, so it was left as it is." : {
@@ -1446,10 +1449,16 @@
     "Could not export the chat: %@" : {
 
     },
+    "Could not list what the agent changed, so there is nothing to apply (%@)." : {
+
+    },
     "Could not read %@." : {
 
     },
     "Could not read the agent’s copy." : {
+
+    },
+    "Could not stop the agent’s processes, so nothing was applied (%@)." : {
 
     },
     "Could not undo: %@" : {
@@ -2248,6 +2257,9 @@
     "Keeps the Noodle data folder, including containers, images, volumes, downloaded tools and models." : {
 
     },
+    "Kept, because it may have moved to %@, which was not applied." : {
+
+    },
     "Key" : {
 
     },
@@ -2885,7 +2897,7 @@
     "Noodle lives in the menu bar. Start with one of these." : {
 
     },
-    "Noodle stops, so running containers stop. It copies everything to %@, checks the copy, starts from there, then deletes the old folder. Keep that disk connected while Noodle runs." : {
+    "Noodle stops, so running containers stop. It copies everything to %@, checks the copy, starts from there, then deletes the old folder. Agent changes you have not applied are discarded. Keep that disk connected while Noodle runs." : {
 
     },
     "Noodle updates" : {
@@ -3248,7 +3260,13 @@
     "Quit" : {
 
     },
+    "Quit and Discard" : {
+
+    },
     "Quit Noodle" : {
+
+    },
+    "Quitting now throws them away. Your own folder is not touched." : {
 
     },
     "Random seed" : {
@@ -3422,6 +3440,9 @@
     "Rename…" : {
 
     },
+    "Replaces a binary or large file. What it held before is not shown." : {
+
+    },
     "reply" : {
 
     },
@@ -3487,6 +3508,9 @@
 
     },
     "Restart Container %@" : {
+
+    },
+    "Restart Noodle" : {
 
     },
     "Restart Noodle to use the new processors and memory." : {
@@ -4350,6 +4374,9 @@
     "The agent container is not running. Turn Agent off and on again." : {
 
     },
+    "The agent has changes you have not applied" : {
+
+    },
     "The agent works on a copy of this folder inside a Linux container. Your folder changes only when you press Apply." : {
 
     },
@@ -4459,6 +4486,9 @@
 
     },
     "The noodle command line tool was not found. Choose Set Up Noodle… to install it." : {
+
+    },
+    "The old folder is still there" : {
 
     },
     "the other engine" : {

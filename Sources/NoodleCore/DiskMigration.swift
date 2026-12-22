@@ -102,7 +102,7 @@ public enum DiskMigration {
         try? FileManager.default.createDirectory(at: runDir, withIntermediateDirectories: true)
         chmod(runDir.path, 0o700)
         let lockFD = try acquireLock(runDir, root: root)
-        defer { close(lockFD) }
+        defer { DataFolderCopy.unlock(lockFD) }
         try requireNoOpener(source)
 
         var before = stat()

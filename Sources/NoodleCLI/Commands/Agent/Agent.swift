@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 import NoodleAgent
 import NoodleCore
@@ -217,22 +218,22 @@ private func agentDiff(_ id: String) {
         _ = try agentStore.load(id)
         let data = (try? Data(contentsOf: agentStore.patchFile(id))) ?? Data()
         if data.isEmpty { out("run \(id) produced no changes"); return }
-        FileHandle.standardOutput.write(data)
+        // Into a file or a pipe it stays the exact patch, so `git apply` can read it.
+        FileHandle.standardOutput.write(isatty(STDOUT_FILENO) == 1 ? Data(AgentPatchReview.display(data).utf8) : data)
     } catch { die(error.localizedDescription) }
 }
 
 private func agentApply(_ id: String, allowRisky: Bool) {
     do {
         var meta = try agentStore.load(id)
-        let patch = agentStore.patchFile(id)
-        let data = (try? Data(contentsOf: patch)) ?? Data()
+        let data = (try? Data(contentsOf: agentStore.patchFile(id))) ?? Data()
         guard !data.isEmpty else { out("run \(id) produced no changes"); return }
         let risky = AgentPatchReview.findings(in: String(decoding: data, as: UTF8.self))
         if !risky.isEmpty && !allowRisky {
-            for f in risky { err("  \(AgentEvent.printable(f.path)): \(f.reason)") }
+            for f in risky { err("  \(AgentPatchReview.display(Data(f.path.utf8))): \(f.reason)") }
             die("run \(id) touches files that need a closer look (above). Review `noodle agent diff \(id)`, then rerun with --allow-risky.")
         }
-        let result = try applyAgentPatch(patch, to: URL(fileURLWithPath: meta.folder))
+        let result = try applyAgentPatch(data, to: URL(fileURLWithPath: meta.folder))
         if !result.isEmpty { out(result) }
         meta.status = .applied
         try agentStore.save(meta)

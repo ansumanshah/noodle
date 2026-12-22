@@ -6,7 +6,14 @@ extension ChatAgentSession {
     func endTurn() async {
         try? await killProcesses()
         guard let workspace else { return }
-        changes = (try? await Task.detached { try workspace.changes() }.value) ?? []
+        do {
+            changes = try await Task.detached { try workspace.changes() }.value
+            changesUnknown = false
+        } catch {
+            changes = []
+            changesUnknown = true
+            notice = String(localized: "Could not list what the agent changed, so there is nothing to apply (\(error.localizedDescription)).")
+        }
         excluded.formIntersection(changes.map(\.path))
     }
 
@@ -18,10 +25,10 @@ extension ChatAgentSession {
             return
         }
         guard let workspace else { return }
-        let selected = changes.filter { !excluded.contains($0.path) }
+        let selected = changes.filter { !excluded.contains($0.path) }, leftOut = changes.filter { excluded.contains($0.path) }
         let (updated, result) = await Task.detached {
             var copy = workspace
-            let result = copy.apply(selected)
+            let result = copy.apply(selected, leftOut: leftOut)
             return (copy, result)
         }.value
         self.workspace = updated

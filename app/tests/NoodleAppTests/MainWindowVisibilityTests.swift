@@ -27,7 +27,7 @@ import Testing
     }
 
     @Test func runningWorkKeepsThisProcess() {
-        let running: [WindowCloseWork] = [.init(macMachine: true), .init(models: true), .init(modelCreate: true),
+        let running: [WindowCloseWork] = [.init(macMachine: true), .init(models: true), .init(modelCreate: true), .init(agentChanges: true),
                                           .init(appInstalls: 1), .init(composeActions: 1), .init(kubernetes: .start)]
         for work in running { #expect(work.keepsProcess, "\(work)") }
     }

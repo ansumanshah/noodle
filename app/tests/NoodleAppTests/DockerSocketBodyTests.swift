@@ -53,6 +53,25 @@ private final class BodyServer: @unchecked Sendable {
         #expect(server.finished, "the peer must be allowed to finish; closing early kills a running exec")
     }
 
+    /// The server closing used to cancel the read in progress: about a third of replies failed with eight at once.
+    @Test func repliesArriveWholeWhenTheServerClosesRightAfterThem() async throws {
+        try await withThrowingTaskGroup(of: Int.self) { group in
+            for _ in 0..<8 {
+                group.addTask {
+                    var whole = 0
+                    for _ in 0..<12 {
+                        let server = BodyServer(total: 3 << 20)
+                        let reply = try await DockerSocket(path: server.path).request("GET", "/x", timeout: 60)
+                        if reply.body.count == server.total { whole += 1 }
+                    }
+                    return whole
+                }
+            }
+            let whole = try await group.reduce(0, +)
+            #expect(whole == 96)
+        }
+    }
+
     @Test func streamingReadsOnDemand() async throws {
         let server = BodyServer(total: 256 << 20)
         let stream = try await DockerSocket(path: server.path).stream("GET", "/x")

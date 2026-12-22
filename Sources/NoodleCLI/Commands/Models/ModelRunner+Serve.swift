@@ -13,7 +13,7 @@ extension ModelRunner {
         try store.checkWeights(modelFile)
         let backend = try store.backend(for: model)
         let llama = LlamaServer.handles(modelFile)
-        if llama, LlamaServer.cpuMoELayers(physicalMemory: ProcessInfo.processInfo.physicalMemory) == nil {
+        if llama, LlamaServer.needsLargeMac(modelFile), LlamaServer.cpuMoELayers(physicalMemory: ProcessInfo.processInfo.physicalMemory) == nil {
             throw CLIError(LlamaServer.tooLittleMemory)
         }
         let loaded = liveSession().map { $0.model == model } == true

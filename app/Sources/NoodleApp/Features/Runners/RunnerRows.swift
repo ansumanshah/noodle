@@ -15,6 +15,8 @@ enum RunnerRows {
     static func holdLine(_ state: RunnerState, on: Bool) -> String? {
         guard on, var hold = state.hold, !hold.isEmpty else { return nil }
         // The helper writes "Holding new jobs: <why>"; keep the why and localise the lead-in.
+        // A Linux-only hold already says so in full.
+        if hold.hasPrefix("Holding new Linux jobs: ") { return hold }
         let lead = "Holding new jobs: "
         if hold.hasPrefix(lead) { hold.removeFirst(lead.count) }
         return String(localized: "Holding new jobs: \(hold)")

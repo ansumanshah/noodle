@@ -14,8 +14,10 @@ final class MoveFakeEngine: EngineControl {
         calls.append("stop")
         if failStop, calls.filter({ $0 == "stop" }).count > 1 { throw NSError(domain: "fake", code: 2, userInfo: [NSLocalizedDescriptionKey: "no stop"]) }
     }
+    var onStart: () -> Void = {}
     func start() throws {
         calls.append("start")
+        onStart()
         if failStart { failStart = false; throw NSError(domain: "fake", code: 1, userInfo: [NSLocalizedDescriptionKey: "no start"]) }
     }
     func othersUsing(_ folder: URL) -> [Int32] { users.count > 1 ? users.removeFirst() : users[0] }
@@ -56,7 +58,7 @@ struct MoveFixture {
         // The move let go of the daemon's lock, so the old folder's engine can start again.
         let fd = DataFolderCopy.lock(source)
         #expect(fd != nil)
-        if let fd { close(fd) }
+        if let fd { DataFolderCopy.unlock(fd) }
     }
     func cleanup() { try? FileManager.default.removeItem(at: base) }
 }
@@ -72,6 +74,17 @@ struct MoveFixture {
         #expect(try FileManager.default.destinationOfSymbolicLink(atPath: f.target.appendingPathComponent("link").path) == "images.json")
         // The stopped daemon's run folder is not carried over.
         #expect(!FileManager.default.fileExists(atPath: f.target.appendingPathComponent("run").path))
+    }
+
+    @Test func aFileSavedInTheOldFolderDuringTheMoveIsNeverDeleted() throws {
+        let f = try MoveFixture(); defer { f.cleanup() }
+        let chats = f.source.appendingPathComponent("models/chat-history.json")
+        f.engine.onStart = { try? Data("newer".utf8).write(to: chats, options: .atomic) }
+        var said: [String] = []
+        try f.move { $0.progress = { said.append($0) } }.run()
+        #expect(DataLocation.read(f.location)?.path == f.target.path)
+        #expect(try String(contentsOf: chats, encoding: .utf8) == "newer")
+        #expect(said.last?.contains("models/chat-history.json") == true)
     }
 
     @Test func notEnoughSpaceChangesNothing() throws {

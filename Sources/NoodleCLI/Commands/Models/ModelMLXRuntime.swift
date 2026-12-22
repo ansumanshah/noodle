@@ -44,10 +44,11 @@ enum ModelMLXRuntime {
         let model = try store.path(for: session.model)
         let experts = LlamaServer.expertBytes(ofGGUF: model)
         let weights = LlamaServer.gpuBytes(ofGGUF: model)
+        // A dense GGUF sent here for its cache has no experts, so the Mac size that gates the big models does not apply.
         guard let layers = LlamaServer.cpuMoELayers(physicalMemory: memory, availableMemory: ModelMemoryWatchdog.availableMemory(),
                                                     pressure: ModelMemoryWatchdog.pressureLevel(),
                                                     modelBytes: weights,
-                                                    expertBytes: experts) else {
+                                                    expertBytes: experts) ?? (LlamaServer.needsLargeMac(model) ? nil : 0) else {
             throw CLIError(LlamaServer.tooLittleMemory)
         }
         return (LlamaServer.arguments(executable: session.executable, model: (url: model, alias: MLXServeLaunch.modelID(session.model)),
@@ -59,7 +60,8 @@ enum ModelMLXRuntime {
                                      multiTokenPrediction: LlamaServer.multiTokenPrediction(physicalMemory: memory, architecture: LlamaServer.architecture(ofGGUF: model)),
                                      network: ModelNetworkSetting.enabled(root: store.directory.deletingLastPathComponent()),
                                      physicalMemory: memory, architecture: LlamaServer.architecture(ofGGUF: model),
-                                     parallel: ModelParallelSetting.saved(root: store.directory.deletingLastPathComponent())),
+                                     parallel: ModelParallelSetting.saved(root: store.directory.deletingLastPathComponent()),
+                                     kvBytesPerToken: LlamaServer.kvBytesPerToken(ofGGUF: model)),
                 experts.count, weights)
     }
 

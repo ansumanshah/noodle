@@ -57,6 +57,8 @@ import NoodleRunners
         #expect(RunnerRows.holdLine(state, on: false) == nil)
         state.hold = "Holding new jobs: this Mac is low on memory"   // the helper's own text keeps one lead-in
         #expect(RunnerRows.holdLine(state, on: true) == "Holding new jobs: this Mac is low on memory")
+        state.hold = "Holding new Linux jobs: 1.5 GB free on the Linux disk, needs 2 GB"
+        #expect(RunnerRows.holdLine(state, on: true) == state.hold)
     }
 
     @Test func trustTags() {

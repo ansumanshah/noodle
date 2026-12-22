@@ -51,8 +51,13 @@ public enum HostLoopback {
     }
 
     /// The model server's recorded port, `models/session.json` key `port`, when a session exists.
-    public static func modelSessionPort(root: URL) -> UInt16? {
-        let file = root.appendingPathComponent("models", isDirectory: true).appendingPathComponent("session.json")
+    public static func modelSessionPort(root: URL) -> UInt16? { port(in: "session.json", root: root) }
+
+    /// The Model Runner API's port, `models/docker-access.json` key `port`, once something asked for it.
+    public static func modelRunnerPort(root: URL) -> UInt16? { port(in: "docker-access.json", root: root) }
+
+    private static func port(in name: String, root: URL) -> UInt16? {
+        let file = root.appendingPathComponent("models", isDirectory: true).appendingPathComponent(name)
         guard let data = try? Data(contentsOf: file),
               let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let port = object["port"] as? Int, let value = UInt16(exactly: port), value != 0 else { return nil }

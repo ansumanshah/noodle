@@ -40,6 +40,9 @@ public enum LocalModelMemoryRefusal {
         body.contains(#""type":"out_of_memory""#) || body.contains(#""type": "out_of_memory""#)
     }
 
+    /// The model was unloaded just as its load finished. Noodle holds the launch lock then, so it is the memory guard's doing.
+    static func unloadedWhileLoading(_ body: String) -> Bool { body.contains(#""type":"model_not_loaded""#) }
+
     /// The engine's own readable reason from a memory refusal JSON body, or nil when absent.
     /// The body may follow curl's own error line, so the JSON is read from the first "{".
     public static func reason(in body: String) -> String? {
@@ -56,6 +59,7 @@ public enum LocalModelMemoryRefusal {
 
     /// The friendly line plus the engine's own detail, or nil when the body is another error.
     public static func userMessage(for body: String) -> String? {
+        if unloadedWhileLoading(body) { return message + "\nThe model was unloaded before it could answer." }
         guard matches(body) || loadRefused(body) else { return nil }
         let detail = reason(in: body) ?? body.trimmingCharacters(in: .whitespacesAndNewlines)
         return message + "\n" + detail

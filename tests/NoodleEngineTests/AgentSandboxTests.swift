@@ -284,6 +284,81 @@ private func config(_ folder: URL) -> AgentRunConfig {
     #expect(AgentPatchReview.findings(in: patch).map(\.path) == [".Envrc", ".GitHub/Workflows/ci.yml", "claude.MD"])
 }
 
+@Test func agentPatchReviewFlagsExecutableBitScriptsHiddenCharactersAndQuotedNames() {
+    let patch = """
+    diff --git a/run.sh b/run.sh
+    old mode 100644
+    new mode 100755
+    diff --git a/tool b/tool
+    new file mode 100755
+    diff --git a/package.json b/package.json
+    diff --git a/sub/.vscode/tasks.json b/sub/.vscode/tasks.json
+    diff --git a/ok.txt b/ok.txt
+    new file mode 100644
+    @@ -0,0 +1 @@
+    +access = \u{202E}admin
+    diff --git a/plain.txt b/plain.txt
+    +--- looks like a header but is not hidden
+    diff --git "a/.github/workflows/x\"y.yml" "b/.github/workflows/x\"y.yml"
+    """
+    let found = AgentPatchReview.findings(in: patch)
+    #expect(found.map(\.path) == ["run.sh", "tool", "package.json", "sub/.vscode/tasks.json", "ok.txt", ".github/workflows/x\"y.yml"])
+    #expect(found.first { $0.path == "ok.txt" }?.reason.contains("invisible") == true)
+}
+
+@Test func agentDiffDisplayShowsEscapesAndHiddenCharactersInsteadOfActingOnThem() {
+    let shown = AgentPatchReview.display(Data("+a\u{1B}[2J\r\u{202E}b\tc\n".utf8))
+    #expect(shown == "+a<U+001B>[2J<U+000D><U+202E>b\tc\n")
+}
+
+@Test func applyUsesTheReviewedBytesAndRefusesAnEditedFile() throws {
+    let repo = try makeRepo()
+    let run = try scratchDir("run-edited").resolvingSymlinksInPath()
+    defer { try? FileManager.default.removeItem(at: repo); try? FileManager.default.removeItem(at: run) }
+    let ws = AgentWorkspace(source: repo, work: run.appendingPathComponent("work"), scratch: run.appendingPathComponent("index"))
+    let base = try ws.prepare()
+    try "agent\n".write(to: ws.work.appendingPathComponent("a.txt"), atomically: true, encoding: .utf8)
+    let (patch, _) = try ws.diff(from: base, to: try ws.snapshot("after"))
+    // The user saves a different change to the same line after the copy: nothing is overwritten.
+    try "mine\n".write(to: repo.appendingPathComponent("a.txt"), atomically: true, encoding: .utf8)
+    #expect(throws: AgentError.self) { _ = try applyAgentPatch(patch, to: repo) }
+    #expect(try String(contentsOf: repo.appendingPathComponent("a.txt"), encoding: .utf8) == "mine\n")
+    ws.remove()
+}
+
+@Test func applyOfAMovedFileThatCannotBeWrittenKeepsTheOriginal() throws {
+    let repo = try makeRepo()
+    let run = try scratchDir("run-moved").resolvingSymlinksInPath()
+    defer { try? FileManager.default.removeItem(at: repo); try? FileManager.default.removeItem(at: run) }
+    let ws = AgentWorkspace(source: repo, work: run.appendingPathComponent("work"), scratch: run.appendingPathComponent("index"))
+    let base = try ws.prepare()
+    try FileManager.default.moveItem(at: ws.work.appendingPathComponent("a.txt"), to: ws.work.appendingPathComponent("b.txt"))
+    let (patch, _) = try ws.diff(from: base, to: try ws.snapshot("after"))
+    // The user already has a b.txt, so the new file cannot be written; the original must stay too.
+    try "theirs\n".write(to: repo.appendingPathComponent("b.txt"), atomically: true, encoding: .utf8)
+    #expect(throws: AgentError.self) { _ = try applyAgentPatch(patch, to: repo) }
+    #expect(try String(contentsOf: repo.appendingPathComponent("a.txt"), encoding: .utf8) == "one\n")
+    #expect(try String(contentsOf: repo.appendingPathComponent("b.txt"), encoding: .utf8) == "theirs\n")
+    ws.remove()
+}
+
+@Test func gatewayPriceTableCoversEveryModelTheCLIOffers() throws {
+    let proxy = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        .appendingPathComponent("tools/agent-sandbox/proxy.mjs")
+    let source = try String(contentsOf: proxy, encoding: .utf8)
+    let table = try #require(source.range(of: "export const PRICES = {")).upperBound
+    let body = source[table...]
+    let end = try #require(body.range(of: "\n};")).lowerBound
+    let priced = Set(body[..<end].split(separator: "\n").compactMap { line -> String? in
+        let t = line.trimmingCharacters(in: .whitespaces)
+        guard t.hasPrefix("\"claude-"), let close = t.dropFirst().firstIndex(of: "\"") else { return nil }
+        return String(t[t.index(after: t.startIndex)..<close])
+    })
+    let offered = Set(AgentSandbox.pricedModels + [AgentSandbox.defaultModel])
+    #expect(offered.subtracting(priced).isEmpty, "missing from proxy.mjs PRICES: \(offered.subtracting(priced).sorted())")
+    #expect(priced.subtracting(offered).isEmpty, "priced in proxy.mjs but not offered by the CLI: \(priced.subtracting(offered).sorted())")
+}
+
 @Test func agentWorkspaceReplacesASymlinkedGitDirectory() throws {
     let other = try makeRepo()
     let folder = try scratchDir("symlinked").resolvingSymlinksInPath()
@@ -504,4 +579,28 @@ private final class Events: @unchecked Sendable {
     #expect(throws: AgentError.self) { _ = try o.run { _ in } }
     #expect(!h.calls.contains("network create"))
     #expect(h.store.list().isEmpty)
+}
+
+@Test func aRiskyFileAfterACRLFFileIsStillFlagged() {
+    let patch = "diff --git a/notes.txt b/notes.txt\n--- a/notes.txt\n+++ b/notes.txt\n@@ -1 +1 @@\n-a\r\n+b\r\n"
+        + "diff --git a/.husky/pre-commit b/.husky/pre-commit\nnew file mode 100755\n"
+    let findings = AgentPatchReview.findings(in: patch)
+    #expect(findings.map(\.path) == [".husky/pre-commit", ".husky/pre-commit"])
+    #expect(findings.last?.reason == "becomes executable")
+}
+
+@Test func aPatchCannotHideFromTheReview() {
+    func reasons(_ patch: String) -> [String] { AgentPatchReview.findings(in: patch).map { "\($0.path): \($0.reason)" } }
+    let hidden = "added line with invisible or direction-changing characters", tools = "runs or configures tools on your Mac"
+    // APFS opens these as .husky and package.json.
+    #expect(reasons("diff --git a/.hu\u{17F}ky/pre-commit b/.hu\u{17F}ky/pre-commit\n") == [".hu\u{17F}ky/pre-commit: \(tools)"])
+    #expect(reasons("diff --git a/pac\u{212A}age.json b/pac\u{212A}age.json\n").count == 1)
+    let start = "diff --git a/a.c b/a.c\n--- a/a.c\n+++ b/a.c\n@@ -0,0 +1 @@\n"
+    #expect(reasons(start + "+++i; // \u{202E}\n") == ["a.c: \(hidden)"])   // the source line is "++i; ..."
+    #expect(reasons(start + "+\u{200D}x\n") == ["a.c: \(hidden)"])          // plus and joiner are one Character
+    #expect(reasons(start + "+plain\n").isEmpty)
+    #expect(reasons("diff --git a/\u{301}x b/\u{301}x\nnew file mode 100755\n") == ["\u{301}x: becomes executable"])
+    #expect(reasons("diff --git a/a\u{200B}b b/a\u{200B}b\n") == ["a\u{200B}b: name has invisible or direction-changing characters"])
+    #expect(reasons("diff --git nonsense\nnew file mode 100755\n").count == 2)
+    #expect(reasons("diff --git a/x.txt b/x.txt\nGIT binary patch\n") == ["x.txt: binary change, its content is not shown"])
 }

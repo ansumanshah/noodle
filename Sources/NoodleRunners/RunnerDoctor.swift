@@ -163,8 +163,14 @@ public enum RunnerDoctor {
         }
     }
 
+    private static func guestDiskHold(_ p: RunnerDoctorProbes) -> Bool { p.hold?.hasPrefix("Holding new Linux jobs") == true }
+
     private static func disk(_ p: RunnerDoctorProbes, _ f: inout FindingList) {
-        if let hold = p.hold, !memoryHold(p) {
+        if guestDiskHold(p), let hold = p.hold {
+            f.add("linux-disk", .problem, hold + ".",
+                  fix: "Run `noodle disk reclaim`, or delete unused images, containers and volumes. Linux jobs start again by themselves once there is room.")
+        }
+        if let hold = p.hold, !memoryHold(p), !guestDiskHold(p) {
             f.add("disk", .problem, hold + ".",
                   fix: "Delete unused images and volumes, or other files on this volume. Jobs start again by themselves once there is room.")
         } else if let free = p.freeDiskBytes {

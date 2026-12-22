@@ -4,23 +4,18 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
-### Added
+## [26.12.10]
+
 ### Added
 
 - `noodle workflows suggest` offers edits to a repo's workflow files: move a job to this Mac, fall back to GitHub's runners when the Mac is off, cancel older pull request runs, add a timeout, read-only token permissions and package caching. Each edit is shown as a diff and written only with `--write`. Comments and formatting are kept.
 - `noodle workflows check` finds mistakes in workflow files and shell errors in `run:` steps. It fetches actionlint and shellcheck on first use.
 - `noodle workflows run` runs a workflow in containers on Noodle, with fake secrets and variables, stand-in or skipped steps for deploys, publishing and cloud logins, and a sample event. `noodle workflows mock init` writes the starter file. The output marks each step real, mocked or skipped.
 - **Workflows…** on a repo in Runners > Repos shows the suggestions with Apply, and has Check, Edit Mocks and Run Locally.
-
-### Added
-
 - Open a Dockerfile in Noodle to see it with line numbers and colour, beside plain suggestions for a smaller image and faster builds: unpinned or large base images, code copied before dependencies install, package files left behind, missing cache mounts, a missing `.dockerignore`, running as root, secrets in `ARG` or `ENV`, and more. Where a fix is safe, **Review Fix…** shows the change before writing it. **Build** builds the file's folder as `<folder>:dockerfile`, and the build shows in Builds.
 - Noodle is listed under Open With for files ending in `.dockerfile` or `.containerfile`, and never becomes their default app on its own. Files named just `Dockerfile` have no extension, so open them with Open With > Other… in Finder, drop them on Noodle in the Dock, or run `noodle open Dockerfile`.
 - Settings > Docker > **Open Dockerfiles with Noodle** makes Noodle the default app for `.dockerfile` files, and **Restore Previous App** undoes it.
 - `noodle dockerfile check <file>` prints the same suggestions, with `--json` for scripts.
-
-### Fixed
-
 - Other apps can read recent model requests (client, tokens, timing, cache hit) from a local endpoint. No prompt or reply text is kept.
 - `docker save` archives now hold an OCI image layout (`oci-layout`, `index.json` and `blobs/sha256/`) beside `manifest.json`, as current Docker writes, so OCI tools can read them. The pulled image keeps its config digest.
 - The Linux kernel has Landlock, so tools in containers can sandbox themselves with it.
@@ -42,6 +37,9 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - Images pulled before 26.12.8 now give up their second copy too: after the Linux VM starts, their layers are unpacked once more, and the copy on the Mac is deleted once the VM layer is checked.
 - Pushing a pulled image you have not changed sends its original manifest, so its digest stays the same.
 - Runners pick up the next job of a run sooner: the helper checks GitHub the moment a job ends, not up to 10 seconds later.
+- `noodle agent` uses Claude Opus 5.6 by default, and `--model` also takes Claude Sonnet 5.6. Opus 5.6 needs 30-day data retention on your API organization, unless Anthropic has approved it for zero retention; if requests are refused for that, pass `--model claude-opus-5-5`.
+- Updated: BuildKit v0.35.2, k3s v1.37.4, Linux 6.18.70, cloudflared 2026.12.2, Grype 0.124.0, Syft 1.58.0 and Claude Code 2.1.353.
+- `docker save` writes only the tags you asked for.
 
 ### Fixed
 
@@ -52,6 +50,21 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - `docker events` filters match Docker's: `container=web` also hides other kinds of events, names match by prefix, `image=alpine` matches any tag, and `event=exec_start` matches each exec.
 - The Linux VM could stay awake with nothing running. When a container or build ended on a busy Mac, an older "busy" report could arrive after the newer "idle" one and stick.
 - macOS runner jobs now keep SwiftPM and Xcode caches in the job's scratch home. They used the real home before, so a job could hang when a cache there sat on an external drive.
+- Adding a capability while dropping ALL gives the container only that capability, and adding ALL while dropping one gives the rest, as Docker does.
+- The build worker has its own view of cgroups and mounts, so a build step cannot reach the Linux VM's.
+- A Dockerfile that adds nothing to its base image builds instead of failing to export.
+- `exec --privileged` joins the container's own cgroup, or fails if it cannot.
+- A process killed inside the guest's network setup is reported as a failure, not as success.
+- Moving the data folder follows links before it compares folders, refuses disks that are not APFS, and keeps the Docker plugin links working.
+- Agent in Models chat never writes into `.git`, whatever its letter case.
+- Pinned chats stay when the chat list reaches its limit.
+- **Free Memory** and `noodle memory reclaim` work right after a build. For five minutes they said the Linux VM was busy, because the builder was still up.
+- `noodle agent apply` writes exactly the patch it reviewed. The review shows hidden characters as text, and points out files that become executable, git hooks, package scripts and editor tasks.
+- Linux runner jobs wait when the Linux VM's own disk is nearly full, and `noodle runners status` says how much space is free and how much is needed. They used to start and fail partway. macOS jobs still run.
+- The app no longer drops a reply with "Operation canceled" when the engine closes the connection right after sending it.
+- `noodle doctor --json` includes the suggested fix for each issue, as the text output does.
+- Containers reach the local model API at `host.docker.internal`. Requests could be refused or hang, most often right after the Linux VM started.
+- A small imported GGUF no longer asks for far more memory than it needs. On a 16 GB Mac, a 0.6B model needed about 15 GB for its cache; it now runs on llama.cpp in about 2 GB. The first such model downloads llama.cpp (18 MB).
 
 ## [26.12.9]
 

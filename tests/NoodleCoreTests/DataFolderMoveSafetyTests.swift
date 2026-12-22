@@ -91,3 +91,23 @@ import Testing
         #expect(DataFolderCopy.mismatch(f.source, f.target) == nil)
     }
 }
+
+@Suite struct DataFolderLockTests {
+    /// Programs start all the time in the app; closing alone left the lock held about once in 70 tries.
+    @Test func theLockIsFreeAtOnceWhileOtherProgramsStart() async throws {
+        let f = try MoveFixture(); defer { f.cleanup() }
+        let starting = Task.detached {
+            while !Task.isCancelled {
+                let p = Process(); p.executableURL = URL(fileURLWithPath: "/usr/bin/true")
+                try p.run(); p.waitUntilExit()
+            }
+        }
+        var refused = 0
+        for _ in 0..<20_000 {
+            if let fd = DataFolderCopy.lock(f.source) { DataFolderCopy.unlock(fd) } else { refused += 1 }
+        }
+        starting.cancel()
+        try await starting.value
+        #expect(refused == 0)
+    }
+}

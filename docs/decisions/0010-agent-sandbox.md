@@ -137,7 +137,7 @@ Three independent layers, so no single bug overspends:
 2. **Gateway hard cap.** The proxy reads `usage` from every response (JSON and SSE `message_start` and `message_delta`, also when the upstream stream breaks) and prices it by the requested, validated model, never the model string in the response. The per-model table covers input, output, cache read and cache write at the 1-hour rate. It refuses new requests with HTTP 400, not 429, which the CLI would retry. At most two requests are in flight, each reserves a worst-case input cost, and a new request is refused once spend plus in-flight reservations reaches the cap. `max_tokens` is clamped to 32,000 and the 1M-context beta is dropped, so the overrun is bounded by two requests: at worst about $2.25 each on Opus (200K input tokens priced as 1-hour cache writes plus 32K output), far less in practice. A stream that ends without its final usage is charged an upper bound from the bytes it streamed, capped at `max_tokens`. A model missing from the table is refused, so the table doubles as a model allow list.
 3. **Host watchdog.** The orchestrator watches the gateway's meter lines and Claude Code's result. If either reaches the cap, if `apiKeySource` is wrong, or if the wall clock passes `--timeout`, it removes the agent container and kills the CLI process.
 
-Default budget is $1.00 per run, maximum $20 without `--allow-large-budget`. Default model `claude-opus-5-5`, effort `medium`.
+Default budget is $1.00 per run, maximum $20 without `--allow-large-budget`. Default model `claude-opus-5-6`, effort `medium`.
 
 ### Host-side git and apply
 

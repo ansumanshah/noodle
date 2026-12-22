@@ -93,7 +93,7 @@ extension ChatAgentSession {
 
     private func writeDiff(_ id: String, _ path: String, _ content: String) async throws -> String {
         let old = try? await container.exec(id, argv: ["cat", path], timeout: 30)
-        return path + "\n" + ModelToolFiles.diff(old: old?.exitCode == 0 ? old?.output : nil, new: content)
+        return path + "\n" + ChatAgentPolicy.visibleLines(ModelToolFiles.diff(old: old?.exitCode == 0 ? old?.output : nil, new: content))
     }
 
     /// Waits for Allow or Deny. Stopping the reply denies.

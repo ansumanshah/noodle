@@ -1,8 +1,27 @@
 import Darwin
 import Foundation
+import Synchronization
 
 /// Private, atomic local storage. Never follows an existing file or models-directory symlink.
 enum ModelChatPersistence {
+    private struct FolderMove { var running = false; var moved: (from: String, to: String)? }
+    private static let folderMove = Mutex(FolderMove())
+
+    /// True while the data folder moves: a save into the old folder would be left behind. Queued saves wait.
+    static var paused: Bool { folderMove.withLock { $0.running } }
+    static func pause() { folderMove.withLock { $0.running = true } }
+
+    /// After a move, `moved` sends later saves to the new folder; the paths in this process still name the old one.
+    static func resume(moved: (from: URL, to: URL)? = nil) {
+        folderMove.withLock { $0 = FolderMove(moved: moved.map { ($0.from.standardizedFileURL.path, $0.to.standardizedFileURL.path) }) }
+    }
+
+    private static func current(_ file: URL) -> URL {
+        guard let moved = folderMove.withLock({ $0.moved }) else { return file }
+        let path = file.standardizedFileURL.path
+        return path.hasPrefix(moved.from + "/") ? URL(fileURLWithPath: moved.to + path.dropFirst(moved.from.count)) : file
+    }
+
     static func validate(_ file: URL) throws {
         for url in [file.deletingLastPathComponent(), file] {
             let values = try url.resourceValues(forKeys: [.isSymbolicLinkKey, .isDirectoryKey, .isRegularFileKey])
@@ -14,6 +33,8 @@ enum ModelChatPersistence {
     }
 
     static func write(_ data: Data, to file: URL) throws {
+        guard !paused else { throw CocoaError(.fileWriteNoPermission) }
+        let file = current(file)
         let manager = FileManager.default
         let directory = file.deletingLastPathComponent()
         if manager.fileExists(atPath: directory.path) {

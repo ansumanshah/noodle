@@ -104,6 +104,10 @@ if [[ $mode == stamp ]]; then
   exit 0
 fi
 
+# A build makes `.build/<config>` a link to its products. A restore from the cache builds nothing, and test scripts use it.
+link=$root/.build/$config
+if [[ $bin == */.build/out/* && ! -e $link ]]; then mkdir -p "$root/.build" && ln -sfn "out/Products/${bin##*/}" "$link"; fi
+
 if fresh; then
   echo "swift-products: $config is up to date (key $key)"
   exit 0

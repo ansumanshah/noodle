@@ -74,10 +74,6 @@ test-release-source:
 release step="plan":
     scripts/release.sh {{step}}
 
-# Build and test the engine from an isolated HEAD export or a prepared preview.
-engine-alone *tree:
-    scripts/check-engine-alone.sh {{tree}}
-
 # Prepare the complete open-source candidate without history or local settings.
 preview-source directory:
     bash scripts/preview-source.sh "{{directory}}"

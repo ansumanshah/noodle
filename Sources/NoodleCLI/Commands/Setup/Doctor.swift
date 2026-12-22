@@ -22,7 +22,7 @@ private final class DoctorRun {
     let fix: Bool
     let json: Bool
     let fm = FileManager.default
-    var records: [(message: String, fixed: Bool)] = []
+    var records: [(message: String, fixed: Bool, fix: String?)] = []
     var issues = 0
     var unresolved = 0
     var repairable = 0
@@ -37,7 +37,7 @@ private final class DoctorRun {
     /// `hint` is the next step for an issue Noodle will not repair itself.
     func issue(_ message: String, hint: String? = nil, repair: (() throws -> Void)? = nil) {
         issues += 1
-        records.append((message, false))
+        records.append((message, false, hint))
         note("issue: \(message)")
         if let hint { note("  fix: \(hint)") }
         if !fix, repair != nil { repairable += 1 }

@@ -92,7 +92,9 @@ extension Engine {
                 usage = VMStatus.Usage(cpus: active.cpus, memoryMiB: active.memoryMiB,
                                        memoryUsed: sample?["memory_used"]?.int.flatMap { UInt64(exactly: $0) },
                                        cpuBusy: sample?["cpu_busy"]?.int.flatMap { UInt64(exactly: $0) },
-                                       cpuTotal: sample?["cpu_total"]?.int.flatMap { UInt64(exactly: $0) })
+                                       cpuTotal: sample?["cpu_total"]?.int.flatMap { UInt64(exactly: $0) },
+                                       diskFree: sample?["disk_free"]?.int.flatMap { UInt64(exactly: $0) },
+                                       diskTotal: sample?["disk_total"]?.int.flatMap { UInt64(exactly: $0) })
             }
         }
         let readiness = await vm.readiness
@@ -108,6 +110,15 @@ extension Engine {
     public func sleepVMsIfIdle() async -> Bool {
         guard !containers.values.contains(where: { $0.status == .running }) else { return false }
         var slept = false
+        // The builder kept warm after the last build holds the VM awake. Its stream closes a moment after it stops.
+        if nativeBuilder != nil, nativeConnections.isEmpty {
+            await stopIdleNativeBuilder()
+            for _ in 0..<50 {
+                slept = await main.vm.sleepIfIdle()
+                if slept { break }
+                try? await Task.sleep(for: .milliseconds(20))
+            }
+        }
         for rt in runtimes {
             let didSleep = await rt.vm.sleepIfIdle()
             slept = slept || didSleep

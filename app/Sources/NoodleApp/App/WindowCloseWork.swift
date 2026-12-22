@@ -7,12 +7,14 @@ struct WindowCloseWork: Equatable {
     /// Model download, delete, server start or a streaming chat reply (`ModelsPageStore.busy`).
     var models = false
     var modelCreate = false
+    /// Changes the chat agent made that are neither applied nor discarded: they live only in this process.
+    var agentChanges = false
     var appInstalls = 0
     var composeActions = 0
     var kubernetes: KubernetesStore.Action?
 
     var keepsProcess: Bool {
-        macMachine || models || modelCreate || appInstalls > 0 || composeActions > 0 || kubernetes != nil
+        macMachine || models || modelCreate || agentChanges || appInstalls > 0 || composeActions > 0 || kubernetes != nil
     }
 
     /// The Models stores are read only if they exist (the live one loads chat history). The other stores are cheap to
@@ -21,6 +23,7 @@ struct WindowCloseWork: Equatable {
         let models = ModelsPage.existingStore(demo: env.demo)
         return WindowCloseWork(macMachine: env.macMachine.isActive, models: (models?.busy ?? false) || LauncherController.isStreaming,
                                modelCreate: models.map { ModelCreateStore.existing(models: $0)?.running ?? false } ?? false,
+                               agentChanges: models?.agentHasUnappliedWork ?? false,
                                appInstalls: env.apps.progress.count, composeActions: env.compose.progress.count,
                                kubernetes: env.kubernetes.action)
     }

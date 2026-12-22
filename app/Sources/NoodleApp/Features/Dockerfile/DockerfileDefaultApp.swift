@@ -27,16 +27,25 @@ final class DockerfileDefaultApp {
 
     private let setting: any DefaultAppSetting
     private let defaults: UserDefaults
+    private let lookUpTypes: () -> [UTType]
     private(set) var current: URL?
     private(set) var busy = false
     var error: String?
 
-    init(setting: any DefaultAppSetting = WorkspaceDefaultApp(), defaults: UserDefaults = .standard) {
+    init(
+        setting: any DefaultAppSetting = WorkspaceDefaultApp(), defaults: UserDefaults = .standard,
+        lookUpTypes: @escaping () -> [UTType] = { DockerfileDefaultApp.extensions.compactMap { UTType(filenameExtension: $0, conformingTo: .data) } }
+    ) {
         self.setting = setting
         self.defaults = defaults
+        self.lookUpTypes = lookUpTypes
     }
 
-    var types: [UTType] { Self.extensions.compactMap { UTType(filenameExtension: $0, conformingTo: .data) } }
+    /// Each type once: macOS maps both extensions to one type once Noodle is registered, and to two before that.
+    var types: [UTType] {
+        var seen: Set<UTType> = []
+        return lookUpTypes().filter { seen.insert($0).inserted }
+    }
     var isNoodle: Bool { current.map { Self.same($0, setting.thisApp) } ?? false }
     /// The app Noodle replaced, per type identifier.
     var previous: [String: URL] {

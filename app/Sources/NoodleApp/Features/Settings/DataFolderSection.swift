@@ -29,7 +29,7 @@ struct DataFolderSection: View {
                             titleVisibility: .visible, presenting: chosen) { url in
             Button("Move") { Task { await move(to: url) } }
         } message: { url in
-            Text("Noodle stops, so running containers stop. It copies everything to \(url.path), checks the copy, starts from there, then deletes the old folder. Keep that disk connected while Noodle runs.")
+            Text("Noodle stops, so running containers stop. It copies everything to \(url.path), checks the copy, starts from there, then deletes the old folder. Agent changes you have not applied are discarded. Keep that disk connected while Noodle runs.")
         }
     }
 
@@ -49,13 +49,25 @@ struct DataFolderSection: View {
         moving = true
         note = String(localized: "Moving. This can take a few minutes for a large folder.")
         env.connection.transition = .stopping
+        ModelChatPersistence.pause()
+        env.nav.setupMutationRunning = true   // no quit or restart now: a new copy of the app would save to the old folder
         let r = await CLI.run(["storage", "move", url.path], timeout: 6 * 3600)
         env.connection.transition = nil
+        env.nav.setupMutationRunning = false
         moving = false
         guard r.code == 0 else {
+            ModelChatPersistence.resume()
             note = r.output.split(separator: "\n").last.map(String.init) ?? String(localized: "The move failed. Noodle still uses its old folder.")
             await env.sync.refreshNow()
             return
+        }
+        ModelChatPersistence.resume(moved: (env.paths.root, url))
+        if let kept = r.output.split(separator: "\n").first(where: { $0.contains(DataFolderMove.runsFrom) }) {
+            let alert = NSAlert()
+            alert.messageText = String(localized: "The old folder is still there")
+            alert.informativeText = String(kept)
+            alert.addButton(withTitle: String(localized: "Restart Noodle"))
+            alert.runModal()
         }
         // Every path in this app was read at launch, so the app restarts to follow the new folder.
         note = String(localized: "Moved. Restarting Noodle…")

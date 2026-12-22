@@ -2,11 +2,11 @@
 # shellcheck disable=SC2329 # functions run through par and step
 # The pre-release pass in four stages. One summary, one log per step in build/gate/. A failed stage stops the gate.
 #   0  source checks in parallel, seconds, no build-queue
-#   1  vm-build (kernel when its key changed, daemon, machine, tools, staged resources) beside app (its own app/.build). Then unit alone: its timing tests miss deadlines when busy
-#   2  the tool checks, engine-alone (it links build/resources) and the VM suites (e2e groups, machines) all at once, holding every build-queue slot and the VM lock.
+#   1  vm-build (kernel when its key changed, daemon, machine, tools, staged resources) beside app (its own app/.build). Then models and unit, each alone: one needs the memory, the other misses deadlines when busy
+#   2  the tool checks and the VM suites (e2e groups, machines) all at once, holding every build-queue slot and the VM lock.
 #      GATE_VMS (default 6) caps the VMs that run together; a suite starts when its VMs fit. Tool checks mostly wait
 #   3  perf, alone under build-queue --solo: memory, wake, bench (fewer repeats than a published run; e2e covers its correctness rows). GATE_PERF=0 skips it; a release keeps the default 1.
-# A step that passed is not run again while the files it depends on are the same, so a stopped or failed gate carries on
+# Stage 0 always runs. After it, a step that passed is not run again while the files it depends on are the same, so a stopped or failed gate carries on
 # where it was. Passes are in build/gate/passed/; GATE_FRESH=1 ignores them.
 # STEPS="vm bench" re-runs steps: a word matches a step name or its prefix (vm = every vm-* step).
 # GATE_SELECT=1 runs only the e2e areas scripts/e2e-select.sh picks for the change since GATE_BASE (default: the
@@ -29,8 +29,12 @@ note() { if [[ $dry == 1 ]]; then echo "$*"; else echo "$*" >>"$summary"; fi; }
 inputs() { # name command...
   local skip=(':!docs' ':!website' ':!*.md')
   case $1 in
-    vm-* | memory | wake | bench) skip+=(':!app') ;;
-    app) skip+=(':!guest' ':!tests/e2e' ':!bench') ;;
+    vm-* | memory | wake | bench) skip+=(':!app' ':!tests/NoodleCoreTests' ':!tests/NoodleEngineTests') ;;
+    # The app links NoodleCore, NoodleModels and NoodleRunners only.
+    app) skip+=(':!guest' ':!tests' ':!bench' ':!tools' ':!Sources/NoodleEngine' ':!Sources/NoodleAPI' ':!Sources/NoodleDaemon'
+                ':!Sources/NoodleVM' ':!Sources/NoodleImages' ':!Sources/NoodleCLI' ':!Sources/NoodleAgent' ':!Sources/NoodleMachine') ;;
+    unit) skip+=(':!app' ':!bench') ;;
+    models | runners | cli-status | names-host) skip+=(':!app' ':!bench' ':!guest' ':!tests/e2e' ':!tests/NoodleCoreTests' ':!tests/NoodleEngineTests') ;;
     update | tools | setup) skip=(':!website') ;; # these read the notices and the install docs
   esac
   { echo "$*"; sw_vers -buildVersion; git ls-files -s -- . "${skip[@]}"; git diff -- . "${skip[@]}"
@@ -41,7 +45,10 @@ step() { # name command...; exit code of the command, 0 when STEPS leaves the st
   want "$n" || return 0
   if [[ $dry == 1 ]]; then echo "  $n: $(tr -s '\n ' ' ' <<<"$*" | cut -c1-110)"; return 0; fi
   key=$(inputs "$n" "$@")
-  if [[ $n != vm-build && ${GATE_FRESH:-0} != 1 && $(cat "$out/passed/$n" 2>/dev/null) == "$key" ]]; then
+  # Always run: vm-build is incremental, and the source checks take seconds and read the docs, notices and website
+  # that `inputs` leaves out, so an old pass would hide a changed notice or a secret in a doc.
+  local always=" vm-build cli-docs notices release-source source-preview groups hub-cache release-publish lint "
+  if [[ $always != *" $n "* && ${GATE_FRESH:-0} != 1 && $(cat "$out/passed/$n" 2>/dev/null) == "$key" ]]; then
     echo "== $n already passed $(date -r "$out/passed/$n" '+%F %T') on the same files" >>"$summary"; return 0
   fi
   echo "== $n start $(date +%T)" >>"$summary"
@@ -78,8 +85,7 @@ vm_build() {
 vm_chain() {
   [[ $dry == 1 ]] && want vm-build && echo "  kernel: $(scripts/build-kernel.sh --check && echo 'key matches, no rebuild' || echo 'key changed, rebuilt alone before vm-build')"
   step vm-build vm_build || return
-  step cli-docs cli_docs || return
-  step models tool_check models # loads a 3.3 GB model: not beside the VMs, they need the memory
+  step cli-docs cli_docs
 }
 
 if [[ ${GATE_VM_POOL:-0} != 1 ]]; then # the child that runs the VM suites starts at stage 2
@@ -89,18 +95,22 @@ par step release-source app/tests/release-source.sh # export contracts and the g
 par step source-preview bash tests/source-preview.sh
 par step groups bash -c 'scripts/e2e-group.sh --check && scripts/e2e-select.sh --check'
 par step hub-cache scripts/hub-cache.py --self-test
+par step release-publish bash tests/release-publish.sh # stubs: an unsigned or unnotarized build cannot be published
 par step lint bash -c 'shellcheck --severity=error scripts/*.sh scripts/mkinitramfs tests/*.sh tests/e2e/*.sh'
 joined || { note "== stage 0 failed: later stages skipped"; finish 1; }
 
-note "== stage 1: builds, then unit alone"
+note "== stage 1: builds, then unit and models, each alone"
 par vm_chain
 par step app slot just test-app
 joined || { note "== stage 1 failed: later stages skipped"; finish 1; }
+# Alone on the Mac: it loads a 3.3 GB model, and beside other builds the memory guard unloads it mid-test.
+# E2E_KEEP keeps its runner.log when it fails.
+models() { solo env E2E_KEEP=1 NOODLE_BIN="$(bin)/noodle" bash tests/models.sh; }
+step models models || { note "== stage 1 failed: later stages skipped"; finish 1; }
 step unit solo just test-unit || { note "== stage 1 failed: later stages skipped"; finish 1; }
 
 note "== stage 2: tool checks beside the VM suites"
 for t in update tools setup runners cli-status names-host; do par step "$t" tool_check "$t"; done
-par step engine-alone just engine-alone # no slot: stage 2 holds them all
 fi
 export E2E_INCLUDE_SLOW=1
 sel=all
@@ -122,7 +132,8 @@ vm_pool() {
     if [ -z "$(scripts/e2e-group.sh --plan "$name")" ]; then note "  vm-e2e-$name: skipped, no selected areas"; continue; fi
     jobs+=("vm-e2e-$name $cost")
   done < <(scripts/e2e-group.sh --list)
-  want vm-machines && jobs+=("vm-machines 1")
+  # Own daemon and VM each: crash recovery, the legacy disk upgrade, a killed build supervisor, and what automatic cleanup may delete.
+  for name in machines recovery migrate-disk supervisor-kill disk-reclaim image-autoprune; do want "vm-$name" && jobs+=("vm-$name 1"); done
   export E2E_RESULTS_STAMP=$stamp
   for job in ${jobs[@]+"${jobs[@]}"}; do
     read -r name cost <<<"$job"
@@ -135,8 +146,8 @@ vm_pool() {
       run=(${next[@]+"${next[@]}"})
     done
     case $name in
-      vm-machines) step "$name" scripts/vm-step.sh tests/machines.sh & ;;
-      *) step "$name" scripts/e2e-group.sh "${name#vm-e2e-}" & ;;
+      vm-e2e-*) step "$name" scripts/e2e-group.sh "${name#vm-e2e-}" & ;;
+      *) step "$name" scripts/vm-step.sh "tests/${name#vm-}.sh" & ;;
     esac
     run+=("$! $cost"); used=$((used + cost))
   done

@@ -30,6 +30,8 @@ final class ChatAgentSession {
     /// A limit that was hit, in plain words; cleared when the next message starts.
     var notice: String?
     var changes: [ChatAgentChange] = []
+    /// The copy could not be read after a reply, so what changed is unknown.
+    var changesUnknown = false
     /// Paths the person left out of Apply.
     var excluded: Set<String> = []
     var report: ChatAgentApplyReport?
@@ -124,6 +126,7 @@ final class ChatAgentSession {
         workspace?.remove()
         workspace = nil
         changes = []
+        changesUnknown = false
         excluded = []
         report = nil
         notice = nil

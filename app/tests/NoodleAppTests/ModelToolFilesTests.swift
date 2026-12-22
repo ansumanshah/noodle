@@ -49,6 +49,14 @@ import NoodleModels
 
     @Test func diffShowsChangedLines() {
         #expect(ModelToolFiles.diff(old: "a\nb\nc", new: "a\nB\nc") == "- b\n+ B")
+        #expect(ModelToolFiles.diff(old: "a\nb\nc\nd", new: "A\nb\nc\nD") == "- a\n+ A\n- d\n+ D")
+        // Swift calls U+037E and a semicolon equal; the person approving must see the change.
+        let lookAlike = ModelToolFiles.diff(old: "a\nx;\nc", new: "a\nx\u{37E}\nc")
+        #expect(Array(lookAlike.utf8) == Array("- x;\n+ x\u{37E}".utf8))
+        #expect(ModelToolFiles.diff(old: "a\r\nb\r\n", new: "a\nb\n") == "Only the line endings change.")
+        let big = (0..<20_000).map(String.init), started = ContinuousClock.now
+        let rewrite = ModelToolFiles.diff(old: big.map { "a" + $0 }.joined(separator: "\n"), new: big.map { "b" + $0 }.joined(separator: "\n"))
+        #expect(rewrite.contains("- a0") && rewrite.contains("+ b0") && started.duration(to: .now) < .seconds(2))
         #expect(ModelToolFiles.diff(old: nil, new: "x\ny") == "+ x\n+ y")
         #expect(ModelToolFiles.diff(old: "same", new: "same") == "No changes.")
         #expect(ModelToolFiles.diff(old: nil, new: "1\n2\n3\n4", limit: 2) == "+ 1\n+ 2\n…and 2 more lines")

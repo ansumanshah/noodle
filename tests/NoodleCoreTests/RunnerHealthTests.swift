@@ -62,4 +62,73 @@ private let gb = RunnerHealth.gigabyte
         #expect((free ?? 0) > 0)
         #expect(RunnerHealth.freeBytes(near: missing) != nil)
     }
+
+    @Test func lowLinuxDiskHoldsLinuxJobsWithItsOwnReason() {
+        // 64 GB disk: the bar is an eighth, 8 GB, so 9 GB free runs and 7 GB holds. A 200 GB disk keeps the 10 GB cap.
+        #expect(RunnerHealth.decideLinux(guestFreeBytes: 9 * gb, guestTotalBytes: 64 * gb, previous: nil) == nil)
+        let hold = RunnerHealth.decideLinux(guestFreeBytes: 7 * gb, guestTotalBytes: 64 * gb, previous: nil)
+        #expect(hold == .guestDisk(freeBytes: 7 * gb, needsBytes: 8 * gb))
+        #expect(hold?.text == "Holding new Linux jobs: 7 GB free on the Linux disk, needs 8 GB")
+        #expect(RunnerHealth.decideLinux(guestFreeBytes: 9 * gb, guestTotalBytes: 200 * gb, previous: nil)
+                == .guestDisk(freeBytes: 9 * gb, needsBytes: 10 * gb))
+    }
+
+    @Test func limitsScaleDownForASmallLinuxDisk() {
+        #expect(RunnerHealth.decideLinux(guestFreeBytes: 5 * gb, guestTotalBytes: 16 * gb, previous: nil) == nil)
+        let hold = RunnerHealth.decideLinux(guestFreeBytes: 1 * gb, guestTotalBytes: 16 * gb, previous: nil)
+        #expect(hold == .guestDisk(freeBytes: 1 * gb, needsBytes: 2 * gb))
+        #expect(hold?.text == "Holding new Linux jobs: 1 GB free on the Linux disk, needs 2 GB")
+        // Resume at 3/16 of 16 GB = 3 GB.
+        let held = RunnerHold.guestDisk(freeBytes: 1 * gb, needsBytes: 2 * gb)
+        #expect(RunnerHealth.decideLinux(guestFreeBytes: 2 * gb, guestTotalBytes: 16 * gb, previous: held) != nil)
+        #expect(RunnerHealth.decideLinux(guestFreeBytes: 3 * gb, guestTotalBytes: 16 * gb, previous: held) == nil)
+    }
+
+    @Test func linuxDiskRecoversOnlyAtTheResumeMargin() {
+        let held = RunnerHold.guestDisk(freeBytes: 6 * gb, needsBytes: 8 * gb)
+        // 64 GB disk resumes at 3/16, 12 GB.
+        #expect(RunnerHealth.decideLinux(guestFreeBytes: 11 * gb, guestTotalBytes: 64 * gb, previous: held) != nil)
+        #expect(RunnerHealth.decideLinux(guestFreeBytes: 12 * gb, guestTotalBytes: 64 * gb, previous: held) == nil)
+        #expect(RunnerHealth.decideLinux(guestFreeBytes: 14 * gb, guestTotalBytes: 200 * gb, previous: held) != nil)
+        #expect(RunnerHealth.decideLinux(guestFreeBytes: 15 * gb, guestTotalBytes: 200 * gb, previous: held) == nil)
+    }
+
+    @Test func unknownLinuxDiskNeverHolds() {
+        #expect(RunnerHealth.decideLinux(guestFreeBytes: nil, guestTotalBytes: 64 * gb, previous: nil) == nil)
+        #expect(RunnerHealth.decideLinux(guestFreeBytes: 1, guestTotalBytes: nil, previous: nil) == nil)
+        #expect(RunnerHealth.decideLinux(guestFreeBytes: 1, guestTotalBytes: 0, previous: nil) == nil)
+        #expect(RunnerHealth.decideLinux(guestFreeBytes: nil, guestTotalBytes: nil, previous: .guestDisk(freeBytes: 1, needsBytes: 10 * gb)) == nil)
+    }
+
+    @Test func statusTextReadsSensiblyUnderAGigabyte() {
+        #expect(RunnerHealth.gigabytes(1_500_000_000) == "1.5 GB")
+        #expect(RunnerHealth.gigabytes(300_000_000) == "0.3 GB")
+        #expect(RunnerHealth.gigabytes(0) == "0 GB")
+        #expect(RunnerHold.guestDisk(freeBytes: 500_000_000, needsBytes: 1_500_000_000).text
+                == "Holding new Linux jobs: 0.5 GB free on the Linux disk, needs 1.5 GB")
+    }
+
+    @Test func aLinuxHoldLeavesMacOSJobsAlone() {
+        let linux = RunnerHold.guestDisk(freeBytes: 1, needsBytes: 2)
+        #expect(linux.blocks(.linux) && !linux.blocks(.macos))
+        let mac = RunnerHold.disk(freeBytes: 1, needsBytes: 2)
+        #expect(mac.blocks(.linux) && mac.blocks(.macos))
+        #expect(RunnerHold.memory(.critical).blocks(.macos))
+    }
+
+    @Test func macDiskHoldStaysAboutTheMacAndIgnoresTheLinuxDisk() {
+        // A low Mac disk is the Mac hold whatever the Linux disk says; a low Linux disk alone never makes the Mac hold.
+        #expect(RunnerHealth.decide(freeBytes: 6 * gb, pressure: .normal, previous: nil) == .disk(freeBytes: 6 * gb, needsBytes: 10 * gb))
+        #expect(RunnerHealth.decide(freeBytes: 500 * gb, pressure: .normal, previous: nil) == nil)
+    }
+
+    @Test func linuxDiskHoldIsItsOwnDoctorFinding() {
+        var p = RunnerDoctorProbes()
+        p.helperRunning = true
+        p.hold = RunnerHold.guestDisk(freeBytes: 2 * gb, needsBytes: 10 * gb).text
+        p.freeDiskBytes = 100 * gb
+        let findings = RunnerDoctor.findings(p)
+        #expect(findings.first { $0.id == "linux-disk" }?.level == .problem)
+        #expect(findings.first { $0.id == "disk" }?.level == .ok)
+    }
 }

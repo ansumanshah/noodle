@@ -39,6 +39,15 @@ import Testing
         #expect(!LocalModelMemoryRefusal.matches(output))
     }
 
+    @Test func aModelUnloadedWhileLoadingIsExplainedInWords() {
+        let output = """
+        curl: (22) The requested URL returned error: 503
+        {"error":{"message":"Requested model is not currently loaded","type":"model_not_loaded","param":null,"code":503}}
+        """
+        #expect(LocalModelMemoryRefusal.userMessage(for: output)
+                == LocalModelMemoryRefusal.message + "\nThe model was unloaded before it could answer.")
+    }
+
     @Test func statusDecodesWithoutCrashFields() throws {
         let status = try JSONDecoder().decode(LocalModelStatus.self, from: Data(#"{"phase":"ready"}"#.utf8))
         #expect(status.restarts == nil && status.lastCrash == nil)

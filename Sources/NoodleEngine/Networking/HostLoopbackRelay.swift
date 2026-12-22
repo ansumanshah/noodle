@@ -62,6 +62,9 @@ final class HostLoopbackRelay: @unchecked Sendable {
 
     private func relay(_ guest: FDChannel, id: UUID) async {
         guard let (request, rest) = await Self.readHeader(guest) else { guest.close(); return }
+        if request.port == HostLoopback.modelRunnerPort(root: paths.root), let fd = await connectModelRunner() {
+            return await join(guest, fd, rest, id: id)
+        }
         let bridge = Self.isMacBridgeAddress(request.gateway)
         var plan = HostLoopback.targets(for: request, noodleOwned: isOwned(request.port), gatewayIsMacBridge: bridge)
         guard var (fd, target) = await connect(plan, port: request.port) else { guest.close(); return }
@@ -73,6 +76,18 @@ final class HostLoopbackRelay: @unchecked Sendable {
             guard let again = await connect(plan, port: request.port) else { guest.close(); return }
             (fd, target) = again
         }
+        await join(guest, fd, rest, id: id)
+    }
+
+    /// Noodle's own Model Runner API, over its unix socket. The Mac's bridge address is not there yet when the VM has
+    /// just started, and connections to it were seen to hang once it was (the macOS firewall is suspected).
+    private func connectModelRunner() async -> Int32? {
+        await withCheckedContinuation { done in
+            connectQueue.async { done.resume(returning: SSHAgent.connectUnix(self.paths.modelSocket.path)) }
+        }
+    }
+
+    private func join(_ guest: FDChannel, _ fd: Int32, _ rest: Data, id: UUID) async {
         let mac = FDChannel(fd: fd, label: "app.noodle.hostlo.mac")
         guard attach(mac, to: id) else { mac.close(); guest.close(); return }
         do { if !rest.isEmpty { try await mac.write(rest) } } catch { guest.close(); mac.close(); return }

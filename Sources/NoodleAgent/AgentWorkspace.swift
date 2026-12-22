@@ -117,6 +117,17 @@ public struct AgentWorkspace: Sendable {
 
 /// Applies a run's patch to the original folder. Never commits.
 public func applyAgentPatch(_ patch: URL, to folder: URL, git: String = "/usr/bin/git") throws -> String {
+    try applyAgentPatch(Data(contentsOf: patch), to: folder, git: git)
+}
+
+/// Applies exactly these bytes: they go to a private temporary file first, so what git checks and applies is
+/// what the caller reviewed, whatever happens to the stored patch meanwhile.
+public func applyAgentPatch(_ data: Data, to folder: URL, git: String = "/usr/bin/git") throws -> String {
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent("noodle-agent-apply-\(UUID().uuidString)")
+    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let patch = dir.appendingPathComponent("changes.patch")
+    try data.write(to: patch)
     // The user's own repository and config, but never the key: .gitattributes filters run during apply.
     let env = DockerCLI.scrub(ProcessInfo.processInfo.environment)
     let isRepo = (try? AgentWorkspace.exec(git, ["-C", folder.path, "rev-parse", "--is-inside-work-tree"], environment: env))?.out == "true"

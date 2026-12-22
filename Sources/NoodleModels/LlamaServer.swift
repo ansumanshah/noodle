@@ -18,10 +18,38 @@ public enum LlamaServer {
 
     public static let tooLittleMemory = "This model needs a Mac with 16 GB of memory or more."
 
-    /// Whether `weights` must run on llama.cpp. Everything else stays on mlx-serve.
-    public static func handles(_ weights: URL) -> Bool {
+    /// Whether `weights` run on llama.cpp: an architecture mlx-serve cannot run, or a GGUF whose cache there would not fit.
+    /// Everything else stays on mlx-serve.
+    public static func handles(_ weights: URL, physicalMemory: UInt64 = ProcessInfo.processInfo.physicalMemory) -> Bool {
         // Ollama stores GGUF weights as blobs with no extension.
-        ["gguf", ""].contains(weights.pathExtension) && architecture(ofGGUF: weights).map(architectures.contains) == true
+        guard ["gguf", ""].contains(weights.pathExtension), let architecture = architecture(ofGGUF: weights) else { return false }
+        if architectures.contains(architecture) { return true }
+        return !mlxServeFits(weights, physicalMemory: physicalMemory)
+    }
+
+    /// Whether `weights` are one of the architectures only llama.cpp runs, which need a 16 GB Mac.
+    public static func needsLargeMac(_ weights: URL) -> Bool {
+        architecture(ofGGUF: weights).map(architectures.contains) == true
+    }
+
+    /// Sequences mlx-serve keeps per GGUF: 26.12.6 ignores `--llama-cache-entries` and `--llama-kv-quant` for a model
+    /// loaded on demand (backlog), so each keeps four windows of F16 cache.
+    static let mlxServeSequences: UInt64 = 4
+
+    /// F16 cache mlx-serve keeps for a GGUF, nil when the header does not say (those stay on mlx-serve).
+    public static func mlxServeCacheBytes(ofGGUF url: URL, physicalMemory: UInt64) -> UInt64? {
+        kvBytesPerToken(ofGGUF: url).map {
+            let tokens = mlxServeSequences * UInt64(MLXServeLaunch.contextTokens(for: .llamaCPP, physicalMemory: physicalMemory))
+            let (bytes, overflow) = $0.multipliedReportingOverflow(by: tokens)
+            return overflow ? .max : bytes
+        }
+    }
+
+    /// Whether the weights and that cache fit the model memory budget of this Mac.
+    static func mlxServeFits(_ weights: URL, physicalMemory: UInt64) -> Bool {
+        guard let cache = mlxServeCacheBytes(ofGGUF: weights, physicalMemory: physicalMemory) else { return true }
+        let (need, overflow) = ModelMemoryBudget.need(modelBytes: gpuBytes(ofGGUF: weights)).addingReportingOverflow(cache)
+        return !overflow && need <= ModelMemoryBudget.bytes(totalMemory: physicalMemory)
     }
 
     // shortcut: 24 GB and up keep 4 on the CPU, unmeasured; lower it after a bench on that tier.
@@ -167,9 +195,14 @@ public enum LlamaServer {
     /// 16 GB: q8_0 K+V is 8 KV heads x 128 x 2 x 34/32 = 2,176 bytes per layer-token; its 48 cache slots (24 layers,
     /// 6-17 looped 3 times) are 8 full-context and 40 window-1024 (4,608 cells). 16K is 272 + 382 = 654 MiB, under
     /// Qwen's 676 MiB at 32K (425 KV and indexer + 4 x 63 recurrent); 32K would be 926. Others: 8K, 32K from 24 GB.
-    public static func contextTokens(physicalMemory: UInt64, architecture: String? = nil) -> Int {
+    /// A model with a known `kvBytesPerToken` that mlx-serve could not hold (small, with a big cache) gets 32K at any size
+    /// when its q8_0 cache for 32K, 17/32 of F16, is within an eighth of RAM (a 0.6B model: 2.0 GB at 16 GB), else 8K.
+    public static func contextTokens(physicalMemory: UInt64, architecture: String? = nil, kvBytesPerToken: UInt64? = nil) -> Int {
         if architecture == "qwen4exp" { return physicalMemory >= 48 << 30 ? 131_072 : 32768 }
         if physicalMemory >= 24 << 30 { return 32768 }
+        if let kvBytesPerToken, !architectures.contains(architecture ?? "") {
+            return kvBytesPerToken / 32 * 17 <= physicalMemory / 8 / 32768 ? 32768 : 8192
+        }
         return architecture == "inkling2_loop" ? 16384 : 8192
     }
 
@@ -205,10 +238,11 @@ public enum LlamaServer {
                                  keyFile: URL, cpuMoELayers: Int, idleSeconds: UInt32? = nil,
                                  multiTokenPrediction: Bool = false, network: Bool = false,
                                  physicalMemory: UInt64 = 16 << 30, architecture: String? = nil,
-                                 parallel: Int? = nil) -> [String] {
+                                 parallel: Int? = nil, kvBytesPerToken: UInt64? = nil) -> [String] {
         [executable, "-m", model.url.path, "--alias", model.alias,
          "--host", network ? "0.0.0.0" : endpoint.host, "--port", String(endpoint.port), "--api-key-file", keyFile.path,
-         "-c", String(contextTokens(physicalMemory: physicalMemory, architecture: architecture)), "-ngl", "999", "-fa", "on", "--jinja", "-ot", "per_layer_token_embd=CPU",
+         "-c", String(contextTokens(physicalMemory: physicalMemory, architecture: architecture, kvBytesPerToken: kvBytesPerToken)),
+         "-ngl", "999", "-fa", "on", "--jinja", "-ot", "per_layer_token_embd=CPU",
          "--load-mode", "mmap", "--cache-type-k", "q8_0", "--cache-type-v", "q8_0", "--cache-ram", "1024"]
             + (idleSeconds.map { ["--sleep-idle-seconds", String($0)] } ?? [])
             + (parallel.map { ["-np", String($0), "--kv-unified"] } ?? [])

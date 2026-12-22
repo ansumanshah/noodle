@@ -38,11 +38,20 @@ public enum DataLocation {
     public static func write(_ root: URL?, to file: URL) throws {
         let fm = FileManager.default
         guard let root, root.standardizedFileURL.path != defaultRoot.standardizedFileURL.path else {
-            if fm.fileExists(atPath: file.path) { try fm.removeItem(at: file) }
+            if fm.fileExists(atPath: file.path) { try fm.removeItem(at: file); flush(file.deletingLastPathComponent()) }
             return
         }
         try fm.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Data((root.standardizedFileURL.path + "\n").utf8).write(to: file, options: .atomic)
+        flush(file); flush(file.deletingLastPathComponent())
+    }
+
+    /// The old folder is deleted next, maybe on another disk: a power cut must not leave this file naming it.
+    private static func flush(_ url: URL) {
+        let fd = open(url.path, O_RDONLY | O_CLOEXEC)
+        guard fd >= 0 else { return }
+        defer { close(fd) }
+        if fcntl(fd, F_FULLFSYNC) != 0 { fsync(fd) }
     }
 
     /// Why a stored folder cannot be used: it is gone, or it sits under `/Volumes/<disk>` while that disk is not

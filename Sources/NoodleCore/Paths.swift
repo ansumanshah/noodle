@@ -48,6 +48,8 @@ public struct NoodlePaths: Sendable, Equatable {
     public var socket: URL { runDir.appendingPathComponent("docker.sock") }
     /// The same API for guest containers that bind the Docker socket; `/noodle/*` is refused there.
     public var guestSocket: URL { runDir.appendingPathComponent("guest.sock") }
+    /// The Model Runner API for containers, reached through the Mac loopback relay.
+    public var modelSocket: URL { runDir.appendingPathComponent("model.sock") }
     public var bootDir: URL { root.appendingPathComponent("boot", isDirectory: true) }
     public var kernel: URL { bootFile("vmlinux") }
     public var initramfs: URL { bootFile("initramfs.cpio.gz") }

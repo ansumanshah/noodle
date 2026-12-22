@@ -111,18 +111,39 @@ public enum ModelToolFiles {
         return (try contents(of: resolved, folders: folders, maximum: maximum), mime, (resolved as NSString).lastPathComponent)
     }
 
-    /// Changed lines as `- old` and `+ new`, at most `limit` lines.
-    public static func diff(old: String?, new: String, limit: Int = 40) -> String {
+    /// Changed lines as `- old` and `+ new`, in file order, at most `limit` lines. People approve writes from this.
+    public static func diff(old: String?, new: String, limit: Int = 5_000) -> String {
         let before = old?.components(separatedBy: "\n") ?? [], after = new.components(separatedBy: "\n")
-        var lines: [String] = []
-        for change in after.difference(from: before) {
+        func bare(_ lines: [String]) -> [String] { lines.map { $0.hasSuffix("\r") ? String($0.dropLast()) : $0 } }
+        // By byte: Swift calls a semicolon and U+037E equal, and such a change must be shown.
+        func bytes(_ lines: [String]) -> [[UInt8]] { lines.map { Array($0.utf8) } }
+        if let old, old.utf8.elementsEqual(new.utf8) { return String(localized: "No changes.") }
+        if old != nil, bytes(bare(before)) == bytes(bare(after)) { return String(localized: "Only the line endings change.") }
+        let beforeBytes = bytes(before), afterBytes = bytes(after)
+        var start = 0, end = 0
+        while start < min(before.count, after.count), beforeBytes[start] == afterBytes[start] { start += 1 }
+        while end < min(before.count, after.count) - start, beforeBytes[before.count - 1 - end] == afterBytes[after.count - 1 - end] { end += 1 }
+        let gone = Array(before[start..<(before.count - end)]), added = Array(after[start..<(after.count - end)])
+        func more(_ count: Int) -> [String] { count > 0 ? [String(localized: "…and \(count) more lines")] : [] }
+        // The line match takes seconds on a large rewrite, so past this size it is all old lines, then all new ones.
+        if gone.count * added.count > 6_000_000 {
+            let half = limit / 2
+            return (gone.prefix(half).map { "- " + $0 } + more(gone.count - half) + added.prefix(half).map { "+ " + $0 } + more(added.count - half))
+                .joined(separator: "\n")
+        }
+        var removed = Set<Int>(), inserted = Set<Int>()
+        for change in afterBytes[start..<(after.count - end)].difference(from: beforeBytes[start..<(before.count - end)]) {
             switch change {
-            case .remove(_, let line, _): lines.append("- " + line)
-            case .insert(_, let line, _): lines.append("+ " + line)
+            case .remove(let i, _, _): removed.insert(i)
+            case .insert(let i, _, _): inserted.insert(i)
             }
         }
-        let shown = lines.prefix(limit).joined(separator: "\n")
-        if lines.isEmpty { return String(localized: "No changes.") }
-        return lines.count > limit ? shown + "\n" + String(localized: "…and \(lines.count - limit) more lines") : shown
+        var lines: [String] = [], i = 0, j = 0
+        while i < gone.count || j < added.count {
+            if removed.contains(i) { lines.append("- " + gone[i]); i += 1
+            } else if inserted.contains(j) { lines.append("+ " + added[j]); j += 1
+            } else { i += 1; j += 1 }
+        }
+        return (lines.prefix(limit) + more(lines.count - limit)).joined(separator: "\n")
     }
 }

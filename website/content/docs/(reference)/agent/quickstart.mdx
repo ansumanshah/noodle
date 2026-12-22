@@ -39,7 +39,7 @@ Use `--task-file` for a longer brief. The run streams what the agent does. Press
 | --- | --- | --- |
 | `--budget <usd>` | 1.00 | Hard cap. Above 20 needs `--allow-large-budget`. |
 | `--timeout <dur>` | 20m | Wall-clock cap such as `90s`, `20m`, `1h`. |
-| `--model <id>` | `claude-opus-5-5` | Run `noodle agent help` for the priced list. |
+| `--model <id>` | `claude-opus-5-6` | Run `noodle agent help` for the priced list. Opus 5.6 needs 30-day data retention on your API organization, unless Anthropic has approved it for zero retention. If requests are refused for that, use `claude-opus-5-5`. |
 | `--effort <level>` | medium | `low`, `medium`, `high`, `xhigh`, `max`. |
 | `--cpus <n>`, `--memory <size>` | 2, 2g | Capped at 4 CPUs and 6g. |
 | `--allow-host <name>` | none | Adds one exact HTTPS host to the egress list. Repeatable. |

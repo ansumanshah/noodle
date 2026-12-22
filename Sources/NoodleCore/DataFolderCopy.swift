@@ -48,7 +48,7 @@ public enum DataFolderCopy {
     }
 
     /// The daemon's own lock (`run/noodled.lock`, `flock`). Holding it keeps any noodled from starting in `folder`;
-    /// nil means a daemon still holds it. Closing the descriptor releases it.
+    /// nil means a daemon still holds it. Release it with `unlock`.
     public static func lock(_ folder: URL) -> Int32? {
         let run = folder.appendingPathComponent("run", isDirectory: true)
         try? FileManager.default.createDirectory(at: run, withIntermediateDirectories: true)
@@ -56,6 +56,13 @@ public enum DataFolderCopy {
         guard fd >= 0 else { return nil }
         if flock(fd, LOCK_EX | LOCK_NB) != 0 { close(fd); return nil }
         return fd
+    }
+
+    /// Unlocks before closing: a program this process is starting at that moment shares the lock for an instant, so a
+    /// close alone can leave it held, and the daemon started next would refuse to run.
+    public static func unlock(_ fd: Int32) {
+        _ = flock(fd, LOCK_UN)
+        close(fd)
     }
 
     /// Every entry under `root` in walk order (parents first), as relative paths.
@@ -78,6 +85,23 @@ public enum DataFolderCopy {
         }
         try walk("")
         return out
+    }
+
+    /// Size, modification time and file number of every file and link, to notice a program saving into the old folder.
+    static func stamps(_ root: URL) throws -> [String: String] {
+        var out: [String: String] = [:]
+        for (relative, kind) in try entries(root) where kind != .directory {
+            var st = stat()
+            guard lstat(root.path + "/" + relative, &st) == 0 else { continue }
+            out[relative] = "\(st.st_size) \(st.st_mtimespec.tv_sec).\(st.st_mtimespec.tv_nsec) \(st.st_ino)"
+        }
+        return out
+    }
+
+    /// The first file added, changed or removed since `before`, or nil.
+    static func changed(_ root: URL, since before: [String: String]) -> String? {
+        guard let now = try? stamps(root) else { return root.lastPathComponent }
+        return Set(now.keys).union(before.keys).filter { now[$0] != before[$0] }.min()
     }
 
     /// nil when the copy matches: the same entries, the same sizes, the same link targets, and the same bytes for

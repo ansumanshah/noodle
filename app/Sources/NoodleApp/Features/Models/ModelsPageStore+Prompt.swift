@@ -94,6 +94,9 @@ extension ModelsPageStore {
                 problem = Problem(title: String(localized: "Couldn’t send message"), detail: failure)
             }
         }
+        // Here and not in the Chat page: the reply can end while another page is open. In its own task, because Stop
+        // cancels this one and the processes must still be ended.
+        if agent.isOn(for: conversationID) { await Task { await agent.endTurn() }.value }
         activity = nil
         if response.failure != nil, refreshOnFailure { try? await load() }
     }

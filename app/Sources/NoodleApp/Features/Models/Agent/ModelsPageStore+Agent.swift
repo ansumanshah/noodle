@@ -4,6 +4,12 @@ import NoodleModels
 extension ModelsPageStore {
     var agentOn: Bool { agent.isOn(for: chat.current?.id) }
 
+    /// The copy holds work that closing the process would lose: listed changes, a copy that could not be read, or a
+    /// reply that is still running.
+    var agentHasUnappliedWork: Bool {
+        !agent.changes.isEmpty || agent.changesUnknown || (agent.phase == .ready && activity == .prompt)
+    }
+
     /// On asks for a folder once, then copies it and starts the container. Off removes both.
     func setAgent(_ on: Bool) {
         guard on else { Task { await agent.end() }; return }

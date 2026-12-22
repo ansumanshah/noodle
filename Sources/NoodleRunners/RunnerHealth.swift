@@ -9,16 +9,30 @@ public protocol RunnerHealthProbe: Sendable {
     /// Free bytes on the volume holding the Noodle home, or nil when it cannot be read.
     func freeBytes() -> Int64?
     func pressure() -> RunnerPressure
+    /// Free bytes on the Linux VM's data disk, or nil when unknown: the VM sleeps, the engine does not answer or the
+    /// guest is too old to say. Reading it never wakes the VM.
+    func guestFreeBytes() -> Int64?
+    /// Size of the Linux VM's data disk, or nil when unknown.
+    func guestTotalBytes() -> Int64?
 }
 
 public enum RunnerHold: Equatable, Sendable {
     case disk(freeBytes: Int64, needsBytes: Int64)
     case memory(RunnerPressure)
+    /// Only Linux jobs: the Linux VM's own data disk is nearly full.
+    case guestDisk(freeBytes: Int64, needsBytes: Int64)
+
+    /// Whether this hold stops new jobs of `kind`. A Linux disk hold leaves macOS jobs alone: they do not use that disk.
+    public func blocks(_ kind: RunnerKind) -> Bool {
+        if case .guestDisk = self { return kind == .linux }
+        return true
+    }
 
     /// The line shown by `noodle runners status` and `list`.
     public var text: String {
         switch self {
         case let .disk(free, needs): "Holding new jobs: \(free / RunnerHealth.gigabyte) GB free on the Noodle volume, needs \(needs / RunnerHealth.gigabyte) GB"
+        case let .guestDisk(free, needs): "Holding new Linux jobs: \(RunnerHealth.gigabytes(free)) free on the Linux disk, needs \(RunnerHealth.gigabytes(needs))"
         case .memory: "Holding new jobs: this Mac is low on memory"
         }
     }
@@ -47,5 +61,21 @@ public enum RunnerHealth {
         // Disk first: a disk hold stays the published hold through critical memory, so its resume margin is not lost.
         if let free = freeBytes, free < needs { return .disk(freeBytes: free, needsBytes: needs) }
         return pressure == .critical ? .memory(pressure) : nil
+    }
+
+    /// "1.5 GB", "0.3 GB", "6 GB": tenths of a gigabyte, rounded down, no trailing ".0".
+    public static func gigabytes(_ bytes: Int64) -> String {
+        let tenths = max(0, bytes) * 10 / gigabyte
+        return tenths % 10 == 0 ? "\(tenths / 10) GB" : "\(tenths / 10).\(tenths % 10) GB"
+    }
+
+    /// The Linux VM's data disk. Same bars as the Mac volume, but never more than an eighth of a small disk (resume at
+    /// three sixteenths), so a 16 GB disk is not held all the time. An unknown free or total size never holds, and
+    /// macOS jobs never ask: they do not use that disk.
+    public static func decideLinux(guestFreeBytes: Int64?, guestTotalBytes: Int64?, previous: RunnerHold?) -> RunnerHold? {
+        guard let free = guestFreeBytes, let total = guestTotalBytes, total > 0 else { return nil }
+        var needs = min(holdBytes, total / 8)
+        if case .guestDisk? = previous { needs = min(resumeBytes, total * 3 / 16) }
+        return free < needs ? .guestDisk(freeBytes: free, needsBytes: needs) : nil
     }
 }

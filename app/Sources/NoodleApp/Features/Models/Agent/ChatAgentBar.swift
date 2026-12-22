@@ -23,8 +23,6 @@ struct ChatAgentBar: View {
         .motion(Motion.standard, value: agent.pending?.id)
         .motion(Motion.standard, value: agent.changes)
         .motion(Motion.snappy, value: on)
-        // A reply ended: look for changes in the copy.
-        .onChange(of: running) { _, now in if !now { Task { await agent.endTurn() } } }
     }
 
     private var controls: some View {

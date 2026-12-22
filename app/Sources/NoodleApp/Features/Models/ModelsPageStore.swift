@@ -60,7 +60,7 @@ final class ModelsPageStore {
     let response = ModelPromptResponse()
     /// Tool calls of the reply in progress, the pending write approval and undo.
     let tools = ModelToolSession()
-    let agent = ChatAgentSession()
+    let agent: ChatAgentSession
     let chat: ModelChatHistory
     let assistants: ModelAssistantStore
     /// Folders attached for search, with their indexes.
@@ -107,7 +107,9 @@ final class ModelsPageStore {
         String(localized: "The selected model can’t hear audio. Install a speech-to-text model such as Qwen 3 ASR to transcribe it first.")
     }
 
-    init(demo: Bool, demoState: DemoState = .installed, chatHistory: ModelChatHistory? = nil, assistantStore: ModelAssistantStore? = nil) {
+    init(demo: Bool, demoState: DemoState = .installed, chatHistory: ModelChatHistory? = nil, assistantStore: ModelAssistantStore? = nil,
+         agent: ChatAgentSession? = nil) {
+        self.agent = agent ?? ChatAgentSession()
         self.demo = demo
         speeds = ModelSpeeds(home: demo ? nil : NoodlePaths.resolve().root)
         assistants = assistantStore ?? ModelAssistantStore(home: demo ? nil : NoodlePaths.resolve().root)
@@ -116,7 +118,7 @@ final class ModelsPageStore {
         tools.undoFolder = chat.home.map(ModelToolSession.undoFolder)
         folders = ModelFolderStore(home: chat.home)
         // Only the real app, which owns a history on disk; previews and tests never touch the engine.
-        if !demo, chatHistory == nil { agent.sweepLeftovers() }
+        if !demo, chatHistory == nil { self.agent.sweepLeftovers() }
         guard demo else { return }
         hasLoaded = true
         let bytes: UInt64 = 3_349_516_256

@@ -85,11 +85,14 @@ t_compat_pull_platform_without_architecture_uses_the_engine_cpu() {
 
 # `docker info` never wakes the VM and reports the configured memory and CPUs while it sleeps.
 t_compat_info_reports_configured_memory_while_the_vm_sleeps() {
-  local api="curl -sf --max-time 30 --unix-socket $SOCK" awake asleep want others
+  local api="curl -sf --max-time 30 --unix-socket $SOCK" awake asleep want others c
   # Containers other checks left running keep the VM awake: stop them for this check, start them again after.
   others=$(d ps -q)
   [ -z "$others" ] || d stop -t 0 $others >/dev/null
   [ -z "$others" ] || trap "d start $(echo $others) >/dev/null 2>&1 || true" EXIT
+  # A finished build leaves BuildKit up for five minutes. An explicit sleep ends it instead of waiting that out.
+  c=$(mkctx); printf 'FROM %s\nRUN true\n' "$IMG" >"$c/Dockerfile"
+  d build -q "$c" >/dev/null
   d run --rm "$IMG" true
   awake=$(d info --format '{{.MemTotal}} {{.NCPU}}')
   want=$($api http://localhost/noodle/vm/status | python3 -c 'import json,sys; s=json.load(sys.stdin); print(s["memoryMiB"] << 20, s["cpus"])')
@@ -97,8 +100,7 @@ t_compat_info_reports_configured_memory_while_the_vm_sleeps() {
   vm_asleep() { $api http://localhost/noodle/vm/status | python3 -c 'import json,sys; sys.exit(json.load(sys.stdin)["vmRunning"])'; }
   # The engine sleeps only an idle VM, and the `run --rm` above may still be finishing: ask again until it sleeps.
   sleep_vm() { $api -X POST http://localhost/noodle/vm/sleep >/dev/null; vm_asleep; }
-  # After the full suite the guest can stay CPU-busy (layer offload, restarts settling) past a minute: allow three.
-  wait_for 180 sleep_vm
+  wait_for 30 sleep_vm
   asleep=$(d info --format '{{.MemTotal}} {{.NCPU}}')
   eq "$asleep" "$want"
   vm_asleep || { echo "docker info woke the VM"; return 1; }

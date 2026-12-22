@@ -20,8 +20,7 @@ import Testing
         try "fresh".write(to: ws.work.appendingPathComponent("new/deep/c.txt"), atomically: true, encoding: .utf8)
         try FileManager.default.removeItem(at: ws.work.appendingPathComponent("gone.txt"))
         let changes = try ws.changes()
-        #expect(changes == [.init(path: "a.txt", kind: .modified), .init(path: "gone.txt", kind: .deleted),
-                            .init(path: "new/deep/c.txt", kind: .added)])
+        #expect(changes.map(\.path) == ["a.txt", "gone.txt", "new/deep/c.txt"] && changes.map(\.kind) == [.modified, .deleted, .added])
         #expect(ws.diff(changes[0]).contains("ONE"))
         // The live folder is untouched until Apply.
         #expect(text(ws.source, "a.txt") == "one\n")
@@ -44,12 +43,81 @@ import Testing
         #expect(text(ws.source, "a.txt") == "mine")
     }
 
+    @Test func aMovedFileIsNeverDeletedWhenItsNewPlaceWasNotWritten() throws {
+        var (ws, root) = try workspace()
+        defer { try? FileManager.default.removeItem(at: root); try? FileManager.default.removeItem(at: ws.source) }
+        let fm = FileManager.default
+        // Only the letter case changes: the new name is the old file on APFS, so the add is refused.
+        try fm.moveItem(at: ws.work.appendingPathComponent("a.txt"), to: ws.work.appendingPathComponent("tmp"))
+        try fm.moveItem(at: ws.work.appendingPathComponent("tmp"), to: ws.work.appendingPathComponent("A.txt"))
+        #expect(ws.apply(try ws.changes()).applied.isEmpty)
+        #expect(text(ws.source, "a.txt") == "one\n")
+        // The person leaves out the new place but not the delete.
+        try fm.moveItem(at: ws.work.appendingPathComponent("gone.txt"), to: ws.work.appendingPathComponent("kept.txt"))
+        let changes = try ws.changes().filter { ["gone.txt", "kept.txt"].contains($0.path) }
+        let report = ws.apply(changes.filter { $0.kind == .deleted }, leftOut: changes.filter { $0.kind == .added })
+        #expect(report.applied.isEmpty && fm.fileExists(atPath: ws.source.appendingPathComponent("gone.txt").path))
+        // With both, it moves.
+        #expect(ws.apply(changes).applied == ["kept.txt", "gone.txt"])
+    }
+
+    @Test func aFileMovedOntoAnotherIsKeptWhenThatOneIsRefused() throws {
+        var (ws, root) = try workspace()
+        defer { try? FileManager.default.removeItem(at: root); try? FileManager.default.removeItem(at: ws.source) }
+        let fm = FileManager.default
+        _ = try fm.replaceItemAt(ws.work.appendingPathComponent("a.txt"), withItemAt: ws.work.appendingPathComponent("gone.txt"))
+        let changes = try ws.changes()
+        #expect(changes.map(\.kind) == [.modified, .deleted])
+        #expect(ws.apply([changes[1]], leftOut: [changes[0]]).applied.isEmpty)
+        try "mine".write(to: ws.source.appendingPathComponent("a.txt"), atomically: true, encoding: .utf8)
+        let report = ws.apply(changes)
+        #expect(report.applied.isEmpty && report.skipped.last?.reason.contains("a.txt") == true)
+        #expect(fm.fileExists(atPath: ws.source.appendingPathComponent("gone.txt").path))
+    }
+
+    @Test func reviewSaysWhenALargeFileIsReplaced() throws {
+        let (ws, root) = try workspace()
+        defer { try? FileManager.default.removeItem(at: root); try? FileManager.default.removeItem(at: ws.source) }
+        try Data(count: 1_200_000).write(to: ws.source.appendingPathComponent("a.txt"))
+        try "tiny".write(to: ws.work.appendingPathComponent("a.txt"), atomically: true, encoding: .utf8)
+        #expect(ws.diff(try #require(try ws.changes().first)).hasPrefix("Replaces a binary or large file"))
+    }
+
+    @Test func onlyReviewedContentIsAppliedAndPermissionsStay() throws {
+        var (ws, root) = try workspace()
+        defer { try? FileManager.default.removeItem(at: root); try? FileManager.default.removeItem(at: ws.source) }
+        let live = ws.source.appendingPathComponent("a.txt").path, copy = ws.work.appendingPathComponent("a.txt")
+        func mode() throws -> Int? { try FileManager.default.attributesOfItem(atPath: live)[.posixPermissions] as? Int }
+        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: live)
+        try "reviewed".write(to: copy, atomically: true, encoding: .utf8)
+        let reviewed = try ws.changes()
+        try "swapped".write(to: copy, atomically: true, encoding: .utf8)
+        #expect(ws.apply(reviewed).applied.isEmpty && text(ws.source, "a.txt") == "one\n")
+        #expect(ws.apply(try ws.changes()).applied == ["a.txt"])
+        #expect(try mode() == 0o600 && text(ws.source, "a.txt") == "swapped")
+        try "tool".write(to: copy, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: copy.path)
+        let runs = try ws.changes()
+        #expect(runs.first?.runsCode == true && ws.apply(runs).applied == ["a.txt"])
+        #expect(try mode() == 0o700)
+    }
+
+    @Test func reviewShowsNewLinesOfARewrittenFileAndHiddenCharacters() throws {
+        let (ws, root) = try workspace()
+        defer { try? FileManager.default.removeItem(at: root); try? FileManager.default.removeItem(at: ws.source) }
+        try (0..<300).map { "old \($0)" }.joined(separator: "\n").write(to: ws.source.appendingPathComponent("a.txt"), atomically: true, encoding: .utf8)
+        try ((0..<300).map { "new \($0)" } + ["x\u{202E}y"]).joined(separator: "\n").write(to: ws.work.appendingPathComponent("a.txt"), atomically: true, encoding: .utf8)
+        let diff = ws.diff(try #require(try ws.changes().first))
+        #expect(diff.contains("- old 299") && diff.contains("+ new 299") && diff.contains("x<U+202E>y"))
+    }
+
     @Test func gitFoldersAreRefusedInAnyCaseAndDepth() throws {
         var (ws, root) = try workspace()
         defer { try? FileManager.default.removeItem(at: root); try? FileManager.default.removeItem(at: ws.source) }
         let paths = [".Git/hooks/pre-commit", ".GIT/config", "sub/.git/hooks/x", "sub/.Git/x"]
         let report = ws.apply(paths.map { ChatAgentChange(path: $0, kind: .added) })
         #expect(report.applied.isEmpty && report.skipped.count == paths.count)
+        #expect(ChatAgentChange.runsCode(".hu\u{17F}ky/pre-commit") && ChatAgentChange.runsCode("make\u{FB01}le"))
         #expect(ChatAgentChange.runsCode(".Git/hooks/pre-commit") && ChatAgentChange.runsCode(".GitHub/Workflows/ci.yml") && ChatAgentChange.runsCode("MAKEFILE"))
     }
 

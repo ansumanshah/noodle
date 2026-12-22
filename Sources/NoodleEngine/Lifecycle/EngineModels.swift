@@ -27,6 +27,10 @@ public struct VMStatus: Codable, Sendable, Equatable {
         public var memoryUsed: UInt64?
         public var cpuBusy: UInt64?
         public var cpuTotal: UInt64?
+        /// Free bytes on the Linux data disk; nil from an older guest.
+        public var diskFree: UInt64?
+        /// Size of the Linux data disk; nil from an older guest.
+        public var diskTotal: UInt64?
     }
     public var state: String
     public var vmRunning: Bool

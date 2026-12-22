@@ -144,9 +144,11 @@ SSD tier for supported pure-attention models. GGUF uses the embedded engine's
 sequence cache, limited to one entry to bound its per-model KV allocation.
 On mlx-serve, Noodle passes `--ctx-size 32768` (16384 for a GGUF model on a Mac under 16 GB; upstream
 defaults to the model maximum, 8192 for GGUF), because coding agents send 15,000 to 25,000 tokens before
-the first word. mlx-serve 26.11.2 ignores `--llama-cache-entries` for models it loads from
-the model folders, so GGUF still reserves 4 sequences of that size; the flag only
-takes effect for a model named with `--model` at startup. No KV quantization
+the first word. mlx-serve (26.12.6, and upstream HEAD) ignores `--llama-cache-entries` and `--llama-kv-quant` for models it loads from
+the model folders, so a GGUF there reserves 4 sequences of that size in F16. A GGUF whose weights plus that cache
+(layers x KV heads x key and value size from its header, x 4 x the window) exceed the model memory budget therefore
+starts on llama.cpp instead, with one slot and a q8_0 cache; a model with a sliding window stays on mlx-serve.
+No KV quantization
 override is passed. Resident memory and model admission use runtime defaults;
 Noodle does not pass `--os-reserve-gib`. The runtime holds its power assertion while loading or
 generating, so an idle process does not prevent Mac sleep.

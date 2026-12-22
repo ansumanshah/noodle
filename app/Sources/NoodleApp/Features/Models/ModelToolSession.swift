@@ -200,7 +200,7 @@ final class ModelToolSession {
         let name = (target.path as NSString).lastPathComponent
         if !context.alwaysWrite.contains(target.folder) {
             let approval = ModelToolApproval(id: id, path: target.path, folder: target.folder,
-                                             diff: ModelToolFiles.diff(old: previous.map { String(decoding: $0, as: UTF8.self) }, new: content),
+                                             diff: ChatAgentPolicy.visibleLines(ModelToolFiles.diff(old: previous.map { String(decoding: $0, as: UTF8.self) }, new: content)),
                                              creates: !exists)
             switch await ask(approval) {
             case .deny: throw Denied(name: name)
