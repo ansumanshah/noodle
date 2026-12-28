@@ -69,7 +69,7 @@ struct ModelWorkspaceHeader: View {
         HStack(spacing: 6) {
             ModelStatusDot(color: running ? Status.running : starting || stopping ? Status.warning : Color.secondary.opacity(0.6),
                            pulsing: starting || stopping)
-            Text(label).foregroundStyle(running ? AnyShapeStyle(Status.running) : AnyShapeStyle(.secondary))
+            Text(label).foregroundStyle(running ? AnyShapeStyle(Status.runningInk) : AnyShapeStyle(.secondary))
                 .fontWeight(.medium)
                 .contentTransition(.opacity)
             if let backend = store.status.backend, running, !compact {

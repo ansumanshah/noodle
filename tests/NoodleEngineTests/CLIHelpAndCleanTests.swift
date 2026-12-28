@@ -25,7 +25,7 @@ import Testing
 
     @Test func newestModificationSeesSubfolderWrites() throws {
         let fm = FileManager.default
-        let root = fm.temporaryDirectory.appendingPathComponent("newest-\(UUID().uuidString)")
+        let root = testFolder.appendingPathComponent("newest-\(UUID().uuidString)")
         let sub = root.appendingPathComponent("a/b")
         try fm.createDirectory(at: sub, withIntermediateDirectories: true)
         defer { try? fm.removeItem(at: root) }

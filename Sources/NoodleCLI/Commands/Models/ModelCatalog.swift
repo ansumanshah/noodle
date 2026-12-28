@@ -1,3 +1,4 @@
+import Foundation
 import NoodleModels
 
 /// Immutable model inputs. Runtime selection belongs to the model, not a global setting.
@@ -13,22 +14,33 @@ enum ModelCatalog {
         let baseURL: String
         let files: [File]
         var kind: LocalModelKind = .chat
-        /// SPDX identifier of the weights' license, for third-party notices.
+        /// SPDX identifier of the weights' license, shown before a download and used for third-party notices.
         var license: String = ""
         /// Installed memory below which the catalog does not offer the model.
         var minimumMemory: UInt64 = 0
         /// What the loaded model keeps resident when less than the download (a table that stays on disk).
         var residentBytes: UInt64?
         var bytes: UInt64 { files.reduce(0) { $0 + $1.bytes } }
+        /// Links the pack's own license file at the pinned revision, else the standard text.
+        var terms: ModelLicense? {
+            guard !license.isEmpty else { return nil }
+            let file = files.first { $0.name == "LICENSE" || $0.name == "LICENSE.md" }
+            // One that is no standard license has no page at SPDX, so it is read where the weights come from.
+            let name = file?.name ?? (license.hasPrefix("LicenseRef-") ? "LICENSE" : nil)
+            let page = name.map { baseURL.replacingOccurrences(of: "/resolve/", with: "/blob/") + $0 }
+            return ModelLicense(id: license, url: URL(string: page ?? "https://spdx.org/licenses/\(license).html"))
+        }
     }
 
     /// A pinned Hugging Face entry pulls at its catalog revision, never the moving Hub branch.
     static func huggingFaceReceipt(_ id: String) throws -> LocalModelHuggingFace.Receipt? {
         guard id.hasPrefix("hf.co/"), let pin = entries[id], let first = pin.files.first,
               let revision = pin.baseURL.split(separator: "/").last else { return nil }
-        let shards = pin.files.map { LocalModelHuggingFace.Shard(filename: $0.name, sha256: $0.sha256, bytes: $0.bytes) }
+        let files = pin.files.map { LocalModelHuggingFace.Shard(filename: $0.name, sha256: $0.sha256, bytes: $0.bytes) }
+        let shards = files.filter { !$0.filename.hasPrefix("mmproj") }
         return try LocalModelHuggingFace.Receipt(logicalID: id, revision: String(revision), filename: first.name,
-                                                 sha256: first.sha256, bytes: first.bytes, shards: shards.count > 1 ? shards : nil)
+                                                 sha256: first.sha256, bytes: first.bytes, shards: shards.count > 1 ? shards : nil,
+                                                 projector: files.first { $0.filename.hasPrefix("mmproj") })
     }
 
     static let qwenRevision = "73e3e38d981303bc594367cd910ea6eb48349da8"

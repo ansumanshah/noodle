@@ -8,13 +8,11 @@ usage: noodle container edit NAME [--env K=V] [--unset-env K]
 Environment changes apply at the next start. Use --restart to apply them now.
 """
 
-/// These two container commands belong to Noodle; all other container commands use Docker.
+/// `edit` and `ports` are Noodle's own routes; the rest of `noodle container` is in `ContainerCommands.swift`.
 func cmdContainer(_ args: [String]) {
     var args = args
     if args.count == 3, args[0] == "ports", args[1] == "--json" { args.swapAt(1, 2) }
-    guard let command = args.first, command == "edit" || command == "ports" else {
-        die(containerEditUsage + "\nFor other container commands, use docker --context noodle container.", code: 2)
-    }
+    guard let command = args.first, command == "edit" || command == "ports" else { cmdContainers(args); return }
     guard args.count >= 2, !args[1].hasPrefix("-") else { usageDie(containerEditUsage) }
     let name = args[1]
     let escaped = podEscape(name)

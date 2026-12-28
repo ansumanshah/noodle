@@ -9,6 +9,8 @@ struct Handlers: Sendable {
     let engine: Engine
     /// Opens the model endpoint for containers. Nil in tests that build routes without the model server.
     var modelConnection: (@Sendable () async throws -> ModelRunnerConnection)?
+    /// The server's own, so it can unmount when it stops. Nil in tests.
+    var finder: FinderServer?
 
     func routes(modelRunner: DockerModelRunner? = nil) -> RouteTable {
         var t = RouteTable()

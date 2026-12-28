@@ -13,6 +13,8 @@ struct ModelsPage: View {
         if demo { return demoStore }
         if let liveStore { return liveStore }
         let store = ModelsPageStore(demo: false)
+        store.tools.servers = .shared(demo: false)
+        store.agent.rules = store.tools.servers?.rules
         liveStore = store
         return store
     }
@@ -55,12 +57,6 @@ struct ModelsPage: View {
 
     private var selectedModel: LocalModel? { store.selectedModel }
 
-    private var importDirectory: URL? {
-        guard let path = ProcessInfo.processInfo.environment["NOODLE_MODEL_IMPORT_DIRECTORY"],
-              path.hasPrefix("/") else { return nil }
-        return URL(fileURLWithPath: path, isDirectory: true)
-    }
-
     private var header: ModelWorkspaceHeader {
         ModelWorkspaceHeader(store: store, selected: selectedModel, select: { store.selectedModelID = $0 }, compact: compact)
     }
@@ -87,12 +83,11 @@ struct ModelsPage: View {
                         open(.chat)
                     })
                 case .connections:
-                    ModelConnections(store: store)
+                    ModelConnections(store: store, windowVisible: windowVisible)
                 case .create:
                     ModelCreateView(create: ModelCreateStore.shared(models: store), openLibrary: { open(.library) })
                 default:
-                    ModelPromptPanel(store: store, selectedModel: selectedModel, openLibrary: { open(.library) },
-                                     selectModel: { store.selectedModelID = $0 })
+                    ModelPromptPanel(store: store, selectedModel: selectedModel, openLibrary: { open(.library) })
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -107,7 +102,6 @@ struct ModelsPage: View {
         .fileImporter(isPresented: $importing, allowedContentTypes: [UTType(filenameExtension: "gguf") ?? .data, .folder]) { result in
             Task { await store.finishImport(result) }
         }
-        .fileDialogDefaultDirectory(importDirectory)
         .alert("Delete \(removal?.name ?? "model")?", isPresented: $removal.isPresent(),
                presenting: removal) { model in
             Button("Delete", role: .destructive) { Task { await store.perform(.remove(model.id)) } }

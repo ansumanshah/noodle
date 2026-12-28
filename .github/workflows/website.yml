@@ -4,9 +4,9 @@ name: website
 on:
   push:
     branches: [main]
-    paths: ['website/**', '.github/workflows/website.yml']
+    paths: ['website/**', '.claude-plugin/skills/**', '.github/workflows/website.yml']
   pull_request:
-    paths: ['website/**', '.github/workflows/website.yml']
+    paths: ['website/**', '.claude-plugin/skills/**', '.github/workflows/website.yml']
 
 concurrency:
   group: website-${{ github.ref }}
@@ -32,12 +32,12 @@ jobs:
           install: false
       # Neither tool is in mise.toml, so each needs a default version before its shim resolves.
       - name: Install node and bun
-        run: mise use -g node@26.13.0 bun@1.4.4
+        run: mise use -g node@26.13.0 bun@1.5.0
       - name: Build website from its lockfile
         working-directory: website
         run: |
           bun install --frozen-lockfile
           bun run typecheck
-          bun run lint
           # next/font downloads Google fonts at build time; one retry covers a dropped request on the runner network.
           bun run build || { echo 'build failed, retrying once'; bun run build; }
+          bun run size

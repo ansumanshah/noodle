@@ -49,8 +49,11 @@ extension Engine {
                 await rt.guest.post(GuestOp.remove, ["container": .string(id)])
             } else if !pendingLists(rt).containers.contains(id) { updatePending(rt) { $0.containers.append(id) } }
             rt.containers.remove(id); rt.createdSpecs[id] = nil
-            hostEvents.remove(containerID: id)
-            if c.guestMounts.contains(where: { $0.kind == "bind" }) { await rt.vm.removeHostShares(containerID: id) }
+            hostEvents.remove(containerID: id); folderReturns?.remove(containerID: id)
+            if c.guestMounts.contains(where: { $0.kind == "bind" }) {
+                await rt.vm.removeHostShares(containerID: id)
+                await rt.vm.removeHostShares(containerID: Self.copyShares(id))
+            }
             for (eid, e) in execs where e.containerID == id { e.stream?.close(); execs[eid] = nil }
             imageLastUsed[c.imageID] = Date()   // the unused window starts when the last container goes (ADR 0027)
             scheduleTrim()

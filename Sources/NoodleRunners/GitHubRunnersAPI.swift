@@ -17,16 +17,21 @@ public enum RunnerAPIError: Error, Equatable, LocalizedError {
     case unauthorized
     case limited(retryAfter: TimeInterval?)
     case forbidden
+    /// The organization wants this sign-in approved for its single sign-on.
+    case singleSignOn
     case http(Int)
     case network
+    case tooLarge
 
     public var errorDescription: String? {
         switch self {
         case .unauthorized: "GitHub did not accept the saved sign-in."
         case .limited: "GitHub is limiting requests."
         case .forbidden: "GitHub refused the request: the saved sign-in needs the repo scope and admin access to this repository."
+        case .singleSignOn: "The organization uses single sign-on. Approve this sign-in for it on GitHub, under Settings, Developer settings, Personal access tokens."
         case .http(let code): "GitHub answered \(code)."
         case .network: "Could not reach GitHub."
+        case .tooLarge: "GitHub answered with more than Noodle reads."
         }
     }
 }
@@ -45,7 +50,7 @@ public struct RunnerBackoff: Sendable {
         case .unauthorized:
             authFailures += 1
             return authFailures >= 3 ? nil : 10
-        case .forbidden:
+        case .forbidden, .singleSignOn:
             return nil
         case .limited(let after):
             limited += 1
@@ -106,6 +111,7 @@ public struct GitHubRunnersAPI: Sendable {
         let code = http?.statusCode ?? 0
         switch code {
         case 401: return .unauthorized
+        case 403 where http?.value(forHTTPHeaderField: "X-GitHub-SSO")?.hasPrefix("required") == true: return .singleSignOn
         case 403, 429:
             var wait = http?.value(forHTTPHeaderField: "Retry-After").flatMap(TimeInterval.init)
             let empty = http?.value(forHTTPHeaderField: "x-ratelimit-remaining") == "0"
@@ -117,21 +123,28 @@ public struct GitHubRunnersAPI: Sendable {
         }
     }
 
+    /// Never more than fits, and never from another server than the one asked.
+    private func answer(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+        let found: (data: Data?, response: HTTPURLResponse)
+        do { found = try await ServiceReader.read(request, most: 32 << 20, session: session, name: "GitHub") { _ in } } catch { throw RunnerAPIError.network }
+        guard let data = found.data else { throw RunnerAPIError.tooLarge }
+        return (data, found.response)
+    }
+
     /// `conditional`: sends the last ETag for this URL, and a 304 reuses the last answer.
     func json(_ request: URLRequest, conditional: Bool = false) async throws -> [String: Any] {
         var request = request
         let key = request.url?.absoluteString ?? ""
         let cached = conditional ? etags[key] : nil
         if let cached { request.setValue(cached.etag, forHTTPHeaderField: "If-None-Match") }
-        var data: Data, response: URLResponse
-        do { (data, response) = try await session.data(for: request) } catch { throw RunnerAPIError.network }
-        let http = response as? HTTPURLResponse
-        let code = http?.statusCode ?? 0
+        let answered = try await answer(request), http = answered.1
+        var data = answered.0
+        let code = http.statusCode
         if code == 304, let cached {
             data = cached.data
         } else if !(200..<300).contains(code) {
             throw Self.failure(http)
-        } else if conditional, let etag = http?.value(forHTTPHeaderField: "ETag") {
+        } else if conditional, let etag = http.value(forHTTPHeaderField: "ETag") {
             etags[key] = (etag, data)
         }
         return (try? JSONSerialization.jsonObject(with: data) as? [String: Any]) ?? [:]
@@ -287,34 +300,29 @@ public struct GitHubRunnersAPI: Sendable {
     public func file(_ repo: String, path: String) async throws -> String? {
         var r = request("/repos/\(repo)/contents/\(Self.encoded(path))")
         r.setValue("application/vnd.github.raw+json", forHTTPHeaderField: "Accept")
-        do {
-            let (data, response) = try await session.data(for: r)
-            let code = (response as? HTTPURLResponse)?.statusCode ?? 0
-            if code == 404 { return nil }
-            guard code == 200 else { throw Self.failure(response as? HTTPURLResponse) }
-            return String(decoding: data, as: UTF8.self)
-        } catch let e as RunnerAPIError { throw e } catch { throw RunnerAPIError.network }
+        let (data, http) = try await answer(r)
+        if http.statusCode == 404 { return nil }
+        guard http.statusCode == 200 else { throw Self.failure(http) }
+        return String(decoding: data, as: UTF8.self)
     }
 
     /// Repos the signed-in user administers (runner registration needs admin), most recently pushed first.
     /// shortcut: first 100 only; add paging when someone administers more.
-    public func adminRepos() async throws -> [(repo: String, isPrivate: Bool)] {
-        let data: Data, response: URLResponse
-        do { (data, response) = try await session.data(for: request("/user/repos?per_page=100&sort=pushed")) } catch { throw RunnerAPIError.network }
-        let http = response as? HTTPURLResponse
-        guard http?.statusCode == 200 else { throw Self.failure(http) }
+    public func adminRepos() async throws -> [(repo: String, isPrivate: Bool)] { try await repos(adminOnly: true) }
+
+    func repos(adminOnly: Bool) async throws -> [(repo: String, isPrivate: Bool)] {
+        let (data, http) = try await answer(request("/user/repos?per_page=100&sort=pushed"))
+        guard http.statusCode == 200 else { throw Self.failure(http) }
         let list = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]] ?? []
-        return list.filter { ($0["permissions"] as? [String: Any])?["admin"] as? Bool == true }
+        return list.filter { !adminOnly || ($0["permissions"] as? [String: Any])?["admin"] as? Bool == true }
             .compactMap { o in (o["full_name"] as? String).map { ($0, o["private"] as? Bool ?? false) } }
     }
 
     /// File names under a directory, or [] when there is none.
     public func listing(_ repo: String, path: String) async throws -> [String] {
-        let data: Data, response: URLResponse
-        do { (data, response) = try await session.data(for: request("/repos/\(repo)/contents/\(Self.encoded(path))")) } catch { throw RunnerAPIError.network }
-        let code = (response as? HTTPURLResponse)?.statusCode ?? 0
-        if code == 404 { return [] }
-        guard code == 200 else { throw Self.failure(response as? HTTPURLResponse) }
+        let (data, http) = try await answer(request("/repos/\(repo)/contents/\(Self.encoded(path))"))
+        if http.statusCode == 404 { return [] }
+        guard http.statusCode == 200 else { throw Self.failure(http) }
         return ((try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]] ?? []).compactMap { $0["name"] as? String }
     }
 }
@@ -322,6 +330,7 @@ public struct GitHubRunnersAPI: Sendable {
 /// The user's GitHub token from git's own credential helper, the one Settings can save into.
 public enum GitHubToken {
     public static let fillInput = "protocol=https\nhost=github.com\n\n"
+    static func fillInput(_ host: String) -> String { "protocol=https\nhost=\(host)\n\n" }
 
     public static func parse(fillOutput: String) -> String? {
         for line in fillOutput.split(separator: "\n") where line.hasPrefix("password=") {
@@ -333,17 +342,17 @@ public enum GitHubToken {
 
     /// Runs `git credential fill`, killed after `timeout` seconds (a credential helper can hang on a prompt or the
     /// network). The token only travels over the pipe: never in arguments, never printed.
-    public static func fill(timeout: TimeInterval = 15) -> String? {
+    public static func fill(host: String = "github.com", timeout: TimeInterval = 15) -> String? {
         let p = Process()
         p.executableURL = URL(fileURLWithPath: "/usr/bin/git")
         p.arguments = ["credential", "fill"]
-        p.environment = ProcessInfo.processInfo.environment.merging(["GIT_TERMINAL_PROMPT": "0"]) { $1 }
+        p.environment = ProcessInfo.processInfo.environment.merging(["GIT_TERMINAL_PROMPT": "0", "GCM_INTERACTIVE": "never"]) { $1 }
         let input = Pipe(), output = Pipe()
         p.standardInput = input; p.standardOutput = output; p.standardError = FileHandle.nullDevice
         guard (try? p.run()) != nil else { return nil }
         let deadline = DispatchWorkItem { if p.isRunning { kill(p.processIdentifier, SIGKILL) } }
         DispatchQueue.global().asyncAfter(deadline: .now() + timeout, execute: deadline)
-        let wrote = (try? input.fileHandleForWriting.write(contentsOf: Data(fillInput.utf8))) != nil
+        let wrote = (try? input.fileHandleForWriting.write(contentsOf: Data(fillInput(host).utf8))) != nil
         try? input.fileHandleForWriting.close()
         // Always reaped. The answer is a few lines, well inside the pipe buffer, so waiting first cannot block git; and
         // a killed git is never read, since a helper it started may still hold the pipe open.

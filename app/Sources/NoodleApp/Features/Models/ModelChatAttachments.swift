@@ -46,17 +46,6 @@ enum ModelChatAttachments {
             forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true, .urlReadingContentsConformToTypes: [UTType.image.identifier]]) as? [URL])?.isEmpty == false)
     }
 
-    /// `GET /v1/models` rows carry `capabilities` (mlx-serve), e.g. `["chat","vision"]`. A lone row stands for the running model.
-    static func supportsImages(modelsJSON: Data, model: String) -> Bool {
-        struct List: Decodable {
-            struct Row: Decodable { let id: String?; let capabilities: [String]? }
-            let data: [Row]
-        }
-        guard let rows = try? JSONDecoder().decode(List.self, from: modelsJSON).data else { return false }
-        let row = rows.first { $0.id == model } ?? (rows.count == 1 ? rows[0] : nil)
-        return row?.capabilities?.contains("vision") == true
-    }
-
     // MARK: Files
 
     static func directory(home: URL) -> URL {

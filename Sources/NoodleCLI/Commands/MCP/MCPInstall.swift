@@ -22,10 +22,14 @@ enum MCPClient: String, CaseIterable {
     }
 
     /// Changes the config and returns what to tell the user. `command` is the absolute path of `noodle`.
-    func apply(command: String, remove: Bool, home: URL, environment: [String: String]) throws -> String {
+    /// Tools that are off unless asked for, in the order they are written.
+    static let extras = ["--containers", "--databases"]
+
+    func apply(command: String, remove: Bool, extra: [String] = [], home: URL, environment: [String: String]) throws -> String {
+        let arguments = ["mcp"] + extra
         guard let configured = file(home: home, environment: environment) else {
             return remove ? "Run: claude mcp remove --scope user noodle"
-                : "Run: claude mcp add --scope user noodle -- \(Self.shellQuoted(command)) mcp"
+                : "Run: claude mcp add --scope user noodle -- \(Self.shellQuoted(command)) \(arguments.joined(separator: " "))"
         }
         // A dotfile manager's symlink (stow, chezmoi) stays a link: the file it points to is the one changed.
         let file = configured.resolvingSymlinksInPath()
@@ -36,8 +40,8 @@ enum MCPClient: String, CaseIterable {
                 throw Refused(errorDescription: "\(file.path) could not be read, so it was left unchanged: \(error.localizedDescription)")
             }
         }
-        let new = try self == .cursor ? Self.cursor(old, command: remove ? nil : command)
-            : Data(Self.codex(String(decoding: old ?? Data(), as: UTF8.self), command: remove ? nil : command).utf8)
+        let new = try self == .cursor ? Self.cursor(old, command: remove ? nil : command, arguments: arguments)
+            : Data(Self.codex(String(decoding: old ?? Data(), as: UTF8.self), command: remove ? nil : command, arguments: arguments).utf8)
         guard new != (old ?? Data()) else { return remove ? "Noodle was not in \(file.path)." : "Noodle is already in \(file.path)." }
         // The first backup is the user's own file; later ones would only hold Noodle's edits, so it is never replaced.
         let backup = file.appendingPathExtension("noodle-backup")
@@ -50,7 +54,7 @@ enum MCPClient: String, CaseIterable {
 
     // MARK: - Cursor (JSON)
 
-    static func cursor(_ data: Data?, command: String?) throws -> Data {
+    static func cursor(_ data: Data?, command: String?, arguments: [String] = ["mcp"]) throws -> Data {
         var object: [String: Any] = [:]
         if let data, !data.isEmpty {
             guard let parsed = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
@@ -61,7 +65,7 @@ enum MCPClient: String, CaseIterable {
         guard var servers = (object["mcpServers"] ?? [String: Any]()) as? [String: Any] else {
             throw Refused(errorDescription: "mcpServers in ~/.cursor/mcp.json is not an object, so it was left unchanged.")
         }
-        if let command { servers["noodle"] = ["command": command, "args": ["mcp"]] } else {
+        if let command { servers["noodle"] = ["command": command, "args": arguments] } else {
             guard servers.removeValue(forKey: "noodle") != nil else { return data ?? Data() }
         }
         object["mcpServers"] = servers
@@ -75,11 +79,11 @@ enum MCPClient: String, CaseIterable {
 
     /// The text with Noodle's marked block removed, then appended again when `command` is set. A block that is not
     /// exactly what Noodle writes, or a `noodle` server the user defined in any TOML spelling, is refused.
-    static func codex(_ text: String, command: String?) throws -> String {
+    static func codex(_ text: String, command: String?, arguments: [String] = ["mcp"]) throws -> String {
         var lines = text.components(separatedBy: "\n"), hadBlock = false
         if let start = lines.firstIndex(of: begin) {
             guard start + 4 < lines.count, lines[start + 1] == "[mcp_servers.noodle]", isCommandLine(lines[start + 2]),
-                  lines[start + 3] == "args = [\"mcp\"]", lines[start + 4] == end, !lines[(start + 5)...].contains(begin) else {
+                  [["mcp"], ["mcp"] + extras, ["mcp", extras[0]], ["mcp", extras[1]]].map(argumentsLine).contains(lines[start + 3]), lines[start + 4] == end, !lines[(start + 5)...].contains(begin) else {
                 throw Refused(errorDescription: "The Noodle block in config.toml was edited, so the file was left unchanged. Remove the block by hand, then try again.")
             }
             lines.removeSubrange(start...(start + 4))
@@ -97,10 +101,14 @@ enum MCPClient: String, CaseIterable {
         \(begin)
         [mcp_servers.noodle]
         command = \(toml(command))
-        args = ["mcp"]
+        \(argumentsLine(arguments))
         \(end)
 
         """
+    }
+
+    static func argumentsLine(_ arguments: [String]) -> String {
+        "args = [" + arguments.map(toml).joined(separator: ", ") + "]"
     }
 
     /// `command = "<basic string>"` and nothing else, as `toml(_:)` writes it.

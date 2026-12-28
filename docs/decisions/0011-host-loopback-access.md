@@ -2,6 +2,8 @@
 
 Status: accepted. Included in v26.11.1.
 
+Extended by [ADR 0043](0043-models-without-a-key-per-project.md): containers of some Compose projects reach the models without a key.
+
 ## Context
 
 `host.docker.internal` and `host-gateway` resolve to the Mac end of the VM NAT link. Before this change, a Mac service bound to 127.0.0.1 or ::1 was out of reach. Docker Desktop, OrbStack, Podman machine and Lima all reach Mac loopback through that name by default. A dev server or database bound to localhost is the common case, and Compose files written for Docker Desktop rely on it.

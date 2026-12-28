@@ -19,10 +19,6 @@ public enum DockerfileCheck {
         let stages: [DockerfileStage]
         let shipped: Set<Int>
 
-        var shippedInstructions: [DockerfileInstruction] {
-            stages.filter { shipped.contains($0.index) }.flatMap(\.instructions)
-        }
-
         /// A fix that rewrites one physical line, or nil when `transform` declines.
         func editing(_ line: Int, _ transform: (String) -> String?) -> DockerfileFix? {
             guard line >= 1, line <= document.lines.count, let edited = transform(document.lines[line - 1]),

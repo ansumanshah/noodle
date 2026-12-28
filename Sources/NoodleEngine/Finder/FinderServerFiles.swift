@@ -71,7 +71,8 @@ extension Engine {
             // The engine already holds this namespace; bound the extra per-request snapshot as well.
             let count = parts[0] == "containers" ? containers.count : volumes.count
             guard count <= 4096 else { throw FinderFailure(507, "namespace exceeds 4096 entries") }
-            let names = parts[0] == "containers" ? containers.values.map(\.name) : Array(volumes.keys)
+            // A volume that is a folder on this Mac is already in Finder.
+            let names = parts[0] == "containers" ? containers.values.map(\.name) : volumes.values.filter { !$0.isMacFolder }.map(\.name)
             return FinderResource(node: FinderNode(name: parts[0], kind: "directory"),
                                   children: names.sorted().map { FinderNode(name: $0, kind: "directory") })
         }
@@ -83,7 +84,7 @@ extension Engine {
             guard containers[c.id]?.name == name else { throw FinderFailure(404, "container removed or renamed") }
             return try await Self.finderOpen(runtime(for: c), args: ["container": .string(c.id), "path": .string(path)], name: parts.last ?? name)
         }
-        guard volumes[name] != nil, !deletingVolumes.contains(name) else { throw FinderFailure(404, "volume not found") }
+        guard let volume = volumes[name], !volume.isMacFolder, !deletingVolumes.contains(name) else { throw FinderFailure(404, "volume not found") }
         // VolumeRecord has no persistent VM placement. Probe roots, never create an empty
         // volume on the wrong disk. Only an explicit volume request can wake these VMs.
         var selected: GuestRuntime?

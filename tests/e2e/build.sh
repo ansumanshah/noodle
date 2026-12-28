@@ -49,7 +49,7 @@ PYTHON
 t_build_history_retention_survives_daemon_restart_and_vm_sleep() {
   # No `local` for bh_home/bh_pid: the EXIT trap fires after the function returns, when locals are gone.
   local bh_sock c id first third before
-  bh_home=$(mktemp -d /tmp/noodle-history.XXXXXX)
+  bh_home=$(mktemp -d "${E2E_HOME_ROOT:-/tmp}/noodle-history.XXXXXX")
   bh_pid=""
   trap 'if [ -n "$bh_pid" ]; then kill "$bh_pid" 2>/dev/null || true; wait "$bh_pid" 2>/dev/null || true; fi; rm -rf "$bh_home"' EXIT
   [ -x "${NOODLED:-}" ] || { echo "set NOODLED to the daemon binary"; return 1; }
@@ -494,7 +494,7 @@ t_build_recovers_after_the_builder_is_deleted() {
 # Exact filter: build-packaged-buildkit-adapter-downloads-and-verifies-its-pin. Run only under the suite's host lock.
 t_build_packaged_buildkit_adapter_downloads_and_verifies_its_pin() {
   # Globals survive until the case subprocess's EXIT trap, including assertion failures.
-  ad_root=$(mktemp -d /tmp/noodle-adapter-e2e.XXXXXX)
+  ad_root=$(mktemp -d "${E2E_HOME_ROOT:-/tmp}/noodle-adapter-e2e.XXXXXX")
   ad_pid=""; ad_server=""
   trap 'if [ -n "$ad_pid" ]; then kill "$ad_pid" 2>/dev/null || true; wait "$ad_pid" 2>/dev/null || true; fi; if [ -n "$ad_server" ]; then kill "$ad_server" 2>/dev/null || true; wait "$ad_server" 2>/dev/null || true; fi; rm -rf "$ad_root"' EXIT
   local source helper licenses f archive pin c out

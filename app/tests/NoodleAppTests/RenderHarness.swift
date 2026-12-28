@@ -62,14 +62,18 @@ enum RenderHarness {
     static let stillPixelLimit = 1_000
 
     /// RGBA pixels that differ between two captures of the same size; a size change counts as every pixel.
-    @_optimize(speed)   // tests build at -Onone; this loop runs over ~2 million pixels every poll
+    @_optimize(speed)
     static func changedPixels(_ a: Data, _ b: Data) -> Int {
         guard a.count == b.count else { return Int.max }
+        if a == b { return 0 }
         return a.withUnsafeBytes { pa in
             b.withUnsafeBytes { pb in
                 let x = pa.bindMemory(to: UInt32.self), y = pb.bindMemory(to: UInt32.self)
-                var changed = 0
-                for i in 0..<min(x.count, y.count) where x[i] != y[i] { changed += 1 }
+                var changed = 0, i = 0
+                while i < x.count {
+                    if x[i] != y[i] { changed += 1 }
+                    i += 1
+                }
                 return changed
             }
         }
@@ -135,23 +139,37 @@ enum RenderHarness {
             let p = d + i * bpp
             let (cr, cg, cb) = (Int(p[0]), Int(p[1]), Int(p[2]))
             if cr > 150, cg < 110, cb < 110 { r += 1 }
-            if cg > 130, cr < 110, cb < 130 { g += 1 }
+            if cg > 100, cg > cr + 50, cg > cb + 50 { g += 1 }
         }
         return (r, g)
     }
 
     /// Share of pixels that differ from the most common colour, so a blank render reads near zero.
-    private static func ink(_ rep: NSBitmapImageRep) -> Double {
+    @_optimize(speed)
+    static func ink(_ rep: NSBitmapImageRep) -> Double {
         guard let data = rep.bitmapData else { return 0 }
         let n = rep.pixelsWide * rep.pixelsHigh
-        let bpp = rep.bitsPerPixel / 8
+        precondition(rep.bitsPerPixel == 32)
+        // Most adjacent pixels have the same background. Count each run with one dictionary lookup.
         var counts: [UInt32: Int] = [:]
-        for i in 0..<n {
-            let p = data + i * bpp
-            counts[UInt32(p[0]) << 16 | UInt32(p[1]) << 8 | UInt32(p[2]), default: 0] += 1
+        var color: UInt32 = 0, length = 0
+        let width = rep.pixelsWide, height = rep.pixelsHigh
+        for row in 0..<height {
+            let pixels = UnsafeRawPointer(data + row * rep.bytesPerRow).assumingMemoryBound(to: UInt32.self)
+            var x = 0
+            while x < width {
+                let next = pixels[x] & 0x00ff_ffff
+                x += 1
+                if next != color {
+                    counts[color, default: 0] += length
+                    color = next
+                    length = 0
+                }
+                length += 1
+            }
         }
-        let top = counts.values.max() ?? n
-        return Double(n - top) / Double(max(n, 1))
+        counts[color, default: 0] += length
+        return Double(n - (counts.values.max() ?? n)) / Double(max(n, 1))
     }
 }
 

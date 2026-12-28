@@ -33,15 +33,16 @@ struct ModelCreateEmpty: View {
         return HStack(spacing: Space.s) {
             VStack(alignment: .leading, spacing: Space.xxs) {
                 Text(model.name).font(.callout.weight(.medium))
-                Text("\(ModelLibraryPolicy.size(model.bytes))\(fit.map { Text(" · \(Text($0.label).foregroundStyle($0 == .good ? Color.secondary : Status.warning))") } ?? Text(verbatim: ""))")
+                Text("\(ModelLibraryPolicy.size(model.bytes))\(fit.map { Text(" · \(Text($0.label).foregroundStyle($0 == .good ? Color.secondary : Status.warningInk))") } ?? Text(verbatim: ""))")
                     .font(.caption).foregroundStyle(.secondary)
+                if let license = model.license { Text(verbatim: license.label).font(.caption).foregroundStyle(.secondary) }
             }
             Spacer(minLength: Space.s)
             if downloading {
                 ProgressView(value: models.downloadProgress.map { Double($0.receivedBytes) / Double(max(1, $0.totalBytes)) } ?? 0)
                     .frame(width: Control.height * 3)
             } else {
-                Button("Download") { Task { await models.perform(.download(model.id)) } }
+                ModelDownloadButton(model: model) { Task { await models.perform(.download(model.id)) } }
                     .buttonStyle(.primaryAction)
                     .disabled(models.busy || fit == .tooBig)
                     .help(fit == .tooBig ? String(localized: "This model needs more memory than this Mac has.") : "")

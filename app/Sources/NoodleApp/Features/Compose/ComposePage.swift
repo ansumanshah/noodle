@@ -119,9 +119,9 @@ private struct ComposeRow: View {
                 ProgressView().controlSize(.small)
                 if !compact { Text(progress).font(.callout).foregroundStyle(.secondary).lineLimit(1) }
             }
-            Text(compact ? "\(project.runningCount)/\(project.containers.count)" : "\(project.runningCount)/\(project.containers.count) running")
+            Text(compact ? "\(project.runningCount)/\(project.containers.count)" : "\(project.runningCount) of \(project.containers.count) running")
                 .font(.callout.monospacedDigit())
-                .foregroundStyle(project.runningCount > 0 ? Status.running : .secondary)
+                .foregroundStyle(project.countColor)
                 .fixedSize()
         }
         .frame(minHeight: RowSize.height)

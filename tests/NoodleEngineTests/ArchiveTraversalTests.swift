@@ -7,7 +7,7 @@ import NoodleCore
 @Suite struct ArchiveTraversalTests {
     @Test func parentEntriesAndSymlinksStayInsideTheArchive() async throws {
         let fm = FileManager.default
-        let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let root = testFolder.appendingPathComponent(UUID().uuidString)
         defer { try? fm.removeItem(at: root) }
         let src = root.appendingPathComponent("src")
         try fm.createDirectory(at: src, withIntermediateDirectories: true)

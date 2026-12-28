@@ -89,7 +89,7 @@ import NoodleModels
                                   installed: true, downloadable: true)
 
     @Test func speedsPersistPerModelAndMac() throws {
-        let home = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let home = testFolder.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: home) }
         var speeds = ModelSpeeds(home: home, mac: "Apple M4|16")
         speeds.record(.init(tokensPerSecond: 11, cpuMoELayers: 99, expertLayers: 40), model: qwen.id)
@@ -115,5 +115,17 @@ import NoodleModels
         func model(_ id: String, _ name: String) -> LocalModel { .init(id: id, name: name, bytes: 1, installed: true, downloadable: true) }
         #expect(ModelBestSetup.quant(model("qwen3-0.6b-mlx", "Qwen 3 0.6B · 4-bit")) == "4-bit")
         #expect(ModelBestSetup.quant(model("gemma4", "Gemma 4 E2B")) == nil)
+    }
+}
+
+@Suite @MainActor struct ModelChatStatusTests {
+    /// The model often writes a line before it asks to run something.
+    @Test func aQuestionForThePersonComesBeforeResponding() {
+        func text(_ state: ModelPromptResponse.State, asking: Bool) -> String {
+            String(localized: ModelChatGenerationStatus.status(state, waitingForMemory: false, asking: asking))
+        }
+        #expect(text(.receiving, asking: true) == "Waiting for your OK…")
+        #expect(text(.receiving, asking: false) == "Responding…")
+        #expect(text(.cancelling, asking: true) == "Cancelling response…")
     }
 }

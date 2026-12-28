@@ -33,6 +33,86 @@ Licence: Apache-2.0
 Source: https://github.com/apple/swift-system
 Use: Linked host dependency
 
+mysql-nio 1.10.0
+Licence: MIT
+Source: https://github.com/vapor/mysql-nio
+Use: Linked host dependency
+
+postgres-nio 1.33.3
+Licence: MIT
+Source: https://github.com/vapor/postgres-nio
+Use: Linked host dependency
+
+swift-asn1 1.8.1
+Licence: Apache-2.0
+Source: https://github.com/apple/swift-asn1
+Use: Linked host dependency
+
+swift-algorithms 1.2.1
+Licence: Apache-2.0
+Source: https://github.com/apple/swift-algorithms
+Use: Linked host dependency
+
+swift-numerics 1.1.1
+Licence: Apache-2.0
+Source: https://github.com/apple/swift-numerics
+Use: Linked host dependency
+
+swift-async-algorithms 1.1.7
+Licence: Apache-2.0
+Source: https://github.com/apple/swift-async-algorithms
+Use: Linked host dependency
+
+swift-crypto 5.4.0
+Licence: Apache-2.0; BoringSSL (Apache-2.0, ISC, OpenSSL)
+Source: https://github.com/apple/swift-crypto
+Use: Linked host dependency; includes BoringSSL
+
+swift-log 1.18.0
+Licence: Apache-2.0
+Source: https://github.com/apple/swift-log
+Use: Linked host dependency
+
+swift-metrics 2.13.1
+Licence: Apache-2.0
+Source: https://github.com/apple/swift-metrics
+Use: Linked host dependency
+
+swift-nio-ssl 2.39.1
+Licence: Apache-2.0; BoringSSL (Apache-2.0, ISC, OpenSSL)
+Source: https://github.com/apple/swift-nio-ssl
+Use: Linked host dependency; includes BoringSSL
+
+swift-nio-transport-services 1.28.1
+Licence: Apache-2.0
+Source: https://github.com/apple/swift-nio-transport-services
+Use: Linked host dependency
+
+swift-service-lifecycle 2.13.0
+Licence: Apache-2.0
+Source: https://github.com/swift-server/swift-service-lifecycle
+Use: Linked host dependency
+
+bson 8.2.2
+Licence: MIT
+Source: https://github.com/orlandos-nl/BSON
+Use: Linked host dependency
+
+dnsclient 2.7.0
+Licence: MIT
+Source: https://github.com/orlandos-nl/DNSClient
+Use: Linked host dependency
+
+mongokitten 7.17.0
+Licence: MIT
+Source: https://github.com/orlandos-nl/MongoKitten
+Use: Linked host dependency
+
+swift-distributed-tracing 1.8.0
+Licence: Apache-2.0
+Source: https://github.com/apple/swift-distributed-tracing
+Use: Linked host dependency
+
 linux 6.18.70
 Licence: GPL-2.0-only
 Source: https://www.kernel.org/
@@ -84,6 +164,13 @@ Copyright (c) 2026 David Dalcu.
 Tini 0.19.0 (https://github.com/krallin/tini), MIT.
 Bundled in the guest initramfs as docker-init.
 Copyright (c) 2015 Thomas Orozco <thomas@orozco.fr>
+
+Database clients (MIT), used only by the Noodle application for Data:
+PostgresNIO (https://github.com/vapor/postgres-nio), Copyright (c) 2019 Tanner Nelson
+MySQLNIO (https://github.com/vapor/mysql-nio), Copyright (c) 2023 Qutheory, LLC
+MongoKitten (https://github.com/orlandos-nl/MongoKitten), Copyright (c) 2016-2023 Joannis Orlandos & Robbert Brandsma
+BSON (https://github.com/orlandos-nl/BSON), Copyright (c) 2016-2023 Robbert Brandsma & Joannis Orlandos
+DNSClient (https://github.com/orlandos-nl/DNSClient), Copyright (c) 2021 Joannis Orlandos <joannis@orlandos.nl>
 
 Terminal colour palettes in the Noodle application come from
 iTerm2-Color-Schemes (https://github.com/mbadolato/iTerm2-Color-Schemes),

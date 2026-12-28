@@ -46,6 +46,9 @@ land on the startup disk by mistake.
 
 Use `noodle model catalog` to see the catalog, `noodle model pull qwen3-0.6b-mlx`
 to download separately, or `noodle model serve qwen3-0.6b-mlx` to start only the API.
+`catalog` names each model's license, and `pull` prints it before the first byte. In the app a license that limits
+who may use the model (`LicenseRef-` in the catalog, today LTX 2.5 video and LFM3 Audio) asks before the download starts,
+and `docker model pull` refuses it and names the `noodle model pull` command to run instead.
 For another compatible text model, import a GGUF file or an MLX model folder:
 
 ```sh
@@ -117,10 +120,15 @@ collide with a local model name. Both roots are supplied to the same process:
 mlx-serve --model-dir <home>/models/mlx-home/models \
   --model-dir <home>/models/mlx-home/huggingface --serve --host <host> --port <port> \
   --api-key-env NOODLE_MODEL_API_KEY --api-key-strict \
-  --prefix-cache-mem <RAM/32, 256 MB to 2 GB> --prefix-cache-disk 2GB \
+  --prefix-cache-mem <RAM/32, 256 MB to 2 GB> --prefix-cache-disk <10% of free space, 2 to 32 GB> \
   --llama-cache-entries 1 --ctx-size <32768; 16384 for GGUF below 16 GB> --no-plugins --log-file off \
   [--idle-evict-secs <keep-alive seconds>]
 ```
+
+The prompt cache on disk survives a restart. With mlx-serve 26.12.6, Qwen3 0.6B 4-bit and these flags on a busy M4
+(2026-12-22), a 2,755-token prompt reused 2,741 tokens after each of two restarts: first word in 0.25 s and 0.12 s,
+against 1.13 s cold and 1.06 s with the cache folder deleted. Chats that begin the same share files through hard links,
+so measure the folder with `du`, not by adding file sizes.
 
 The host is always explicit: `127.0.0.1`, or the validated VM bridge selected by
 `--workloads`. `--api-key-strict` requires the session key from loopback too.
@@ -279,10 +287,15 @@ refused until it has been stopped. For imports, `rm` deletes only Noodle's copy.
 
 ## One memory budget with the VM
 
-`ModelMemoryBudget` (`NoodleModels`) holds the one figure: installed memory minus 3 GiB for macOS and 2 GiB of headroom, in decimal GB (11 GB at 16 GB, never under 3 GB). Running containers keep what the guest uses plus the balloon's headroom, capped at the VM helper's footprint; with none running they keep nothing. A model needs weights x 1.15 + 0.5 GB.
+`ModelMemoryBudget` (`NoodleModels`) holds the one figure: installed memory minus 3 GiB for macOS and 2 GiB of headroom, in decimal GB (11 GB at 16 GB, never under 3 GB). Running containers keep what the guest uses plus the balloon's headroom, capped at the VM helper's footprint; with none running they keep nothing. A model needs weights x 1.15 + 0.5 GB, or weights + context cache + 0.5 GB when that is more: the 15% stands in for the cache, so the two are never added.
+
+The cache is known for a GGUF whose header gives layers, KV heads and sizes (`LlamaServer.contextCost`). On llama.cpp it is one q8_0 pool of the whole context, shared by every slot; on mlx-serve it is four F16 contexts. It stays unknown, with the 15%, for MLX models, models not downloaded yet, sliding-window models (Gemma 4) and hybrid ones (Qwen 3.5, Qwen 4). Measured 2026-12-22 on a 16 GB M4: Qwen3 0.6B Q4_K_M on llama.cpp with 32K tokens holds 2.59 GB; the weights alone gave 0.96 GB, the estimate is now 2.89 GB.
 
 - Before a download (`pull`, catalog or Hugging Face): refused only when too big for this Mac, with the reason and the largest catalog chat model that fits. A download needs no memory, so containers are not counted.
-- Before a load (`serve`, `run`): the VM first gives memory back (`POST /noodle/vm/reclaim`: an idle VM sleeps, a VM with containers balloons unless its guest is busy; no container is stopped). If the model still does not fit, an mlx-serve model that fits without the 15% margin loads with half the context; otherwise it is refused. `NOODLE_MODEL_BUDGET=off` skips both checks.
+- Before a load (`serve`, `run`): the VM first gives memory back (`POST /noodle/vm/reclaim`: an idle VM sleeps, a VM with containers balloons unless its guest is busy; no container is stopped). If the model still does not fit, one with a known cache loads with the largest context that does (halved, down to 4,096 tokens), and any other mlx-serve model that fits without the 15% margin loads with half; otherwise it is refused. The cache only shrinks the context: a model that fits by its weights and the 15% is never refused because of it. `NOODLE_MODEL_BUDGET=off` skips both checks.
+- A load that still runs out: `serve` restarts the server with half the context and tries again, down to 4,096. This covers a GGUF whose context could not be allocated (mlx-serve answers `SessionCreateFailed` and refuses that model until it restarts; llama-server logs the failed allocation and exits), and one more try after the memory watchdog stopped a load, when halving saves 512 MB or more. mlx-serve's own "not enough free memory" refusal counts the weights only, so a smaller context cannot help it: the chat waits and asks again as before. MLX models reserve no context at load. Nothing steps down while another model is loaded in the same server.
+- In a chat, a request that finds its unloaded model no longer fits on mlx-serve does the same through `noodle model _smaller-context`. llama-server is different: if it cannot load again after an idle unload, it restarts with the same context. `status --json` reports `fullContextTokens` while the context is reduced, and the chat shows it. The next start tries the full context again.
+- A size a person chose is a floor for all of this: "History kept" in the chat's settings, or `serve --min-context TOKENS`. A model running with less than that is loaded again with its full context, unless another model is loaded in the same server.
 - Containers growing: at memory warning the loaded model's watcher reclaims once per episode, and if the model no longer fits beside the containers, `noodle model status` says so. No timer runs for this; it rides the watcher that already polls while a model is loaded.
 - mlx-serve gets `--max-resident-mem`: the budget, never above two thirds of memory.
 
@@ -332,6 +345,21 @@ Model Runner routes forward `embeddings` and `audio/speech` (JSON, 10 MB body
 limit, same key rules). `audio/transcriptions` is not forwarded: it is multipart
 and names its model in a form field, which the JSON guard cannot read, so it
 answers 404 there. Use the native Models endpoint for transcription.
+
+## Talking to a model
+
+`hf.co/LiquidAI/LFM3-Audio-2B-GGUF:Q4_K_M` (LiquidAI, 1.40 GB, LFM Open License 1.0, English only) hears and speaks. It is two files:
+the weights, and `mmproj.gguf` beside them, the part that turns sound into tokens and back. A model with that file runs
+on llama.cpp with `--mmproj`, and its server adds a WebSocket at `/v1/realtime` with the event names of OpenAI's
+Realtime API: PCM16 mono in and out, turns ended by the client, and tools the client runs. The key goes in the
+`Authorization` header, as everywhere else. Text and `input_audio` chat work on `/v1/chat/completions` as usual.
+
+Measured on a 16 GB M4 (2026-12-26, llama.cpp b13494), with 20 short English requests spoken by the Mac's own voice and seven
+tools: 17 right, the first sign of an answer 0.72 s after the end of the speech (middle of 20, slowest 0.83 s), 598 MB
+footprint after loading and 847 MB after the run. Wrong were "github" (heard as "jethub"), "command S" (only S) and a
+plain question that it answered with a tool. Not measured: a person's voice, an accent, noise, long conversations.
+
+Only this pinned entry brings its `mmproj` file. Other `hf.co` pulls still leave it out, so they stay text only.
 
 ## Create
 
@@ -467,7 +495,12 @@ Requests are recorded where they already pass through `noodled`: the `models.noo
 
 ## Docker Compose and k3s
 
-Opt in to guest access by serving on the Mac address assigned to the VM's NAT
+The simplest way for a container: copy the **Inside containers** address from
+Models > Connections in the app. It goes through the Model Runner API, with
+nothing to set up, and carries its own key. `host.docker.internal:11345` is refused on purpose
+([ADR 0011](../decisions/0011-host-loopback-access.md)).
+
+For pods, or an address on the VM's network, opt in to guest access by serving on the Mac address assigned to the VM's NAT
 bridge. Keep a container or the managed k3s cluster running while you set up
 the listener so the bridge stays active. Find its address from a Noodle
 container with networking enabled.
@@ -482,9 +515,8 @@ noodle model endpoint
 The shared runtime binds the selected bridge address only; use the printed base
 URL on the Mac too. It never binds all host interfaces. The API key is the persistent one in
 `models/key`; loading another model preserves it.
-For a Compose service use the printed workload endpoint, or
-`OPENAI_BASE_URL=http://host.docker.internal:11345/v1`, and supply the key as
-`OPENAI_API_KEY`. For a k3s pod, use the printed workload base URL and supply the
+For a Compose service use the printed workload endpoint as `OPENAI_BASE_URL` and
+supply the key as `OPENAI_API_KEY`. For a k3s pod, use the printed workload base URL and supply the
 key from a Kubernetes Secret. The pod needs a route to the selected bridge.
 
 Use the bridge listener with trusted local workloads. It uses HTTP on the VM

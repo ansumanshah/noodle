@@ -308,7 +308,7 @@ t_edit_compose_container_stays_in_its_project() {
 t_edit_state_survives_a_daemon_restart() {
   # A private daemon avoids disrupting the suite's daemon or an external engine.
   local edit_home edit_pid edit_sock p
-  edit_home=$(mktemp -d /tmp/noodle-edit.XXXXXX)
+  edit_home=$(mktemp -d "${E2E_HOME_ROOT:-/tmp}/noodle-edit.XXXXXX")
   edit_pid=''
   trap '[ -z "$edit_pid" ] || { kill -TERM "$edit_pid" 2>/dev/null; wait "$edit_pid" 2>/dev/null; }; rm -rf "$edit_home"' EXIT
   mkdir -p "$edit_home/boot"

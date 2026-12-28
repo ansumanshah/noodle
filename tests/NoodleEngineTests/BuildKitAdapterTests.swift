@@ -13,7 +13,7 @@ import NoodleEngine
         let paths: NoodlePaths
 
         init() throws {
-            root = FileManager.default.temporaryDirectory.appendingPathComponent("noodle-adapter-" + UUID().uuidString)
+            root = testFolder.appendingPathComponent("noodle-adapter-" + UUID().uuidString)
             resources = root.appendingPathComponent("dev")
             executable = root.appendingPathComponent("Noodle.app/Contents/MacOS/noodled")
             archive = root.appendingPathComponent("adapter.tar.gz")
@@ -65,7 +65,7 @@ import NoodleEngine
         _ = try fixture.manifest()
         let pid = fixture.root.appendingPathComponent("curl.pid")
         let script = fixture.root.appendingPathComponent("curl")
-        try fixture.binary(script, text: "#!/bin/sh\necho $$ > '\(pid.path)'\nexec /bin/sleep 60\n")
+        try fixture.binary(script, text: "#!/bin/sh\necho $$ > '\(pid.path).new' && mv '\(pid.path).new' '\(pid.path)'\nexec /bin/sleep 60\n")
         var adapter = fixture.adapter()
         adapter.curlExecutable = script
         return (adapter, pid)

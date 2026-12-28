@@ -2,5 +2,6 @@
 User-Agent: *
 Content-Signal: search=yes, ai-input=yes, ai-train=yes
 Allow: /
+Disallow: /api/
 
 Sitemap: https://getnoodle.dev/sitemap.xml

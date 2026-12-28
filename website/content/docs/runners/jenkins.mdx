@@ -1,0 +1,16 @@
+---
+title: Jenkins
+description: See the builds of your Jenkins and their logs in Noodle.
+---
+
+Runners has a Jenkins page. It lists the recent builds of every job, folders and branches included, and shows the end of a build's log. A running build's log keeps growing while you watch.
+
+Noodle only reads. It starts, stops and changes nothing in Jenkins.
+
+## Connect
+
+If Jenkins runs in Noodle with port 8080 published, the page offers it by name. Otherwise choose Connect Jenkins and type its address, with the path if it has one, such as `https://ci.example.com/jenkins`.
+
+If your Jenkins asks people to sign in, add your user name and an API token. You make a token in Jenkins, on your own page under Security. The address and the token are saved in your Keychain.
+
+An address without `https` works only for this Mac or your own network, so nobody can read the token on the way.

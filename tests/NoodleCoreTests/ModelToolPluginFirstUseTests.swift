@@ -14,8 +14,7 @@ struct ModelToolPluginFirstUseTests {
 
     @Test(.enabled(if: Self.hasPinnedUpstream, "Requires the pinned upstream Docker Desktop CLI for offline first-use verification"))
     func installsAndRepairsVerifiedUpstreamWithoutADaemon() throws {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("noodle-model-tool-install-" + UUID().uuidString)
-        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let root = try scratchDir("model-tool-install")
         defer { try? FileManager.default.removeItem(at: root) }
         let bundle = Bundle(for: ModelPluginTestBundle.self).bundleURL
         let binary = ProcessInfo.processInfo.environment["NOODLE_BIN"].map { URL(fileURLWithPath: $0) }

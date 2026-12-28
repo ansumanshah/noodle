@@ -4,8 +4,7 @@ import NoodleCore
 
 @Suite struct ImagePruneSettingTests {
     private func home() throws -> NoodlePaths {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("prune-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let root = try scratchDir("prune")
         return NoodlePaths(root: root)
     }
 

@@ -4,6 +4,99 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [26.12.11]
+
+### Added
+
+- **Databases** has its own place in the sidebar. Connect a running database, open a SQLite file or import server addresses from DataGrip and DBeaver. Imported connections need a fresh login. Use a read-only account.
+- **Ask and Chat** show where a question goes. Preview the draft, table details and selected common values before sending them to Anthropic’s Claude. Noodle checks Claude’s choices and builds the query. The answer shows what was counted. Chat also shows how long each step took.
+- **Database connections** support PostgreSQL, MySQL, MariaDB, SQL Server and Azure SQL, ClickHouse, SQLite, MongoDB, DynamoDB, Elasticsearch, OpenSearch, Redis, S3 and RabbitMQ.
+- **Commands and agents** can query databases in Noodle containers. Saved app connections stay private to the app. With `noodle mcp --databases`, rows an agent reads can go to its model. Companies can restrict hosts, cloud AI and database commands through managed settings.
+- A model you can talk to: **LFM3 Audio 2B** (`hf.co/LiquidAI/LFM3-Audio-2B-GGUF:Q4_K_M`, 1.40 GB, English only) listens, answers aloud and can call tools, all on this Mac. Apps connect to `/v1/realtime`, with the same events as OpenAI's Realtime API. Its license allows commercial use only under $10 million of yearly revenue, so the app asks before the download, and `noodle model pull` prints it.
+- A shell in a container that has none. When an image has no `sh`, Run and Terminal say so and offer **Open Debug Shell**: a small Alpine container beside it, with its processes and its network, and its files in `/proc/1/root`. It is removed when you leave. In Terminal: `noodle debug CONTAINER`, which opens the container's own shell when it has one. The first use downloads about 4 MB.
+- Noodle repairs a damaged Linux disk when it starts, instead of failing to start. It repairs a copy, uses it only when the copy checks clean, and keeps the original until the next good start. If the repair did more than tidy up, so files may be missing, the original stays and `noodle doctor` says where it is.
+- Settings > Network > **Show Noodle in Finder** keeps Noodle under Locations in Finder, so you can browse container files and volumes, read-only. It comes back at every engine start. Off by default. In Terminal: `noodle finder show on`.
+- The usage panel in Models chat shows the prompt cache: how much of the chat the model did not have to read again, about how long that saved when the engine measures it, and for MLX models how much is kept on disk.
+- **Undo** for Agent in Models chat. After Apply, one click puts every file back the way it was, and **Apply Again** puts the agent's version back. The clock button beside the Agent switch lists what Agent applied in the last 30 days, in any folder, also after a restart or with Agent off. A file you edited since is left as it is, and the list says so.
+- Agent's review warns when a change replaces a file it cannot show, such as a picture or a database, with that file's size, and when the new content cannot be shown.
+- Agent in Models chat can run your project's tests: pick Node.js, Python or Go for its container, and give it up to 4 GB of memory. Commands get 5 minutes instead of 60 seconds with a language.
+- Linux machines have snapshots: `noodle machine snapshot`, `snapshots` and `restore`. A restore keeps the disk it replaced as `before-restore`, so you can take it back.
+- `noodle machine clone` makes a second Linux machine with its own name, machine-id and SSH host keys. It takes almost no disk until the two differ.
+- The app does both too: a Linux machine's page has its snapshots, with Restore, New machine from a snapshot and Delete, and a Duplicate button. Both refuse to start with less than 2 GB free on the Mac.
+- `noodle agent run <folder> --interactive` opens Claude Code in your terminal inside the agent sandbox. Leave with /exit, then review and apply the patch as usual. It uses an API key or a local model, not a Claude plan. Run `noodle agent build` once after updating.
+- `noodle try` in a Compose project: starts a copy on Noodle with free ports and empty volumes, says for each service if it runs the same as on your current engine, and removes the copy. Your containers and files are not touched.
+- **Tools** in Models: add MCP servers to your chats and to Agent. Paste the setup from a server's README and Noodle runs it in its own container, with no network and none of your folders until you allow them. Keys go in your Keychain. Each call asks first, and you can always allow a tool for a folder. Servers start when a chat uses them and stop when idle.
+- Images you build run in the local Kubernetes cluster without a registry. Noodle copies an image in when you build, tag or load it, and when a pod asks for one that is only on this Mac.
+- **Tasks** in Models: give Claude Code a task and it works on a copy of your folder in a container, with a spending limit and a time limit you set. See what it does as it goes, then read the changes before you press Apply. Sites it was refused are listed, with a button to allow each one for that folder. **Undo** takes applied changes out of your folder again, also with `noodle agent undo`. Your Anthropic API key is kept in your Keychain.
+- Tasks can use a model on this Mac: pick it under **On This Mac** in New Task. It is free, needs no API key and sends nothing to Anthropic. Small models suit small, clear tasks. In Terminal: `noodle agent run FOLDER --task TEXT --local MODEL`.
+- Tasks can use **Codex** with an OpenAI API key: pick a model under **OpenAI** in New Task and set Codex up once. The copy, the limits, the review and Undo are the same. The key is kept in your Keychain, and there is no ChatGPT login. In Terminal: `noodle agent build --codex`, then `OPENAI_API_KEY=… noodle agent run FOLDER --task TEXT --model gpt-6.2-sol`.
+- `http://model-runner.docker.internal`, the address in Docker's own model samples, works in containers. A Compose project gets in without a key when its file has `models:` or when you allow it under Models > Connections, where you can also take it back. Everyone else gets an answer that says what to do.
+- `context_size` in a Compose file's `models:` makes sure the model has at least that much room, or says the most Noodle gives it on this Mac. The flag `--no-prefill-assistant` from Docker's samples is accepted.
+- `docker compose up` says why a model could not be downloaded or set up, instead of only "exit status 1".
+- Docker Model Runner also answers Anthropic's Messages API, at `/anthropic/v1/messages`.
+- **Approvals** on the Tools page: decide once what chats and Agent may do in a folder. Every tool, folder and command you answered **Always** for is listed, and you can switch it to **Allow**, **Ask** or **Never**. Never wins over the others, also when Agent runs freely, and you can refuse a command such as `git push` before it is ever tried. Chats where you allowed writing earlier ask once more.
+- `noodle agent run` ends with the sites the agent was refused and the command that allows each one: `noodle agent allow SITE --project FOLDER`. The list is per project and kept outside it, so an agent cannot add to it.
+- Connections has an **Other devices** switch: phones, tablets and other computers on your network can use the models on this Mac, with your key. It shows the address, a code for your phone, and **New Key…**, which cuts off every device that has the old one. Off by default. It used to be only in Settings.
+- The model library shows each catalog model's license before you download it. LTX 2.5 video, which has limits on use and a paid license for larger organizations, asks first and links the full text. In Terminal, `noodle model catalog` and `pull` say it too, and `docker model pull` sends you to `noodle model pull` for it.
+- Volumes with driver options work, in Compose (`driver_opts`), `docker volume create --opt` and `docker run --mount`: a folder on your Mac (`type: none, o: bind`) or memory (`type: tmpfs`). They used to be accepted and silently replaced by an ordinary empty volume. Options Noodle cannot apply, such as NFS, are now refused. Volumes you already have keep their data, and Docker shows a warning when one ignored its options.
+- The first `docker` command starts Noodle when it is not running, for example after a restart of your Mac. Until then nothing stays running after login. If you already use Noodle, this turns on the next time it starts.
+- Deleting the app while the engine runs no longer leaves `docker` commands waiting without an answer: when the engine stops, it takes its LaunchAgent out of the way, and puts it back when the app is there again. To remove everything, run `noodle uninstall`.
+- Setup links `~/.docker/run/docker.sock` to Noodle when nothing else uses it, for tools that ignore Docker contexts.
+- `docker run --group-add`, `--oom-score-adj` and `--pid container:NAME` work, also in Compose (`group_add`, `oom_score_adj`, `pid`). They used to be ignored.
+- Run and Compose options Noodle cannot follow are refused by name, and nothing is created. They used to be ignored: `--ipc host`, `--uts host`, `--cgroupns host`, `--userns`, `--runtime`, `--storage-opt`, `--volume-driver`, `--device-cgroup-rule`, disk speed limits per device, real-time CPU limits, custom seccomp and AppArmor profiles, and `systempaths=unconfined`. Containers you already have keep starting, unless they name a group the image does not have or join a container that is not running, which Docker does not start either. `--memory-swappiness`, `--oom-kill-disable`, `--blkio-weight` and log drivers other than `json-file`, `local` and `none` give a warning and the container runs.
+- Network options work or are refused by name; they used to be shown and ignored. `host_binding_ipv4` keeps published ports on the address you give, `driver.mtu` sets the packet size, and `gw_priority` picks the network for the default route. Refused: `enable_icc=false`, `enable_ip_masquerade=false`, gateway modes other than `nat`, `link_local_ips`, `interface_name`, and a `gw_priority` that would take the route from the container's first network. Networks you already have keep working, and their address and packet size now apply.
+- A misspelled mode in `-v FROM:TO:MODE`, such as `r0` for `ro`, is refused. It used to give a writable folder.
+- `docker update --memory-reservation` works, and `annotations` show in `docker inspect`.
+- `noodle import` keeps a network's options and its `internal` setting. They used to be lost, so ports could open on every address.
+- `docker run --tmpfs` and `--mount type=tmpfs` follow every option, such as `mode`, `uid`, `exec` and `ro`. As in Docker, files in a tmpfs cannot be run unless you add `exec`.
+- One tag can hold an image for Intel and ARM. `docker build --platform linux/amd64,linux/arm64` builds both, both stay on this Mac, and `docker push` puts both in the registry under that tag. Pulling one no longer takes the tag from the other.
+- `docker build --push` works, with the registry sign-in you already have. Builds can also write files with `--output type=oci` and `type=docker`.
+
+### Fixed
+
+- Images that hold the same layer twice, such as Qdrant's, start. They failed with "overlay mount failed".
+- Images with device files in a layer, such as Chainguard's MinIO, download and run.
+- When an image cannot be unpacked, the message says why instead of "Broken pipe".
+- Space from images, containers and volumes you remove while nothing runs comes back to the Mac within seconds. Before, it stayed in use until the next container started, and `noodle disk reclaim` freed nothing. Space from privileged containers still waits for the next one, or for that command.
+- Buttons on white cards look like buttons. In light mode their gray fill was hidden, so Remove, Create and others read as plain text.
+- "Running", Start, Stop and warnings are easier to read in light mode.
+- A Compose project is green only when all of it runs, and red when a service failed, as on the Overview. Builds shows its times in your own format. Restart and Refresh have their own symbols.
+- Containers reach every service on your Mac again. A port Noodle had once used could stay refused after macOS gave the old process number to another program, and the list of such ports only grew.
+- A container started with `--network none` that later joined a network lost it at its next restart. It now keeps it. As in Docker, `docker network disconnect none` comes first.
+- `docker network connect` says no to a container that shares its network with the Mac's VM or with another container, instead of accepting a network it never joins.
+- Removing a stopped container no longer makes another container's name unreachable when that one has taken over its fixed address.
+- A container on several networks has its own network as `eth0`, with the default route, instead of the last one that joined. A network it was disconnected from while stopped no longer comes back at the next start.
+- Saving a Dockerfile keeps its permissions in a folder that belongs to another group, such as `/tmp`.
+- Stopping the set-up of Tasks halfway keeps the Set Up button. The page could forget that it was still to do.
+- Tasks: stopping the set-up no longer counts as set up. New Task keeps what you typed when a task cannot start, **Try Again** opens it with the same words, a running task shows its time, and changes show added and removed lines in colour.
+- Tasks says in plain words why a task failed and that your folder is as it was. When changes no longer fit, it names the files that are in the way.
+- Connections shows the address that reaches your models from inside a container. The address it gave before never worked there.
+- Run Image says when the container has already finished, with its logs one click away. Errors about a taken name, an image in use and a mistyped image are in plain words, and no longer cover the list.
+- `noodle try` counts the seconds while it works and shows what the health check of an unhealthy service said.
+- `docker model list` shows when a model was added, and pulling a model that does not exist says so instead of asking you to sign in.
+- Dockerfiles that start with `# syntax=docker/dockerfile:1.2` to `1.5` build.
+- When one tag holds an ARM and an Intel image, the Images page shows both: pick a version to see its size, layers and scan, or to run it. Containers on either version are listed, and each container shows the size of its own.
+- `noodle machine list` keeps long names and the column headings readable.
+- Docker Model Runner works with the engine of the installed app. It started a hidden second copy of the app instead of the `noodle` command, and the request never finished. Tasks on a local model use the same path.
+- Docker Model Runner answers requests that arrive at the same moment, one after the other. All but the first used to be refused, which broke coding agents that send several at once.
+- Turning Agent off, or on in another chat, asks before it throws away changes you have not applied. Deleting a chat also ends its Agent container.
+- `noodle machine stop` signals only the machine's own VM process. With a damaged lock file it could have ended other programs of yours.
+- `docker load` says which images it loaded also when its output goes to a file or another command.
+- `docker images NAME` lists that name only. It also listed the other names of the same image.
+- A build for Intel starts from the Intel version of its base image, also when the ARM version is already on this Mac.
+- `noodle agent apply` works for a folder inside a git repository. It said the changes were applied and changed nothing. If you edited the same lines since, it now refuses and never leaves conflict markers in your files.
+- `noodle agent build` works from the installed app. The files it builds from were missing there.
+- Agent in Models chat: when Apply removes a file the agent deleted, the file goes to the Trash. It used to be removed for good, even when the agent had only moved it into a folder the review does not show, such as `node_modules`.
+- Turning Agent off while Apply is copying files now waits for it to finish. A file you deleted yourself as well no longer stays in the review as Deleted.
+- Chat no longer guesses the seconds saved by the cache for MLX models. A model that had to reload first could show minutes that were never saved.
+- Whether a model fits now counts the memory its chat context takes, for GGUF models whose file says how much. A model that fits only with a smaller context loads with one instead of failing.
+- When a GGUF model runs out of memory while loading, Noodle tries again with half the context, down to 4,096 tokens, and the chat says so. It never goes below the "History kept" you set for a chat, or `noodle model serve --min-context`.
+- A start no longer hangs when Linux stops while Noodle is connecting to it. If Linux cannot start at all, Noodle says so right away instead of after 45 seconds.
+- A running container keeps a bound Mac folder that is moved away and moved back. It used to lose the files until a restart if another container started while the folder was away. This covers moves within one APFS disk.
+- A volume mounted inside such a folder, like `node_modules`, is there again too. It used to be silently replaced by the Mac's folder.
+- A folder on a drive that was unplugged and plugged back in can be bound again without restarting Noodle.
+- Stopping Noodle removes its Finder volume even while a window is open on it, and a volume left by a crash is cleared before the next mount.
+
 ## [26.12.10]
 
 ### Added
@@ -34,6 +127,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Changed
 
+- No other container can join the network or processes of one with an egress policy (`dev.getnoodle.egress`, which the agent sandbox uses): `docker run --network container:X` and `--pid container:X` are refused, because the one that joins could remove the policy.
 - Images pulled before 26.12.8 now give up their second copy too: after the Linux VM starts, their layers are unpacked once more, and the copy on the Mac is deleted once the VM layer is checked.
 - Pushing a pulled image you have not changed sends its original manifest, so its digest stays the same.
 - Runners pick up the next job of a run sooner: the helper checks GitHub the moment a job ends, not up to 10 seconds later.

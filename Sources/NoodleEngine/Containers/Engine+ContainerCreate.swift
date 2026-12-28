@@ -39,7 +39,7 @@ extension Engine {
         // Resolve after any removal finished (a removed image is a 404); re-check since one may start while resolving.
         repeat {
             guard await waitForImageRemovals() else { throw EngineError.conflict("an image is being removed; try again once it finishes") }
-            do { image = try await imageStore.resolve(cfg.Image) } catch { throw mapImageError(error, cfg.Image) }
+            do { image = try await imageStore.resolve(cfg.Image, platform: requestedPlatform) } catch { throw mapImageError(error, cfg.Image) }
         } while imageRemovals > 0
         imageLastUsed[image.id] = Date()
         if let requestedPlatform { try Self.checkPlatform(image, requestedPlatform, cfg.Image) }
@@ -58,10 +58,11 @@ extension Engine {
         try checkCpusetRange(hc.CpusetCpus, hc.CpusetMems)
         if hc.ShmSize == 0 { hc.ShmSize = 67_108_864 }
         if hc.NetworkMode.isEmpty { hc.NetworkMode = "default" }
+        if cfg.NetworkDisabled == true { hc.NetworkMode = "none" }
 
         // network
         let primary = try primaryNetworkName(hc.NetworkMode)
-        var endpoints = try requestedEndpoints(request, primary: primary)
+        var endpoints = cfg.NetworkDisabled == true ? [:] : try requestedEndpoints(request, primary: primary)
 
         try applyLinks(&hc, endpoints: &endpoints, primary: primary, name: name)
 
@@ -76,6 +77,7 @@ extension Engine {
         var rec = ContainerRecord(id: id, name: name, created: Date(), image: requestedImage, imageID: image.id,
                                   config: cfg, hostConfig: hc)
         rec.endpoints = endpoints
+        rec.requestedProject = ModelProject(labels: request.config.Labels)
         rec.primaryNetwork = primary
         let resolved = try resolveMounts(hc: hc, cfg: cfg, imageVolumes: imageVolumes, workload: Self.usesWorkload(rec), relayed: relayed)
         rec.mounts = resolved.points; rec.guestMounts = resolved.guest
@@ -83,10 +85,10 @@ extension Engine {
         containers[id] = rec
         scheduleSave()
         emit("container", "create", id: id, attributes: containerAttributes(rec))
-        return (id, [])
+        return (id, Self.discardedOptionWarnings(hc) + ignoredVolumeOptionWarnings(rec))
     }
 
-    private static func parsePlatform(_ platform: String) throws -> Platform {
+    static func parsePlatform(_ platform: String) throws -> Platform {
         let parts = platform.split(separator: "/", omittingEmptySubsequences: false)
         guard (1...3).contains(parts.count), parts.allSatisfy({
             $0.range(of: "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$", options: .regularExpression) != nil
@@ -94,12 +96,17 @@ extension Engine {
         return parsed
     }
 
-    private static func checkPlatform(_ image: LocalImage, _ requested: Platform, _ reference: String) throws {
-        let actual = Platform.parse("\(image.os)/\(image.architecture)" + (image.variant.map { "/" + $0 } ?? ""))
-        guard let actual, actual.os == requested.os, actual.architecture == requested.architecture,
-              requested.variant == nil || requested.variant == actual.variant else {
-            throw EngineError.notFound("No such image: \(reference) for platform \(requested)")
-        }
+    static func checkPlatform(_ image: LocalImage, _ requested: Platform, _ reference: String) throws {
+        guard image.runs(on: requested) else { throw EngineError.notFound("No such image: \(reference) for platform \(requested)") }
+    }
+
+    /// The image `name` stands for, for `platform` when the caller asks for one.
+    func localImage(_ name: String, platform: String?) async throws -> LocalImage {
+        let wanted = try platform.map { try Self.parsePlatform($0) }
+        let image: LocalImage
+        do { image = try await imageStore.resolve(name, platform: wanted) } catch { throw mapImageError(error, name) }
+        if let wanted { try Self.checkPlatform(image, wanted, name) }
+        return image
     }
 
     private func validatedName(_ rawName: String?) throws -> String {
@@ -130,6 +137,12 @@ extension Engine {
     }
 
     /// The image config fills what the request left empty: command, environment, user, labels, ports, healthcheck.
+    /// The mark of an agent's container never comes from an image: one committed from such a container, or a published
+    /// one, would hand a person's container to the agent.
+    static func labels(image: [String: String]?, request: [String: String]?) -> [String: String] {
+        (image ?? [:]).filter { $0.key != agentContainerLabel }.merging(request ?? [:]) { $1 }
+    }
+
     private func applyImageDefaults(_ cfg: inout ContainerConfig, _ ic: ImageConfig.RuntimeConfig?, id: String) throws {
         // Moby's merge: an empty list counts as unset (docker-java sends "Cmd": []), and [""] clears the image's entrypoint.
         var ep = cfg.Entrypoint, cmd = cfg.Cmd
@@ -146,7 +159,7 @@ extension Engine {
         if cfg.User.isEmpty { cfg.User = ic?.user ?? "" }
         if cfg.WorkingDir.isEmpty { cfg.WorkingDir = ic?.workingDir ?? "" }
         if cfg.Hostname.isEmpty { cfg.Hostname = String(id.prefix(12)) }
-        cfg.Labels = (ic?.labels ?? [:]).merging(cfg.Labels ?? [:]) { $1 }
+        cfg.Labels = Self.labels(image: ic?.labels, request: cfg.Labels)
         if cfg.StopSignal == nil { cfg.StopSignal = ic?.stopSignal }
         if let ports = ic?.exposedPorts {
             let valid: [String: EmptyStruct] = ports.keys.filter { PortSpec.parse($0) != nil }.reduce(into: [:]) { $0[$1] = EmptyStruct() }
@@ -163,21 +176,26 @@ extension Engine {
     }
 
     private func requestedEndpoints(_ request: ContainerCreateRequest, primary: String) throws -> [String: EndpointRecord] {
-        var endpoints: [String: EndpointRecord] = [:]
+        var endpoints: [String: EndpointRecord] = [:], settings: [String: EndpointSettings] = [:]
         for (netRef, ep) in request.networking.EndpointsConfig ?? [:] {
             let nid = try networkID(netRef == "default" ? "bridge" : netRef)
             let n = try networkRecord(nid)
+            settings[n.name] = ep
             guard n.driver == "bridge" else { continue }
             var e = EndpointRecord(networkID: n.id, endpointID: IDs.random64(), aliases: ep.Aliases ?? [])
             e.staticIP = try requestedIP(ep, on: n)
             e.staticIP6 = try requestedIP6(ep, on: n)
             e.requestedMAC = try Self.requestedMAC(ep.MacAddress)
             e.links = ep.Links ?? []
+            e.gwPriority = ep.GwPriority == 0 ? nil : ep.GwPriority; e.driverOpts = ep.DriverOpts
             endpoints[n.name] = e
         }
         if let n = networks.values.first(where: { $0.name == primary }), n.driver == "bridge", endpoints[primary] == nil {
             endpoints[primary] = EndpointRecord(networkID: n.id, endpointID: IDs.random64())
         }
+        try validateGateway(endpoints, primary: primary)
+        let order = NetworkOptions.order(endpoints, primary: primary)
+        for (name, ep) in settings { try NetworkOptions.validate(ep, network: name, interface: order.firstIndex(of: name).map { "eth\($0)" }) }
         return endpoints
     }
 
@@ -190,6 +208,8 @@ extension Engine {
     /// Privileged and unconfined containers run in their own VM; refuse mixes that cannot work across that boundary.
     private func checkPlacement(_ rec: ContainerRecord, image: LocalImage, primary: String) throws {
         let cfg = rec.config, hc = rec.hostConfig
+        try refuseJoiningPolicy(rec)
+        try checkPidOwner(rec)
         if Self.usesWorkload(rec) {
             guard image.architecture == "arm64" || image.architecture == "aarch64" else {
                 throw EngineError.invalid("image \(cfg.Image) is \(image.architecture). Privileged and unconfined containers run in a separate VM that shares nothing with the Mac, so it has no Rosetta and runs arm64 images only")

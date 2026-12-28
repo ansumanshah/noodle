@@ -28,6 +28,8 @@ public struct VMSettings: Codable, Sendable, Equatable {
     /// `"image_prune_days": 7` removes images no container has used for that many days (ADR 0027). nil or 0: off.
     /// Read at each daily check, so a change needs no restart.
     public var imagePruneDays: Int?
+    /// `"show_in_finder": true` mounts the read-only Finder view at each engine start. nil and false: off.
+    public var showInFinder: Bool?
 
     enum CodingKeys: String, CodingKey {
         case cpus
@@ -39,6 +41,7 @@ public struct VMSettings: Codable, Sendable, Equatable {
         case workloadSharedFolders = "kubernetes_shared_folders"
         case publishAddress = "publish_address"
         case imagePruneDays = "image_prune_days"
+        case showInFinder = "show_in_finder"
     }
 
     public static func defaults() -> VMSettings {
@@ -71,6 +74,7 @@ public struct VMSettings: Codable, Sendable, Equatable {
         workloadSharedFolders = try c.decodeIfPresent(Bool.self, forKey: .workloadSharedFolders)
         publishAddress = try c.decodeIfPresent(String.self, forKey: .publishAddress)
         imagePruneDays = try c.decodeIfPresent(Int.self, forKey: .imagePruneDays)
+        showInFinder = try c.decodeIfPresent(Bool.self, forKey: .showInFinder)
         // A typo must not fall back to every interface: the file is refused and noodled does not start.
         if let publishAddress {
             var parsed = in6_addr()
@@ -164,6 +168,7 @@ public struct VMSettings: Codable, Sendable, Equatable {
         s.workloadSharedFolders = disk.workloadSharedFolders
         s.publishAddress = disk.publishAddress
         s.imagePruneDays = disk.imagePruneDays
+        s.showInFinder = disk.showInFinder
         return s
     }
 
@@ -172,6 +177,14 @@ public struct VMSettings: Codable, Sendable, Equatable {
         try validateFile(paths: paths)
         var s = load(paths: paths, environment: [:])
         s.imagePruneDays = days.flatMap { $0 > 0 ? $0 : nil }
+        try s.save(paths: paths)
+    }
+
+    /// Sets `show_in_finder` and leaves every other setting as the file has it. Refuses a file that does not decode.
+    public static func setShowInFinder(_ on: Bool, paths: NoodlePaths) throws {
+        try validateFile(paths: paths)
+        var s = load(paths: paths, environment: [:])
+        s.showInFinder = on ? true : nil
         try s.save(paths: paths)
     }
 

@@ -40,7 +40,7 @@ struct RunnersPage: View {
             }
         }
         .pageSummary(list.items.isEmpty ? nil : Fmt.count(list.items.count, "repo"))
-        .sheet(isPresented: $adding) { AddRunnerRepoSheet(env: env, existing: Set(list.items.map(\.repo))) { list.reload(env: env) } }
+        .sheet(isPresented: $adding) { AddRunnerRepoSheet(existing: Set(list.items.map(\.repo))) { list.reload(env: env) } }
         .task { await poll(every: .seconds(3)) { list.reload(env: env) } }
         .motion(Motion.standard, value: list.items)
         .motion(Motion.standard, value: on)
@@ -52,14 +52,14 @@ struct RunnersPage: View {
     private var status: some View {
         HStack(spacing: Space.m) {
             Image(systemName: on ? (state.running.isEmpty ? "checkmark.circle.fill" : "play.circle.fill") : "pause.circle")
-                .font(.title).foregroundStyle(on ? Status.running : Color.secondary)
+                .font(.title).foregroundStyle(on ? Status.runningInk : Color.secondary)
                 .contentTransition(.symbolEffect(.replace)).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(!on ? "Runners are off" : state.running.isEmpty ? "Waiting for jobs" : "Running \(Fmt.count(state.running.count, "job"))")
                     .font(.headline)
                 Group {
                     if let message = state.message {
-                        Text(message).foregroundStyle(Status.warning)
+                        Text(message).foregroundStyle(Status.warningInk)
                     } else if on && state.awake {
                         Text("Keeping this Mac awake until the job ends")
                     } else if on {
@@ -68,10 +68,10 @@ struct RunnersPage: View {
                 }
                 .font(.callout).foregroundStyle(.secondary)
                 if let hold = RunnerRows.holdLine(state, on: on) {
-                    Label(hold, systemImage: "pause.circle").font(.callout).foregroundStyle(Status.warning)
+                    Label(hold, systemImage: "pause.circle").font(.callout).foregroundStyle(Status.warningInk)
                 }
                 ForEach(RunnerRows.startFailureLines(state, on: on, logDirectory: RunnerStore(paths: env.paths).logDirectory), id: \.self) { line in
-                    Label(line, systemImage: "exclamationmark.triangle").font(.callout).foregroundStyle(Status.warning).textSelection(.enabled)
+                    Label(line, systemImage: "exclamationmark.triangle").font(.callout).foregroundStyle(Status.warningInk).textSelection(.enabled)
                 }
             }
             Spacer()

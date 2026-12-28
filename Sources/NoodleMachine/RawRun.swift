@@ -112,7 +112,7 @@ final class RawSession: @unchecked Sendable {
     func hash(_ url: URL) throws -> String {
         let f = try FileHandle(forReadingFrom: url); defer { try? f.close() }
         var h = SHA256()
-        while let chunk = try f.read(upToCount: 1024 * 1024), !chunk.isEmpty { h.update(data: chunk) }
+        while let chunk = try autoreleasepool(invoking: { try f.read(upToCount: 1024 * 1024) }), !chunk.isEmpty { h.update(data: chunk) }
         return "sha256:" + h.finalize().map { String(format: "%02x", $0) }.joined()
     }
 }

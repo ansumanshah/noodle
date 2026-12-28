@@ -49,7 +49,7 @@ public enum AgentEvent: Sendable, Equatable {
                 switch b["type"] as? String {
                 case "text":
                     let t = (b["text"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-                    return t.isEmpty ? nil : .text(clip(t, 400))
+                    return t.isEmpty ? nil : .text(t)
                 case "tool_use":
                     return .tool(name: b["name"] as? String ?? "?", detail: toolDetail(b["input"]))
                 default: return nil
@@ -90,17 +90,17 @@ public enum AgentEvent: Sendable, Equatable {
     /// One line for a terminal.
     public var display: String? {
         switch self {
-        case .proxyReady(let hosts): "sandbox ready, egress allowed to \(hosts.isEmpty ? "no hosts" : hosts.joined(separator: ", "))"
+        case .proxyReady(let hosts): "sandbox ready, it can reach \(hosts.isEmpty ? "no sites" : hosts.joined(separator: ", "))"
         case .meter(let model, let cost, let spent): String(format: "model call %@ $%.4f (run total $%.4f)", model, cost, spent)
         case .budgetExhausted(let spent): String(format: "budget reached at $%.4f; gateway refusing further calls", spent)
         case .egressDenied(let t): "blocked egress to \(t)"
         case .egressAllowed: nil
         case .gatewayDenied(let s): "gateway refused \(s)"
         case .gatewayError(let s): "gateway error: \(s)"
-        case .agentStart(let m, let source): "agent started (\(m), key source \(source))"
-        case .text(let t): "› " + t
+        case .agentStart(let m, _): "agent started" + (m == "local" ? "" : " (\(m))")
+        case .text(let t): "› " + Self.clip(t, 400)
         case .tool(let n, let d): "  \(n) \(d)"
-        case .result(let sub, _, let cost, let turns, _): String(format: "agent finished: %@, %d turns, $%.4f reported by Claude Code", sub, turns, cost)
+        case .result(let sub, let isError, let cost, let turns, _): "agent finished: \(isError && sub == "success" ? "error" : sub)" + (turns > 0 ? ", \(turns) turns" : "") + (cost > 0 ? String(format: ", $%.4f reported by Claude Code", cost) : "")
         case .raw(let s): s.isEmpty ? nil : s
         case .status(let s): s
         }

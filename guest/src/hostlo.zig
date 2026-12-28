@@ -1,7 +1,7 @@
 //! Mac loopback relay (protocol.md "Port 1034"). `host_loopback` opens one TCP listener and asks net.zig to
 //! install nftables `redirect` rules that send TCP for the Mac's NAT address here. Each accepted connection whose
-//! original destination really was that address forks a child that dials the host over vsock, sends the 8-byte
-//! header and relays bytes, like the SSH agent relay. Idle cost: one socket in the epoll set, no timer.
+//! original destination really was that address, or the models' own address, forks a child that dials the host over
+//! vsock, sends the 12-byte header (which names the caller) and relays bytes, like the SSH agent relay. Idle cost: one socket in the epoll set, no timer.
 const std = @import("std");
 const sys = @import("sys.zig");
 const util = @import("util.zig");
@@ -43,7 +43,9 @@ const accepts_per_turn = 8;
 
 pub fn onAccept() void {
     for (0..accepts_per_turn) |_| {
-        const c = sys.sc(.accept4, @bitCast(listener), 0, 0, sys.SOCK_CLOEXEC, 0, 0);
+        var from = sys.SockaddrIn{ .port = 0, .addr = .{ 0, 0, 0, 0 } };
+        var from_len: u32 = @sizeOf(sys.SockaddrIn);
+        const c = sys.sc(.accept4, @bitCast(listener), @intFromPtr(&from), @intFromPtr(&from_len), sys.SOCK_CLOEXEC, 0, 0);
         if (c < 0) return;
         defer sys.close(c);
         if (!net.hostlo_guarded) continue;
@@ -51,10 +53,10 @@ pub fn onAccept() void {
         // (its own bridge gateway, an internal network's gateway), has a different original destination.
         const dst = originalDst(c) orelse continue;
         const gw = net.vm_gateway orelse continue;
-        if (!std.mem.eql(u8, &dst.addr, &gw)) continue;
+        if (!std.mem.eql(u8, &dst.addr, &gw) and !std.mem.eql(u8, &dst.addr, &net.models_address)) continue;
         const slot = freeSlot() orelse continue;
         const pid = sys.fork();
-        if (pid == 0) relayChild(c, dst);
+        if (pid == 0) relayChild(c, dst, from);
         if (pid > 0) children[slot] = @intCast(pid);
     }
 }
@@ -80,15 +82,23 @@ fn originalDst(c: isize) ?sys.SockaddrIn {
     return a;
 }
 
-/// Version 1, family 4, port and address as the container dialled them (both already in network order).
-fn header(dst: sys.SockaddrIn) [8]u8 {
-    var h: [8]u8 = .{ 1, 4, 0, 0, 0, 0, 0, 0 };
+/// Version 2, family 4, port and address as the container dialled them, then the address it called from as the kernel
+/// saw it (all already in network order). The host names the container by it.
+fn header(dst: sys.SockaddrIn, from: sys.SockaddrIn) [12]u8 {
+    var h: [12]u8 = .{ 2, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 };
     @memcpy(h[2..4], std.mem.asBytes(&dst.port));
     @memcpy(h[4..8], &dst.addr);
+    @memcpy(h[8..12], &from.addr);
     return h;
 }
 
-fn relayChild(accepted: isize, dst: sys.SockaddrIn) noreturn {
+test "the header carries what was dialled and who called" {
+    const dst = sys.SockaddrIn{ .port = std.mem.nativeToBig(u16, 80), .addr = net.models_address };
+    const from = sys.SockaddrIn{ .port = 1234, .addr = .{ 172, 18, 0, 3 } };
+    try std.testing.expectEqualSlices(u8, &.{ 2, 4, 0, 80, 192, 0, 2, 80, 172, 18, 0, 3 }, &header(dst, from));
+}
+
+fn relayChild(accepted: isize, dst: sys.SockaddrIn, from: sys.SockaddrIn) noreturn {
     net.dhcpCloseInChild();
     _ = sys.sigprocmask(2, 0);
     if (sys.sigprocmask(0, 1 << (@backingInt(std.os.linux.SIG.PIPE) - 1)) < 0) sys.exit(1);
@@ -108,7 +118,7 @@ fn relayChild(accepted: isize, dst: sys.SockaddrIn) noreturn {
     if (v < 0) sys.exit(1);
     const addr = sys.SockaddrVm{ .port = host_port, .cid = 2 };
     if (sys.connect(v, &addr, @sizeOf(sys.SockaddrVm)) < 0) sys.exit(1);
-    const h = header(dst);
+    const h = header(dst, from);
     var sent: usize = 0;
     while (sent < h.len) {
         const n = sys.write(v, h[sent..]);

@@ -59,10 +59,10 @@ struct SettingsNetworkSections: View {
 
     private var finder: some View {
         Section {
-            Toggle("Enable Finder view", isOn: Binding(
-                get: { store.finder.url != nil },
-                set: { enabled in Task { await store.setFinder(enabled: enabled, env: env) } }))
-                .accessibilityLabel("Enable Finder view")
+            Toggle("Show Noodle in Finder", isOn: Binding(
+                get: { store.showInFinder },
+                set: { on in Task { await store.setShowInFinder(on, env: env) } }))
+                .accessibilityLabel("Show Noodle in Finder")
             LabeledContent("Status", value: store.finder.mounted ? "Mounted, read-only" : (store.finder.url == nil ? "Off" : "On, not mounted"))
             if let path = store.finder.mountpoint {
                 Text(path).font(.caption).textSelection(.enabled)
@@ -76,7 +76,7 @@ struct SettingsNetworkSections: View {
         } header: {
             Text("Finder view")
         } footer: {
-            Text("Browse container files and volumes through a read-only mount. Browsing a stopped container does not start it.")
+            Text("Keeps Noodle under Locations in Finder, so you can browse container files and volumes, read-only. Browsing a stopped container does not start it.")
         }
     }
 
@@ -123,7 +123,7 @@ struct SettingsNetworkSections: View {
     }
 
     private func openFinder() async {
-        await store.openFinder(mount: { await store.setFinder(enabled: true, env: env) }, open: { path in
+        await store.openFinder(mount: { await store.mountFinder(env: env) }, open: { path in
             guard ProcessInfo.processInfo.environment["NOODLE_NO_ACTIVATE"] != "1" else { return }
             NSWorkspace.shared.open(URL(fileURLWithPath: path, isDirectory: true))
         })

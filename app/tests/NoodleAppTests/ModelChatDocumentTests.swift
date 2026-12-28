@@ -73,7 +73,7 @@ import NoodleModels
     }
 
     @Test func documentsPersistWithTheChatAndFeedHistoryContext() throws {
-        let home = FileManager.default.temporaryDirectory.appendingPathComponent("noodle-doc-tests.\(UUID())")
+        let home = testFolder.appendingPathComponent("noodle-doc-tests.\(UUID())")
         defer { try? FileManager.default.removeItem(at: home) }
         let doc = ModelChatDocument(name: "notes.md", text: "secret plan", pages: nil, truncated: false)
         let history = ModelChatHistory(home: home)

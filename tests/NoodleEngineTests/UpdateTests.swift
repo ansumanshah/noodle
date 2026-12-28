@@ -44,7 +44,7 @@ import Testing
 }
 
 private struct Sandbox {
-    let base = FileManager.default.temporaryDirectory.appendingPathComponent("noodle-update-\(UUID().uuidString.prefix(8))")
+    let base = testFolder.appendingPathComponent("noodle-update-\(UUID().uuidString.prefix(8))")
     var paths: NoodlePaths { NoodlePaths(root: base.appendingPathComponent("home")) }
     init() { try? FileManager.default.createDirectory(at: base, withIntermediateDirectories: true) }
     func cleanup() { try? FileManager.default.removeItem(at: base) }
@@ -138,16 +138,6 @@ private func feed(build: Int = 2, arch: String = UpdateFeed.currentArch, sha: St
             let target = try #require(URL(string: address))
             #expect(!UpdateClient.isAllowedTransport(target))
         }
-    }
-
-    @Test func settingsCheckDailyOnlyWhenAutomatic() {
-        var s = UpdateSettings()
-        #expect(s.shouldCheck())
-        s.lastCheck = Date()
-        #expect(!s.shouldCheck())
-        #expect(s.shouldCheck(now: Date().addingTimeInterval(90_000)))
-        s.automatic = false
-        #expect(!s.shouldCheck(now: Date().addingTimeInterval(990_000)))
     }
 }
 

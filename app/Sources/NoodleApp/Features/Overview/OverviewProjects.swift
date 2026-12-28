@@ -103,7 +103,7 @@ private struct OverviewProjectRow: View {
                 }
                 if active {
                     RowAction(title: String(localized: "Stop"), symbol: "stop.fill", tint: Status.stopped) { Task { await env.containers.perform(.stop, project: name) } }
-                    RowAction(title: String(localized: "Restart"), symbol: "arrow.clockwise") { Task { await env.containers.perform(.restart, project: name) } }
+                    RowAction(title: String(localized: "Restart"), symbol: "arrow.trianglehead.2.clockwise") { Task { await env.containers.perform(.restart, project: name) } }
                 } else {
                     RowAction(title: String(localized: "Start"), symbol: "play.fill", tint: Status.running) { Task { await env.containers.perform(.start, project: name) } }
                 }

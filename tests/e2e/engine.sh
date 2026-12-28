@@ -53,6 +53,32 @@ t_disk_shrinks_after_removing_a_volume() {
   after=$(stat -f %b "$NOODLE_HOME/data.img")
   [ $((with - after)) -ge 307200 ] || { echo "data.img: $with blocks with the volume, $after 4 s after docker volume rm"; return 1; }
 }
+# People clean up when nothing runs, so the VM sleeps: the space must come back without waiting for the next container.
+cleanup_while_asleep() { # cleanup_while_asleep [reclaim]
+  [ "$EXTERNAL" != 1 ] || return 0
+  local with others
+  others=$(d ps -q)
+  [ -z "$others" ] || d stop -t 0 $others >/dev/null
+  [ -z "$others" ] || trap "d start $(echo $others) >/dev/null 2>&1 || true" EXIT
+  sleep_vm() {
+    curl -sf --max-time 30 --unix-socket "$SOCK" -X POST http://localhost/noodle/vm/sleep >/dev/null
+    curl -sf --max-time 30 --unix-socket "$SOCK" http://localhost/noodle/vm/status | python3 -c 'import json,sys; sys.exit(json.load(sys.stdin)["vmRunning"])'
+  }
+  # 512-byte blocks: at least 150 of the 200 MiB must be back on the Mac.
+  shrunk() { [ $((with - $(stat -f %b "$NOODLE_HOME/data.img"))) -ge 307200 ]; }
+  d run --rm -v e2e-asleep:/v "$IMG" sh -c 'dd if=/dev/urandom of=/v/fill bs=1M count=200 2>/dev/null; sync'
+  # Blocks earlier checks freed must not count as this one's.
+  curl -sf --max-time 120 --unix-socket "$SOCK" -X POST http://localhost/noodle/disk/reclaim >/dev/null
+  wait_for 30 sleep_vm
+  sync; with=$(stat -f %b "$NOODLE_HOME/data.img")
+  d volume rm e2e-asleep >/dev/null
+  if [ "${1:-}" = reclaim ]; then
+    curl -sf --max-time 120 --unix-socket "$SOCK" -X POST http://localhost/noodle/disk/reclaim >/dev/null
+    shrunk || { echo "data.img kept the volume after noodle disk reclaim"; return 1; }
+  else wait_for 30 shrunk || { echo "data.img kept the volume 30 s after docker volume rm"; return 1; }; fi
+}
+t_disk_shrinks_after_a_cleanup_while_nothing_runs() { cleanup_while_asleep; }
+t_disk_reclaim_after_a_cleanup_while_nothing_runs() { cleanup_while_asleep reclaim; }
 t_engine_system_df_reports_usage() {
   sleeper e2e-df
   local out; out=$(d system df --format '{{.Type}} {{.TotalCount}} {{.Active}}')

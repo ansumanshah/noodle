@@ -29,7 +29,7 @@ final class MoveFakeEngine: EngineControl {
 
 /// A small home under /tmp, so `<target>/run/docker.sock` stays under the socket path limit.
 struct MoveFixture {
-    let base = URL(fileURLWithPath: "/tmp/nmv-\(UUID().uuidString.prefix(8))", isDirectory: true)
+    let base = testFolder.appendingPathComponent("nmv-\(UUID().uuidString.prefix(8))", isDirectory: true)
     var source: URL { base.appendingPathComponent("home", isDirectory: true) }
     var target: URL { base.appendingPathComponent("moved", isDirectory: true) }
     var location: URL { base.appendingPathComponent("data-folder") }

@@ -134,7 +134,7 @@ import Testing
     }
 
     @Test func settingsFileAndEnv() throws {
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("noodle-test-" + UUID().uuidString)
+        let dir = testFolder.appendingPathComponent("noodle-test-" + UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: dir) }
         let paths = NoodlePaths(root: dir)
         try VMSettings(cpus: 3, memoryMiB: 2048).save(paths: paths)

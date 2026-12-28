@@ -30,6 +30,15 @@ extension ModelCatalog {
                 File(name: "vae_encoder.safetensors", bytes: 637885335, sha256: "sha256:101970a6cdc83345fa591027d0e5106ae53a1b291220f76640b58c2177e407a5"),
                 File(name: "vocoder.safetensors", bytes: 258314115, sha256: "sha256:7316de9d2700a91497a833cb572ded629b0d2709b964917525acc22c7439a3f8"),
             ], kind: .videoGeneration, license: "LicenseRef-LTX-2-Community"),
+        // Hears and speaks on llama.cpp's /v1/realtime: the second file is the part that does. English only.
+        "hf.co/LiquidAI/LFM3-Audio-2B-GGUF:Q4_K_M": Entry(name: "LFM3 Audio 2B · voice", backend: .llamaCPP,
+            baseURL: "https://huggingface.co/LiquidAI/LFM3-Audio-2B-GGUF/resolve/16545e15b5d3a32fb419bc7a35a5874eff7ff830/",
+            files: [
+                File(name: "LFM3-Audio-2B-Q4_K_M.gguf", bytes: 1_099_626_016,
+                     sha256: "sha256:9a773289bd321ed879cd3a76545f6aca506e403851a45fb315420aee45625be2"),
+                File(name: "mmproj-LFM3-Audio-2B-Q8_0.gguf", bytes: 303_811_840,
+                     sha256: "sha256:2b6648b1fd48af16aa0877b0592b144d15070783673e038a379fdbc51d40e365"),
+            ], license: ModelLicense.lfm),
         // Runs on llama.cpp (ADR 0025): mlx-serve rejects qwen4exp. Shard 2 is the n-gram table that stays on disk,
         // so only shard 1 counts as resident. IQ2_XXS exceeds the Metal working set at 16 GB.
         "hf.co/unsloth/Qwen4-35B-A3B-GGUF:UD-IQ1_S": Entry(name: "Qwen 4 35B · 1-bit", backend: .llamaCPP,

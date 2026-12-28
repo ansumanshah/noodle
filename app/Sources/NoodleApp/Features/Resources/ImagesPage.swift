@@ -35,8 +35,8 @@ struct ImagesPage: View {
                     if showPull {
                         ImagePullPanel(env: env) { showPull = false }
                     } else if let image = selectedImage {
-                        ImageInspector(env: env, image: image) { selection.removeAll() }
-                            .id(image.id)
+                        ImageInspector(env: env, image: image, reference: tagIDs[0]) { selection.removeAll() }
+                            .id(tagIDs[0] + image.id)
                     }
                 }
                 .frame(minWidth: Self.panelMinWidth, idealWidth: 340, maxWidth: 380, maxHeight: .infinity)
@@ -81,14 +81,27 @@ struct ImagesPage: View {
         }
     }
 
+    private func remove(_ tags: [String], in rows: [ImageRow]) async {
+        await env.images.remove(tags)
+        // The engine names only one container, by its image ID.
+        guard let raw = env.images.actionError, raw.contains("container is using") || raw.contains("used by a container"),
+              let tag = tags.first(where: raw.contains) ?? (tags.count == 1 ? tags[0] : nil),
+              let image = ImageGrouping.image(for: tag, in: rows) else { return }
+        let users = env.containers.items.filter(image.isUsed).map(\.name).sorted()
+        if !users.isEmpty { env.images.actionError = DockerFailure.inUse(tag.hasPrefix("sha256:") ? image.shortID : tag, by: users) }
+    }
+
     /// Deletes tags: a selected repository stands for its tags, and an image goes once its last tag does.
     private func confirm(_ all: [String]) {
         let rows = visibleRows, open = openGroups(rows)
         let onScreen = Set(ImageGrouping.visible(rows, expanded: open).map(\.id))
-        env.confirmDelete(ImageGrouping.tagIDs(ImageGrouping.shown(Set(all), in: rows, expanded: open), in: rows),
+        let tags = ImageGrouping.tagIDs(ImageGrouping.shown(Set(all), in: rows, expanded: open), in: rows)
+        let several = tags.contains { (ImageGrouping.image(for: $0, in: rows)?.platforms.count ?? 0) > 1 }
+        let used = String(localized: "Images used by a container can’t be deleted until the container is removed.")
+        env.confirmDelete(tags,
                           visible: ImageGrouping.tagIDs(onScreen, in: rows), selection: $selection,
-                          prompt: (title: { $0.count == 1 ? String(localized: "Delete this image?") : String(localized: "Delete \($0.count) images?") },
-                                    message: String(localized: "Images used by a container can’t be deleted until the container is removed.")),
-                          remove: { await env.images.remove($0) })
+                          prompt: (title: { $0.count == 1 ? $0[0].hasPrefix("sha256:") ? String(localized: "Delete this image?") : String(localized: "Delete \($0[0])?") : String(localized: "Delete \($0.count) images?") },
+                                    message: several ? String(localized: "This deletes every version under the tag.") + " " + used : used),
+                          remove: { await remove($0, in: rows) })
     }
 }

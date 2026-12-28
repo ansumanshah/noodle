@@ -1,7 +1,8 @@
 import Foundation
 import NoodleModels
 
-/// `noodle mcp`: the chat's read-only tools as an MCP server, one JSON-RPC 2.0 message per stdio line (ADR 0028).
+/// `noodle mcp`: the chat's read-only tools as an MCP server, one JSON-RPC 2.0 message per stdio line (ADR 0028),
+/// plus the machine, container and database tools when turned on (ADR 0035, ADR 0048, ADR 0049).
 /// File tools see only the folders in `MCPFolders`, read again on every call so `noodle mcp folders rm` applies at once.
 struct MCPServer: Sendable {
     /// Newest first. A client asking for another version gets the newest, as the spec allows.
@@ -16,6 +17,10 @@ struct MCPServer: Sendable {
     var timeout: @Sendable (String) -> Duration = MCPServer.timeout
     /// `NOODLE_HOME`, where running machines leave their desktop sockets. Nil turns the `machine_*` tools off.
     var machines: MCPMachineTools?
+    /// Nil unless the server was started with `--containers`.
+    var containers: MCPContainerTools?
+    /// Nil unless the server was started with `--databases`.
+    var databases: MCPDatabaseTools?
     /// Images up to this size go back as image content; larger ones are refused.
     static let maximumImageBytes = 5_000_000
 
@@ -23,6 +28,12 @@ struct MCPServer: Sendable {
         switch tool {
         case "read_web_page": .seconds(20)
         case "search_folder": .seconds(10)
+        // A pull and a wait, or the command's own limit (at most 600 s) plus the calls around it.
+        case "container_run": .seconds(900)
+        case "container_exec": .seconds(620)
+        case _ where MCPContainerTools.handles(tool): .seconds(30)
+        // The helper stops itself first and says why.
+        case _ where MCPDatabaseTools.handles(tool): .seconds(DatabaseClient.limit + 30)
         case _ where tool.hasPrefix("machine_"): .seconds(20)
         default: .seconds(5)
         }
@@ -53,7 +64,11 @@ struct MCPServer: Sendable {
                 "serverInfo": ["name": "noodle", "version": version],
                 "instructions": "Noodle's tools. File tools are read-only and work inside the folders the user shared with `noodle mcp folders add`. "
                     + "machine_* tools drive the desktop inside a Noodle machine, never the Mac's own screen: call machine_tree first, "
-                    + "machine_screenshot only when the tree is not enough.",
+                    + "machine_screenshot only when the tree is not enough."
+                    + (containers == nil ? "" : " container_* tools run throwaway test containers: container_run, then container_exec "
+                        + "to fill or inspect them, then container_remove.")
+                    + (databases == nil ? "" : " database_* tools read databases running in Noodle: database_list, then database_tables, "
+                        + "then database_query."),
             ])
         case "ping": return Self.result(id, [:])
         case "tools/list": return Self.result(id, ["tools": tools])
@@ -109,8 +124,9 @@ struct MCPServer: Sendable {
 
     // MARK: - Tools
 
-    /// The file and web tools, then the machine tools this server has.
-    var tools: [[String: Any]] { Self.tools + (machines?.tools ?? []) }
+    /// The file and web tools, then the machine and container tools this server has.
+    var tools: [[String: Any]] { Self.tools + (machines?.tools ?? []) + (containers == nil ? [] : MCPContainerTools.tools)
+        + (databases == nil ? [] : MCPDatabaseTools.tools) }
 
     static var tools: [[String: Any]] {
         func tool(_ name: String, _ description: String, _ properties: [String: String], required: [String]) -> [String: Any] {
@@ -138,6 +154,14 @@ struct MCPServer: Sendable {
         if name.hasPrefix("machine_") {
             guard let machines else { throw ModelToolError("Machine tools are off in this server.") }
             return try machines.call(name, arguments)
+        }
+        if MCPContainerTools.handles(name) {
+            guard let containers else { throw ModelToolError("Container tools are off in this server.") }
+            return try containers.call(name, arguments)
+        }
+        if MCPDatabaseTools.handles(name) {
+            guard let databases else { throw ModelToolError("Database tools are off in this server.") }
+            return try databases.call(name, arguments)
         }
         if name == "read_web_page" {
             guard let url = URL(string: try argument("url")), url.host?.isEmpty == false else { throw ModelToolError("That is not a web address.") }

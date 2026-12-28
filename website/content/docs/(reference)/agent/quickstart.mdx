@@ -1,13 +1,13 @@
 ---
-title: Quickstart
+title: Agent Quickstart
 description: Build the sandbox image, run a task against a folder and apply the patch.
 ---
 
-<Callout type="warn" title="Command line only">
-Noodle Agent has no page in the Mac app yet, and its flags may still change.
+<Callout type="info" title="Also in the app">
+The **Tasks** page under Models runs the same thing with buttons: choose a folder, write the task, set a spending limit, then review and apply.
 </Callout>
 
-You need Noodle [installed](/docs/install/) with the daemon running, and an Anthropic API key.
+You need Noodle [installed](/docs/install/) with the daemon running, and an Anthropic API key. With [a model on this Mac](#use-a-model-on-this-mac) you need no key.
 
 ## 1. Give it the key
 
@@ -38,15 +38,40 @@ Use `--task-file` for a longer brief. The run streams what the agent does. Press
 | Option | Default | Notes |
 | --- | --- | --- |
 | `--budget <usd>` | 1.00 | Hard cap. Above 20 needs `--allow-large-budget`. |
-| `--timeout <dur>` | 20m | Wall-clock cap such as `90s`, `20m`, `1h`. |
+| `--interactive` | off | Opens Claude Code in your terminal. `--task` is then optional. |
+| `--timeout <dur>` | 20m | Wall-clock cap such as `90s`, `20m`, `1h`. 4h with `--interactive`, which is also the maximum. |
 | `--model <id>` | `claude-opus-5-6` | Run `noodle agent help` for the priced list. Opus 5.6 needs 30-day data retention on your API organization, unless Anthropic has approved it for zero retention. If requests are refused for that, use `claude-opus-5-5`. |
+| `--local <model>` | none | Uses a model installed on this Mac instead of Anthropic. |
 | `--effort <level>` | medium | `low`, `medium`, `high`, `xhigh`, `max`. |
 | `--cpus <n>`, `--memory <size>` | 2, 2g | Capped at 4 CPUs and 6g. |
-| `--allow-host <name>` | none | Adds one exact HTTPS host to the egress list. Repeatable. |
+| `--allow-host <name>` | none | Adds one exact HTTPS host to the egress list. Repeatable. For every run on a project, use `noodle agent allow`. |
 | `--no-registries` | off | Drops the default package registries, npm included. |
 | `--no-project-settings` | off | Ignores the project's `.claude` settings and `CLAUDE.md`. |
 | `--keep` | off | Keeps the copied workspace after the run. |
 | `--json` | off | Prints events as NDJSON. |
+
+### Use a model on this Mac
+
+```sh
+noodle agent run ~/code/shop --task "Fix the failing checkout test" --local qwen3.5-4b
+```
+
+This is free, needs no key, and sends nothing to Anthropic. `noodle model catalog` lists the names. The time limit is one hour unless you set another, and it cannot be combined with `--model`, `--budget` or `--effort`. The model has to hold at least 16,384 tokens at once; Noodle checks that before the task starts.
+
+Expect less than from Claude, and note that Anthropic does not support Claude Code with other models. In our three trials on a small JavaScript project, Qwen 3.5 4B on a 16 GB Mac fixed two bugs in about a minute and split a file into modules with a small command in under two. The third, a new function with tests, took almost four minutes and got the empty list wrong. Give it one small, clear task and read the patch.
+
+### Work in the terminal yourself
+
+```sh
+noodle agent run ~/code/shop --interactive
+```
+
+This opens Claude Code in your terminal, inside the same sandbox and on the same kind of copy. Type `/exit` to leave. Noodle then prints what it spent, how many files changed and which sites were blocked, and you review and apply the patch as below. Add `--task` to send a first message, or `--local <model>` to use a model on this Mac.
+
+- It uses your API key or a local model. A Claude Pro or Max plan does not work here: `/login` is turned off and no login is copied in.
+- The budget is $1.00 unless you set `--budget`, and the time limit is 4 hours. When either runs out the session closes, and you still get the patch.
+- Ctrl-C goes to Claude Code. Ctrl-Z does not suspend the session: Claude Code comes straight back. Closing the terminal window ends the session and removes the containers and the copy. The patch is kept.
+- It needs a real terminal, so it cannot be piped or combined with `--json`.
 
 ## 4. Review and apply
 

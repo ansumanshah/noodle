@@ -11,12 +11,14 @@ enum ModelPromptStream {
 
     /// Streams one turn. With `runTool`, the request offers `tools`; when the model calls them they run, their results
     /// go back as `tool` messages and the request continues, at most `ModelTools.maximumRounds` times. A server that
-    /// rejects `tools` gets the same request again without them.
+    /// rejects `tools` gets the same request again without them. `smallerContext` restarts a model whose context did not
+    /// fit with half of it, and returns false when it cannot.
     @MainActor
     static func send(messages: [LocalModelChat.Message], to endpoint: LocalModelEndpoint,
                      settings: ModelChatSettings = .init(), tools: [[String: Any]] = [],
                      runTool: (@MainActor (ModelToolRequest) async -> String)? = nil,
                      takeImages: (@MainActor () -> [String])? = nil,
+                     smallerContext: (@MainActor () async -> Bool)? = nil,
                      rounds: Int = ModelTools.maximumRounds,
                      onText: @MainActor (String) -> Void,
                      onMetrics: @MainActor (ModelGenerationMetrics) -> Void = { _ in }) async throws {
@@ -43,7 +45,7 @@ enum ModelPromptStream {
                                    outputTokens: decoder.outputTokens.map { $0 + priorTokens } ?? (priorTokens > 0 ? priorTokens : nil),
                                    cachedTokens: decoder.cachedTokens, promptTokens: decoder.promptTokens, streamedChunks: chunks,
                                    contextTokens: decoder.promptTokens.map { $0 + (decoder.outputTokens ?? 0) },
-                                   prefillSeconds: prefill, serverPromptPerSecond: decoder.promptPerSecond,
+                                   serverPromptPerSecond: decoder.promptPerSecond,
                                    serverDecodePerSecond: decoder.predictedPerSecond,
                                    decodeTokens: priorDecodeTokens + roundDecode().tokens,
                                    decodeSeconds: priorDecodeSeconds + roundDecode().seconds)
@@ -53,7 +55,7 @@ enum ModelPromptStream {
         defer { session.invalidateAndCancel() }
         var offered = runTool == nil ? [] : tools
         var extra: [[String: Any]] = []
-        var round = 0
+        var round = 0, steps = 0
         try await withTaskCancellationHandler {
             while true {
                 try Task.checkCancellation()
@@ -65,9 +67,13 @@ enum ModelPromptStream {
                 let (bytes, response) = try await session.bytes(for: request, delegate: ModelPromptRedirectPolicy())
                 guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
                     let status = (response as? HTTPURLResponse)?.statusCode
-                    let text = try await errorBody(bytes, wanted: status == 400 || status == 503 || !offered.isEmpty)
+                    let text = try await errorBody(bytes, wanted: status == 400 || status == 500 || status == 503 || !offered.isEmpty)
                     if let status, ModelMemoryRefusal.matches(status: status, body: text) {
-                        throw ModelMemoryRefusal(reason: LocalModelMemoryRefusal.reason(in: text))
+                        // Waiting cannot make a context fit, a smaller one can. Only this round goes again, so
+                        // nothing already said or done by a tool is repeated.
+                        let context = ModelMemoryRefusal.matchesContext(status: status, body: text)
+                        if context, steps < 4, let smallerContext, await smallerContext() { steps += 1; continue }
+                        throw ModelMemoryRefusal(transient: !context && round == 0, reason: LocalModelMemoryRefusal.reason(in: text))
                     }
                     // The server may not take tools at all: ask again without them, once, before anything streamed.
                     if !offered.isEmpty, round == 0 { offered = []; continue }

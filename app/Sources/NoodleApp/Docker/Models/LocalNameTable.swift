@@ -34,6 +34,19 @@ extension DockerAPI {
         return try JSONDecoder().decode(ModelRunnerConnection.self, from: r.body)
     }
 
+    func modelProjects() async throws -> [ModelProjectAccess] {
+        let r = try await socket.request("GET", "/noodle/models/projects", timeout: 5)
+        guard r.status == 200 else { throw HTTPFailure(status: r.status, message: DockerSocket.errorMessage(r.body)) }
+        return try JSONDecoder().decode([ModelProjectAccess].self, from: r.body)
+    }
+
+    func setModelProject(_ project: ModelProjectAccess, allowed: Bool) async throws {
+        struct Choice: Encodable { var name: String; var folder: String; var allowed: Bool }
+        let body = try JSONEncoder().encode(Choice(name: project.name, folder: project.folder, allowed: allowed))
+        let r = try await socket.request("POST", "/noodle/models/projects", body: body, timeout: 10)
+        guard r.status == 204 else { throw HTTPFailure(status: r.status, message: DockerSocket.errorMessage(r.body)) }
+    }
+
     /// An older daemon without the route, or any failure, simply means no names.
     func localNames() async throws -> LocalNameTable {
         let r = try await socket.request("GET", "/noodle/names", timeout: 3)

@@ -23,6 +23,11 @@ extension RunnerFixture {
     model_dirs = [pathlib.Path(args[i+1]) for i, a in enumerate(args) if a == '--model-dir']
     key = os.environ[option('--api-key-env')]
     loaded = set()
+    def context_fits():
+        # The file holds the largest context this pretend Mac has room for.
+        limit = test_home / 'context-limit'
+        return not limit.exists() or int(option('--ctx-size')) <= int(limit.read_text())
+    no_context = b'{"error":{"message":"Model load failed: SessionCreateFailed","type":"model_load_failed"}}'
     def models():
         return ([str(p.parent.relative_to(root)) for root in model_dirs for p in root.rglob('model.gguf')]
                 + [p.name for root in model_dirs for p in root.iterdir() if p.is_symlink()])
@@ -56,6 +61,12 @@ extension RunnerFixture {
                 if model not in discovered or model == 'fail':
                     self.respond(b'{"error":"cannot load model"}', 400)
                     return
+                if (test_home / 'weights-refused').exists():
+                    self.respond(b'{"error":{"message":"Not enough free memory to load model","type":"out_of_memory"}}', 503)
+                    return
+                if not context_fits():
+                    self.respond(no_context, 500)
+                    return
                 loaded.add(model)
                 self.respond(json.dumps({'model':{'id':model, 'loaded':True}}).encode())
                 return
@@ -63,6 +74,10 @@ extension RunnerFixture {
                 loaded.discard(model)
                 if (pathlib.Path(os.environ['NOODLE_HOME']) / 'reload-on-unload').exists(): loaded.add(model)
                 self.respond(json.dumps({'model':{'id':model, 'loaded':False}}).encode())
+                return
+            if not context_fits():
+                loaded.discard(model)
+                self.respond(no_context, 500)
                 return
             if request.get('stream'):
                 first, last = b'data: {"choices":[]}\n\n', b'data: [DONE]\n\n'

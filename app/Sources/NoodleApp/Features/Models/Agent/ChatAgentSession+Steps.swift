@@ -5,8 +5,11 @@ extension ChatAgentSession {
     /// Runs one tool call in the container and returns the card's summary and the text the model reads.
     /// Every failure is a plain `ModelToolError`: the card shows it, the model reads it and the loop goes on.
     func run(_ request: ModelToolRequest) async throws -> (summary: String, text: String) {
+        guard phase != .starting else {
+            throw ModelToolError(String(localized: "The agent container is still starting. Try again in a moment."))
+        }
         guard phase == .ready, let id = containerID else {
-            throw ModelToolError(String(localized: "The agent container is not running. Turn Agent off and on again."))
+            throw ModelToolError(String(localized: "The agent container is not running. Choose Try Again beside the Agent switch."))
         }
         steps += 1
         guard steps <= limits.steps else {
@@ -14,16 +17,23 @@ extension ChatAgentSession {
             throw ModelToolError(String(localized: "Step limit of \(limits.steps) reached. Stop calling tools and tell the user what is done and what is left."))
         }
         let action = try ChatAgentTools.action(request)
-        if ChatAgentPolicy.needsApproval(action, level: level) {
-            let pending = switch action {
+        let known = remembered(action)
+        if known == .never {
+            throw ModelToolError(String(localized: "Your approvals never allow \(ChatAgentTools.title(action))."))
+        }
+        if known == .ask || (known == nil && ChatAgentPolicy.needsApproval(action, level: level)) {
+            var pending = switch action {
             case .write(let path, let content): ChatAgentPending(action: action, detail: try await writeDiff(id, path, content))
             case .run(let command): ChatAgentPending(action: action, detail: ChatAgentPolicy.visible(command),
                                                      warnings: ChatAgentPolicy.warnings(command))
             case .read, .list: ChatAgentPending(action: action, detail: ChatAgentTools.title(action))
             }
-            guard await ask(pending) else {
+            pending.always = rules == nil ? nil : always(action)
+            let answer = await ask(pending)
+            guard answer != .deny else {
                 throw ModelToolError(String(localized: "You did not allow \(ChatAgentTools.title(action))."))
             }
+            if answer == .always, let always = pending.always, let folder { rules?.set(.allow, always, in: folder.path) }
         }
         switch action {
         case .run(let command): return try await shell(id, command)
@@ -40,8 +50,25 @@ extension ChatAgentSession {
         }
     }
 
+    private func remembered(_ action: ChatAgentAction) -> ToolRule.Answer? {
+        guard let folder else { return nil }
+        switch action {
+        case .run(let command): return rules?.answer(command: command, in: folder.path)
+        case .write: return rules?.answer(.agentWrite, in: folder.path)
+        case .read, .list: return nil
+        }
+    }
+
+    private func always(_ action: ChatAgentAction) -> ToolRule.Action? {
+        switch action {
+        case .run(let command): ToolRule.offered(for: command)
+        case .write: .agentWrite
+        case .read, .list: nil
+        }
+    }
+
     private func shell(_ id: String, _ command: String) async throws -> (summary: String, text: String) {
-        let seconds = limits.commandSeconds
+        let seconds = setup.commandSeconds(limits)
         let clock = ContinuousClock()
         let started = clock.now
         let result = try await container.exec(id, argv: ["timeout", "-s", "KILL", String(seconds), "sh", "-c", command],
@@ -97,11 +124,11 @@ extension ChatAgentSession {
     }
 
     /// Waits for Allow or Deny. Stopping the reply denies.
-    private func ask(_ pending: ChatAgentPending) async -> Bool {
+    private func ask(_ pending: ChatAgentPending) async -> ModelToolApproval.Decision {
         decide(false)
         return await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
-                if Task.isCancelled { continuation.resume(returning: false); return }
+                if Task.isCancelled { continuation.resume(returning: .deny); return }
                 decision = continuation
                 self.pending = pending
             }

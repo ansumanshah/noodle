@@ -19,7 +19,7 @@ imp_down() {
 imp_up() { # starts the source daemon; sets IMP_HOME, IMP_SOCK
   [ -x "$IMP_CLI" ] || skip "noodle CLI not built (swift build -c release --product noodle)"
   [ -n "${NOODLED:-}" ] || skip "noodled not built"
-  IMP_HOME=$(mktemp -d /tmp/noodle-imp.XXXXXX); IMP_SOCK=$IMP_HOME/run/docker.sock
+  IMP_HOME=$(mktemp -d "${E2E_HOME_ROOT:-/tmp}/noodle-imp.XXXXXX"); IMP_SOCK=$IMP_HOME/run/docker.sock
   mkdir -p "$IMP_HOME/boot"
   for f in vmlinux initramfs.cpio.gz; do [ -f "$RES/$f" ] && { cp -c "$RES/$f" "$IMP_HOME/boot/$f" 2>/dev/null || cp "$RES/$f" "$IMP_HOME/boot/$f"; }; done
   NOODLE_HOME=$IMP_HOME NOODLE_MEMORY_MIB=1024 NOODLE_CPUS=2 "$NOODLED" >"$IMP_HOME/noodled.log" 2>&1 &

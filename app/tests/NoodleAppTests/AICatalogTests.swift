@@ -39,7 +39,7 @@ import Testing
         let ruby = "/usr/bin/ruby"
         try #require(FileManager.default.isExecutableFile(atPath: ruby), "ruby not available")
         for app in Self.catalog {
-            let file = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).yaml")
+            let file = testFolder.appendingPathComponent("\(UUID().uuidString).yaml")
             defer { try? FileManager.default.removeItem(at: file) }
             try Data(app.render(model: app.usesModel ? Self.wiring : nil).utf8).write(to: file)
             let process = Process()

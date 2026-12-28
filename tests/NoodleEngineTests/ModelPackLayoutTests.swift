@@ -5,8 +5,7 @@ import NoodleModels
 
 @Suite struct ModelPackLayoutTests {
     private func store() throws -> (ModelStore, URL) {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("pack-\(UUID().uuidString)", isDirectory: true)
-        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let root = try scratchDir("pack")
         return (ModelStore(directory: root), root)
     }
 
@@ -121,6 +120,34 @@ import NoodleModels
         let sixteen: UInt64 = 16 << 30
         #expect(ModelMemoryFit(modelBytes: ltx.bytes, totalMemory: sixteen) == .tooBig)
         #expect(ModelMemoryFit(modelBytes: flux.bytes, totalMemory: sixteen) != .tooBig)
+    }
+
+    @Test func theVoiceModelBringsThePartThatHears() throws {
+        let id = "hf.co/LiquidAI/LFM3-Audio-2B-GGUF:Q4_K_M"
+        let receipt = try #require(try ModelCatalog.huggingFaceReceipt(id))
+        #expect(receipt.storedNames == ["model.gguf", "mmproj.gguf"] && receipt.shards == nil)
+        #expect(receipt.totalBytes == ModelCatalog.entries[id]?.bytes)
+        let terms = try #require(ModelCatalog.entries[id]?.terms)
+        #expect(terms.name == "LFM Open License 1.0" && terms.isRestricted && terms.limit?.contains("$10 million") == true)
+        #expect(terms.url?.absoluteString.hasSuffix("/LFM3-Audio-2B-GGUF/blob/16545e15b5d3a32fb419bc7a35a5874eff7ff830/LICENSE") == true)
+        // Models without one are unchanged.
+        #expect(try ModelCatalog.huggingFaceReceipt("hf.co/unsloth/Qwen4-35B-A3B-GGUF:UD-IQ1_S")?.projector == nil)
+    }
+
+    @Test func everyCatalogModelSaysItsLicenseAndLimits() throws {
+        for (id, entry) in ModelCatalog.entries {
+            let terms = try #require(entry.terms, "\(id) has no license")
+            #expect(terms.url != nil, "\(id)")
+            #expect(terms.isRestricted == (terms.limit != nil), "\(id)")
+        }
+        let ltx = try #require(ModelCatalog.entries["ltx-2.5-video"]?.terms)
+        #expect(ltx.name == "LTX-2 Community License" && ltx.limit?.contains("$10 million") == true)
+        #expect(ltx.url?.absoluteString == "https://huggingface.co/ddalcu/LTX-2.5-MLX-Serve-4bit/blob/e8f8c97cd6e4ff9c997e0d382c027ad9b61776bb/LICENSE.md")
+        let (store, root) = try store(); defer { try? FileManager.default.removeItem(at: root) }
+        let listed = try #require(store.list(includeCatalog: true).first { $0.id == "gemma4" })
+        #expect(listed.license?.name == "Apache 2.0" && listed.license?.isRestricted == false)
+        // The app reads this list as JSON.
+        #expect(try JSONDecoder().decode(LocalModel.self, from: JSONEncoder().encode(listed)).license == listed.license)
     }
 
     @Test func catalogEntriesAreWellFormed() {

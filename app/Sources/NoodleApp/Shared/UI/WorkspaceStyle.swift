@@ -12,7 +12,7 @@ enum WorkspaceStyle {
     static let sidebar = adaptive(dark: 0.066, light: 0.951, warmth: 0.012)
     static let content = adaptive(dark: 0.105, light: 0.991, warmth: 0.006)
 
-    /// The three mode tones, defined once for light and dark (each pair is light / dark). `base` for icons and fills,
+    /// The four mode tones, defined once for light and dark (each pair is light / dark). `base` for icons and fills,
     /// `soft` for washes behind content, `ink` for text and selection on `soft` or on a `base` tint. Pastels: contrast of
     /// ink on soft and on base at 16% is 5.9 to 8.7 in every tone and appearance; light `base` is at least 3.5 on content.
     struct Tone: Sendable {
@@ -21,8 +21,6 @@ enum WorkspaceStyle {
         let ink: Color
         /// Hairline of a tinted surface.
         var border: Color { base.opacity(0.35) }
-        /// Halo behind a hero tile.
-        var glow: Color { base.opacity(0.28) }
     }
 
     /// Pastels from Catppuccin (MIT): Mocha for dark, Latte deepened for light so icons keep 3:1 on white.
@@ -36,14 +34,21 @@ enum WorkspaceStyle {
     /// a Start button never read as the same green.
     static let runners = Tone(base: dynamic(light: 0x368825, dark: 0xa6e3a1), soft: dynamic(light: 0xe6f1e3, dark: 0x3a4738),
                               ink: dynamic(light: 0x235818, dark: 0xbceab8))
+    /// Databases: lavender, between the sky of Containers and the pink of Models.
+    static let databases = Tone(base: dynamic(light: 0x5f6fe8, dark: 0xb4befe), soft: dynamic(light: 0xe9ebfd, dark: 0x3d4058),
+                                ink: dynamic(light: 0x3a45a0, dark: 0xccd3ff))
     static let models = brand
 
-    private static func dynamic(light: UInt32, dark: UInt32) -> Color {
-        func rgb(_ hex: UInt32) -> NSColor {
-            NSColor(srgbRed: CGFloat(hex >> 16 & 0xff) / 255, green: CGFloat(hex >> 8 & 0xff) / 255,
-                    blue: CGFloat(hex & 0xff) / 255, alpha: 1)
-        }
-        let light = rgb(light), dark = rgb(dark)
+    private static func dynamic(light: UInt32, dark: UInt32) -> Color { dynamic(light: light, dark: rgb(dark)) }
+
+    static func rgb(_ hex: UInt32) -> NSColor {
+        NSColor(srgbRed: CGFloat(hex >> 16 & 0xff) / 255, green: CGFloat(hex >> 8 & 0xff) / 255,
+                blue: CGFloat(hex & 0xff) / 255, alpha: 1)
+    }
+
+    /// A fixed light shade beside a system colour in dark mode, for `Status`.
+    static func dynamic(light: UInt32, dark: NSColor) -> Color {
+        let light = rgb(light)
         return Color(nsColor: NSColor(name: nil) { $0.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? dark : light })
     }
 
@@ -56,12 +61,13 @@ enum WorkspaceStyle {
 }
 
 extension Route {
-    /// One colour per mode: Containers sky (Overview and Machines included), Runners green, Models pink.
+    /// One colour per mode: Containers sky (Overview and Machines included), Databases lavender, Runners green, Models pink.
     var tone: WorkspaceStyle.Tone {
         switch self {
         case .overview, .containers, .compose, .images, .volumes, .networks, .builds, .machines, .kubernetes: WorkspaceStyle.containers
-        case .runners, .runnerRepos, .runnerJobs, .runnerCaches: WorkspaceStyle.runners
-        case .chat, .create, .library, .connections: WorkspaceStyle.models
+        case .runners, .runnerRepos, .runnerJobs, .runnerCaches, .githubRuns, .jenkins, .argo: WorkspaceStyle.runners
+        case .data, .tables: WorkspaceStyle.databases
+        case .chat, .create, .library, .tools, .tasks, .connections: WorkspaceStyle.models
         }
     }
 }

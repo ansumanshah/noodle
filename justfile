@@ -15,7 +15,16 @@ site-shots *names: app
 
 # App tests without the render suite (about 15 s in one process): the inner loop for non-visual changes.
 test-app-fast:
-    NOODLE_NO_ACTIVATE=1 swift test --package-path app --force-resolved-versions --skip PageRenderTests
+    SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH=8 NOODLE_NO_ACTIVATE=1 swift test --package-path app --force-resolved-versions --skip PageRenderTests
+
+# Database drivers, policies, imports and screens. Live fixtures still require explicit opt-in.
+test-data: test-data-core test-data-app
+
+test-data-core:
+    swift test --force-resolved-versions --filter NoodleDataTests
+
+test-data-app:
+    SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH=8 NOODLE_NO_ACTIVATE=1 swift test --package-path app --force-resolved-versions --filter 'NoodleAppTests\.(Data|RenderTests/Data|editingATableFilter|showStoppedDatabase)'
 
 # One e2e group from tests/e2e-groups.txt (each under 10 minutes): just e2e-group kube
 e2e-group name: daemon tools
@@ -45,7 +54,7 @@ ci-engine:
 
 # App: every app test except the render suites, which read rendered text back and need a Noodle runner.
 ci-app:
-    NOODLE_NO_ACTIVATE=1 swift test --package-path app --force-resolved-versions --skip RenderTests
+    SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH=8 NOODLE_NO_ACTIVATE=1 swift test --package-path app --force-resolved-versions --skip RenderTests
 
 # App render suites on a Noodle runner: the whole sharded app run, whose non-render shard adds no wall time.
 ci-app-render:

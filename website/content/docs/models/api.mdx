@@ -15,6 +15,7 @@ Speech and embedding models have their own endpoints, served under the same base
 |---|---|---|
 | `/v1/embeddings` | `qwen3-embedding-0.6b` | Text to vectors |
 | `/v1/audio/transcriptions` | `qwen3-asr-0.6b` | WAV file to text |
+| `/v1/realtime` (WebSocket) | `hf.co/LiquidAI/LFM3-Audio-2B-GGUF:Q4_K_M` | A spoken conversation with tools, in the events of OpenAI's Realtime API |
 | `/v1/audio/speech` | `kokoro-82m` | Text to a WAV file |
 
 ```sh

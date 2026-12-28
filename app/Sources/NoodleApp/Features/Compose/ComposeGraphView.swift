@@ -121,16 +121,16 @@ private struct ServiceNode: View {
     @ViewBuilder private func actions(_ ids: [String]) -> some View {
         HStack(spacing: ActionSlots.gap) {
             if service.runningCount > 0 {
-                Button("Restart Service \(service.name)", systemImage: "arrow.clockwise") { perform(.restart, ids) }
+                Button("Restart Service \(service.name)", systemImage: "arrow.trianglehead.2.clockwise") { perform(.restart, ids) }
                     .help("Restart \(service.name)").frame(width: ActionSlots.icon).foregroundStyle(.secondary)
             }
             if service.runningCount < service.containers.count {
                 Button("Start Service \(service.name)", systemImage: "play.fill") { perform(.start, ids) }
-                    .help("Start \(service.name)").frame(width: ActionSlots.icon).foregroundStyle(Status.running)
+                    .help("Start \(service.name)").frame(width: ActionSlots.icon).foregroundStyle(Status.runningInk)
             }
             if service.runningCount > 0 {
                 Button("Stop Service \(service.name)", systemImage: "stop.fill") { perform(.stop, ids) }
-                    .help("Stop \(service.name)").frame(width: ActionSlots.icon).foregroundStyle(Status.stopped)
+                    .help("Stop \(service.name)").frame(width: ActionSlots.icon).foregroundStyle(Status.stoppedInk)
             }
         }
         .labelStyle(.iconOnly).buttonStyle(.borderless).hoverFill()

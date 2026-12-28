@@ -93,6 +93,7 @@ extension Engine {
         s.IPPrefixLen = e.ip.isEmpty ? 0 : (n.flatMap { IPv4Net(cidr: $0.subnet)?.prefix } ?? 16)
         s.Aliases = e.aliases.isEmpty && c.isRunningLike ? [c.shortID] : (e.aliases + (c.isRunningLike ? [c.shortID] : []))
         s.Links = e.links.isEmpty ? nil : e.links
+        s.GwPriority = e.gwPriority ?? 0; s.DriverOpts = e.driverOpts
         if e.staticIP != nil || e.staticIP6 != nil {
             var ic = IPAMConfigEntry(); ic.IPv4Address = e.staticIP; ic.IPv6Address = e.staticIP6
             s.IPAMConfig = ic

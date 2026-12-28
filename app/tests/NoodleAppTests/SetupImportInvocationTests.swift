@@ -12,8 +12,7 @@ import Testing
     }
 
     private func fixture(_ body: String) throws -> Fixture {
-        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("setup-import-\(UUID())")
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let directory = try scratchDir("setup-import")
         let fixture = Fixture(directory: directory)
         let quoted = "'" + directory.path.replacingOccurrences(of: "'", with: "'\\''") + "'"
         try "#!/bin/sh\ncd \(quoted) || exit 1\n\(body)\n".write(to: fixture.executable, atomically: true, encoding: .utf8)

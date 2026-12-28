@@ -25,7 +25,7 @@ private final class BlobProtocol: URLProtocol, @unchecked Sendable {
     private var digest: String { Digest.sha256(blob) }
 
     private func rig() throws -> (RegistryClient, BlobStore, ImageReference, URL) {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("noodle-partial-\(UUID().uuidString)")
+        let root = testFolder.appendingPathComponent("noodle-partial-\(UUID().uuidString)")
         let paths = NoodlePaths(root: root)
         try paths.ensureDirectories()
         let cfg = URLSessionConfiguration.ephemeral

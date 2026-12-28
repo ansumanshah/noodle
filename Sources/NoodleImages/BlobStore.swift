@@ -7,6 +7,8 @@ public enum ImageError: Error, CustomStringConvertible, Sendable {
     case digestMismatch(expected: String, actual: String)
     case registry(status: Int, message: String)
     case unauthorized(String)
+    /// The registry said no: the repository is private, or it does not exist. Registries do not tell which.
+    case denied(String)
     case noMatchingPlatform(String)
     case invalid(String)
     case conflict(String)
@@ -17,7 +19,7 @@ public enum ImageError: Error, CustomStringConvertible, Sendable {
         case .notFound(let s): return "No such image: \(s)"
         case .digestMismatch(let e, let a): return "digest mismatch: expected \(e), got \(a)"
         case .registry(let st, let m): return "registry error \(st): \(m)"
-        case .unauthorized(let m): return "unauthorized: \(m)"
+        case .unauthorized(let m), .denied(let m): return "unauthorized: \(m)"
         case .noMatchingPlatform(let s): return "no matching manifest for \(s)"
         case .invalid(let s): return s
         case .conflict(let s): return s

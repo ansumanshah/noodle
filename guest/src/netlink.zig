@@ -16,10 +16,10 @@ pub const RTM_NEWROUTE = 24;
 
 pub const IFLA_ADDRESS = 1;
 pub const IFLA_IFNAME = 3;
+pub const IFLA_MTU = 4;
 pub const IFLA_MASTER = 10;
 pub const IFLA_LINKINFO = 18;
 pub const IFLA_NET_NS_PID = 19;
-pub const IFLA_NET_NS_FD = 28;
 pub const IFLA_INFO_KIND = 1;
 pub const IFLA_INFO_DATA = 2;
 pub const VETH_INFO_PEER = 1;
@@ -27,7 +27,6 @@ pub const IFF_UP = 1;
 
 pub const IFA_ADDRESS = 1;
 pub const IFA_LOCAL = 2;
-pub const RTA_DST = 1;
 pub const RTA_OIF = 4;
 pub const RTA_GATEWAY = 5;
 
@@ -160,11 +159,13 @@ pub const Builder = struct {
 // ---- rtnetlink message recipes
 
 /// RTM_NEWLINK request that creates a bridge with the given name and MAC. The kernel rejects it when the name exists.
-pub fn newBridge(b: *Builder, seq: u32, name: []const u8, mac: [6]u8) void {
+/// `mtu` 0 leaves the kernel default, here and in newVeth.
+pub fn newBridge(b: *Builder, seq: u32, name: []const u8, mac: [6]u8, mtu: u32) void {
     b.begin(RTM_NEWLINK, NLM_F_REQUEST | NLM_F_ACK | NLM_F_CREATE | NLM_F_EXCL, seq);
     b.ifinfomsg(0, 0, 0);
     b.attrStr(IFLA_IFNAME, name);
     b.attr(IFLA_ADDRESS, &mac);
+    if (mtu > 0) b.attrU32(IFLA_MTU, mtu);
     const li = b.nestPlain(IFLA_LINKINFO);
     b.attrStr(IFLA_INFO_KIND, "bridge");
     b.nestEnd(li);
@@ -172,16 +173,18 @@ pub fn newBridge(b: *Builder, seq: u32, name: []const u8, mac: [6]u8) void {
 }
 
 /// Create a veth pair. The peer is moved into the network namespace of `peer_netns_pid` and optionally given a MAC.
-pub fn newVeth(b: *Builder, seq: u32, name: []const u8, peer: []const u8, peer_mac: ?[6]u8, peer_netns_pid: u32) void {
+pub fn newVeth(b: *Builder, seq: u32, name: []const u8, peer: []const u8, peer_mac: ?[6]u8, peer_netns_pid: u32, mtu: u32) void {
     b.begin(RTM_NEWLINK, NLM_F_REQUEST | NLM_F_ACK | NLM_F_CREATE | NLM_F_EXCL, seq);
     b.ifinfomsg(0, 0, 0);
     b.attrStr(IFLA_IFNAME, name);
+    if (mtu > 0) b.attrU32(IFLA_MTU, mtu);
     const li = b.nestPlain(IFLA_LINKINFO);
     b.attrStr(IFLA_INFO_KIND, "veth");
     const data = b.nestPlain(IFLA_INFO_DATA);
     const pe = b.nestPlain(VETH_INFO_PEER);
     b.ifinfomsg(0, 0, 0);
     b.attrStr(IFLA_IFNAME, peer);
+    if (mtu > 0) b.attrU32(IFLA_MTU, mtu);
     if (peer_mac) |m| b.attr(IFLA_ADDRESS, &m);
     b.attrU32(IFLA_NET_NS_PID, peer_netns_pid);
     b.nestEnd(pe);
@@ -876,13 +879,22 @@ pub fn linkIndex(reply: []const u8) ?i32 {
 test "veth message is well formed and aligned" {
     var buf: [512]u8 = undefined;
     var b = Builder.init(&buf);
-    newVeth(&b, 1, "vabcd", "pabcd", .{ 2, 0, 0, 0, 0, 1 }, 1234);
+    newVeth(&b, 1, "vabcd", "pabcd", .{ 2, 0, 0, 0, 0, 1 }, 1234, 1400);
     const m = b.bytes();
     try std.testing.expectEqual(@as(u32, @intCast(m.len)), std.mem.readInt(u32, m[0..4], .little));
     try std.testing.expectEqual(@as(usize, 0), m.len % 4);
     try std.testing.expectEqual(@as(u16, RTM_NEWLINK), std.mem.readInt(u16, m[4..6], .little));
     try std.testing.expect(std.mem.indexOf(u8, m, "veth") != null);
     try std.testing.expect(std.mem.indexOf(u8, m, "pabcd") != null);
+    // The MTU is on both ends, and nowhere when none was asked for.
+    const mtu = [_]u8{ 8, 0, IFLA_MTU, 0, 0x78, 0x05, 0, 0 };
+    try std.testing.expectEqual(@as(usize, 2), std.mem.count(u8, m, &mtu));
+    b.reset();
+    newVeth(&b, 1, "vabcd", "pabcd", null, 1234, 0);
+    try std.testing.expectEqual(@as(usize, 0), std.mem.count(u8, b.bytes(), mtu[0..4]));
+    b.reset();
+    newBridge(&b, 1, "br-x", .{ 2, 0, 0, 0, 0, 1 }, 1400);
+    try std.testing.expectEqual(@as(usize, 1), std.mem.count(u8, b.bytes(), &mtu));
 }
 
 test "address and route" {

@@ -3,7 +3,6 @@ import NoodleRunners
 
 /// Pick a repo from your GitHub account, or type one. The CLI adds it, so the app and terminal share one rule.
 struct AddRunnerRepoSheet: View {
-    let env: AppEnvironment
     let existing: Set<String>
     let done: () -> Void
     @Environment(\.dismiss) private var dismiss
@@ -46,12 +45,12 @@ struct AddRunnerRepoSheet: View {
             Toggle(String(localized: "Also run macOS jobs (Xcode builds) on this Mac"), isOn: $macos)
             if macos {
                 Text("macOS jobs run as you, outside any sandbox. Enable this only for repos you trust.")
-                    .font(.callout).foregroundStyle(Status.warning)
+                    .font(.callout).foregroundStyle(Status.warningInk)
             }
             if isPublic {
                 Toggle(String(localized: "Allow a public repo (a pull request from a fork can run code on this Mac)"), isOn: $allowPublic)
             }
-            if let error { Text(error).font(.callout).foregroundStyle(Status.error).textSelection(.enabled) }
+            if let error { Text(error).font(.callout).foregroundStyle(Status.errorInk).textSelection(.enabled) }
             HStack {
                 Spacer()
                 Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)

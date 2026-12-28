@@ -7,6 +7,7 @@ import NoodleEngine
 /// Model-only HTTP facade for the unmodified upstream plugin. The Docker API stays Unix-only.
 actor ModelRunnerServer {
     private struct Listener: Sendable { let channel: Channel; let connections: HTTPConnections }
+    private let engine: Engine
     private let home: URL
     private let socket: String
     private let group: MultiThreadedEventLoopGroup
@@ -21,6 +22,7 @@ actor ModelRunnerServer {
     private var bridgeActive = false
 
     init(engine: Engine, group: MultiThreadedEventLoopGroup, runner: DockerModelRunner) {
+        self.engine = engine
         home = engine.paths.root
         socket = engine.paths.modelSocket.path
         self.group = group
@@ -68,9 +70,10 @@ actor ModelRunnerServer {
                 throw error
             }
             access = candidate
+            await engine.setModelRunnerKey(candidate.key)
             local = listener
             let path = socket
-            containers = try? await bind(access: candidate) { $0.bind(unixDomainSocketPath: path, cleanupExistingSocketFile: true) }
+            containers = try? await bind(access: candidate, namesCallers: true) { $0.bind(unixDomainSocketPath: path, cleanupExistingSocketFile: true) }
             chmod(path, 0o600)
             await refreshBridges(active: true)
             return candidate.connection
@@ -116,7 +119,7 @@ actor ModelRunnerServer {
         access = nil
     }
 
-    private func bind(access: ModelRunnerAccess, to address: (ServerBootstrap) -> EventLoopFuture<Channel>) async throws -> Listener {
+    private func bind(access: ModelRunnerAccess, namesCallers: Bool = false, to address: (ServerBootstrap) -> EventLoopFuture<Channel>) async throws -> Listener {
         let connections = HTTPConnections()
         let router = self.router
         let bootstrap = ServerBootstrap(group: group)
@@ -130,6 +133,7 @@ actor ModelRunnerServer {
                     let parts = PipelineParts(decoder: decoder, encoder: encoder)
                     let handler = HTTPHandler(router: router, parts: parts, connections: connections)
                     parts.handler = handler
+                    if namesCallers { try channel.pipeline.syncOperations.addHandler(ModelCallerReader()) }
                     try channel.pipeline.syncOperations.addHandlers([decoder, encoder, ModelRunnerGuard(access: access), handler])
                 }
             }
@@ -151,17 +155,26 @@ final class ModelRunnerGuard: ChannelInboundHandler {
     typealias InboundOut = HTTPServerRequestPart
     private let access: ModelRunnerAccess
     private var rejected = false
+    /// Unknown on the bridge listener, which is how privileged containers come in.
+    private var caller = ModelCaller(address: nil, hasKey: true)
     init(access: ModelRunnerAccess) { self.access = access }
+
+    func userInboundEventTriggered(context: ChannelHandlerContext, event: Any) {
+        if let caller = event as? ModelCaller { self.caller = caller } else { context.fireUserInboundEventTriggered(event) }
+    }
 
     func channelRead(context: ChannelHandlerContext, data: NIOAny) {
         guard !rejected else { return }
         var part = unwrapInboundIn(data)
         if case .head(var head) = part {
             let peer = context.channel.remoteAddress?.ipAddress
+            let onMac = peer == "127.0.0.1" || peer == "::1"
             do {
-                head.uri = try access.target(head.uri, method: head.method, loopback: peer == "127.0.0.1" || peer == "::1")
-                // Tells the request inspector a container made this call.
-                head.headers.replaceOrAdd(name: "x-noodle-container", value: peer == "127.0.0.1" || peer == "::1" ? "0" : "1")
+                head.uri = try access.target(head.uri, method: head.method, loopback: onMac, named: !onMac && !caller.hasKey)
+                // Tells the request inspector a container made this call, and the routes which one.
+                head.headers.replaceOrAdd(name: "x-noodle-container", value: onMac ? "0" : "1")
+                head.headers.remove(name: ModelCallerReader.header)
+                if !onMac { head.headers.add(name: ModelCallerReader.header, value: caller.text) }
                 part = .head(head)
             } catch {
                 rejected = true

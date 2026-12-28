@@ -148,7 +148,7 @@ struct MenuBarModelCard: View {
                 .disabled(menu.asking)
                 .onSubmit { let text = question; question = ""; Task { await menu.ask(text, env: env) } }
             if let note = menu.note ?? menu.activeStore?.problem?.detail {
-                Text(verbatim: note).font(.caption).foregroundStyle(Status.error).fixedSize(horizontal: false, vertical: true)
+                Text(verbatim: note).font(.caption).foregroundStyle(Status.errorInk).fixedSize(horizontal: false, vertical: true)
             }
             if menu.asked, let store = menu.activeStore, !ModelReasoning(store.reply).answer.isEmpty {
                 // A short answer sits as plain text; only one taller than the limit scrolls.

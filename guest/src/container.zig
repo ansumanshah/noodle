@@ -4,6 +4,7 @@ const std = @import("std");
 const sys = @import("sys.zig");
 const util = @import("util.zig");
 const json = @import("json");
+const slots = @import("first_slot.zig");
 const net = @import("net.zig");
 const resolver = @import("resolver.zig");
 const bpf = @import("bpf.zig");
@@ -70,11 +71,15 @@ pub const Cont = struct {
     out: [2]i32 = .{ -1, -1 }, // stdout/stderr read ends (non-tty)
     log_fd: i32 = -1,
     log_size: u64 = 0, // bytes in the current log file
+    memory_volumes: bool = false, // this run uses a volume kept in memory
     remove_pending: bool = false, // `remove` arrived before the exit was reaped; onChildExit finishes it
     pristine: bool = false, // made with its cgroup by this agent and never started
     log_max: u64 = 0, // rotate when a frame would pass this; 0 = never
     log_files: u32 = 1, // files kept, the current one included
     nets: [max_nets_per]CNet = @splat(.{}),
+    /// `nets` is from an earlier start, successful or not. The host sends every network again before each one, so the
+    /// first to arrive begins a new list.
+    nets_old: bool = false,
 
     pub fn idStr(self: *const Cont) []const u8 {
         return self.id[0..self.idlen];
@@ -442,8 +447,10 @@ pub fn create(id: []const u8, req_text: []const u8, spec: Value) Fail!void {
     var lower = std.ArrayList(u8).empty;
     const a = util.arena();
     const layers = spec.list("layers");
-    for (layers) |l| {
+    next: for (layers, 0..) |l, i| {
         if (l != .str) return fail("bad layer entry", .{}, sys.E.INVAL);
+        // Top first. An image may hold a layer twice; overlayfs refuses that, and the lower one is hidden by the upper.
+        for (layers[0..i]) |above| if (std.mem.eql(u8, above.str, l.str)) continue :next;
         const hex = util.hexOf(l.str);
         if (!util.validHex(hex)) return fail("bad layer digest {s}", .{l.str}, sys.E.INVAL);
         if (!@import("layers.zig").has(hex)) return fail("layer {s} not found", .{l.str}, sys.E.NOENT);
@@ -671,6 +678,8 @@ fn resetNestedCgroups(id: []const u8) void {
 pub fn start(id: []const u8) Fail!i32 {
     const c = find(id) orelse return fail("no such container", .{}, sys.E.NOENT);
     if (c.state == .running) return fail("container already running", .{}, sys.E.BUSY);
+    forgetOldNets(c);
+    c.nets_old = true;
     timing.open();
     defer timing.report();
     timing.mark(.enter);
@@ -696,6 +705,8 @@ pub fn start(id: []const u8) Fail!i32 {
     }
 
     timing.mark(.cgroup_ready);
+    errdefer releaseMemory(c);
+    try @import("memory_volume.zig").mount(c, spec);
     // stdio plumbing
     var out_r: [2]i32 = .{ -1, -1 };
     var out_w: [2]i32 = .{ -1, -1 };
@@ -755,6 +766,29 @@ pub fn start(id: []const u8) Fail!i32 {
     }
     if (private_net and prepared_net < 0) flags |= sys.CLONE.NEWNET;
 
+    // Processes of another container: the clone lands in the PID namespace the agent has chosen for its next child.
+    const pid_mode = spec.strOr("pid_mode", "");
+    const join_pid = std.mem.startsWith(u8, pid_mode, "container:");
+    var home_pidns: i32 = -1;
+    if (join_pid) {
+        errdefer if (prepared_net >= 0) {
+            netns.leave();
+            sys.close(prepared_net);
+        };
+        const other = find(pid_mode["container:".len..]) orelse return fail("cannot join the processes of container {s}: not found", .{pid_mode["container:".len..]}, sys.E.NOENT);
+        if (other.state != .running) return fail("cannot join the processes of a container that is not running", .{}, sys.E.INVAL);
+        home_pidns = @intCast(sys.open("/proc/self/ns/pid", sys.O.RDONLY, 0));
+        if (home_pidns < 0) return fail("open the agent PID namespace", .{}, home_pidns);
+        const target = sys.open(util.zf("/proc/{d}/ns/pid", .{other.pid}).ptr, sys.O.RDONLY, 0);
+        const joined = if (target < 0) target else sys.setns(@intCast(target), sys.CLONE.NEWPID);
+        if (target >= 0) sys.close(@intCast(target));
+        if (joined < 0) {
+            sys.close(home_pidns);
+            return fail("join PID namespace", .{}, joined);
+        }
+        flags &= ~@as(u64, sys.CLONE.NEWPID);
+    }
+
     timing.mark(.pipes);
     var args = ClonArgs{
         .flags = flags,
@@ -768,6 +802,14 @@ pub fn start(id: []const u8) Fail!i32 {
         sys.close(st[0]);
         sys.close(handoff[0]);
         childMain(c, spec, dir, go[0], st[1], handoff[1], out_w, join_net, private_net, prepared_net >= 0);
+    }
+    if (join_pid) {
+        // Every later container would be born in this one's namespace, so the agent cannot go on without its own.
+        if (sys.setns(home_pidns, sys.CLONE.NEWPID) < 0) {
+            util.log("cannot return to the agent PID namespace", .{});
+            sys.exit(1);
+        }
+        sys.close(home_pidns);
     }
     if (prepared_net >= 0) {
         // The child keeps the namespace alive from here; the agent goes home before anything else.
@@ -908,6 +950,7 @@ pub fn abortStart(c: *Cont) void {
     c.master = -1;
     c.state = .created;
     c.pid = 0;
+    releaseMemory(c);
     resolver.close(contIndex(c));
     finishTtyWaiters(c);
 }
@@ -960,6 +1003,11 @@ fn installEgress(spec: Value, pid: i32) ?Fail {
     return null;
 }
 
+fn forgetOldNets(c: *Cont) void {
+    if (c.nets_old) c.nets = @splat(.{});
+    c.nets_old = false;
+}
+
 fn setupNets(c: *Cont, spec: Value, pid: i32) ?Fail {
     // primary network from the spec
     const nv = spec.get("network");
@@ -968,17 +1016,8 @@ fn setupNets(c: *Cont, spec: Value, pid: i32) ?Fail {
         const ipv = util.parseIp4(n.strOr("ip", ""));
         const ip6v = util.parseIp6(n.strOr("ip6", ""));
         if (nname.len > 0 and (ipv != null or ip6v != null)) {
-            var slot: ?*CNet = null;
-            for (&c.nets) |*cn| if (cn.used and std.mem.eql(u8, cn.name[0..cn.nlen], nname)) {
-                slot = cn;
-                break;
-            };
-            if (slot == null) for (&c.nets) |*cn| if (!cn.used) {
-                slot = cn;
-                break;
-            };
-            const cn = slot orelse return fail("too many networks", .{}, sys.E.NOMEM);
-            if (nname.len > cn.name.len) return fail("network name too long", .{}, sys.E.INVAL);
+            if (nname.len > 64) return fail("network name too long", .{}, sys.E.INVAL);
+            const cn = slots.firstSlot(CNet, &c.nets, nname) orelse return fail("too many networks", .{}, sys.E.NOMEM);
             cn.used = true;
             cn.attached = false;
             @memcpy(cn.name[0..nname.len], nname);
@@ -1043,6 +1082,10 @@ pub fn netConnect(cid: []const u8, network_name: []const u8, ip_s: []const u8, i
     const ip = util.parseIp4(ip_s);
     const ip6 = util.parseIp6(ip6_s);
     if (ip == null and ip6 == null) return fail("bad ip", .{}, sys.E.INVAL);
+    if (c.state != .running) forgetOldNets(c);
+    errdefer if (c.state != .running) {
+        c.nets_old = true;
+    };
     var slot: ?usize = null;
     for (&c.nets, 0..) |*cn, i| if (cn.used and std.mem.eql(u8, cn.name[0..cn.nlen], network_name)) {
         slot = i;
@@ -1117,14 +1160,14 @@ pub fn netDisconnect(cid: []const u8, network_name: []const u8) Fail!void {
 
 // ------------------------------------------------------------------ container init (runs in the new namespaces)
 
-fn childDie(status_w: i32, comptime fmt: []const u8, args: anytype) noreturn {
+pub fn childDie(status_w: i32, comptime fmt: []const u8, args: anytype) noreturn {
     var b: [380]u8 = undefined;
     const s = std.fmt.bufPrint(&b, fmt, args) catch "init failed";
     _ = sys.write(status_w, s);
     sys.exit(127);
 }
 
-fn mnt(status_w: i32, src: ?[*:0]const u8, target: [*:0]const u8, fs: ?[*:0]const u8, flags: usize, data: ?[*:0]const u8) void {
+pub fn mnt(status_w: i32, src: ?[*:0]const u8, target: [*:0]const u8, fs: ?[*:0]const u8, flags: usize, data: ?[*:0]const u8) void {
     const rc = sys.mount(src, target, fs, flags, data);
     if (rc < 0) childDie(status_w, "mount {s}: errno {d}", .{ std.mem.span(target), -rc });
 }
@@ -1160,6 +1203,80 @@ fn mountTarget(status_w: i32, root: isize, path: []const u8, directory: bool) [:
     const fd = sys.openat2(root, "/", sys.O.PATH, 0, sys.RESOLVE_IN_ROOT | sys.RESOLVE_NO_MAGICLINKS);
     if (fd < 0) childDie(status_w, "open rootfs: errno {d}", .{-fd});
     return util.zf("/proc/self/fd/{d}", .{fd});
+}
+
+/// Mounts one entry of the spec's `mounts` at `target` inside `root`.
+pub fn mountUser(status_w: i32, root: isize, m: Value, tgt_rel: []const u8) void {
+    const kind = m.strOr("kind", "bind");
+    if (tgt_rel.len == 0 or tgt_rel[0] != '/') childDie(status_w, "mount target must be absolute: {s}", .{tgt_rel});
+    const ro = m.boolOr("read_only", false);
+    if (std.mem.eql(u8, kind, "tmpfs")) {
+        const dest = mountTarget(status_w, root, tgt_rel, true);
+        if (m.get("options")) |text| {
+            const o = @import("mount_path.zig").options(util.arena(), text.str) catch childDie(status_w, "oom", .{});
+            mnt(status_w, "tmpfs", dest.ptr, "tmpfs", o.flags, o.data.ptr);
+            return;
+        }
+        // Containers made before `options` existed.
+        const sz = m.intOr("tmpfs_size", 0);
+        const data = if (sz > 0) util.zf("size={d},mode=1777", .{sz}) else util.zf("mode=1777", .{});
+        mnt(status_w, "tmpfs", dest.ptr, "tmpfs", sys.MS.NOSUID | sys.MS.NODEV | @as(usize, if (ro) sys.MS.RDONLY else 0), data.ptr);
+        return;
+    }
+    const is_docker = std.mem.eql(u8, kind, "docker");
+    const is_agent = is_docker or std.mem.eql(u8, kind, "agent");
+    const src_s = if (is_docker) @import("sshagent.zig").docker_socket_path else if (is_agent) @import("sshagent.zig").socket_path else m.strOr("source", "");
+    const is_volume = std.mem.eql(u8, kind, "volume");
+    if (!is_volume and !is_agent and (!std.mem.eql(u8, kind, "bind") or !@import("mount_path.zig").validShare(src_s)))
+        childDie(status_w, "invalid bind source", .{});
+    if (is_volume and !util.validVolumeName(src_s)) childDie(status_w, "invalid volume name", .{});
+    const src = if (is_volume) util.zf("{s}/volumes/{s}", .{ util.base, src_s }) else util.zdup(src_s);
+    var st: sys.Stat = undefined;
+    var source_fd = openSource(src, sys.O.PATH, !is_volume and !is_agent);
+    if (source_fd < 0) childDie(status_w, "open {s} source {s}: errno {d}", .{ kind, src_s, -source_fd });
+    const subpath = m.strOr("subpath", "");
+    if (is_volume and subpath.len > 0) {
+        // BENEATH refuses `..`, absolute links and any link that leaves the volume; a missing folder fails the start.
+        const inner = sys.openat2(source_fd, util.zdup(subpath).ptr, sys.O.PATH, 0, sys.RESOLVE_BENEATH | sys.RESOLVE_NO_MAGICLINKS);
+        if (inner < 0) childDie(status_w, "invalid volume subpath {s} for volume {s}: errno {d}", .{ subpath, src_s, -inner });
+        sys.close(source_fd);
+        source_fd = inner;
+    }
+    if (sys.fstat(source_fd, &st) < 0) childDie(status_w, "stat mount source failed", .{});
+    const directory = (st.mode & sys.S.IFMT) == sys.S.IFDIR;
+    if (!directory and ((is_volume and subpath.len == 0) or ((st.mode & sys.S.IFMT) != sys.S.IFREG and !(is_agent and (st.mode & sys.S.IFMT) == sys.S.IFSOCK)))) childDie(status_w, "mount source must be a regular file or directory", .{});
+    const source = util.zf("/proc/self/fd/{d}", .{source_fd});
+    const dest = mountTarget(status_w, root, tgt_rel, directory);
+    mnt(status_w, source.ptr, dest.ptr, null, sys.MS.BIND, null);
+    sys.close(source_fd);
+    const mounted = mountTarget(status_w, root, tgt_rel, directory);
+    // The flags of a volume in memory have to be repeated: this remount sets all of them.
+    const kept = if (is_volume and m.get("options") != null) (@import("mount_path.zig").options(util.arena(), m.strOr("options", "")) catch childDie(status_w, "oom", .{})).flags else 0;
+    mnt(status_w, null, mounted.ptr, null, sys.MS.BIND | sys.MS.REMOUNT | sys.MS.NODEV | kept | @as(usize, if (ro) sys.MS.RDONLY else 0), null);
+}
+
+pub fn openSource(path: [:0]const u8, flags: usize, shared: bool) isize {
+    var fd = sys.openat2(sys.AT_FDCWD, path.ptr, flags, 0, 0x04); // RESOLVE_NO_SYMLINKS
+    // The Mac applies a long share list late, so a folder it just shared can be missing for a moment.
+    var waited_ms: u32 = 0;
+    while (shared and fd == -sys.E.NOENT and waited_ms < 500) : (waited_ms += 2) {
+        sys.sleep_ms(2);
+        fd = sys.openat2(sys.AT_FDCWD, path.ptr, flags, 0, 0x04);
+    }
+    return fd;
+}
+
+/// Fills an empty Mac folder or volume in memory from the image, for mounts with `seed`.
+fn seedMount(status_w: i32, root: isize, m: Value) void {
+    const volume = @import("volume.zig");
+    const source = m.strOr("source", "");
+    const on_mac = !std.mem.eql(u8, m.strOr("kind", ""), "volume");
+    if (on_mac and !@import("mount_path.zig").validShare(source)) childDie(status_w, "invalid bind source", .{});
+    const fd = openSource(if (on_mac) util.zdup(source) else util.zf("{s}/volumes/{s}", .{ util.base, source }), sys.O.RDONLY | sys.O.DIRECTORY, on_mac);
+    if (fd < 0) childDie(status_w, "open volume source {s}: errno {d}", .{ source, -fd });
+    defer sys.close(fd);
+    volume.seed(root, fd, util.zdup(m.strOr("target", "")), on_mac) catch |err|
+        childDie(status_w, "copy the image's files at {s} into the volume: {s} errno {d}", .{ m.strOr("target", ""), @errorName(err), volume.last_errno });
 }
 
 pub fn volumeInUse(current: ?*const Cont, name: []const u8) bool {
@@ -1245,6 +1362,7 @@ fn childMain(c: *Cont, spec: Value, dir: [:0]u8, go_r: i32, status_w: i32, tty_s
         volume.prepare(root, volumes, work, name, target, m.boolOr("no_copy", false) or volumeInUse(c, name)) catch |err|
             childDie(status_w, "prepare volume {s}: {s} errno {d}", .{ name, @errorName(err), volume.last_errno });
     }
+    for (spec.list("mounts")) |m| if (m.boolOr("seed", false)) seedMount(status_w, root, m);
 
     timing.mark(.c_private);
     // --- /proc /sys
@@ -1309,53 +1427,7 @@ fn childMain(c: *Cont, spec: Value, dir: [:0]u8, go_r: i32, status_w: i32, tty_s
 
     timing.mark(.c_etc);
     // --- user mounts
-    for (spec.list("mounts")) |m| {
-        const kind = m.strOr("kind", "bind");
-        const tgt_rel = m.strOr("target", "");
-        if (tgt_rel.len == 0 or tgt_rel[0] != '/') childDie(status_w, "mount target must be absolute: {s}", .{tgt_rel});
-        const ro = m.boolOr("read_only", false);
-        if (std.mem.eql(u8, kind, "tmpfs")) {
-            const dest = mountTarget(status_w, root, tgt_rel, true);
-            const sz = m.intOr("tmpfs_size", 0);
-            const data = if (sz > 0) util.zf("size={d},mode=1777", .{sz}) else util.zf("mode=1777", .{});
-            mnt(status_w, "tmpfs", dest.ptr, "tmpfs", sys.MS.NOSUID | sys.MS.NODEV | @as(usize, if (ro) sys.MS.RDONLY else 0), data.ptr);
-            continue;
-        }
-        const is_docker = std.mem.eql(u8, kind, "docker");
-        const is_agent = is_docker or std.mem.eql(u8, kind, "agent");
-        const src_s = if (is_docker) @import("sshagent.zig").docker_socket_path else if (is_agent) @import("sshagent.zig").socket_path else m.strOr("source", "");
-        const is_volume = std.mem.eql(u8, kind, "volume");
-        if (!is_volume and !is_agent and (!std.mem.eql(u8, kind, "bind") or !@import("mount_path.zig").validShare(src_s)))
-            childDie(status_w, "invalid bind source", .{});
-        if (is_volume and !util.validVolumeName(src_s)) childDie(status_w, "invalid volume name", .{});
-        const src = if (is_volume) util.zf("{s}/volumes/{s}", .{ util.base, src_s }) else util.zdup(src_s);
-        var st: sys.Stat = undefined;
-        var source_fd = sys.openat2(sys.AT_FDCWD, src.ptr, sys.O.PATH, 0, 0x04); // RESOLVE_NO_SYMLINKS
-        // The Mac applies a long share list late, so a folder it just shared can be missing for a moment.
-        var waited_ms: u32 = 0;
-        while (!is_volume and !is_agent and source_fd == -sys.E.NOENT and waited_ms < 500) : (waited_ms += 2) {
-            sys.sleep_ms(2);
-            source_fd = sys.openat2(sys.AT_FDCWD, src.ptr, sys.O.PATH, 0, 0x04);
-        }
-        if (source_fd < 0) childDie(status_w, "open {s} source {s}: errno {d}", .{ kind, src_s, -source_fd });
-        const subpath = m.strOr("subpath", "");
-        if (is_volume and subpath.len > 0) {
-            // BENEATH refuses `..`, absolute links and any link that leaves the volume; a missing folder fails the start.
-            const inner = sys.openat2(source_fd, util.zdup(subpath).ptr, sys.O.PATH, 0, sys.RESOLVE_BENEATH | sys.RESOLVE_NO_MAGICLINKS);
-            if (inner < 0) childDie(status_w, "invalid volume subpath {s} for volume {s}: errno {d}", .{ subpath, src_s, -inner });
-            sys.close(source_fd);
-            source_fd = inner;
-        }
-        if (sys.fstat(source_fd, &st) < 0) childDie(status_w, "stat mount source failed", .{});
-        const directory = (st.mode & sys.S.IFMT) == sys.S.IFDIR;
-        if (!directory and ((is_volume and subpath.len == 0) or ((st.mode & sys.S.IFMT) != sys.S.IFREG and !(is_agent and (st.mode & sys.S.IFMT) == sys.S.IFSOCK)))) childDie(status_w, "mount source must be a regular file or directory", .{});
-        const source = util.zf("/proc/self/fd/{d}", .{source_fd});
-        const dest = mountTarget(status_w, root, tgt_rel, directory);
-        mnt(status_w, source.ptr, dest.ptr, null, sys.MS.BIND, null);
-        sys.close(source_fd);
-        const mounted = mountTarget(status_w, root, tgt_rel, directory);
-        mnt(status_w, null, mounted.ptr, null, sys.MS.BIND | sys.MS.REMOUNT | sys.MS.NODEV | @as(usize, if (ro) sys.MS.RDONLY else 0), null);
-    }
+    for (spec.list("mounts")) |m| mountUser(status_w, root, m, m.strOr("target", ""));
 
     if (spec.boolOr("init", false)) {
         const dest = mountTarget(status_w, root, "/dev/docker-init", false);
@@ -1529,20 +1601,7 @@ fn lookupUser(userspec: []const u8) ?Ident {
         if (std.fmt.parseInt(u32, group, 10)) |g| {
             id.gid = g;
         } else |_| {
-            var gl = std.mem.tokenizeScalar(u8, group_txt, '\n');
-            var gfound = false;
-            while (gl.next()) |line| {
-                var it = fieldIter(line);
-                const gname = it.next() orelse continue;
-                _ = it.next();
-                const gid_s = it.next() orelse continue;
-                if (std.mem.eql(u8, gname, group)) {
-                    id.gid = std.fmt.parseInt(u32, gid_s, 10) catch 0;
-                    gfound = true;
-                    break;
-                }
-            }
-            if (!gfound) return null;
+            id.gid = groupID(group_txt, group) orelse return null;
         }
     } else if (found) {
         // supplementary groups by membership
@@ -1561,6 +1620,32 @@ fn lookupUser(userspec: []const u8) ?Ident {
         }
     }
     return id;
+}
+
+/// `--group-add`: numbers as they are, names from the container's own /etc/group.
+fn addGroups(status_w: i32, id: *Ident, wanted: []const Value) void {
+    if (wanted.len == 0) return;
+    const text = util.readRegularFile("/etc/group", 1 << 20) orelse "";
+    for (wanted) |w| {
+        if (w != .str) childDie(status_w, "invalid group", .{});
+        const gid = std.fmt.parseInt(u32, w.str, 10) catch groupID(text, w.str) orelse
+            childDie(status_w, "Unable to find group {s}: no matching entries in group file", .{w.str});
+        if (std.mem.indexOfScalar(u32, id.groups[0..id.ngroups], gid) != null) continue;
+        if (id.ngroups == id.groups.len) childDie(status_w, "too many groups: at most {d}", .{id.groups.len});
+        id.groups[id.ngroups] = gid;
+        id.ngroups += 1;
+    }
+}
+
+fn groupID(text: []const u8, name: []const u8) ?u32 {
+    var lines = std.mem.tokenizeScalar(u8, text, '\n');
+    while (lines.next()) |line| {
+        var it = fieldIter(line);
+        if (!std.mem.eql(u8, it.next() orelse continue, name)) continue;
+        _ = it.next();
+        return std.fmt.parseInt(u32, it.next() orelse continue, 10) catch continue;
+    }
+    return null;
 }
 
 fn lastCap() u6 {
@@ -1618,7 +1703,13 @@ fn limitResource(name: []const u8) ?usize {
 fn runUser(status_w: i32, spec: Value, hostname: []const u8, tty: bool, is_init: bool, exec_req: ?Value) noreturn {
     const a = util.arena();
     const userspec = if (exec_req) |e| (if (e.strOr("user", "").len > 0) e.strOr("user", "") else spec.strOr("user", "")) else spec.strOr("user", "");
-    const ident = lookupUser(userspec) orelse childDie(status_w, "unable to find user {s}: no matching entries in passwd file", .{userspec});
+    var ident = lookupUser(userspec) orelse childDie(status_w, "unable to find user {s}: no matching entries in passwd file", .{userspec});
+    addGroups(status_w, &ident, spec.list("group_add"));
+    const oom_adj = spec.intOr("oom_score_adj", 0);
+    if (oom_adj != 0) {
+        const rc = util.writeSys("/proc/self/oom_score_adj", util.sf("{d}", .{oom_adj}));
+        if (rc < 0) childDie(status_w, "set oom_score_adj: errno {d}", .{-rc});
+    }
     const privileged = spec.boolOr("privileged", false) or (if (exec_req) |e| e.boolOr("privileged", false) else false);
 
     // argv and env
@@ -1853,7 +1944,16 @@ pub fn remove(id: []const u8) Fail!void {
         if (other.used and other.state == .running and other.netns == c.netns) shared_netns = true;
     }
     for (&c.nets) |*cn| if (cn.used) {
-        if (net.findNet(cn.name[0..cn.nlen])) |n| net.removeRecordsFor(n, cn.ip, cn.ip6);
+        // A container that runs now may have taken an address this one had: its names stay.
+        const name = cn.name[0..cn.nlen];
+        var ip = cn.ip;
+        var ip6 = cn.ip6;
+        for (&conts) |*other| {
+            if (other == c or !other.used or other.state != .running) continue;
+            if (slots.holds(&other.nets, name, "ip", ip)) ip = null;
+            if (slots.holds(&other.nets, name, "ip6", ip6)) ip6 = null;
+        }
+        if (net.findNet(name)) |n| net.removeRecordsFor(n, ip, ip6);
         // Private namespace teardown deletes its veths; explicit deletion waits on kernel RCU.
         if (cn.attached and shared_netns) net.deleteLinkByName(cn.host_if[0..cn.hlen]);
     };
@@ -2022,6 +2122,12 @@ fn drain(c: *Cont) void {
 
 pub const Exit = struct { id: [64]u8, idlen: u8, code: i32, oom: bool };
 
+fn releaseMemory(c: *Cont) void {
+    if (!c.memory_volumes) return;
+    c.memory_volumes = false;
+    @import("memory_volume.zig").release(c, loadSpec(c.idStr()) catch return);
+}
+
 /// Called for every reaped pid. Returns an Exit if it was a container init.
 pub fn onChildExit(pid: i32, status: u32) ?Exit {
     for (&conts) |*c| {
@@ -2050,6 +2156,7 @@ pub fn onChildExit(pid: i32, status: u32) ?Exit {
         c.state = .exited;
         c.code = code;
         c.pid = 0;
+        releaseMemory(c);
         // `docker start -a` attaches before it starts, so the next run's stdin must exist now. On failure start() retries.
         if (c.has_stdin and !c.tty) _ = openStdin(c);
         var cb: [16]u8 = undefined;

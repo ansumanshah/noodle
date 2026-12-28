@@ -33,6 +33,7 @@ extension Engine {
             containers[c.id] = c
         }
         let me = self
+        folderReturns = HostFolderReturns { [weak me] id in Task { await me?.restoreMounts(id) } }
         for rt in runtimes {
             var hooks = VMHooks()
             hooks.shutdownGuest = { [guest = rt.guest] in _ = try? await guest.call(GuestOp.shutdown, boot: false) }

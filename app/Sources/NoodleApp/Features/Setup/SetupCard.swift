@@ -41,7 +41,7 @@ struct SetupStatusMark: View {
     var body: some View {
         Image(systemName: kind == .done ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
             .imageScale(.large).symbolRenderingMode(.hierarchical)
-            .foregroundStyle(kind == .done ? Color.secondary : Status.warning)
+            .foregroundStyle(kind == .done ? Color.secondary : Status.warningInk)
             .contentTransition(.symbolEffect(.replace))
             .motion(Motion.snappy, value: kind)
             .accessibilityLabel(kind == .done ? "Done" : "Needs attention")

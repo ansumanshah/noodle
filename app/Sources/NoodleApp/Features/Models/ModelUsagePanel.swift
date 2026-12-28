@@ -18,9 +18,11 @@ struct ModelUsagePanel: View {
                 header("Speed", speed, level: .normal)
                     .help("Last reply: time to first token, prompt and writing speed")
             }
+            if let cache = usage.cache { cacheSection(cache) }
             if let row = usage.gpu { line("GPU", row, help: "Layers whose experts run on the GPU; the rest run on the CPU") }
             if let memory = usage.memory { memorySection(memory) } else { header("Memory", "—", level: .normal) }
         }
+        .motion(Motion.standard, value: usage.cache)
         .padding(Space.panel)
         .frame(width: FooterChipPopover.width)
     }
@@ -45,6 +47,23 @@ struct ModelUsagePanel: View {
             ModelUsageBar(segments: [(row.fraction, row.level.fill)])
         }
         .help(help)
+    }
+
+    private func cacheSection(_ cache: ModelUsage.Cache) -> some View {
+        VStack(alignment: .leading, spacing: Space.xxs) {
+            if let row = cache.reused {
+                line("Cache", row, help: "Last request: how much of the chat the model did not have to read again")
+            } else { header("Cache", String(localized: "No reply yet"), level: .normal) }
+            if let saved = cache.saved { cacheNote(saved) }
+            if let disk = cache.disk {
+                cacheNote(disk).help("Chats that MLX models have read stay on disk, so they can be picked up again later")
+            }
+        }
+    }
+
+    private func cacheNote(_ text: String) -> some View {
+        Text(verbatim: text).font(.caption).foregroundStyle(.secondary).monospacedDigit()
+            .contentTransition(.numericText())
     }
 
     private func memorySection(_ memory: ModelUsage.Memory) -> some View {
@@ -106,5 +125,5 @@ extension ModelUsage.Level {
         }
     }
 
-    var text: AnyShapeStyle { self == .normal ? AnyShapeStyle(.primary) : AnyShapeStyle(fill) }
+    var text: AnyShapeStyle { self == .normal ? AnyShapeStyle(.primary) : AnyShapeStyle(Status.ink(fill)) }
 }

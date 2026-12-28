@@ -27,8 +27,14 @@ import Testing
     }
 
     @Test func passThroughKeepsTheReplyAfterTheClientHalfClosesAndCarriesLargeUploads() async throws {
-        let upstream = try CountingServer()
-        let proxy = try PublicLinkProxy(gate: nil, upstreamPort: upstream.port)
+        // Reads each connection to its end, then answers with the number of bytes it received.
+        let upstream = try LoopbackServer { client in
+            var total = 0, buffer = [UInt8](repeating: 0, count: 64 << 10)
+            while case let n = recv(client, &buffer, buffer.count, 0), n > 0 { total += n }
+            let count = String(total)
+            LoopbackServer.send("HTTP/1.1 200 OK\r\nContent-Length: \(count.utf8.count)\r\nConnection: close\r\n\r\n\(count)", to: client)
+        }
+        let proxy = try PublicLinkProxy(gate: nil, upstreamPort: Int(upstream.port))
         try await Task.detached { try proxy.start() }.value
         defer { proxy.stop(); upstream.stop() }
         let body = Data(repeating: 0x61, count: 1 << 20)
@@ -66,38 +72,4 @@ import Testing
         }
         return String(decoding: out, as: UTF8.self)
     }
-}
-
-/// Reads each connection to EOF, then answers with the number of bytes it received.
-private final class CountingServer: @unchecked Sendable {
-    let fd: Int32
-    let port: Int
-    init() throws {
-        let fd = socket(AF_INET, SOCK_STREAM, 0)
-        var addr = sockaddr_in(sin_len: UInt8(MemoryLayout<sockaddr_in>.size), sin_family: sa_family_t(AF_INET), sin_port: 0,
-                               sin_addr: in_addr(s_addr: UInt32(0x7f000001).bigEndian), sin_zero: (0, 0, 0, 0, 0, 0, 0, 0))
-        var len = socklen_t(MemoryLayout<sockaddr_in>.size)
-        _ = withUnsafeMutablePointer(to: &addr) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(fd, $0, len) } }
-        _ = withUnsafeMutablePointer(to: &addr) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { getsockname(fd, $0, &len) } }
-        guard listen(fd, 16) == 0 else { close(fd); throw POSIXError(.EADDRINUSE) }
-        self.fd = fd
-        port = Int(UInt16(bigEndian: addr.sin_port))
-        Thread.detachNewThread {
-            while true {
-                let c = accept(fd, nil, nil)
-                if c < 0 { return }
-                var total = 0, buffer = [UInt8](repeating: 0, count: 64 << 10)
-                while true {
-                    let n = recv(c, &buffer, buffer.count, 0)
-                    if n <= 0 { break }
-                    total += n
-                }
-                let count = String(total)
-                let reply = "HTTP/1.1 200 OK\r\nContent-Length: \(count.utf8.count)\r\nConnection: close\r\n\r\n\(count)"
-                _ = reply.withCString { send(c, $0, strlen($0), 0) }
-                close(c)
-            }
-        }
-    }
-    func stop() { shutdown(fd, SHUT_RDWR); close(fd) }
 }

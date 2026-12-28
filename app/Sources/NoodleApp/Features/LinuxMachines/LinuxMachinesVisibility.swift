@@ -34,7 +34,8 @@ struct MachineWindowVisibility: NSViewRepresentable {
             publish()
         }
         private func publish() {
-            let isVisible = window?.occlusionState.contains(.visible) == true && !NSApp.isHidden
+            let isVisible = window != nil && MainWindowVisibility.isAssumed
+                || window?.occlusionState.contains(.visible) == true && !NSApp.isHidden
             // Defer state writes until after AppKit finishes updating the representable.
             Task { @MainActor [weak self] in self?.changed?(isVisible) }
         }

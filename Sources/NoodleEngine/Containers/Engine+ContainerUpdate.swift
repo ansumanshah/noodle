@@ -26,9 +26,11 @@ extension Engine {
         let id = try resolveContainerID(ref)
         return try await withLock(id) {
         guard var c = containers[id] else { throw EngineError.notFound("No such container: \(ref)") }
+        try Self.refuseRealtimeCPU(period: u.CpuRealtimePeriod ?? 0, runtime: u.CpuRealtimeRuntime ?? 0)
         // Docker's CLI sends 0 for every flag it was not given: 0 leaves a limit as it was, -1 removes it.
         if let m = u.Memory, m != 0 { c.hostConfig.Memory = m }
         if let s = u.MemorySwap, s != 0 { c.hostConfig.MemorySwap = s }
+        if let r = u.MemoryReservation, r != 0 { c.hostConfig.MemoryReservation = r }
         if let n = u.NanoCpus, n != 0 { c.hostConfig.NanoCpus = n }
         if let s = u.CpuShares, s != 0 { c.hostConfig.CpuShares = s }
         if let q = u.CpuQuota, q != 0 { c.hostConfig.CpuQuota = q }
@@ -57,7 +59,7 @@ extension Engine {
         containers[id] = current
         scheduleSave()
         emit("container", "update", id: id, attributes: containerAttributes(current))
-        return [String]()
+        return (u.BlkioWeight ?? 0) == 0 ? [] : [Self.weightDiscarded]
         }
     }
 }

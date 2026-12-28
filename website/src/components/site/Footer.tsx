@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { footerLinks } from '@/components/apps/apps';
 import { Mark } from '@/components/ui/Mark';
 import { products, siteConfig } from '@/lib/site';
 
@@ -14,7 +15,7 @@ const cols = [
       { label: 'Security', href: '/docs/security/' },
     ],
   },
-  { title: 'Guides', items: [{ label: 'Which model fits your Mac', href: '/models/fit/' }, { label: 'Compare', href: '/compare/' }] },
+  { title: 'Guides', items: [{ label: 'Which model fits your Mac', href: '/models/fit/' }, { label: 'Agent skills', href: '/skills/' }, { label: 'Compare', href: '/compare/' }] },
   {
     title: 'Project',
     items: [
@@ -25,12 +26,13 @@ const cols = [
       { label: 'Licences and kernel source', href: '/licenses/' },
     ],
   },
+  { title: 'More apps', items: footerLinks('noodle') },
 ];
 
 export function Footer() {
   return (
     <footer className="mt-24 overflow-hidden border-t border-line">
-      <div className="shell grid gap-10 py-12 md:grid-cols-[1.3fr_repeat(4,1fr)]">
+      <div className="shell grid gap-10 py-12 sm:grid-cols-2 lg:grid-cols-[1.3fr_repeat(5,1fr)]">
         <div>
           <Link href="/" className="flex items-center gap-2 font-semibold">
             <Mark size={32} />

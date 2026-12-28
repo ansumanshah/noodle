@@ -68,7 +68,7 @@ struct WelcomeDoneCapsule: View {
     let text: String
     var body: some View {
         Label(text, systemImage: "checkmark").font(.callout.weight(.semibold))
-            .foregroundStyle(Status.running)
+            .foregroundStyle(Status.runningInk)
             .padding(.horizontal, Space.m).frame(height: Control.height)
             .background(Status.running.opacity(0.14), in: Capsule())
             .accessibilityElement(children: .ignore)

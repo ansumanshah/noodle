@@ -8,8 +8,9 @@ extension Engine {
     /// The workload VM never gets it: `VMController.setGuestListener` ignores non-main roles as well.
     func startHostLoopback() async {
         guard settings.hostLoopback else { return }
-        let relay = HostLoopbackRelay(paths: paths)
+        let relay = HostLoopbackRelay(paths: paths, openModels: { [weak self] in await self?.modelRunnerOpener?() })
         hostLoopbackRelay = relay
+        DispatchQueue.global(qos: .utility).async { NoodleOwnedPorts.shared.prune() }
         await main.vm.setGuestListener(port: HostLoopback.vsockPort) { fd in relay.serve(guestFD: fd) }
     }
 

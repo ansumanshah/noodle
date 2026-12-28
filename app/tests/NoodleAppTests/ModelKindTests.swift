@@ -24,7 +24,7 @@ import NoodleModels
 
     @Test func createOffersOnlyKindsWithAnInstalledModel() {
         let store = ModelCreateStore(models: ModelsPageStore(demo: true),
-                                     creations: ModelCreations(folder: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)))
+                                     creations: ModelCreations(folder: testFolder.appendingPathComponent(UUID().uuidString)))
         // The demo set has FLUX.2 and Kokoro installed and LTX only in the catalog.
         #expect(store.kinds == [.image, .speech])
         #expect(store.installed(.video).isEmpty && store.model?.id == "flux2-klein-4b")

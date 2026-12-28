@@ -100,16 +100,6 @@ enum Relaunch {
             if !AppEnvironment.shared.demo { Updater.shared.launch(); warnIfTemporaryLocation() }
             DockerfileOpening.files(fromArguments: CommandLine.arguments).forEach(DockerfileWindows.live.present)
         }
-        // Debug aid for memory measurement: NOODLE_DEBUG_CLOSE_AFTER=<seconds> closes the main window.
-        if let after = ProcessInfo.processInfo.environment["NOODLE_DEBUG_CLOSE_AFTER"].flatMap(Double.init) {
-            Task {
-                try? await Task.sleep(for: .seconds(after))
-                NSApp.windows.first { $0.identifier?.rawValue.hasPrefix("main") == true }?.close()
-            }
-        }
-        if let after = ProcessInfo.processInfo.environment["NOODLE_DEBUG_OPEN_AFTER"].flatMap(Double.init), Relaunch.isMenuBarOnly {
-            Task { try? await Task.sleep(for: .seconds(after)); AppEnvironment.shared.showMainWindow() }
-        }
         closeObserver = NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: nil, queue: .main) { [weak self] note in
             guard let window = note.object as? NSWindow else { return }
             MainActor.assumeIsolated {

@@ -3,14 +3,10 @@ import NoodleCore
 
 // noodle: Noodle management commands. Foundation + NoodleCore only.
 
-let version = "26.12.10"
-let agentLabel = "dev.getnoodle.noodled"   // keep in sync with the desktop launcher
-let env = ProcessInfo.processInfo.environment
-let home = env["HOME"].flatMap { $0.isEmpty ? nil : $0 } ?? NSHomeDirectory()
+let version = "26.12.11"
 let paths = CommandLine.arguments.count >= 4 && CommandLine.arguments[1] == "__tool-plugin"
     ? NoodlePaths(root: URL(fileURLWithPath: CommandLine.arguments[3])) : NoodlePaths.resolve()
 let socketPath = paths.socket.path
-let plistURL = URL(fileURLWithPath: home).appendingPathComponent("Library/LaunchAgents/\(agentLabel).plist")
 let launchctlAllowed = env["NOODLE_NO_LAUNCHCTL"] == nil
 
 /// Set while a command restyles its own lines for a terminal (`SetupStyle`); nil prints them as they are.
@@ -45,6 +41,7 @@ if (argv.count == 2 && commands.contains(argv[0]) && helpFlags.contains(argv[1])
     printGroupHelp(argv[0])
     exit(0)
 }
+SetAsideAgent.restore(plistURL)
 switch argv.first {
 case nil, "help", "-h", "--help":
     cmdHelp(Array(argv.dropFirst()))
@@ -72,7 +69,7 @@ case "status":
 case "start":
     guard argv.count == 1 else { die("usage: noodle start", code: 2) }
     cmdStart()
-case "debug": cmdDebug(Array(argv.dropFirst()))
+case DebugShell.command: cmdDebug(Array(argv.dropFirst()))
 case "machine": cmdMachine(Array(argv.dropFirst()))
 case "stop":
     guard argv.count == 1 else { die("usage: noodle stop", code: 2) }
@@ -83,12 +80,14 @@ case "pod": cmdPod(Array(argv.dropFirst()))
 case "dev": cmdDev(Array(argv.dropFirst()))
 case "agent": cmdAgent(Array(argv.dropFirst()))
 case "container": cmdContainer(Array(argv.dropFirst()))
+case "database": cmdDatabase(Array(argv.dropFirst()))
 case "kube": cmdKube(Array(argv.dropFirst()))
 case "kubernetes": cmdKubernetes(Array(argv.dropFirst()))
 case "memory": cmdMemory(Array(argv.dropFirst()))
 case "disk": cmdDisk(Array(argv.dropFirst()))
 case "storage": cmdStorage(Array(argv.dropFirst()))
 case "model": cmdModel(Array(argv.dropFirst()))
+case "try": cmdTry(Array(argv.dropFirst()))
 case "stacks": cmdStacks(Array(argv.dropFirst()))
 case "link": cmdLink(Array(argv.dropFirst()))
 case "share": cmdShare(Array(argv.dropFirst()))

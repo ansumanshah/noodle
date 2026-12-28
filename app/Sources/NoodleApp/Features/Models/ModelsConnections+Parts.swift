@@ -7,14 +7,18 @@ struct ModelEndpointAddress: View {
     let url: URL
     @State private var copied = false
 
+    /// The address for containers holds a key. It is shown shortened and copied whole.
+    nonisolated static func shown(_ url: URL) -> String { url.absoluteString.replacing(/[0-9a-f]{64}/, with: "••••••••") }
+    private var holdsKey: Bool { Self.shown(url) != url.absoluteString }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title).font(.caption.weight(.medium)).foregroundStyle(.secondary)
             HStack(spacing: 8) {
-                Text(url.absoluteString).font(.callout.monospaced()).textSelection(.enabled)
+                Text(Self.shown(url)).font(.callout.monospaced()).textSelection(.enabled)
                     .lineLimit(2).truncationMode(.middle).frame(maxWidth: .infinity, alignment: .leading)
                 Button(copied ? "Copied" : "Copy URL", systemImage: copied ? "checkmark" : "doc.on.doc") {
-                    copyToPasteboard(url.absoluteString)
+                    copyToPasteboard(url.absoluteString, concealed: holdsKey)
                     copied = true
                 }
                 .labelStyle(.iconOnly).buttonStyle(.iconAction)
@@ -80,12 +84,7 @@ enum ModelRequestExample: String, CaseIterable, Identifiable {
         let body = "{\"model\":\"\(model)\",\"messages\":[{\"role\":\"user\",\"content\":\"Hello!\"}]}"
         switch self {
         case .curl:
-            return """
-            curl '\(endpoint)' \\
-              -H "Authorization: Bearer $NOODLE_API_KEY" \\
-              -H 'Content-Type: application/json' \\
-              -d '\(body)'
-            """
+            return curl(endpoint, body: body)
         case .python:
             return """
             import json, os, urllib.request
@@ -109,16 +108,20 @@ enum ModelRequestExample: String, CaseIterable, Identifiable {
 }
 
 extension ModelRequestExample {
+    fileprivate func curl(_ endpoint: String, body: String) -> String {
+        """
+        curl '\(endpoint)' \\
+          -H "Authorization: Bearer $NOODLE_API_KEY" \\
+          -H 'Content-Type: application/json' \\
+          -d '\(body)'
+        """
+    }
+
     fileprivate func embeddings(baseURL: URL, model: String) -> String {
         let endpoint = baseURL.appendingPathComponent("embeddings").absoluteString
         switch self {
         case .curl:
-            return """
-            curl '\(endpoint)' \\
-              -H "Authorization: Bearer $NOODLE_API_KEY" \\
-              -H 'Content-Type: application/json' \\
-              -d '{"model":"\(model)","input":"Hello!"}'
-            """
+            return curl(endpoint, body: #"{"model":"\#(model)","input":"Hello!"}"#)
         case .python:
             return """
             import json, os, urllib.request
@@ -144,12 +147,7 @@ extension ModelRequestExample {
             : #"{"model":"\#(model)","prompt":"A paper boat on a pond","size":"1024x1024","steps":4}"#
         switch self {
         case .curl:
-            return """
-            curl '\(endpoint)' \\
-              -H "Authorization: Bearer $NOODLE_API_KEY" \\
-              -H 'Content-Type: application/json' \\
-              -d '\(body)'
-            """
+            return curl(endpoint, body: body)
         case .python:
             return """
             import json, os, urllib.request

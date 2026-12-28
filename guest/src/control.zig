@@ -96,7 +96,7 @@ fn validName(s: []const u8) bool {
     return util.validVolumeName(s);
 }
 
-// Long filesystem work (volume_size, diff, trim) runs in a forked child so PID 1's loop keeps serving DNS, output pipes and control.
+// Long filesystem work (volume_size, diff, trim, mounts_restore) runs in a forked child so PID 1's loop keeps serving DNS, output pipes and control.
 // The child runs the normal handler and writes the response JSON to a pipe; the loop sends it, tagged job, once the pipe hits EOF.
 const Job = struct { fd: isize = -1, id: i64 = 0, bad: bool = false, buf: std.ArrayList(u8) = .empty };
 var jobs: [16]Job = @splat(.{});
@@ -176,7 +176,7 @@ pub fn handle(payload: []const u8) []const u8 {
     const req = json.parse(a, payload) catch return errorResponse(a, 0, "malformed request", sys.E.INVAL, false);
     const id = req.intOr("id", 0);
     const op = req.strOr("op", "");
-    const long = eq(op, "volume_size") or eq(op, "diff") or eq(op, "trim");
+    const long = eq(op, "volume_size") or eq(op, "diff") or eq(op, "trim") or eq(op, "mounts_restore");
     // A remove still deleting in its own child must finish first: the forked job cannot wait on PID 1's children.
     if (!in_job and eq(op, "trim")) container.teardownFinish();
     if (!in_job and long and forkJob(id, payload)) return "";
@@ -321,7 +321,9 @@ fn dispatch(r: *Resp, req: Value, op: []const u8, payload: []const u8) container
     } else if (eq(op, "resize")) {
         try container.resize(cid, req.intOr("rows", 24), req.intOr("cols", 80));
     } else if (eq(op, "net_create")) {
-        const rc = net.createNetwork(req.strOr("network", ""), req.strOr("bridge", ""), req.strOr("subnet", ""), req.strOr("gateway", ""), req.strOr("subnet6", ""), req.strOr("gateway6", ""), req.boolOr("internal", false));
+        const mtu = req.intOr("mtu", 0);
+        if (mtu < 0 or mtu > 65535) return container.fail("invalid mtu", .{}, -sys.E.INVAL);
+        const rc = net.createNetwork(req.strOr("network", ""), req.strOr("bridge", ""), req.strOr("subnet", ""), req.strOr("gateway", ""), req.strOr("subnet6", ""), req.strOr("gateway6", ""), req.boolOr("internal", false), @intCast(mtu));
         if (rc < 0) return container.fail("network create failed", .{}, rc);
     } else if (eq(op, "net_remove")) {
         const rc = net.removeNetwork(req.strOr("network", ""));
@@ -352,6 +354,7 @@ fn dispatch(r: *Resp, req: Value, op: []const u8, payload: []const u8) container
         const name = req.strOr("name", "");
         if (!validName(name)) return container.fail("invalid volume name", .{}, sys.E.INVAL);
         if (container.volumeInUse(null, name)) return container.fail("volume is in use", .{}, sys.E.BUSY);
+        @import("memory_volume.zig").detach(name);
         const volume = @import("volume.zig");
         volume.remove(util.zdup(name)) catch |err| return container.fail("volume remove: {s}", .{@errorName(err)}, volume.last_errno);
     } else if (eq(op, "volume_size")) {
@@ -383,6 +386,8 @@ fn dispatch(r: *Resp, req: Value, op: []const u8, payload: []const u8) container
         }
         const outcome = fspoke.pokeAll(rels[0..n]);
         b.print(",\"poked\":{d},\"stale\":{d}", .{ outcome.poked, outcome.stale }) catch {};
+    } else if (eq(op, "mounts_restore")) {
+        b.print(",\"unreachable\":{d}", .{try @import("remount.zig").restore(cid)}) catch {};
     } else if (eq(op, "balloon_hint")) {
         const cache = meminfo.fileCache(util.readFile("/proc/meminfo", 16 << 10) orelse "");
         b.print(",\"cache\":{d}", .{cache}) catch {};

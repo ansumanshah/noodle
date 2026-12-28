@@ -39,6 +39,23 @@ public enum ImportPlan {
         return used
     }
 
+    /// The network to create here for one on the source, from its inspect document. Options and `internal` decide who can reach
+    /// the containers, so they come along. The two address family options repeat fields of their own that newer engines add.
+    public static func networkRequest(name: String, inspect: JSON) -> JSON {
+        let options = (inspect["Options"] as? [String: String] ?? [:]).filter { !["com.docker.network.enable_ipv4", "com.docker.network.enable_ipv6"].contains($0.key) }
+        return ["Name": name, "Driver": "bridge", "Options": options, "Internal": inspect["Internal"] as? Bool ?? false]
+    }
+
+    /// Mount words only Podman has. Noodle refuses a word it does not know, which would lose the whole container.
+    public static func withoutPodmanWords(bind: String) -> (bind: String, dropped: [String]) {
+        var parts = bind.split(separator: ":", omittingEmptySubsequences: false).map(String.init)
+        guard parts.count == 3 else { return (bind, []) }
+        let words = parts[2].split(separator: ",").map(String.init)
+        let dropped = words.filter { ["U", "O", "exec", "noexec", "suid", "dev", "copy", "idmap", "exclusive"].contains($0) }
+        parts[2] = words.filter { !dropped.contains($0) }.joined(separator: ",")
+        return ((parts[2].isEmpty ? parts.dropLast() : parts[...]).joined(separator: ":"), dropped)
+    }
+
     /// The user-defined network a container is attached to and the aliases it has there.
     /// Nil for the default bridge, host, none and `container:` modes, which exist everywhere.
     public static func network(hostConfig: JSON, networks: JSON) -> (name: String, aliases: [String])? {

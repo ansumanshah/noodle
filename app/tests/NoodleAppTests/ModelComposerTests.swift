@@ -7,7 +7,7 @@ import Testing
 struct ModelComposerTests {
     @Test(arguments: ModelComposerState.allCases)
     func stateGatesEditingSendingAndCancellation(state: ModelComposerState) {
-        #expect(state.isEditable == (state == .ready || state == .responding))
+        #expect(state.isEditable == (state == .ready || state == .responding || state == .preparing))
         #expect(state.canStop == (state == .responding))
         #expect(state.showsStop == (state == .responding || state == .cancelling))
         #expect(state.canSend("Hello") == (state == .ready))

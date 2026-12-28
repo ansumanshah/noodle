@@ -4,9 +4,8 @@ import NoodleModels
 /// The four tools the model gets while Agent is on. Every one runs inside the container, on the copy at `/work`.
 enum ChatAgentTools {
     static let root = "/work"
-    static let names: Set<String> = ["run_command", "read_file", "write_file", "list_folder"]
 
-    static func definitions(internet: Bool) -> [[String: Any]] {
+    static func definitions(_ setup: ChatAgentSetup) -> [[String: Any]] {
         func tool(_ name: String, _ description: String, _ properties: [String: String]) -> [String: Any] {
             ["type": "function", "function": [
                 "name": name, "description": description,
@@ -14,8 +13,8 @@ enum ChatAgentTools {
                                "properties": properties.mapValues { ["type": "string", "description": $0] }],
             ] as [String: Any]]
         }
-        let network = internet ? "It can reach the internet." : "It has no network."
-        let place = "A copy of the user's folder is at \(root) inside a Linux (Alpine) container. \(network)"
+        let network = setup.internet ? "It can reach the internet." : "It has no network."
+        let place = "A copy of the user's folder is at \(root) inside a Linux container (\(setup.toolchain.described)). \(network)"
         return [
             tool("run_command", "Run a shell command with sh in \(root). \(place)", ["command": "The shell command."]),
             tool("read_file", "Read a text file. \(place)", ["path": "Path relative to \(root), or absolute under it."]),

@@ -16,7 +16,8 @@ enum ModelChatPersistence {
         folderMove.withLock { $0 = FolderMove(moved: moved.map { ($0.from.standardizedFileURL.path, $0.to.standardizedFileURL.path) }) }
     }
 
-    private static func current(_ file: URL) -> URL {
+    /// Where `file` is now: this process may still name the folder it was in before the data folder moved.
+    static func current(_ file: URL) -> URL {
         guard let moved = folderMove.withLock({ $0.moved }) else { return file }
         let path = file.standardizedFileURL.path
         return path.hasPrefix(moved.from + "/") ? URL(fileURLWithPath: moved.to + path.dropFirst(moved.from.count)) : file

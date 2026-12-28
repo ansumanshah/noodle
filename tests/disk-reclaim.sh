@@ -22,7 +22,7 @@ NOODLE=${NOODLE:-$ROOT/.build/release/noodle}
 export NOODLE_NO_ACTIVATE=1
 fail() { echo "disk-reclaim: $*" >&2; exit 1; }
 
-HOME_DIR=$(mktemp -d /tmp/ndr.XXXXXX) # short: unix socket paths are limited to 104 bytes
+HOME_DIR=$(mktemp -d "${E2E_HOME_ROOT:-/tmp}/ndr.XXXXXX") || exit 2 # short: unix socket paths are limited to 104 bytes
 export NOODLE_HOME=$HOME_DIR NOODLE_RESOURCES=${NOODLE_RESOURCES:-$ROOT/build/resources}
 export DOCKER_HOST=unix://$HOME_DIR/run/docker.sock DOCKER_CONFIG=$HOME_DIR/cfg
 mkdir -p "$DOCKER_CONFIG"

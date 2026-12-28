@@ -62,14 +62,19 @@ public struct NetworkCreateRequest: Codable, Sendable, Equatable {
     public var Internal = false
     public var Attachable = false
     public var Ingress = false
+    public var Scope = ""
+    public var ConfigOnly = false
+    public var ConfigFrom: ConfigReference?
     public var Options: [String: String]?
     public var Labels: [String: String]?
+    public struct ConfigReference: Codable, Sendable, Equatable { public var Network = "" }
     public init() {}
     public init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
         Name = c.get(.Name, ""); CheckDuplicate = c.opt(.CheckDuplicate); Driver = c.get(.Driver, "bridge")
         EnableIPv4 = c.opt(.EnableIPv4); EnableIPv6 = c.get(.EnableIPv6, false); IPAM = c.get(.IPAM, IPAMSettings()); Internal = c.get(.Internal, false)
         Attachable = c.get(.Attachable, false); Ingress = c.get(.Ingress, false); Options = c.opt(.Options); Labels = c.opt(.Labels)
+        Scope = c.get(.Scope, ""); ConfigOnly = c.get(.ConfigOnly, false); ConfigFrom = c.opt(.ConfigFrom)
     }
 }
 

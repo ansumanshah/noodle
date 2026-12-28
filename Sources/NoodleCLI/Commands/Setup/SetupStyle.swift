@@ -14,11 +14,9 @@ enum SetupStyle {
 
     static func line(_ raw: String, home: String) -> Line {
         let s = raw.replacingOccurrences(of: "unix://", with: "").replacingOccurrences(of: home, with: "~")
-        if let r = s.range(of: "Try: ", options: .backwards), s.hasPrefix("Setup complete") || s.contains("then try: ") {
-            let lead = s.contains("noodle start") ? "Ready. Run `noodle start`, then try" : "Ready. Try"
-            return .ready(text: lead, command: String(s[r.upperBound...]))
+        if let r = s.range(of: "Try: ", options: .backwards), s.hasPrefix("Setup complete") {
+            return .ready(text: "Ready. Try", command: String(s[r.upperBound...]))
         }
-        if let r = s.range(of: "then try: ") { return .ready(text: "Ready. Run `noodle start`, then try", command: String(s[r.upperBound...])) }
         if s.hasPrefix("export ") { return .row(mark: " ", label: "", text: "  " + s) }
         if s == "Running" || s == "Already running" { return .row(mark: "✓", label: "engine", text: s.lowercased()) }
         if s.hasPrefix("Build local Dockerfiles with ") { return .tip("Build images with `docker --context noodle build .`") }

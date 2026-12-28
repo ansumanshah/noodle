@@ -4,8 +4,7 @@ import Testing
 
 @Suite struct ToolDiscoveryTests {
     private func sandbox() throws -> URL {
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("noodle-discovery-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let dir = try scratchDir("discovery")
         return dir
     }
 

@@ -6,6 +6,7 @@ struct LinuxMachinesPage: View {
     let env: AppEnvironment
     @State private var showingCreate = false
     @State private var deleting: LinuxMachine?
+    @State private var request: LinuxMachineRequest?
     @State private var windowVisible = false
 
     private var store: LinuxMachinesStore { env.machines }
@@ -53,12 +54,21 @@ struct LinuxMachinesPage: View {
             guard !env.demo else { return }
             await poll(every: .seconds(3), runFirst: false) { await store.refresh() }
         }
-        .task(id: infoKey) { if let machine = selected { await store.loadInfo(for: machine) } }
+        .task(id: infoKey) {
+            guard let machine = selected else { return }
+            await store.loadInfo(for: machine)
+            await store.loadSnapshots(of: machine)
+        }
         .onAppear { if selection == nil { selection = store.items.first?.id } }
         .onChange(of: store.listRevision) { previous, _ in
             selection = store.validatedSelection(selection, after: previous)
         }
         .sheet(isPresented: $showingCreate) { LinuxMachinesCreateSheet(store: store).compactScrollbars() }
+        .sheet(item: $request) { request in
+            LinuxMachineNameSheet(store: store, request: request) { [asked = selection] copy in
+                if selection == asked { selection = copy }   // unless the person has moved on since
+            }
+        }
         .confirmationDialog("Delete machine “\(deleting?.name ?? "")”?", isPresented: $deleting.isPresent(), titleVisibility: .visible) {
             if let machine = deleting {
                 Button("Delete", role: .destructive) {
@@ -67,7 +77,7 @@ struct LinuxMachinesPage: View {
                 }
             }
         } message: {
-            Text("Its disk and everything stored inside it are removed for good. Folders shared from your Mac are not touched.")
+            Text("Its disk, its snapshots and everything stored inside it are removed for good. Folders shared from your Mac are not touched.")
         }
         .motion(Motion.standard, value: store.loaded)
         .motion(Motion.standard, value: selection)
@@ -83,7 +93,7 @@ struct LinuxMachinesPage: View {
                 ForEach(rows) { machine in
                     LinuxMachineRow(machine: machine, pending: store.pending[machine.name])
                         .selectableRow(selected: selection == machine.id) { selection = machine.id }
-                        .contextMenu { LinuxMachineMenu(store: store, machine: machine, env: env) { deleting = machine } }
+                        .contextMenu { LinuxMachineMenu(store: store, machine: machine, env: env, ask: { request = $0 }) { deleting = machine } }
                         .transition(.row)
                 }
             }
@@ -96,7 +106,7 @@ struct LinuxMachinesPage: View {
 
     @ViewBuilder private var detail: some View {
         if let machine = selected {
-            LinuxMachineDetail(store: store, machine: machine, demo: env.demo) { deleting = machine }
+            LinuxMachineDetail(store: store, machine: machine, demo: env.demo, ask: { request = $0 }) { deleting = machine }
                 .id(machine.id)
                 .transition(.opacity)
         }
@@ -140,40 +150,11 @@ struct LinuxMachineState: View {
         HStack(spacing: 5) {
             if pending != nil { ProgressView().controlSize(.mini) } else { Circle().fill(color).frame(width: Tile.dot, height: Tile.dot) }
             Text(pending.map { $0 + "…" } ?? Self.word(machine.state))
-                .foregroundStyle(machine.isRunning && pending == nil ? Status.running : Color.secondary)
+                .foregroundStyle(machine.isRunning && pending == nil ? Status.runningInk : Color.secondary)
                 .contentTransition(.interpolate)
         }
         .font(.callout)
         .motion(Motion.snappy, value: machine.state)
         .motion(Motion.snappy, value: pending)
-    }
-}
-
-/// Right-click menu for a row. Copies the real command, since machines have no SSH server.
-struct LinuxMachineMenu: View {
-    let store: LinuxMachinesStore
-    let machine: LinuxMachine
-    let env: AppEnvironment
-    let delete: () -> Void
-
-    var body: some View {
-        let usable = machine.state != "incomplete"
-        Button("Open Shell", systemImage: "terminal") { store.openShell(machine) }.disabled(!usable || env.demo || store.busy)
-        Button("Copy Shell Command", systemImage: "doc.on.doc") {
-            copyToPasteboard(machine.shellCommand)
-        }
-        Divider()
-        if machine.isRunning {
-            Button("Stop", systemImage: "stop.fill") { Task { await store.perform("stop", machine: machine) } }
-                .disabled(store.busy)
-            Button("Restart", systemImage: "arrow.clockwise") { Task { await store.perform("restart", machine: machine) } }
-                .disabled(store.busy)
-        } else if usable {
-            Button("Start", systemImage: "play.fill") { Task { await store.perform("start", machine: machine) } }
-                .disabled(store.busy)
-        }
-        Divider()
-        Button("Delete…", systemImage: "trash", role: .destructive, action: delete)
-            .disabled(store.busy)
     }
 }

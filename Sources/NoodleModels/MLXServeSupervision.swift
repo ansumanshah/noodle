@@ -40,6 +40,14 @@ public enum LocalModelMemoryRefusal {
         body.contains(#""type":"out_of_memory""#) || body.contains(#""type": "out_of_memory""#)
     }
 
+    /// The weights loaded but the context cache did not fit. mlx-serve reports it as `SessionCreateFailed` and refuses
+    /// every retry until it restarts; llama-server logs a failed allocation and exits. mlx-serve's own memory refusals
+    /// (`loadRefused`) count the weights only, so a smaller context cannot help those.
+    public static func contextDidNotFit(_ text: String) -> Bool {
+        text.contains("SessionCreateFailed") || text.contains("failed to initialize the context: failed to allocate")
+            || text.contains("failed to allocate buffer") || text.contains("failed to allocate Metal buffer")
+    }
+
     /// The model was unloaded just as its load finished. Noodle holds the launch lock then, so it is the memory guard's doing.
     static func unloadedWhileLoading(_ body: String) -> Bool { body.contains(#""type":"model_not_loaded""#) }
 

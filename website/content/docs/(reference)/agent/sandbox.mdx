@@ -3,8 +3,8 @@ title: Sandbox and limits
 description: What the agent container can reach, how the API key stays out of it, and the three layers that cap spend.
 ---
 
-<Callout type="warn" title="Command line only">
-Noodle Agent has no page in the Mac app yet, and its flags may still change.
+<Callout type="info" title="Also in the app">
+The **Tasks** page under Models runs the same thing with buttons: choose a folder, write the task, set a spending limit, then review and apply.
 </Callout>
 
 Five things must never happen, and each has a mechanism.
@@ -25,6 +25,8 @@ The agent container is attached only to an `--internal` network, so it has no ro
 - A read-only npm registry on port 4873. It passes `GET` and `HEAD` to `registry.npmjs.org` and refuses everything else, so nothing can be published or logged in to. The agent's npm points at it.
 - A model gateway on port 8080. It forwards only the Messages API to `api.anthropic.com`, drops the client's credentials, adds the real key and meters usage. It refuses server tools such as web search and MCP toolsets, and images or documents given by URL, so the agent cannot route around the allow list through the model API.
 
+With `--local`, the gateway forwards to one address on your Mac instead: Noodle's model route, which runs a model and does nothing else. The path of that route holds a secret, which the proxy gets over stdin and the agent never sees. The Linux VM closes every other port on your Mac to both containers, and the agent cannot reach even that one directly.
+
 The Linux VM enforces this too, inside each container's own network namespace. The agent may send only to the proxy's three ports. The proxy may send only to the addresses Noodle resolved for its hosts when the run started, on port 443. A bug in the proxy therefore cannot open a path anywhere else.
 
 Hosts that accept uploads on the same name, such as `crates.io` and the Go module proxy, which fetches from any server a request names, are left off the default list. Add one with `--allow-host` when a task needs it, knowing it is a way out for data. `--no-registries` closes all of them.
@@ -37,6 +39,14 @@ Hosts that accept uploads on the same name, such as `crates.io` and the Go modul
 | Proxy | 0.5 | 128 MiB | 64 | Same, with no mounts |
 
 One run at a time per host, enforced with a lock. Spend has three layers: Claude Code's `--max-budget-usd`, a hard cap in the gateway that refuses new requests once spend plus in-flight reservations reach the budget, and a host watchdog that removes the container on a breach or a timeout. A model missing from the gateway's price table is refused, not metered at zero.
+
+## Interactive sessions
+
+`--interactive` uses the same containers, network rules and caps, with three differences:
+
+- Claude Code's own budget flag works only for tasks, so the gateway and the host watchdog hold the budget.
+- You cannot sign in to a Claude plan. `/login` is turned off, and the session does not start if `claude.ai` or `claude.com` is on the allow list. Model calls always use the key held by the gateway, or your local model.
+- What runs in the container writes straight to your terminal, as with `docker run -it`. A task's output has its control sequences removed first; a session's does not.
 
 ## Compared with a git worktree
 

@@ -1,6 +1,6 @@
 # ADR 0028: Noodle's chat tools as an MCP server
 
-Status: accepted. Write tools are left for a later decision.
+Status: accepted. File writes are left for a later decision; opt-in container tools were added by [ADR 0048](0048-containers-without-docker.md).
 
 ## Context
 

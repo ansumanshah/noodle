@@ -93,7 +93,7 @@ t_setup_autouse() {
   export NOODLE_DEFAULT_DOCKER_SOCKET="$case_root/none.sock"
   n setup --no-start >"$case_root/setup.out"
   [ "$(d context show)" = noodle ] || fail 'setup did not select noodle with no other engine'
-  grep -Fq 'then try: docker run --rm alpine echo hello' "$case_root/setup.out" || fail 'plain hello missing'
+  grep -Fq 'The first docker command starts the engine. Try: docker run --rm alpine echo hello' "$case_root/setup.out" || fail 'plain hello missing'
   n uninstall >/dev/null
   [ "$(d context show)" = default ] || fail 'uninstall did not restore default'
   # A live default socket keeps the context.

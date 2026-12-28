@@ -29,14 +29,19 @@ enum ModelLibraryPolicy {
     /// never reads "too big": it is there, so the worst honest label is tight.
     static func fit(_ model: LocalModel, totalMemory: UInt64 = ProcessInfo.processInfo.physicalMemory) -> ModelMemoryFit? {
         guard model.bytes > 0 else { return nil }
-        let fit = ModelMemoryFit(modelBytes: model.residentBytes ?? model.bytes, totalMemory: totalMemory)
+        // The context the model would load with, as `libraryFit` and the runner count it.
+        let plan = ModelMemoryBudget.plan(model, free: ModelMemoryBudget.bytes(totalMemory: totalMemory))
+        let cache = plan.window.flatMap { model.contextCost?.bytes(window: $0) } ?? 0
+        let fit = ModelMemoryFit(modelBytes: model.residentBytes ?? model.bytes, cacheBytes: cache, totalMemory: totalMemory)
+        if plan.reduced, fit == .good { return .tight }
         return model.installed && model.source == nil && fit == .tooBig ? .tight : fit
     }
 
     /// Only when nothing is installed: the preferred model for this memory tier if the catalog has it, else the smallest that is not too big.
     static func recommended(_ models: [LocalModel], totalMemory: UInt64 = ProcessInfo.processInfo.physicalMemory) -> LocalModel? {
         guard !models.contains(where: \.installed) else { return nil }
-        let downloadable = models.filter(\.downloadable)
+        // Starter picks download in one click, so never one whose license has limits to read first.
+        let downloadable = models.filter { $0.downloadable && $0.license?.isRestricted != true }
         if let pinned = downloadable.first(where: { $0.id == preferredModelID(totalMemory: totalMemory) }) { return pinned }
         return downloadable.filter { fit($0, totalMemory: totalMemory) != .tooBig }.min { $0.bytes < $1.bytes }
     }

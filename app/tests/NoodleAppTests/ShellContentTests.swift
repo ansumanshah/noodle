@@ -4,11 +4,11 @@ import Testing
 
 /// The whole window and the Overview, read from the view tree with the demo daemon.
 @MainActor @Suite struct ShellContentTests {
-    /// Every route names itself in the window, and the old Tools section is gone.
+    /// Every route names itself in the window.
     @Test(arguments: Route.allCases) func windowShowsEveryRoute(_ route: Route) async {
         let env = await Fixture.loaded()
         env.nav.open(.route(route))
-        ViewText(RootView(env: env), "shell-\(route.rawValue)").expect(shows: [route.title], hides: ["Tools"])
+        ViewText(RootView(env: env), "shell-\(route.rawValue)").expect(shows: [route.title])
     }
 
     @Test func overviewWindow() async {

@@ -6,7 +6,7 @@ import NoodleCore
 /// ADR 0030: a layer's Mac blob goes only once the VM can give it back and the blob can be made again.
 @Suite struct LayerOffloadTests {
     private func store() throws -> (ImageStore, URL) {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let root = testFolder.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         return (ImageStore(paths: NoodlePaths(root: root)), root)
     }

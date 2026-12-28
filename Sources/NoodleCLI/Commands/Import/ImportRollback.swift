@@ -5,12 +5,17 @@ struct ImageImportRollback {
     let before: [ImageInfo]
     let incoming: Set<String>
     let tags: Set<String>
+    /// The image each tag stood for. A tag can hold several platforms, and restoring it by ID gives it to one.
+    let owners: [String: String]
 
     init(names: [String], src: EngineEndpoint, dst: EngineEndpoint) throws {
         before = try dst.images(all: true)
         let details = try names.map { try src.inspect("images", $0) }
         incoming = Set(details.compactMap { $0["Id"] as? String })
-        tags = Set(details.flatMap { $0["RepoTags"] as? [String] ?? [] })
+        let supplied = Set(details.flatMap { $0["RepoTags"] as? [String] ?? [] })
+        tags = supplied
+        let taken = Set(before.flatMap(\.tags)).intersection(supplied)
+        owners = try Dictionary(uniqueKeysWithValues: taken.compactMap { tag in (try dst.inspect("images", tag)["Id"] as? String).map { (tag, $0) } })
     }
 
     func restore(_ dst: EngineEndpoint) throws {
@@ -18,7 +23,7 @@ struct ImageImportRollback {
         let loaded = Set(current.map(\.id)).intersection(incoming)
         guard !loaded.isEmpty else { return }
         for image in before {
-            for tag in image.tags where tags.contains(tag) {
+            for tag in image.tags where owners[tag] == image.id {
                 guard current.contains(where: { incoming.contains($0.id) && $0.tags.contains(tag) && $0.id != image.id }) else { continue }
                 let repo: String, version: String
                 if let split = tag.lastIndex(of: ":"), !tag[split...].contains("/") {

@@ -9,8 +9,8 @@ enum SidebarRuntime: Equatable {
         switch route {
         case .machines: platform == .macOS ? .macMachine : .linuxMachine
         case .kubernetes: .kubernetes
-        case .chat, .create, .library, .connections: .models
-        case .runners, .runnerRepos, .runnerJobs, .runnerCaches: .runners
+        case .chat, .create, .library, .tools, .tasks, .connections: .models
+        case .runners, .runnerRepos, .runnerJobs, .runnerCaches, .githubRuns, .jenkins, .argo: .runners
         default: .engine
         }
     }

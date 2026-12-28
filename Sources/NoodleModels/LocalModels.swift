@@ -37,6 +37,10 @@ public struct LocalModel: Codable, Identifiable, Sendable {
     public var location: String?
     /// Why Noodle cannot load that other app's model, in plain words.
     public var unsupported: String?
+    /// What the context cache takes, for an installed GGUF whose header says. Absent in older output.
+    public var contextCost: ModelContextCost?
+    /// Set for catalog models. Absent for other models, other apps' copies and older output.
+    public var license: ModelLicense?
 
     public init(id: String, name: String, bytes: UInt64, installed: Bool, downloadable: Bool,
                 backend: LocalModelBackend = .llamaCPP, kind: LocalModelKind = .chat, residentBytes: UInt64? = nil) {
@@ -55,7 +59,7 @@ public struct LocalModel: Codable, Identifiable, Sendable {
         (try? LocalModelHuggingFace.Reference(id))?.displayName ?? id
     }
 
-    private enum CodingKeys: String, CodingKey { case id, name, bytes, installed, downloadable, backend, kind, residentBytes, source, location, unsupported }
+    private enum CodingKeys: String, CodingKey { case id, name, bytes, installed, downloadable, backend, kind, residentBytes, source, location, unsupported, contextCost, license }
 
     public init(from decoder: any Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
@@ -70,6 +74,8 @@ public struct LocalModel: Codable, Identifiable, Sendable {
         source = try values.decodeIfPresent(String.self, forKey: .source)
         location = try values.decodeIfPresent(String.self, forKey: .location)
         unsupported = try values.decodeIfPresent(String.self, forKey: .unsupported)
+        contextCost = try values.decodeIfPresent(ModelContextCost.self, forKey: .contextCost)
+        license = try values.decodeIfPresent(ModelLicense.self, forKey: .license)
     }
 }
 
@@ -110,6 +116,8 @@ public struct LocalModelStatus: Codable, Sendable, Equatable {
     public let memoryNote: String?
     /// The launch's context window in tokens (`-c` or `--ctx-size`). Absent in older output.
     public let contextTokens: Int?
+    /// The context this model normally gets, set while it runs with a smaller one because memory was short.
+    public let fullContextTokens: Int?
     /// llama.cpp only: layers whose MoE experts run on the CPU (`--n-cpu-moe`), and how many layers have experts.
     public let cpuMoELayers: Int?
     public let expertLayers: Int?
@@ -123,15 +131,16 @@ public struct LocalModelStatus: Codable, Sendable, Equatable {
         a.phase == b.phase && a.model == b.model && a.baseURL == b.baseURL && a.workloadBaseURL == b.workloadBaseURL
             && a.namedBaseURL == b.namedBaseURL && a.backend == b.backend && a.restarts == b.restarts
             && a.lastCrash == b.lastCrash && a.pinned == b.pinned && a.memoryNote == b.memoryNote
-            && a.contextTokens == b.contextTokens && a.cpuMoELayers == b.cpuMoELayers && a.expertLayers == b.expertLayers
+            && a.contextTokens == b.contextTokens && a.fullContextTokens == b.fullContextTokens && a.cpuMoELayers == b.cpuMoELayers && a.expertLayers == b.expertLayers
     }
 
     public init(phase: Phase, model: String? = nil, baseURL: URL? = nil, workloadBaseURL: URL? = nil,
                 backend: LocalModelBackend? = nil, namedBaseURL: URL? = nil,
                 restarts: Int? = nil, lastCrash: String? = nil, pinned: Bool? = nil, memoryNote: String? = nil,
                 contextTokens: Int? = nil, cpuMoELayers: Int? = nil, expertLayers: Int? = nil, residentBytes: UInt64? = nil,
-                load: LocalModelLoad? = nil) {
+                load: LocalModelLoad? = nil, fullContextTokens: Int? = nil) {
         self.load = load
+        self.fullContextTokens = fullContextTokens
         self.contextTokens = contextTokens
         self.cpuMoELayers = cpuMoELayers
         self.expertLayers = expertLayers

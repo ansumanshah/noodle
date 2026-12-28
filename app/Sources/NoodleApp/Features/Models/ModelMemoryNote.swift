@@ -9,7 +9,7 @@ struct ModelMemoryNote: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: Space.s) {
-            Image(systemName: "memorychip").foregroundStyle(Status.warning).accessibilityHidden(true)
+            Image(systemName: "memorychip").foregroundStyle(Status.warningInk).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(ModelMemoryRefusal.title).font(.callout.weight(.medium))
                 Text(ModelMemoryRefusal.detail).font(.callout).foregroundStyle(.secondary)

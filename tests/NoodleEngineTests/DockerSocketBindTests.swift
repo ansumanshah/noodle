@@ -11,7 +11,7 @@ import Testing
     }
 
     @Test func ownSocketAndConventionalPathBecomeDockerMounts() async throws {
-        let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let base = testFolder.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: base) }
         let own = NoodlePaths(root: base).socket.path
         for source in [own, "/var/run/docker.sock"] {
@@ -22,13 +22,13 @@ import Testing
     }
 
     @Test func otherSocketsAreStillRefused() async throws {
-        let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let base = testFolder.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: base) }
         await #expect(throws: (any Error).self) { _ = try await resolve("/var/run/other.sock:/x", root: base) }
     }
 
     @Test func runSockAndSymlinkToTheDaemonSocketAreDockerMounts() async throws {
-        let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let base = testFolder.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: base) }
         let own = NoodlePaths(root: base).socket
         try FileManager.default.createDirectory(at: own.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -41,7 +41,7 @@ import Testing
     }
 
     @Test func dotDotAndTrailingSlashSpellingsAreNotDockerMounts() async throws {
-        let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let base = testFolder.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: base) }
         let own = NoodlePaths(root: base).socket.path
         for source in ["\(own)/..", "\(own)/", "/var/run/docker.sock/", "/var/run/docker.sock/.."] {
@@ -51,7 +51,7 @@ import Testing
     }
 
     @Test func aRegularFileNamedDockerSockStaysAPlainBind() async throws {
-        let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let base = testFolder.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: base) }
         let dir = base.appendingPathComponent("d")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)

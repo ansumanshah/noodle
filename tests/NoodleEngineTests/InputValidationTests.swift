@@ -5,7 +5,7 @@ import Testing
 
 @Suite struct InputValidationTests {
     private func archive(size: [UInt8], type: UInt8 = 48, payload: Data = Data()) throws -> URL {
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("noodle-tar-\(UUID().uuidString)")
+        let url = testFolder.appendingPathComponent("noodle-tar-\(UUID().uuidString)")
         var header = Data(repeating: 0, count: 512)
         header[0] = 120
         header[156] = type
@@ -67,7 +67,7 @@ import Testing
         for (value, bytes) in [("64m", Int64(64 << 20)), ("1024", 1024), ("0", 0)] {
             var host = HostConfig(); host.Tmpfs = ["/scratch": "size=\(value)"]
             let result = try await engine.resolveMounts(hc: host, cfg: ContainerConfig(), imageVolumes: [])
-            #expect(result.guest.first?.tmpfsSize == bytes)
+            #expect(result.guest.first?.options == "noexec,nosuid,nodev,size=\(bytes)")
         }
     }
 }

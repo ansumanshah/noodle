@@ -5,6 +5,33 @@ description: "Copy images, volumes and stopped containers to Noodle from Docker 
 
 Keep both engines installed and use their Docker contexts to choose where each command runs. Start with data you can recreate, then verify the destination before deleting anything from the source.
 
+## Try a Compose project first
+
+See if your project runs on Noodle before you move anything. Keep it running on your current engine, then:
+
+```sh
+cd my-project
+noodle try
+```
+
+Noodle starts a second copy with its own name, free ports and empty volumes, waits for the health checks, and prints one line per service:
+
+| Result | Meaning |
+|---|---|
+| `same` | As on your current engine |
+| `different` | Another state, such as running instead of healthy |
+| `failed` | Does not run on Noodle. The reason or the last log lines follow |
+| `works` | Runs, and there was nothing to compare with |
+| `unclear` | Did not run, but the trial left out something this service needs |
+
+Then it removes the copy. Your containers, volumes and files are not touched, and the report stays on your Mac.
+
+- The copy works on a clone of the project folder. Folders outside it are read-only in the trial, also when a link in the project leads there. On a disk that is not APFS there is no clone, so all folders are read-only.
+- Volumes start empty, so a service that expects existing data can fail for that reason.
+- The Docker socket and containers outside the project are left out. Noodle says so before it starts.
+- A service that sends mail or calls other systems does that in the copy too.
+- An image you made on the other engine is not on Noodle yet. Copy it first with `noodle import`.
+
 ## Import
 
 In the app’s setup assistant, keep your current engine selected if you want to try Noodle alongside it. When a running source has data to copy, choose the source and select tagged images, volumes, or stopped containers. Source data stays in place.
@@ -47,6 +74,21 @@ Podman-only commands such as `podman pod` and `podman generate systemd` have no 
 ## Keep both engines
 
 `noodle setup --no-use` adds the `noodle` context without selecting it. Address either engine per command with `--context`, or switch with `docker context use`.
+
+## Options that work differently
+
+Noodle refuses a run or Compose option it cannot follow, names it, and creates nothing. These are the ones a Compose file is most likely to have:
+
+| In Compose | What to do |
+|---|---|
+| `ipc: host` | Remove it. For a larger `/dev/shm` use `shm_size` |
+| `pid: host`, `uts: host`, `cgroup: host` | Remove it. `pid: "service:NAME"` and `pid: "container:NAME"` work |
+| `runtime` | Remove it, unless it is `runc` |
+| `devices`, `device_cgroup_rules` | Mac devices cannot reach a container |
+| `storage_opt`, `blkio_config` device limits | Remove it. Containers share one Linux disk |
+| `security_opt` with a seccomp or AppArmor profile of your own | Remove it to use the default profile |
+
+`mem_swappiness`, `oom_kill_disable` and `blkio_config.weight` give the same warning as Docker on Linux with cgroup v2, and the container runs without them. A log driver such as `syslog` or `awslogs` gives a warning too: nothing is sent there, and `docker logs` shows the output.
 
 ## Images
 

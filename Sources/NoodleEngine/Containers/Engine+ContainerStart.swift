@@ -47,7 +47,7 @@ extension Engine {
             if containers[id]?.hostConfig.AutoRemove == true {
                 Task { try? await self.removeContainer(id, force: true) }
             }
-            hostEvents.remove(containerID: id); await runtime(id).vm.removeHostShares(containerID: id)
+            hostEvents.remove(containerID: id); folderReturns?.remove(containerID: id); await runtime(id).vm.removeHostShares(containerID: id)
             releaseRuntime(id)
             if var c = containers[id] {
                 c.status = c.finishedAt == nil ? .created : .exited
@@ -61,21 +61,26 @@ extension Engine {
         }
     }
 
-    /// `docker compose restart` restarts a service and the containers that share its network namespace at the same
+    /// `docker compose restart` restarts a service and the containers that share its network or processes at the same
     /// time. The joiner's start must not land in the owner's stop-to-start gap, so wait while the owner is mid-restart.
     /// An owner that is simply stopped is not waited for: the guest reports it as not running.
-    func awaitNetworkOwner(_ c: ContainerRecord) async {
-        guard c.primaryNetwork.hasPrefix("container:"),
-              let owner = try? resolveContainerID(String(c.primaryNetwork.dropFirst(10))) else { return }
+    func awaitNamespaceOwners(_ c: ContainerRecord) async {
+        let owners = [c.primaryNetwork, c.hostConfig.PidMode].filter { $0.hasPrefix("container:") }
+            .compactMap { try? resolveContainerID(String($0.dropFirst(10))) }
+        guard !owners.isEmpty else { return }
         let deadline = Date().addingTimeInterval(60)
-        while (restartingIDs.contains(owner) || starting.contains(owner)) && Date() < deadline {
+        // An owner that is about to start: after a crash, or because its restart policy brings it back when the engine starts.
+        func isComing(_ id: String) -> Bool {
+            restartingIDs.contains(id) || starting.contains(id) || restartTasks[id] != nil || containers[id]?.status == .restarting
+        }
+        while owners.contains(where: isComing) && Date() < deadline {
             try? await Task.sleep(nanoseconds: 25_000_000)
         }
     }
 
     func performStart(_ id: String) async throws {
         var c = try record(id)
-        await awaitNetworkOwner(c)
+        await awaitNamespaceOwners(c)
         c = containers[id] ?? c
         // A removed network stays on a stopped container; Docker refuses to start it rather than drop the network.
         if let gone = c.endpoints.first(where: { networks[$0.value.networkID] == nil })?.key {
@@ -96,8 +101,8 @@ extension Engine {
         var primaryEndpoint: EndpointRecord?
         var primaryNet: NetworkRecord?
         var secondary: [(NetworkRecord, EndpointRecord)] = []
-        for (name, ep) in c.endpoints.sorted(by: { $0.key < $1.key }) {
-            guard let n = networks[ep.networkID] else { continue }
+        for name in NetworkOptions.order(c.endpoints, primary: c.primaryNetwork) {
+            guard let ep = c.endpoints[name], let n = networks[ep.networkID] else { continue }
             try await ensureGuestNet(n, in: rt)
             let e = try allocateEndpoint(containerID: id, on: n)
             if name == c.primaryNetwork { primaryEndpoint = e; primaryNet = n } else { secondary.append((n, e)) }
@@ -108,13 +113,17 @@ extension Engine {
         try bindPorts(&c, endpoint: primaryEndpoint, in: rt)
         containers[id] = c
 
+        try refuseJoiningPolicy(c)  // a name can go to another container between create and start
         var spec = try buildSpec(c, primary: primaryEndpoint, net: primaryNet)
+        c.joinedNetwork = spec.networkMode.hasPrefix("container:") ? String(spec.networkMode.dropFirst("container:".count)) : nil
+        containers[id] = c
         let hostMounts = spec.mounts
         // No bind mounts: nothing to share, so leave the VM's share table alone.
         if spec.mounts.contains(where: { $0.kind == "bind" }) {
             spec.mounts = try await rt.vm.setHostShares(containerID: id, mounts: spec.mounts)
             // shortcut: Mac edits are relayed as inotify events to the main VM only; workload binds see changes on read.
             if rt === main { await hostEvents.add(containerID: id, mounts: hostMounts, mapped: spec.mounts) }
+            folderReturns?.add(containerID: id, mounts: hostMounts)
         }
         spec.layers = image.layers.reversed().map(\.digest)
         let (op, args) = try GuestRequests.create(container: id, spec: spec)

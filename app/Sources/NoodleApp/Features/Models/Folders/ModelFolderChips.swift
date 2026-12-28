@@ -80,7 +80,7 @@ struct ModelFolderChip: View {
     }
 
     private var iconStyle: Color {
-        if case .failed? = phase { return Status.warning }
+        if case .failed? = phase { return Status.warningInk }
         return .secondary
     }
 

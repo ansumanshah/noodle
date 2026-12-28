@@ -13,6 +13,12 @@ authreg() { # port-offset
   REG=127.0.0.1:$p
 }
 
+# Other checks count on $IMG being the ARM image alone.
+drop_intel() {
+  local id; id=$(d image inspect --platform linux/amd64 -f '{{.Id}}' "$IMG" 2>/dev/null) || return 0
+  d rmi -f "$id" >/dev/null
+}
+
 count() { wc -l | tr -d ' '; }
 
 names_of() { sort | tr '\n' ' '; }

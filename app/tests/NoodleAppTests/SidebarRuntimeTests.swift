@@ -27,7 +27,7 @@ import Testing
     @Test func chatsNestUnderChatAndArrowsWalkThem() throws {
         let ids = [UUID(), UUID()]
         #expect(SidebarView.rowIDs(mode: .models, projects: [], chats: ids)
-            == ["chat"] + ids.map(SidebarView.conversationID) + ["create", "library", "connections"])
+            == ["chat"] + ids.map(SidebarView.conversationID) + ["create", "library", "tools", "tasks", "connections"])
         let history = ModelChatHistory()
         for index in 0..<(SidebarChats.visibleLimit + 2) {
             history.beginNewConversation()

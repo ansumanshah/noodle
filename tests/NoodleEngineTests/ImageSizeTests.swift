@@ -6,7 +6,7 @@ import NoodleCore
 @Suite struct ImageSizeTests {
     /// A gzip layer reports its uncompressed size before and after the guest unpacks it, for every image sharing it.
     @Test func sizeDoesNotDependOnUnpackState() async throws {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let root = testFolder.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
         let store = ImageStore(paths: NoodlePaths(root: root))
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
@@ -29,7 +29,7 @@ import NoodleCore
 
     /// A trailer that cannot be the real size (2-member gzip footer, size wrapped past 4 GiB) leaves the size unknown.
     @Test func implausibleGzipTrailerIsIgnored() async throws {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let root = testFolder.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
         let store = ImageStore(paths: NoodlePaths(root: root))
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)

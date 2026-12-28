@@ -584,6 +584,8 @@ pub const Network = struct {
     gw6: [16]u8 = undefined,
     prefix6: u8 = 0,
     bridge_idx: i32 = 0,
+    /// Of the bridge and both ends of every link on it. 0 is the kernel default, 1500.
+    mtu: u32 = 0,
     internal: bool = false,
     /// The Mac loopback redirect is in this network's `noodle-<bridge>` table (removed with it).
     hostlo: bool = false,
@@ -652,7 +654,7 @@ fn parseSubnet(subnet: []const u8) ?struct { ip: [4]u8, prefix: u8 } {
 }
 
 /// Returns 0 or a negative errno.
-pub fn createNetwork(name: []const u8, bridge: []const u8, subnet: []const u8, gateway: []const u8, subnet6: []const u8, gateway6: []const u8, internal: bool) isize {
+pub fn createNetwork(name: []const u8, bridge: []const u8, subnet: []const u8, gateway: []const u8, subnet6: []const u8, gateway6: []const u8, internal: bool, mtu: u32) isize {
     if (findNet(name) != null) return 0;
     if (name.len == 0 or name.len > 63 or bridge.len == 0 or bridge.len > 15) return -sys.E.INVAL;
     const has4 = subnet.len > 0;
@@ -672,7 +674,7 @@ pub fn createNetwork(name: []const u8, bridge: []const u8, subnet: []const u8, g
     var buf: [512]u8 = undefined;
     var b = nl.Builder.init(&buf);
     const low: [4]u8 = gw orelse gw6.?[12..16].*;
-    nl.newBridge(&b, nextSeq(), bridge, .{ 0x02, 0x42, low[0], low[1], low[2], low[3] });
+    nl.newBridge(&b, nextSeq(), bridge, .{ 0x02, 0x42, low[0], low[1], low[2], low[3] }, mtu);
     var rc = rt(b.bytes());
     if (rc < 0 and rc != -sys.E.EXIST) return rc;
     const idx = linkIndex(bridge);
@@ -732,6 +734,7 @@ pub fn createNetwork(name: []const u8, bridge: []const u8, subnet: []const u8, g
     }
     n.bridge_idx = @intCast(idx);
     n.internal = internal;
+    n.mtu = mtu;
     hostloNetwork(n);
 
     // DNS responder on gateway:53. An IPv6-only network has only the per-container resolver.
@@ -758,6 +761,10 @@ pub fn createNetwork(name: []const u8, bridge: []const u8, subnet: []const u8, g
 
 // ------------------------------------------------------------------ Mac loopback relay
 
+/// Where `model-runner.docker.internal` points in containers: an address nothing else has (RFC 5737). The relay takes it
+/// to the Model Runner API and nowhere else. The same value is `HostLoopback.modelsAddress` on the Mac.
+pub const models_address: [4]u8 = .{ 192, 0, 2, 80 };
+
 /// Nonzero once the host sent `host_loopback`: the guest port the redirect rules point at.
 pub var hostlo_port: u16 = 0;
 var hostlo_base = false;
@@ -774,10 +781,10 @@ fn nftHostloGuard(port: u16) isize {
 /// Internal networks never get the rule: only this allow path adds one, and it skips them.
 fn hostloNetwork(n: *Network) void {
     if (hostlo_port == 0 or !hostlo_guarded or n.internal or !n.has4 or n.hostlo) return;
-    const gw = vm_gateway orelse return;
+    if (vm_gateway == null) return;
     var tn: [64]u8 = undefined;
     const tname = std.fmt.bufPrint(&tn, "noodle-{s}", .{n.bridgeStr()}) catch return;
-    const rc = nftHostlo(tname, "hostlo", nl.NF_INET_PRE_ROUTING, n.bridgeStr(), gw, hostlo_port);
+    const rc = hostloRules(tname, "hostlo", nl.NF_INET_PRE_ROUTING, n.bridgeStr());
     if (rc < 0) {
         util.log("mac loopback redirect for {s} failed: errno {d}", .{ n.bridgeStr(), -rc });
         return;
@@ -785,10 +792,16 @@ fn hostloNetwork(n: *Network) void {
     n.hostlo = true;
 }
 
+/// One rule for the Mac's address and one for the models' address.
+fn hostloRules(tname: []const u8, chain: []const u8, hook: u32, bridge: ?[]const u8) isize {
+    const gw = vm_gateway orelse return 0;
+    const rc = nftHostlo(tname, chain, hook, bridge, models_address, hostlo_port);
+    return if (rc < 0) rc else nftHostlo(tname, chain, hook, bridge, gw, hostlo_port);
+}
+
 /// Install every redirect the relay needs. Runs at `host_loopback` and again when the lease names the Mac.
 pub fn hostloApply() void {
-    if (hostlo_port == 0) return;
-    const gw = vm_gateway orelse return;
+    if (hostlo_port == 0 or vm_gateway == null) return;
     if (!hostlo_guarded) {
         const rc = nftHostloGuard(hostlo_port);
         if (rc < 0) {
@@ -800,8 +813,8 @@ pub fn hostloApply() void {
     }
     if (!hostlo_base) {
         // The VM's own traffic (`--network host`, the BuildKit daemon), then BuildKit's RUN bridge.
-        const out = nftHostlo("noodle-hostlo", "output", nl.NF_INET_LOCAL_OUT, null, gw, hostlo_port);
-        const bk = if (out >= 0) nftHostlo("noodle-hostlo", "prerouting", nl.NF_INET_PRE_ROUTING, builder_bridge, gw, hostlo_port) else out;
+        const out = hostloRules("noodle-hostlo", "output", nl.NF_INET_LOCAL_OUT, null);
+        const bk = if (out >= 0) hostloRules("noodle-hostlo", "prerouting", nl.NF_INET_PRE_ROUTING, builder_bridge) else out;
         if (bk < 0) util.log("mac loopback redirect failed: errno {d}", .{-bk}) else hostlo_base = true;
     }
     for (&nets) |*n| if (n.used) hostloNetwork(n);
@@ -991,7 +1004,7 @@ pub fn attachBridge(pid: i32, a: AttachSpec) isize {
     const peer = std.fmt.bufPrint(&peer_buf, "p{s}", .{a.host_if[1..]}) catch return -sys.E.INVAL;
     var buf: [512]u8 = undefined;
     var b = nl.Builder.init(&buf);
-    nl.newVeth(&b, nextSeq(), a.host_if, peer, a.mac, @intCast(pid));
+    nl.newVeth(&b, nextSeq(), a.host_if, peer, a.mac, @intCast(pid), a.net.mtu);
     var rc = rt(b.bytes());
     if (rc < 0) return rc;
     const hidx = linkIndex(a.host_if);

@@ -10,7 +10,7 @@ import NoodleModels
         var store: ModelStore
 
         init() throws {
-            let root = FileManager.default.temporaryDirectory.appendingPathComponent("external-\(UUID().uuidString)", isDirectory: true)
+            let root = testFolder.appendingPathComponent("external-\(UUID().uuidString)", isDirectory: true)
             home = root.appendingPathComponent("home", isDirectory: true).resolvingSymlinksInPath()
             store = ModelStore(directory: root.appendingPathComponent("noodle", isDirectory: true))
             store.environment = ["HOME": home.path]

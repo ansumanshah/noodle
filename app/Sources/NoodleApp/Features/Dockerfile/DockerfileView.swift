@@ -63,8 +63,8 @@ struct DockerfileBuildLog: View {
             HStack(spacing: Space.s) {
                 switch build.phase {
                 case .running: ProgressView().controlSize(.small); Text("Building \(build.tag)…")
-                case .succeeded: Image(systemName: "checkmark.circle.fill").foregroundStyle(Status.running); Text("Built \(build.tag)")
-                case .failed: Image(systemName: "xmark.circle.fill").foregroundStyle(Status.error); Text("The build failed. Its full log is in Builds.")
+                case .succeeded: Image(systemName: "checkmark.circle.fill").foregroundStyle(Status.runningInk); Text("Built \(build.tag)")
+                case .failed: Image(systemName: "xmark.circle.fill").foregroundStyle(Status.errorInk); Text("The build failed. Its full log is in Builds.")
                 case .idle: EmptyView()
                 }
             }

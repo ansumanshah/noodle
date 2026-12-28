@@ -32,6 +32,8 @@ func installWithEngine(target: URL) {
 }
 
 func rollbackWithEngine(yes: Bool) {
+    // An older version may follow fewer of the company's settings. Recovery from a broken install does not come through here.
+    guard !CompanySettings.current.areUpdatesOff else { die(CompanyRefusal.updates.description) }
     let target: URL
     do { target = try UpdateInstaller.preflightRollback(paths: paths) } catch { die(error.localizedDescription) }
     confirmInstall(yes: yes, rollback: true)
@@ -41,7 +43,8 @@ func rollbackWithEngine(yes: Bool) {
     }
 }
 
-/// Both operations stop before replacing and start through the resulting bundle only if needed.
+/// Both operations stop before replacing and start through the resulting bundle only if needed. launchd lets go of the socket
+/// meanwhile, or a waiting docker client would start the old engine again.
 private func replaceWithEngine(target: URL, replace: () throws -> Void) {
     let pids = daemonPIDs()
     let wasRunning = ping() || !pids.isEmpty
@@ -51,17 +54,20 @@ private func replaceWithEngine(target: URL, replace: () throws -> Void) {
             guard kill(pid, SIGTERM) == 0 || errno == ESRCH else { die("cannot stop the Noodle engine; nothing was updated") }
         }
         // A closed socket alone is not proof that the old daemon finished shutting down.
-        guard waitFor({ pids.allSatisfy { kill($0, 0) != 0 && errno == ESRCH } && !ping() }, seconds: 20) else {
+        guard waitFor({ pids.allSatisfy { kill($0, 0) != 0 && errno == ESRCH } }, seconds: 25) else {
             die("the engine did not stop; nothing was updated")
         }
     }
+    do { try holdEngine() } catch { loadAgent(); die("\(error.localizedDescription); nothing was updated") }
     do { try replace() } catch {
+        loadAgent()
         if wasRunning, let old = updateHelper(in: target) {
             let restart = run(old, ["start"])
             if restart.code != 0 { err("The engine could not restart: \(restart.out)") }
         }
         die(error.localizedDescription)
     }
+    loadAgent()  // in the form the engine now in place understands
     guard wasRunning else { return }
     guard let new = updateHelper(in: target) else {
         die("The app was replaced, but it has no noodle tool to start it. Run `noodle start`.", code: UpdateCommandOutcome.restartFailedExitCode)

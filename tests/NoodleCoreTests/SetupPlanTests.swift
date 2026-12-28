@@ -15,13 +15,12 @@ import Testing
     @Test func downloadsOnlyWhatIsMissing() {
         let plan = SetupPlan.make(detection(compose: false), sizes: ["docker-compose": 30, "docker": 99])
         #expect(plan.missing == ["docker-compose"])
-        #expect(plan.downloadBytes == 30)
         #expect(SetupPlan.make(detection(), sizes: [:]).needsDownload == false)
     }
 
     @Test func unknownSizeIsNotGuessed() {
         let plan = SetupPlan.make(detection(docker: false, compose: false), sizes: ["docker": 20])
-        #expect(plan.downloadBytes == nil)
+        #expect(plan.size(of: "docker-compose") == nil)
         #expect(plan.size(of: "docker") == 20)
     }
 
@@ -32,7 +31,7 @@ import Testing
     }
 
     @Test func setupWritesLoopbackUnlessTheNetworkIsAllowed() throws {
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("publish-\(UUID().uuidString)")
+        let dir = testFolder.appendingPathComponent("publish-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: dir) }
         let file = dir.appendingPathComponent("vm.json")
         #expect(try SetupPlan.applyPublishAddress(lan: true, settingsFile: file) == false)
@@ -134,14 +133,6 @@ import Testing
         #expect(SetupVerdict.container(code: 0, output: "", greeting: "") == nil)
         #expect(SetupVerdict.container(code: 1, output: "dial tcp: lookup registry-1.docker.io: no such host", greeting: "x") == .noNetwork)
         #expect(SetupVerdict.container(code: 125, output: "boom", greeting: "x") == .containerFailed("boom"))
-    }
-
-    @Test func downloadFractionNeverFinishesEarly() {
-        let expected: [String: Int64] = ["a.tgz": 100, "b": 100]
-        #expect(SetupProgress.downloadFraction(files: [:], expected: expected) == 0)
-        #expect(SetupProgress.downloadFraction(files: ["a.tgz": 100, "b": 50], expected: expected) == 0.75)
-        #expect(SetupProgress.downloadFraction(files: ["a.tgz": 900, "b": 100, "docker": 500], expected: expected) == 0.99)
-        #expect(SetupProgress.downloadFraction(files: ["a": 1], expected: [:]) == 0)
     }
 
     @Test func pullProgressCountsLayers() {

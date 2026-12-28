@@ -4,7 +4,7 @@ import Testing
 
 @Suite struct MCPInstallTests {
     private let home: URL = {
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("mcp-home-\(UUID().uuidString)", isDirectory: true)
+        let url = testFolder.appendingPathComponent("mcp-home-\(UUID().uuidString)", isDirectory: true)
         try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         return url
     }()

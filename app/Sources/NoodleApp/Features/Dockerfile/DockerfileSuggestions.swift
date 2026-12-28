@@ -60,8 +60,8 @@ struct DockerfileFixReview: View {
             Text(target).font(.callout).foregroundStyle(.secondary)
             ScrollView([.vertical, .horizontal]) {
                 VStack(alignment: .leading, spacing: 0) {
-                    ForEach(Array(diff.removed.enumerated()), id: \.offset) { Text("- " + $0.element).foregroundStyle(Status.error) }
-                    ForEach(Array(diff.added.enumerated()), id: \.offset) { Text("+ " + $0.element).foregroundStyle(Status.running) }
+                    ForEach(Array(diff.removed.enumerated()), id: \.offset) { Text("- " + $0.element).foregroundStyle(Status.errorInk) }
+                    ForEach(Array(diff.added.enumerated()), id: \.offset) { Text("+ " + $0.element).foregroundStyle(Status.runningInk) }
                 }
                 .font(.callout.monospaced()).textSelection(.enabled).fixedSize()
                 .frame(maxWidth: .infinity, alignment: .leading)

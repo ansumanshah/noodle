@@ -41,10 +41,6 @@ public struct UpdateSettings: Codable, Sendable, Equatable {
         try FileManager.default.createDirectory(at: UpdateStore.dir(paths), withIntermediateDirectories: true)
         try JSONEncoder.iso.encode(self).write(to: Self.file(paths), options: .atomic)
     }
-    /// Launch-time rule: no timer, at most one check per day.
-    public func shouldCheck(now: Date = Date()) -> Bool {
-        automatic && (lastCheck.map { now.timeIntervalSince($0) > 86_400 } ?? true)
-    }
 }
 
 extension JSONDecoder { static var iso: JSONDecoder { let d = JSONDecoder(); d.dateDecodingStrategy = .iso8601; return d } }
@@ -68,6 +64,7 @@ public enum UpdateClient {
 
     /// Fetch and verify the feed. Returns nil when already up to date.
     public static func check(_ config: UpdateConfig, session: URLSession? = nil) async throws -> (feed: UpdateFeed, feedURL: URL)? {
+        guard !CompanySettings.current.areUpdatesOff else { throw CompanyRefusal.updates }
         guard let url = UpdateFeed.feedURL(base: config.feedBase, arch: config.arch), isAllowedTransport(url) else { throw UpdateError.notConfigured }
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)
         request.setValue("Noodle/\(config.currentVersion)", forHTTPHeaderField: "User-Agent")

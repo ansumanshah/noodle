@@ -8,7 +8,7 @@ import Testing
         let f = try MoveFixture(); defer { f.cleanup() }
         let daemon = try #require(DataFolderCopy.lock(f.source))
         #expect(throws: DataFolderMove.Failure.inUse([])) { try f.move().run() }
-        close(daemon)
+        DataFolderCopy.unlock(daemon)
         #expect(f.engine.calls == ["stop", "start"])
         #expect(!FileManager.default.fileExists(atPath: f.target.path))
         f.expectOriginalKept()

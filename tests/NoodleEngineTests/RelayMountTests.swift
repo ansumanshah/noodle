@@ -10,7 +10,7 @@ import Testing
     }
 
     @Test func relayedBindsNeedAnApprovedFolder() async throws {
-        let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let base = testFolder.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: base) }
         let approved = base.appendingPathComponent("approved"), other = base.appendingPathComponent("other")
         for d in [approved, other] { try FileManager.default.createDirectory(at: d, withIntermediateDirectories: true) }
@@ -54,6 +54,44 @@ import Testing
         #expect(try await resolve(engine, ["noodle-runner-cache-o_r:/c"], relayed: false).map(\.kind) == ["volume"])
         // Other named volumes are unaffected.
         #expect(try await resolve(engine, ["plain:/v"], relayed: true).map(\.kind) == ["volume"])
+    }
+
+    /// A volume that is a Mac folder follows the same rule as a bind, also when another container uses it later.
+    @Test func relayedVolumesOfMacFoldersNeedAnApprovedFolder() async throws {
+        let base = testFolder.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: base) }
+        let approved = base.appendingPathComponent("approved"), other = base.appendingPathComponent("other")
+        for d in [approved, other] { try FileManager.default.createDirectory(at: d, withIntermediateDirectories: true) }
+        let paths = NoodlePaths(root: base.appendingPathComponent("noodle"))
+        var settings = VMSettings.defaults()
+        settings.approvedDirectories = [try VMSettings.canonicalDirectory(approved.path)]
+        try settings.save(paths: paths)
+        let engine = Engine(paths: paths)
+        func volume(_ name: String, _ device: String) -> VolumeCreateRequest {
+            var r = VolumeCreateRequest(); r.Name = name; r.DriverOpts = ["type": "none", "o": "bind", "device": device]
+            return r
+        }
+        await #expect(throws: EngineError.self) { try await engine.createVolume(volume("planted", other.path), relayed: true) }
+        await #expect(throws: EngineError.self) { try await engine.createVolume(volume("noodle-runner-cache-a_b", approved.path), relayed: true) }
+        var host = HostConfig(); var mount = MountConfig(); mount.`Type` = "volume"; mount.Source = "inline"; mount.Target = "/m"
+        mount.VolumeOptions = try JSONDecoder().decode(MountConfig.VolumeOpts.self, from: Data(
+            #"{"DriverConfig":{"Name":"local","Options":{"type":"none","o":"bind","device":"\#(other.path)"}}}"#.utf8))
+        host.Mounts = [mount]
+        await #expect(throws: EngineError.self) { try await engine.resolveMounts(hc: host, cfg: ContainerConfig(), imageVolumes: [], relayed: true) }
+        #expect(await engine.volumes.isEmpty)
+
+        // The job swaps its approved folder for a link: the user's own container must not follow it.
+        let sub = approved.appendingPathComponent("sub")
+        try FileManager.default.createDirectory(at: sub, withIntermediateDirectories: true)
+        _ = try await engine.createVolume(volume("ok", sub.path), relayed: true)
+        #expect(try await resolve(engine, ["ok:/m"], relayed: false).map(\.kind) == ["bind"])
+        try FileManager.default.removeItem(at: sub)
+        try FileManager.default.createSymbolicLink(at: sub, withDestinationURL: other)
+        await #expect(throws: EngineError.self) { try await resolve(engine, ["ok:/m"], relayed: false) }
+        // A volume the user made keeps working with any folder.
+        _ = try await engine.createVolume(volume("mine", other.path))
+        #expect(try await resolve(engine, ["mine:/m"], relayed: false).map(\.kind) == ["bind"])
+        await #expect(throws: EngineError.self) { try await resolve(engine, ["mine:/m"], relayed: true) }
     }
 
     @Test func relayedCreateRefusesTheHomeFolder() async throws {

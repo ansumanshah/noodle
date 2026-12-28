@@ -85,7 +85,7 @@ struct InfoTab: View {
                     }
                 }
             } else if let failure {
-                Section { Label(failure, systemImage: "exclamationmark.triangle.fill").foregroundStyle(Status.warning) }
+                Section { Label(failure, systemImage: "exclamationmark.triangle.fill").foregroundStyle(Status.warningInk) }
             } else {
                 Section { HStack { ProgressView().controlSize(.regular); Text("Loading details…").foregroundStyle(.secondary) } }
             }

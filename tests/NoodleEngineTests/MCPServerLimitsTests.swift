@@ -5,7 +5,7 @@ import Testing
 /// Per-tool timeouts and image results of `noodle mcp` (ADR 0028).
 @Suite struct MCPServerLimitsTests {
     private let folder: URL = {
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("mcp-limits-\(UUID().uuidString)", isDirectory: true)
+        let url = testFolder.appendingPathComponent("mcp-limits-\(UUID().uuidString)", isDirectory: true)
         try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         return url.resolvingSymlinksInPath()
     }()

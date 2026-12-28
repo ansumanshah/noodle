@@ -6,12 +6,11 @@ extension ImageStore {
 
     public struct PullResult: Sendable {
         public var image: LocalImage
-        public var updated: Bool
-        public var digest: String
     }
 
-    /// Pull `reference`. `onLayer` runs once per layer, after its blob is present (use it to unpack into the guest).
-    public func pull(_ reference: String, platform: Platform? = nil, credential: RegistryCredential? = nil,
+    /// Pull `reference`. `takingTag` false is a pull the user did not ask for by name, such as a build's base: a tag that
+    /// another platform's image holds stays there. `onLayer` runs once per layer, after its blob is present (use it to unpack into the guest).
+    public func pull(_ reference: String, platform: Platform? = nil, credential: RegistryCredential? = nil, takingTag: Bool = true,
                      progress: @escaping ProgressHandler,
                      onLayer: (@Sendable (LayerRef) async throws -> Void)? = nil) async throws -> PullResult {
         let ref = try ImageReference.parse(reference)
@@ -19,8 +18,18 @@ extension ImageStore {
         try validateCatalog()
         progress(ProgressEvent(id: ref.tag ?? ref.digest, status: "Pulling from \(ref.familiarName)"))
 
-        if ref.digest == nil, let result = try await pullIfCurrent(ref, platform: platform, credential: credential, progress: progress, onLayer: onLayer) {
-            return result
+        if ref.digest == nil, let (current, repoDigest) = try await currentImage(ref, platform: platform, credential: credential, onLayer: onLayer) {
+            var img = current
+            if let familiar = ref.tag.map({ ref.withTag($0).familiar }), !img.repoTags.contains(familiar) {
+                var images = images
+                Self.setPulledTag(&images, familiar, on: &img, from: repoDigest, takingTag: takingTag)
+                images[img.id] = img
+                try persist(images)
+            }
+            let top = String(repoDigest.drop { $0 != "@" }.dropFirst())
+            progress(ProgressEvent(status: "Digest: \(top)"))
+            progress(ProgressEvent(status: "Status: Image is up to date for \(ref.familiar)"))
+            return PullResult(image: img)
         }
 
         let (top, resolved) = try await registry.resolve(ref, platform: platform, credential: credential)
@@ -66,15 +75,15 @@ extension ImageStore {
             parent: "", comment: "")
         img.manifestDigest = resolved.digest
         for i in img.layers.indices where img.layers[i].source == nil { img.layers[i].source = ref.name }
-        if let tag = ref.tag { Self.setTag(&images, familiar: ref.withTag(tag).familiar, on: &img) }
         let repoDigest = ref.familiarName + "@" + top.digest
+        if let tag = ref.tag { Self.setPulledTag(&images, ref.withTag(tag).familiar, on: &img, from: repoDigest, takingTag: takingTag) }
         if !img.repoDigests.contains(repoDigest) { img.repoDigests.append(repoDigest) }
         images[id] = img
         try persist(images)
 
         progress(ProgressEvent(status: "Digest: \(top.digest)"))
         progress(ProgressEvent(status: existed ? "Status: Image is up to date for \(ref.familiar)" : "Status: Downloaded newer image for \(ref.familiar)"))
-        return PullResult(image: img, updated: !existed, digest: top.digest)
+        return PullResult(image: img)
     }
 
     /// Downloads the layers with bounded parallelism, running the unpack hook per layer as each finishes.
@@ -124,9 +133,9 @@ extension ImageStore {
 
     /// Fast path for a tag that is already present: one HEAD, and when the registry still serves the digest
     /// this platform's image was pulled from (and every blob is intact), skip the manifest and token round trips.
-    private func pullIfCurrent(_ ref: ImageReference, platform: Platform, credential: RegistryCredential?, progress: ProgressHandler,
-                               onLayer: (@Sendable (LayerRef) async throws -> Void)?) async throws -> PullResult? {
-        guard let tag = ref.tag, let top = await registry.manifestDigest(ref, credential: credential) else { return nil }
+    private func currentImage(_ ref: ImageReference, platform: Platform, credential: RegistryCredential?,
+                              onLayer: (@Sendable (LayerRef) async throws -> Void)?) async throws -> (LocalImage, repoDigest: String)? {
+        guard ref.tag != nil, let top = await registry.manifestDigest(ref, credential: credential) else { return nil }
         let repoDigest = ref.familiarName + "@" + top
         guard var img = images.values.first(where: {
             $0.repoDigests.contains(repoDigest) && platform.matches(os: $0.os, architecture: $0.architecture, variant: $0.variant)
@@ -137,29 +146,11 @@ extension ImageStore {
         defer { unpin(held) }
         if let onLayer {
             for layer in img.layers { try await onLayer(layer) }
-            // Another pull may have tagged the image meanwhile; tag the current record, not the snapshot.
+            // Another pull may have tagged the image meanwhile; return the current record, not the snapshot.
             guard let current = images[img.id] else { return nil }
             img = current
         }
-        let familiar = ref.withTag(tag).familiar
-        if !img.repoTags.contains(familiar) {
-            var images = images
-            Self.setTag(&images, familiar: familiar, on: &img)
-            images[img.id] = img
-            try persist(images)
-        }
-        progress(ProgressEvent(status: "Digest: \(top)"))
-        progress(ProgressEvent(status: "Status: Image is up to date for \(ref.familiar)"))
-        return PullResult(image: img, updated: false, digest: top)
-    }
-
-    /// Move `familiar` to `img`, removing it from any other image.
-    static func setTag(_ images: inout [String: LocalImage], familiar: String, on img: inout LocalImage) {
-        for (k, var other) in images where other.id != img.id && other.repoTags.contains(familiar) {
-            other.repoTags.removeAll { $0 == familiar }
-            images[k] = other
-        }
-        if !img.repoTags.contains(familiar) { img.repoTags.append(familiar) }
+        return (img, repoDigest)
     }
 }
 

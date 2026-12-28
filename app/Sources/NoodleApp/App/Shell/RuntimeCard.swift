@@ -16,7 +16,7 @@ struct RuntimeCard<Rows: View>: View {
                     HStack(spacing: 4) {
                         StateDot(state: running ? "running" : "exited", size: 6)
                         Text(status).fontWeight(.medium)
-                            .foregroundStyle(running ? AnyShapeStyle(Status.running) : AnyShapeStyle(.secondary))
+                            .foregroundStyle(running ? AnyShapeStyle(Status.runningInk) : AnyShapeStyle(.secondary))
                             .lineLimit(1).fixedSize(horizontal: false, vertical: true)
                     }
                     .padding(.horizontal, Space.xs).padding(.vertical, 2)

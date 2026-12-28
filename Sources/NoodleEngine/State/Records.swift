@@ -13,6 +13,9 @@ struct EndpointRecord: Codable, Equatable {
     var links: [String] = []
     var ip6: String?
     var staticIP6: String?
+    var gwPriority: Int?
+    /// Options with names Docker does not know, kept for `docker inspect`.
+    var driverOpts: [String: String]?
 }
 
 struct ContainerRecord: Codable {
@@ -43,9 +46,17 @@ struct ContainerRecord: Codable {
     var primaryNetwork = "bridge"
     /// Set by `network disconnect none`: Docker then lists no network for the container. Nil on older records.
     var noneDetached: Bool?
+    /// The container whose network this one joined when it started. Names can move to another container after that.
+    var joinedNetwork: String?
+    /// The Compose project the create request named. Labels of the image do not count: it could name anybody's project.
+    var requestedProject: ModelProject?
 
     var shortID: String { String(id.prefix(12)) }
     var isRunningLike: Bool { status == .running || status == .paused || status == .restarting }
+    /// Between two automatic restarts nothing runs: the next start joins every network, in order.
+    var hasProcesses: Bool { isRunningLike && status != .restarting }
+    /// `--network none`, and no network was connected since. `NetworkDisabled` in the API stays without one for good.
+    var hasNoNetwork: Bool { primaryNetwork == "none" && (endpoints.isEmpty || config.NetworkDisabled == true) }
 }
 
 struct NetworkRecord: Codable {
@@ -81,6 +92,13 @@ struct VolumeRecord: Codable {
     var options: [String: String] = [:]
     var driver = "local"
     var anonymous = false
+    /// The options decide what is mounted. Nil on a volume an older Noodle made, which ignored them and holds its own data.
+    var optionsApply: Bool?
+    /// Made through the socket inside the VM, so its folder must be an approved one for every container, also later.
+    var fromRelay: Bool?
+
+    func mount() -> LocalVolumeMount? { optionsApply == true ? try? LocalVolumeMount.parse(options) : nil }
+    var isMacFolder: Bool { if case .folder = mount() { true } else { false } }
 }
 
 struct EngineState: Codable {

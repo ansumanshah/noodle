@@ -6,7 +6,7 @@ import Testing
 @Suite(.tags(.slow)) struct MLXServeRuntimeTests {
     /// A scratch Noodle models folder plus a tiny archive shaped like the release tarball.
     final class Fixture {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("mlx-serve-tests-\(UUID().uuidString)", isDirectory: true)
+        let root = testFolder.appendingPathComponent("mlx-serve-tests-\(UUID().uuidString)", isDirectory: true)
         var models: URL { root.appendingPathComponent("models", isDirectory: true) }
         let version = "99.1.0"
 

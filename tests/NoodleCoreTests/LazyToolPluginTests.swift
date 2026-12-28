@@ -4,8 +4,7 @@ import Testing
 
 @Suite struct LazyToolPluginTests {
     private func fixture() throws -> URL {
-        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("noodle-lazy-tool-" + UUID().uuidString)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let directory = try scratchDir("lazy-tool")
         return directory
     }
 
@@ -159,7 +158,7 @@ import Testing
 
     @Test func linksIntoTheDataFolderFollowItWhenItMoves() throws {
         let fm = FileManager.default
-        let box = fm.temporaryDirectory.appendingPathComponent("retarget-" + UUID().uuidString)
+        let box = testFolder.appendingPathComponent("retarget-" + UUID().uuidString)
         defer { try? fm.removeItem(at: box) }
         let old = box.appendingPathComponent("old"), new = box.appendingPathComponent("new")
         try fm.createDirectory(at: new, withIntermediateDirectories: true)

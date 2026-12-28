@@ -54,12 +54,16 @@ final class ModelCreateStore {
     var catalog: [LocalModel] {
         guard models.demo else { return models.models.filter { $0.kind.isCreative } }
         let installed = !DemoFlags.empty
-        return [LocalModel(id: "flux2-klein-4b", name: "FLUX.2 klein 4B · images", bytes: 4_619_699_951, installed: installed,
+        var fixed = [LocalModel(id: "flux2-klein-4b", name: "FLUX.2 klein 4B · images", bytes: 4_619_699_951, installed: installed,
                            downloadable: true, backend: .mlx, kind: .imageGeneration),
                 LocalModel(id: "kokoro-82m", name: "Kokoro 82M · text to speech", bytes: 361_760_200, installed: installed,
                            downloadable: true, backend: .mlx, kind: .textToSpeech),
                 LocalModel(id: "ltx-2.5-video", name: "LTX 2.5 · video with sound", bytes: 41_640_000_000, installed: false,
                            downloadable: true, backend: .mlx, kind: .videoGeneration)]
+        for i in fixed.indices {
+            fixed[i].license = ModelLicense(id: fixed[i].kind == .videoGeneration ? ModelLicense.ltx : "Apache-2.0", url: nil)
+        }
+        return fixed
     }
 
     /// Only kinds with an installed model show in the switch.

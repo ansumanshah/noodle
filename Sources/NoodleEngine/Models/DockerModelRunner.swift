@@ -61,7 +61,14 @@ public actor DockerModelRunner {
     private let snapshot: Snapshot?
     private var changing = false
     private var changes: [CheckedContinuation<Void, Never>] = []
+    /// The change in progress is only a request being checked, which is short. A download is not.
+    private var checking = false
+    private var checks: [CheckedContinuation<Void, Never>] = []
     private var requests = 0
+    /// The context sizes Compose files asked for, kept for when a model is loaded again. Lost when the engine restarts.
+    private var contexts: [String: Int] = [:]
+    /// Requests whose model can only load once every answer in progress has ended.
+    private var idle: [CheckedContinuation<Void, Never>] = []
 
     public init(home: URL, command: DockerModelCommand.Run? = nil, snapshot: Snapshot? = nil) {
         self.home = home
@@ -74,12 +81,29 @@ public actor DockerModelRunner {
         let native = try await installed()
         let receipts = try await receipts()
         let mapped = Set(receipts.map(\.localID))
-        var result = receipts.filter { receipt in native.contains { $0.id == receipt.localID } }.map(\.model)
+        let ids = native.map(\.id), home = home
+        let added = try await Self.disk { Self.added(ids, home: home) }
+        var result = receipts.filter { receipt in native.contains { $0.id == receipt.localID } }.map { receipt in
+            var model = receipt.model
+            model.created = added[receipt.localID] ?? model.created
+            return model
+        }
         result += native.filter { !mapped.contains($0.id) }.map {
-            Model(id: Digest.sha256(Data($0.id.utf8)), tags: [$0.id], created: 0,
+            Model(id: Digest.sha256(Data($0.id.utf8)), tags: [$0.id], created: added[$0.id] ?? 0,
                   config: .init(format: $0.backend == .llamaCPP ? "gguf" : "safetensors", size: String($0.bytes), context_size: nil))
         }
         return result.sorted { ($0.tags.first ?? $0.id) < ($1.tags.first ?? $1.id) }
+    }
+
+    /// When each model came to this Mac, in seconds since 1970, from its file or folder.
+    static func added(_ ids: [String], home: URL) -> [String: Int64] {
+        let weights = ModelLocation.weights(root: home)
+        return Dictionary(ids.compactMap { id in
+            let dates = [".gguf", ".mlx"].compactMap { suffix in
+                (try? weights.appendingPathComponent(id + suffix).resourceValues(forKeys: [.creationDateKey]))?.creationDate
+            }
+            return dates.first.map { (id, Int64($0.timeIntervalSince1970)) }
+        }, uniquingKeysWith: { first, _ in first })
     }
 
     public func inspect(_ reference: String) async throws -> DockerModelRunnerContract.Model {
@@ -110,8 +134,14 @@ public actor DockerModelRunner {
                 throw DockerModelRunnerError(400, "Invalid local model ID")
             }
             let catalog = try JSONDecoder().decode([LocalModel].self, from: await command(["catalog", "--json"]))
-            if catalog.contains(where: {
-                $0.id == reference }) { _ = try await command(["pull", reference])
+            if let model = catalog.first(where: { $0.id == reference }) {
+                // `docker model pull` shows nothing until the download ends, too late to read what it accepts.
+                if !model.installed, let license = model.license, let limit = license.limit {
+                    throw DockerModelRunnerError(403, "\(model.name) comes under the \(license.name). \(limit)"
+                        + (license.url.map { " Read it at \($0.absoluteString)." } ?? "")
+                        + " To accept it and download, run: noodle model pull \(reference)")
+                }
+                _ = try await command(["pull", reference])
             } else { try await pullOCI(reference) }
         } else { try await pullOCI(reference) }
     }
@@ -189,12 +219,21 @@ public actor DockerModelRunner {
     public func configure(_ reference: String, backend: String = "", contextSize: Int? = nil) async throws {
         try await beginChange()
         defer { endChange() }
-        guard contextSize == nil else {
-            throw DockerModelRunnerError(501, "Context-size overrides are not supported by the model CLI")
-        }
         let resolved = try await resolve(reference)
         try Self.checkBackend(backend)
-        try await ensureRunning(resolved.localID)
+        guard let wanted = contextSize, wanted > 0 else { return try await ensureRunning(resolved.localID) }
+        // Asked before loading, so a size nobody can have does not push out the model in use.
+        if let model = try await installed().first(where: { $0.id == resolved.localID }) {
+            let most = model.contextCost?.window ?? MLXServeLaunch.contextTokens(for: model.backend, physicalMemory: ProcessInfo.processInfo.physicalMemory)
+            guard wanted <= most else {
+                throw DockerModelRunnerError(409, "Noodle loads \(reference) with a context of at most \(most) tokens on this Mac, less than the \(wanted) asked for. "
+                    + "Set context_size to \(most) or less in the Compose file.")
+            }
+        }
+        try await waitUntilLoadable(resolved.localID, replacing: status())
+        // Also for a model that is loaded already: it then keeps this much when memory gets short.
+        _ = try await command(["serve", resolved.localID, "--min-context", String(wanted)])
+        contexts[resolved.localID] = wanted
     }
 
     public struct Inference: Sendable {
@@ -203,10 +242,15 @@ public actor DockerModelRunner {
     }
 
     public func beginInference(_ body: Data, backend: String) async throws -> Inference {
-        guard !changing else { throw DockerModelRunnerError(409, "Model lifecycle operation in progress") }
         guard var json = try JSONSerialization.jsonObject(with: body) as? [String: Any],
               let reference = json["model"] as? String else { throw DockerModelRunnerError(400, "model is required") }
-        changing = true
+        // Coding agents send several requests at once. Each waits for the one before it to be checked, not answered.
+        while changing {
+            guard checking else { throw DockerModelRunnerError(409, "Model lifecycle operation in progress") }
+            await withCheckedContinuation { checks.append($0) }
+            if Task.isCancelled { resumeChange(); throw CancellationError() }
+        }
+        (changing, checking) = (true, true)
         defer { endChange() }
         let resolved = try await resolve(reference)
         try Self.checkBackend(backend)
@@ -224,7 +268,12 @@ public actor DockerModelRunner {
         return .init(endpoint: endpoint, body: translated)
     }
 
-    public func endInference() { requests -= 1 }
+    public func endInference() {
+        requests -= 1
+        guard requests == 0 else { return }
+        idle.forEach { $0.resume() }
+        idle = []
+    }
 
     public func logs() async throws -> Data { try await command(["logs"]) }
 
@@ -235,13 +284,27 @@ public actor DockerModelRunner {
         }
         guard requests == 0 else { resumeChange(); throw DockerModelRunnerError(409, "Model is busy") }
         changing = true
+        // They find a change that is not a check, and are refused now instead of after a long download.
+        checks.forEach { $0.resume() }
+        checks = []
     }
 
-    private func endChange() { changing = false; resumeChange() }
+    private func endChange() { (changing, checking) = (false, false); resumeChange() }
     private func resumeChange() {
-        if !changing, !changes.isEmpty { changes.removeFirst().resume() }
+        guard !changing else { return }
+        if !checks.isEmpty { checks.removeFirst().resume() } else if !changes.isEmpty { changes.removeFirst().resume() }
     }
 
+    /// llama.cpp serves one model per process, so loading another would cut off the answers in progress.
+    private func waitUntilLoadable(_ id: String, replacing current: LocalModelStatus) async throws {
+        guard requests > 0, current.model != id else { return }
+        if current.backend == .mlx, try await installed().first(where: { $0.id == id })?.backend == .mlx { return }
+        while requests > 0 { await withCheckedContinuation { idle.append($0) } }
+        try Task.checkCancellation()
+    }
+}
+
+extension DockerModelRunner {
     private func installed() async throws -> [LocalModel] {
         try JSONDecoder().decode([LocalModel].self, from: await command(["list", "--json"]))
     }
@@ -280,7 +343,12 @@ public actor DockerModelRunner {
     private func ensureRunning(_ id: String) async throws {
         let current = try await status()
         // mlx-serve keeps one process and port, and loads another model through the CLI.
-        if current.phase != .ready || current.model != id { _ = try await command(["serve", id]) }
+        // One that lost context since gets it back, unless that would cut off an answer.
+        let short = requests == 0 && current.contextTokens.map { $0 < contexts[id] ?? 0 } == true
+        if current.phase != .ready || current.model != id || short {
+            try await waitUntilLoadable(id, replacing: current)
+            _ = try await command(["serve", id] + (contexts[id].map { ["--min-context", String($0)] } ?? []))
+        }
     }
 
     private func resolve(_ reference: String) async throws -> (model: Model, localID: String) {
@@ -321,7 +389,7 @@ public actor DockerModelRunner {
     }
 
     private static func checkBackend(_ backend: String) throws {
-        guard backend.isEmpty || backend == "mlx" else { throw DockerModelRunnerError(404, "Backend not found for this model") }
+        guard ["", "mlx", "llama.cpp"].contains(backend) else { throw DockerModelRunnerError(404, "Backend not found for this model") }
     }
 }
 

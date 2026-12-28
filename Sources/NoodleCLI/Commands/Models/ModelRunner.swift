@@ -58,6 +58,7 @@ struct ModelRunner {
         }
         let result = runCommand("/usr/bin/curl", arguments + [url.absoluteString])
         let failure = { LocalModelMemoryRefusal.userMessage(for: result.out) ?? "model request failed: \(result.out.prefix(2048))" }
+        if result.code != 0, LocalModelMemoryRefusal.contextDidNotFit(result.out) { throw ModelContextFailure() }
         guard result.code == 0 else { throw CLIError(failure()) }
         return Data(result.out.utf8)
     }
@@ -122,7 +123,7 @@ struct ModelRunner {
     }
 
     /// The last 16 KB of the runtime log.
-    private func logEnd() -> String {
+    func logEnd() -> String {
         guard let handle = try? FileHandle(forReadingFrom: log) else { return "" }
         defer { try? handle.close() }
         let size = (try? handle.seekToEnd()) ?? 0
@@ -229,6 +230,12 @@ struct ModelRunner {
             "--header", "@\(headerFile.path)", "--header", "Content-Type: application/json", "--data-binary", "@-",
             endpoint.baseURL.appendingPathComponent("chat/completions").absoluteString,
         ], input: input)
+        if result.code != 0, LocalModelMemoryRefusal.contextDidNotFit(result.out) {
+            // An unloaded model came back while memory was short. `stepContextDown` fails at the smallest context, which ends this.
+            let status = try store.withLock("operation") { try stepContextDown(model, keeping: nil) }
+            if let tokens = status.contextTokens { err("Loaded \(model) with a smaller context (\(tokens) tokens), because memory was short.") }
+            return try chat(messages, model: model)
+        }
         if result.code != 0, let refusal = LocalModelMemoryRefusal.userMessage(for: result.out) {
             throw CLIError(refusal)
         }

@@ -122,6 +122,7 @@ if [ "\${1:-}" = "package" ] && [ "\${2:-}" = "describe" ]; then
   {"name":"noodle-machine","type":{"executable":null}},
   {"name":"noodle-runner-vm","type":{"executable":null}},
   {"name":"noodle-computer","type":{"executable":null}},
+  {"name":"noodle-database","type":{"executable":null}},
   {"name":"NoodleCore","type":{"library":["automatic"]}}
 ]}
 JSON
@@ -147,7 +148,7 @@ if [ "\${1:-}" = "build" ]; then
   count=\$(cat "\$count_file" 2>/dev/null || echo 0)
   echo \$((count + 1)) >"\$count_file"
   mkdir -p "\$bin"
-  for p in noodled noodle noodle-machine noodle-runner-vm noodle-computer; do
+  for p in noodled noodle noodle-machine noodle-runner-vm noodle-computer noodle-database; do
     printf '#!/bin/sh\necho %s\n' "\$p" >"\$bin/\$p"
     chmod +x "\$bin/\$p"
   done

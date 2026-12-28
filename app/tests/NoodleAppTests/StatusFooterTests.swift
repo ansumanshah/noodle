@@ -48,6 +48,14 @@ import NoodleModels
         #expect(chips[2].text == nil && chips[2].value == "Runners off" && !chips[2].running)
     }
 
+    @Test func containerWordsNeverClaimContainersThatAreNotThere() {
+        var s = FooterState()
+        s.linuxVM = .init(state: "Running", running: true)
+        #expect(s.chips[0].words == "no containers running")
+        s.linuxVM = .init(state: "Sleeping")
+        #expect(s.chips[0].words == "containers sleeping")
+    }
+
     @Test func chipsOpenTheirPage() {
         #expect(FooterChip.Kind.linuxVM.route == .overview)
         #expect(FooterChip.Kind.macVM.route == .machines && FooterChip.Kind.machines.route == .machines)

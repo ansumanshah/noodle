@@ -7,8 +7,10 @@ import Foundation
 import CryptoKit
 
 func fail(_ m: String) -> Never { FileHandle.standardError.write(Data("update-sign: \(m)\n".utf8)); exit(1) }
+// Pass - to sign without writing a private key to disk.
 func load(_ path: String) -> Curve25519.Signing.PrivateKey {
-    guard let text = try? String(contentsOfFile: path, encoding: .utf8),
+    let input = path == "-" ? try? FileHandle.standardInput.readToEnd() : try? Data(contentsOf: URL(fileURLWithPath: path))
+    guard let input, let text = String(data: input, encoding: .utf8),
           let raw = Data(base64Encoded: text.trimmingCharacters(in: .whitespacesAndNewlines)),
           let key = try? Curve25519.Signing.PrivateKey(rawRepresentation: raw) else { fail("cannot read key \(path)") }
     return key

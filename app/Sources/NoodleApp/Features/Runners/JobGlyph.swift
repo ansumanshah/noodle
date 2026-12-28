@@ -9,8 +9,8 @@ struct JobGlyph: View {
         if running { return ("circle.dotted", .secondary) }
         guard let job else { return ("circle", .secondary) }
         return switch job.conclusion {
-        case "success": ("checkmark.circle.fill", Status.running)
-        case "failure", "cancelled", "timed_out": ("xmark.circle.fill", Status.error)
+        case "success": ("checkmark.circle.fill", Status.runningInk)
+        case "failure", "cancelled", "timed_out": ("xmark.circle.fill", Status.errorInk)
         default: ("minus.circle.fill", .secondary)
         }
     }

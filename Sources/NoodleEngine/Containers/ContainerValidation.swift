@@ -6,14 +6,15 @@ extension Engine {
     /// Options that would otherwise be accepted and silently ignored. A clear refusal beats a container that is less isolated or
     /// less constrained than the command line says.
     static func refuseUnsupported(_ hc: HostConfig) throws {
-        if hc.PidMode == "host" {
-            throw EngineError.invalid("--pid=host is not supported: containers run in a Linux VM, so the host PID namespace would be the VM's, not your Mac's")
-        }
+        try refuseUnsupportedNamespaces(hc)
+        try refuseUnsupportedResources(hc)
+        try refuseUnsupportedSecurity(hc)
+        try validateBindModes((hc.Binds ?? []).flatMap { $0.split(separator: ":", omittingEmptySubsequences: false).dropFirst(2).joined(separator: ":").split(separator: ",").map(String.init) })
         if !hc.CgroupParent.isEmpty {
-            throw EngineError.invalid("--cgroup-parent is not supported: Noodle places every container in its own cgroup under its own parent")
+            throw EngineError.invalid("--cgroup-parent is not supported: Noodle places every container in its own cgroup under its own parent. Remove it, and set limits on each container")
         }
         if let d = hc.Devices, let first = d.first {
-            throw EngineError.invalid("--device \(first.PathOnHost) is not supported: devices of your Mac cannot be passed into the Linux VM")
+            throw EngineError.invalid("--device \(first.PathOnHost) is not supported: devices of your Mac cannot be passed into the Linux VM. Remove it; the container runs without the device")
         }
         if let request = hc.DeviceRequests?.first(where: { $0.Driver != DeviceRequest.modelsDriver }) {
             // Docker's own wording first, so scripts that match it keep working.

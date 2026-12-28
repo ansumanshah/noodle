@@ -18,14 +18,14 @@ NOODLE=${NOODLE:-$BIN/noodle}
 export NOODLE_RESOURCES=${NOODLE_RESOURCES:-$ROOT/build/resources}
 export PATH="$ROOT/build/tools:$PATH"
 . "$ROOT/tests/stable-homes.sh"
-NOODLE_HOME=$(mktemp -d /tmp/nm.XXXXXX)
+NOODLE_HOME=$(mktemp -d "${E2E_HOME_ROOT:-/tmp}/nm.XXXXXX")
 export NOODLE_HOME
 export NOODLE_NAMES_HTTP_PORT=0 NOODLE_NAMES_HTTPS_PORT=0 NOODLE_HTTP_PORT=19890 NOODLE_HTTPS_PORT=19891   # beside the e2e groups in the release gate
 export DOCKER_HOST=unix://$NOODLE_HOME/run/docker.sock
 export DOCKER_CONFIG=$NOODLE_HOME/dockercfg
 mkdir -p "$DOCKER_CONFIG" "$NOODLE_HOME/boot"
 for f in vmlinux initramfs.cpio.gz; do cp -c "$NOODLE_RESOURCES/$f" "$NOODLE_HOME/boot/$f" 2>/dev/null || cp "$NOODLE_RESOURCES/$f" "$NOODLE_HOME/boot/$f"; done
-SHARE=$(mktemp -d /tmp/nm-share.XXXXXX)
+SHARE=$(mktemp -d "${E2E_HOME_ROOT:-/tmp}/nm-share.XXXXXX")
 MYUID=$(id -u)
 ME=$(id -un)
 PASS=0
@@ -36,7 +36,7 @@ cleanup() {
   trap - EXIT INT TERM
   kill "${LIMIT_PID:-0}" 2>/dev/null
   for p in $(pgrep -f "noodle-machine run --dir $NOODLE_HOME" 2>/dev/null); do kill -TERM "$p" 2>/dev/null; done
-  for n in ubu alp shr sd badsd badimage; do
+  for n in ubu alp shr sd badsd badimage ubu-copy alp-copy sd-copy alp-cut; do
     [ -d "$NOODLE_HOME/machines/$n" ] && T 60 "$NOODLE" machine delete "$n" --yes >/dev/null 2>&1
   done
   if [ -n "$NOODLED_PID" ]; then
@@ -53,6 +53,9 @@ ok() { PASS=$((PASS + 1)); echo "PASS $1"; }
 bad() { FAIL=$((FAIL + 1)); echo "FAIL $1"; if [ -n "${2:-}" ]; then printf '  %s\n' "${2//$'\n'/$'\n  '}"; fi; }
 expect() { # name expected actual
   if [ "$2" = "$3" ]; then ok "$1"; else bad "$1" "expected [$2] got [$3]"; fi
+}
+differ() { # name a b: both present and not the same
+  if [ -n "$2" ] && [ -n "$3" ] && [ "$2" != "$3" ]; then ok "$1"; else bad "$1" "got [$2] and [$3]"; fi
 }
 # Every client call has a timeout: a hung guest must fail a check, not the suite.
 T() { # seconds cmd...
@@ -201,6 +204,14 @@ systemctl daemon-reload && systemctl start noodle-test.service'
   case "$state" in running|degraded) ok "systemd-boot-under-60s" ;; *) bad "systemd-boot-under-60s" "$state" ;; esac
   expect "systemd-clean-stop" "clean" "$(sh_ sd cat /var/lib/noodle-unit-stop)"
   expect "systemd-restart-pid1" "systemd" "$(sh_ sd cat /proc/1/comm)"
+  # A clone of a systemd machine: its own machine-id, and systemd again after the first boot under the minimal init.
+  T 300 "$NOODLE" machine clone sd sd-copy --yes >/dev/null 2>&1 </dev/null; expect "systemd-clone" "0" "$?"
+  expect "systemd-clone-source-runs-again" "systemd" "$(sh_ sd cat /proc/1/comm)"
+  T 300 "$NOODLE" machine start sd-copy >/dev/null 2>&1 </dev/null; expect "systemd-clone-start" "0" "$?"
+  expect "systemd-clone-pid1" "systemd" "$(sh_ sd-copy cat /proc/1/comm)"
+  expect "systemd-clone-hostname" "sd-copy" "$(sh_ sd-copy hostname)"
+  differ "systemd-clone-own-machine-id" "$(sh_ sd cat /etc/machine-id)" "$(sh_ sd-copy cat /etc/machine-id)"
+  T 110 "$NOODLE" machine delete sd-copy --yes >/dev/null 2>&1
   # A unit stalling sysinit.target must not hide the agent: start still succeeds (the agent is not ordered after dbus.socket).
   sh_ sd sudo sh -c 'printf "[Unit]\nDefaultDependencies=no\nBefore=sysinit.target\n[Service]\nType=oneshot\nTimeoutStartSec=300\nExecStart=/bin/sleep 250\n[Install]\nWantedBy=sysinit.target\n" > /etc/systemd/system/stall.service && systemctl enable stall.service'
   T 110 "$NOODLE" machine stop sd >/dev/null 2>&1
@@ -222,6 +233,90 @@ expect "share-write-owner-on-mac" "$ME" "$(stat -f %Su "$SHARE/guest.txt" 2>/dev
 expect "share-no-users" "absent" "$(sh_ shr sh -c 'test -e /Users && echo present || echo absent')"
 expect "share-only-one-mount" "1" "$(sh_ shr sh -c 'grep -c virtiofs /proc/mounts' | tr -d '\r')"
 expect "share-cwd-maps" "/mnt/share" "$(cd "$SHARE" && T 60 "$NOODLE" machine shell shr -- pwd </dev/null)"
+
+# ---- snapshots and restore
+M() { T 300 "$NOODLE" machine "$@" 2>&1 </dev/null; }
+mstate() { "$NOODLE" machine list | awk -v n="$1" '$1==n {print $2}'; }
+own_bytes() { "$NOODLE" machine snapshots "$1" --json | python3 -c 'import json,sys; print(next((s["ownBytes"] for s in json.load(sys.stdin)["snapshots"] if s["name"] == sys.argv[1]), "missing"))' "$2"; }
+sh_ alp sh -c 'echo saved > ~/precious; sync'
+M snapshot alp >/dev/null; expect "snapshot-of-a-running-machine-needs-yes" "2" "$?"
+expect "snapshot-refused-keeps-it-running" "running" "$(mstate alp)"
+out=$(M snapshot alp --yes); expect "snapshot-running" "0" "$?"
+case "$out" in *"Saved snapshot-1 of alp"*) ok "snapshot-default-name" ;; *) bad "snapshot-default-name" "$out" ;; esac
+expect "snapshot-starts-it-again" "running" "$(mstate alp)"
+sh_ alp sh -c 'rm ~/precious; sync'
+M stop alp >/dev/null
+M restore alp snapshot-1 >/dev/null; expect "restore-stopped" "0" "$?"
+expect "restore-leaves-it-stopped" "stopped" "$(mstate alp)"
+M snapshot alp quiet >/dev/null; expect "snapshot-stopped" "0" "$?"
+bytes=$(own_bytes alp quiet)
+if [ "$bytes" != missing ] && [ "$bytes" -le 1048576 ]; then ok "snapshot-adds-almost-no-disk"; else bad "snapshot-adds-almost-no-disk" "$bytes bytes"; fi
+M start alp >/dev/null
+expect "restore-brings-the-file-back" "saved" "$(sh_ alp sh -c 'cat ~/precious')"
+M restore alp before-restore --yes >/dev/null; expect "restore-can-be-taken-back" "0" "$?"
+expect "restore-taken-back-content" "absent" "$(sh_ alp sh -c 'test -e ~/precious && echo present || echo absent')"
+M stop alp >/dev/null
+out=$(M restore alp snapshot-1); expect "second-restore-needs-yes" "2" "$?"
+case "$out" in *"This deletes before-restore, the disk kept on "*) ok "second-restore-names-the-kept-disk" ;; *) bad "second-restore-names-the-kept-disk" "$out" ;; esac
+M start alp >/dev/null
+expect "second-restore-refused-changes-nothing" "absent" "$(sh_ alp sh -c 'test -e ~/precious && echo present || echo absent')"
+M snapshot alp quiet --yes >/dev/null; expect "snapshot-refuses-a-taken-name" "1" "$?"
+M snapshot alp before-restore --yes >/dev/null; expect "snapshot-refuses-the-reserved-name" "2" "$?"
+M restore alp nope --yes >/dev/null; expect "restore-refuses-an-unknown-snapshot" "1" "$?"
+M snapshot alp --delete quiet >/dev/null; expect "snapshot-delete-needs-yes" "2" "$?"
+M snapshot alp --delete quiet --yes >/dev/null; expect "snapshot-delete" "0" "$?"
+expect "snapshot-deleted" "missing" "$(own_bytes alp quiet)"
+expect "snapshot-delete-keeps-it-running" "running" "$(mstate alp)"
+mkdir "$NOODLE_HOME/machines/half"
+sed -e 's/"ready" : true/"ready" : false/' -e 's/"name" : "alp"/"name" : "half"/' "$NOODLE_HOME/machines/alp/machine.json" >"$NOODLE_HOME/machines/half/machine.json"
+out=$(M snapshot half); expect "snapshot-refuses-an-incomplete-machine" "1" "$?"
+case "$out" in *"not set up completely"*) ok "snapshot-incomplete-reason" ;; *) bad "snapshot-incomplete-reason" "$out" ;; esac
+rm -rf "$NOODLE_HOME/machines/half"
+
+# ---- clones run beside their source with an identity of their own
+sh_ alp sudo sh -c 'apk add -q --no-cache openssh && ssh-keygen -A >/dev/null'
+for m in alp ubu; do
+  sh_ $m sudo sh -c 'tr -d - < /proc/sys/kernel/random/uuid > /etc/machine-id; sync'
+  M clone $m $m-copy --yes >/dev/null; expect "$m-clone" "0" "$?"
+  expect "$m-clone-source-runs-again" "running" "$(mstate $m)"
+  expect "$m-clone-is-stopped" "stopped" "$(mstate $m-copy)"
+  M snapshot $m-copy >/dev/null; expect "$m-clone-snapshot-needs-a-first-start" "1" "$?"
+  M start $m-copy >/dev/null; expect "$m-clone-start" "0" "$?"
+  expect "$m-clone-hostname" "$m-copy" "$(sh_ $m-copy hostname)"
+  differ "$m-clone-own-address" "$(sh_ $m cat /run/noodle-ip)" "$(sh_ $m-copy cat /run/noodle-ip)"
+  id=$(sh_ $m-copy cat /etc/machine-id)
+  differ "$m-clone-own-machine-id" "$(sh_ $m cat /etc/machine-id)" "$id"
+  M restart $m-copy >/dev/null
+  expect "$m-clone-keeps-its-machine-id" "${id:-EMPTY}" "$(sh_ $m-copy cat /etc/machine-id)"
+  expect "$m-clone-has-the-files" "${marker:+yes}" "$(sh_ $m-copy sh -c 'test -s ~/marker && echo yes')"
+done
+differ "alp-clone-own-ssh-host-key" "$(sh_ alp cat /etc/ssh/ssh_host_ed25519_key.pub | cut -d ' ' -f 2)" "$(sh_ alp-copy cat /etc/ssh/ssh_host_ed25519_key.pub | cut -d ' ' -f 2)"
+case "$(M snapshots alp-copy)" in "No snapshots of alp-copy"*) ok "clone-has-no-snapshots" ;; *) bad "clone-has-no-snapshots" ;; esac
+M clone alp ubu --yes >/dev/null; expect "clone-refuses-a-taken-name" "1" "$?"
+M delete alp-copy --yes >/dev/null
+M clone alp alp-copy --snapshot snapshot-1 >/dev/null; expect "clone-of-a-snapshot-stops-nothing" "0" "$?"
+M start alp-copy >/dev/null
+expect "clone-of-a-snapshot-has-its-files" "saved" "$(sh_ alp-copy sh -c 'cat ~/precious')"
+# The CLI dies during a clone's first start and the VM lives on. The next command must not accept that VM.
+cut_state() { # name: is the VM up, and does the clone still wait for its identity
+  pgrep -f "noodle-machine run --dir $NOODLE_HOME/machines/$1 " >/dev/null && echo "up $(grep -c newIdentity "$NOODLE_HOME/machines/$1/machine.json")"
+}
+M snapshot alp ids --yes >/dev/null
+for again in start shell; do
+  M clone alp alp-cut --snapshot ids >/dev/null
+  "$NOODLE" machine start alp-cut >/dev/null 2>&1 </dev/null & cut=$!
+  for _ in $(seq 1 200); do [ -n "$(cut_state alp-cut)" ] && break; sleep 0.02; done
+  kill -KILL $cut 2>/dev/null; wait $cut 2>/dev/null
+  sleep 2   # the VM finishes booting without the CLI
+  expect "clone-cut-short-then-$again-setup" "up 1" "$(cut_state alp-cut)"
+  if [ $again = start ]; then M start alp-cut >/dev/null; else M shell alp-cut -- true >/dev/null; fi
+  expect "clone-cut-short-then-$again" "0" "$?"
+  expect "clone-cut-short-then-$again-finishes" "up 0" "$(cut_state alp-cut)"
+  differ "clone-cut-short-then-$again-own-machine-id" "$(sh_ alp cat /etc/machine-id)" "$(sh_ alp-cut cat /etc/machine-id)"
+  M delete alp-cut --yes >/dev/null
+done
+expect "clone-leaves-no-staging" "0" "$(find "$NOODLE_HOME/machines" -maxdepth 1 -name '.*' -mindepth 1 | wc -l | tr -d ' ')"
+for m in alp-copy ubu-copy; do M delete $m --yes >/dev/null; done
 
 # ---- docker still works while machines run
 expect "docker-run-alongside" "alive" "$(T 180 docker run --rm alpine:3.22 echo alive 2>&1 | tail -n 1)"

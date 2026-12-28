@@ -32,7 +32,9 @@ extension Engine {
         Task { [nets] in
             try? await self.withLock(id) {
                 if let c = self.containers[id], c.status == .exited, c.guestMounts.contains(where: { $0.kind == "bind" }) {
-                    self.hostEvents.remove(containerID: id); await self.runtime(id).vm.removeHostShares(containerID: id)
+                    self.hostEvents.remove(containerID: id); self.folderReturns?.remove(containerID: id)
+                    await self.runtime(id).vm.removeHostShares(containerID: id)
+                    await self.runtime(id).vm.removeHostShares(containerID: Self.copyShares(id))
                 }
             }
             for n in nets { if let net = self.networks[n] { await self.syncDNS(net) } }

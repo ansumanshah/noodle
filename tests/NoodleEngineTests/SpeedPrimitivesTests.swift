@@ -5,7 +5,7 @@ import Testing
 
 @Suite struct SpeedPrimitivesTests {
     @Test func fileDigestMatchesDataDigest() throws {
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("noodle-digest-\(UUID().uuidString)")
+        let url = testFolder.appendingPathComponent("noodle-digest-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: url) }
         let data = Data((0..<(3 << 20) + 17).map { UInt8(truncatingIfNeeded: $0 &* 31) })
         try data.write(to: url)

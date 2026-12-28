@@ -12,8 +12,8 @@ struct ModelRunnerAccess: Codable, Sendable {
         .init(host: "http://host.docker.internal:\(port)" + prefix, proxy: "http://127.0.0.1:\(port)")
     }
 
-    func target(_ uri: String, method: HTTPMethod, loopback: Bool) throws -> String {
-        let path: String
+    func target(_ uri: String, method: HTTPMethod, loopback: Bool, named: Bool = false) throws -> String {
+        var path: String
         let query: String
         if uri.hasPrefix("http://") || uri.hasPrefix("https://") {
             guard let url = URLComponents(string: uri), url.scheme == "http", url.host == "host.docker.internal",
@@ -27,17 +27,20 @@ struct ModelRunnerAccess: Codable, Sendable {
             path = parts.path
             query = parts.query.isEmpty ? "" : "?" + parts.query
         }
-        guard path.hasPrefix(prefix + "/") else { throw DockerModelRunnerError(401, "Model Runner key required") }
-        var target = String(path.dropFirst(prefix.count))
+        // Docker's samples add "/chat/completions" to an address that ends in a slash.
+        while path.contains("//") { path = path.replacingOccurrences(of: "//", with: "/") }
+        // Callers of `model-runner.docker.internal` show no key. The engine decides by the container they are (ADR 0043).
+        guard named || path.hasPrefix(prefix + "/") else { throw DockerModelRunnerError(401, "Model Runner key required") }
+        var target = named && !path.hasPrefix(prefix + "/") ? path : String(path.dropFirst(prefix.count))
         if target.hasPrefix("/v1/") { target = "/engines" + target }
         if !loopback {
             let parts = URLParts.segments(target)
-            let metadata = (method == .GET || method == .HEAD) &&
-                (target == "/models" || target.hasPrefix("/engines/v1/models") || target.hasPrefix("/engines/mlx/v1/models"))
-            let inference = method == .POST &&
-                ["/engines/v1/chat/completions", "/engines/v1/completions", "/engines/v1/embeddings",
-                 "/engines/v1/audio/speech", "/engines/mlx/v1/chat/completions", "/engines/mlx/v1/completions",
-                 "/engines/mlx/v1/embeddings", "/engines/mlx/v1/audio/speech"].contains(target)
+            // Docker's samples name its engine, llama.cpp. Noodle answers with the engine the model needs.
+            let engines = ["/engines/v1/", "/engines/mlx/v1/", "/engines/llama.cpp/v1/"]
+            let metadata = (method == .GET || method == .HEAD) && (target == "/models" || engines.contains { target.hasPrefix($0 + "models") })
+            let inference = method == .POST && (target == "/anthropic/v1/messages" || engines.contains { engine in
+                ["chat/completions", "completions", "embeddings", "audio/speech"].contains { target == engine + $0 }
+            })
             guard metadata || inference, !parts.contains(where: { $0 == "." || $0 == ".." || $0.contains("/") }) else {
                 throw DockerModelRunnerError(403, "Model management requires the local Docker socket")
             }

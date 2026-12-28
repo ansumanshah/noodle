@@ -23,8 +23,21 @@ public enum LlamaServer {
     public static func handles(_ weights: URL, physicalMemory: UInt64 = ProcessInfo.processInfo.physicalMemory) -> Bool {
         // Ollama stores GGUF weights as blobs with no extension.
         guard ["gguf", ""].contains(weights.pathExtension), let architecture = architecture(ofGGUF: weights) else { return false }
-        if architectures.contains(architecture) { return true }
+        if architectures.contains(architecture) || projector(beside: weights) != nil { return true }
         return !mlxServeFits(weights, physicalMemory: physicalMemory)
+    }
+
+    static let projectorName = "mmproj.gguf"
+
+    /// The part of a voice model that hears and speaks, installed beside its weights. Only llama.cpp holds a spoken
+    /// conversation (`/v1/realtime`), so these models go there. Only one that Noodle's own receipt names counts: imported
+    /// and borrowed models can have any file of that name next to them.
+    public static func projector(beside weights: URL) -> URL? {
+        let bundle = weights.deletingLastPathComponent(), file = bundle.appendingPathComponent(projectorName)
+        guard FileManager.default.fileExists(atPath: file.path),
+              let data = try? Data(contentsOf: bundle.appendingPathComponent("receipt.json")),
+              let receipt = try? JSONDecoder().decode(LocalModelHuggingFace.Receipt.self, from: data) else { return nil }
+        return receipt.projector == nil ? nil : file
     }
 
     /// Whether `weights` are one of the architectures only llama.cpp runs, which need a 16 GB Mac.
@@ -238,16 +251,19 @@ public enum LlamaServer {
                                  keyFile: URL, cpuMoELayers: Int, idleSeconds: UInt32? = nil,
                                  multiTokenPrediction: Bool = false, network: Bool = false,
                                  physicalMemory: UInt64 = 16 << 30, architecture: String? = nil,
-                                 parallel: Int? = nil, kvBytesPerToken: UInt64? = nil) -> [String] {
+                                 parallel: Int? = nil, kvBytesPerToken: UInt64? = nil, contextTokens window: Int? = nil,
+                                 projector: URL? = nil) -> [String] {
         [executable, "-m", model.url.path, "--alias", model.alias,
          "--host", network ? "0.0.0.0" : endpoint.host, "--port", String(endpoint.port), "--api-key-file", keyFile.path,
-         "-c", String(contextTokens(physicalMemory: physicalMemory, architecture: architecture, kvBytesPerToken: kvBytesPerToken)),
+         "-c", String(window ?? contextTokens(physicalMemory: physicalMemory, architecture: architecture, kvBytesPerToken: kvBytesPerToken)),
          "-ngl", "999", "-fa", "on", "--jinja", "-ot", "per_layer_token_embd=CPU",
          "--load-mode", "mmap", "--cache-type-k", "q8_0", "--cache-type-v", "q8_0", "--cache-ram", "1024"]
             + (idleSeconds.map { ["--sleep-idle-seconds", String($0)] } ?? [])
             + (parallel.map { ["-np", String($0), "--kv-unified"] } ?? [])
             + (multiTokenPrediction ? ["--spec-type", "draft-mtp"] : [])
             + sampling(architecture: architecture)
+            // LFM3-Audio's model card: temperature 0 for text. How its voice is sampled is in the file.
+            + (projector.map { ["--mmproj", $0.path, "--temp", "0"] } ?? [])
             + checkpoints(architecture: architecture)
             + ["--n-cpu-moe", String(cpuMoELayers)]
     }

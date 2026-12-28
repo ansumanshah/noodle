@@ -65,7 +65,7 @@ struct LauncherView: View {
         switch model.state.screen {
         case .noModel:
             // A start that failed says why, above the button to try again.
-            if let problem = model.store.problem { Text(problem.detail).foregroundStyle(Status.error).textSelection(.enabled) }
+            if let problem = model.store.problem { Text(problem.detail).foregroundStyle(Status.errorInk).textSelection(.enabled) }
             HStack(spacing: Control.gap) {
                 if model.starting {
                     ProgressView().controlSize(.small)
@@ -81,7 +81,7 @@ struct LauncherView: View {
                 }
             }
         case .error(let message):
-            Text(message).foregroundStyle(Status.error).textSelection(.enabled)
+            Text(message).foregroundStyle(Status.errorInk).textSelection(.enabled)
         default:
             EmptyView()
         }

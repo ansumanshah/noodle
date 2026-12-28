@@ -18,8 +18,9 @@ import NoodleModels
     }
 
     @Test func statsLineShowsModelSpeedContextAndCache() {
-        let done = ModelGenerationMetrics(timeToFirstToken: 0.5, elapsed: 4.5, outputTokens: 200, cachedTokens: 3000, promptTokens: 3100)
-        // 3000 cached tokens at the rate of the 100 read in 0.5 s: 15 s saved.
+        let done = ModelGenerationMetrics(timeToFirstToken: 0.5, elapsed: 4.5, outputTokens: 200, cachedTokens: 3000, promptTokens: 3100,
+                                          serverPromptPerSecond: 200)
+        // 3000 cached tokens at the server's own 200 a second.
         #expect(done.secondsSavedByCache == 15)
         #expect(done.statsLine(model: "Qwen", streaming: false, contextLimit: 32_000)
                 == "Qwen · 50 tok/s · 3.3k of 32k · read from cache, saved 15.0 s")
@@ -30,12 +31,14 @@ import NoodleModels
         #expect(ModelGenerationMetrics.contextText(used: 12_400, limit: 131_072) == "12k of 128k")
     }
 
-    @Test func cacheSavingIgnoresTinyUncachedTailsAndUsesThisRoundsPrefill() {
-        // One fresh token after 30 s says nothing about the prefill rate.
-        #expect(ModelGenerationMetrics(timeToFirstToken: 30, elapsed: 31, cachedTokens: 5000, promptTokens: 5001).secondsSavedByCache == nil)
-        // Time to first word counts earlier rounds; the saving uses this round's own prefill.
-        let later = ModelGenerationMetrics(timeToFirstToken: 40, elapsed: 45, cachedTokens: 3000, promptTokens: 3100, prefillSeconds: 0.5)
-        #expect(later.secondsSavedByCache == 15)
+    @Test func cacheSavingNeedsTheServersOwnReadingSpeed() {
+        // One fresh token says nothing about the reading rate.
+        #expect(ModelGenerationMetrics(timeToFirstToken: 30, elapsed: 31, cachedTokens: 5000, promptTokens: 5001,
+                                       serverPromptPerSecond: 1).secondsSavedByCache == nil)
+        // mlx-serve gives no rate. Reloading the model took most of these 8 s, so they are not 240 s saved.
+        let reloaded = ModelGenerationMetrics(timeToFirstToken: 8, elapsed: 12, outputTokens: 80, cachedTokens: 3000, promptTokens: 3100)
+        #expect(reloaded.secondsSavedByCache == nil)
+        #expect(reloaded.statsLine(model: nil, streaming: false, contextLimit: nil).hasSuffix("read from cache"))
     }
 
     @Test func llamaServerTimingsReportCachedTokens() throws {

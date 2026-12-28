@@ -59,7 +59,21 @@ test: test-unit test-vm
 
 # Swift tests without the `slow` tag (processes, sockets, real timers).
 test-fast:
-    swift test --skip "$(scripts/slow-tests.sh)"
+    SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH=8 swift test --skip "$(scripts/slow-tests.sh)"
+
+# Tests of the BuildKit adapter, which is written in Go.
+test-buildkit-adapter:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    # A stale inherited GOROOT breaks the build; go finds its own.
+    unset GOROOT
+    if ! go version >/dev/null 2>&1; then
+      echo "Go is missing, so the BuildKit adapter tests did not run. Install the version in mise.toml with: mise install go" >&2
+      exit 1
+    fi
+    cd tools/buildkit-adapter
+    go vet ./...
+    go test ./...
 
 # Quick checks: never starts a daemon or VM.
 test-unit:
@@ -68,14 +82,24 @@ test-unit:
     # Zig tests and shellcheck do not touch SwiftPM, so they overlap with the Swift build and tests.
     (cd guest && "{{zig}}" build test) & zig_pid=$!
     shellcheck --severity=error scripts/*.sh scripts/mkinitramfs tests/*.sh tests/e2e/*.sh & lint_pid=$!
+    just test-buildkit-adapter & adapter_pid=$!
+    # A few at a time, so a test's own waits do not run out behind hundreds of others (see scripts/test-app-shards.sh).
+    export SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH="${SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH:-8}"
     # SWIFT_TEST_FLAGS: extra flags, e.g. --no-parallel on a machine with few cores.
     # shellcheck disable=SC2086
     swift test ${SWIFT_TEST_FLAGS:-}
-    NOODLE_BIN="$(swift build --show-bin-path)/noodle" bash tests/names.sh
-    NOODLE_BIN="$(swift build --show-bin-path)/noodle" bash tests/models-imports.sh
+    bash tests/temp-folder.sh
+    bin="$(swift build --show-bin-path)/noodle"
+    NOODLE_BIN="$bin" bash tests/names.sh
+    NOODLE_BIN="$bin" bash tests/models-imports.sh
+    NOODLE_BIN="$bin" bash tests/workflows.sh
+    python3 tests/database-policy.py "$(dirname "$bin")/noodle-database"
     bash tests/build-caches.sh
+    bash tests/release-gate.sh
+    bash tests/app-shards.sh
     wait "$zig_pid"
     wait "$lint_pid"
+    wait "$adapter_pid"
 
 # VM suites share an advisory lock. Set NOODLE_VM_LOCK to the coordinator's
 # lock path when running alongside other VM users. Build before taking the lock.

@@ -180,7 +180,7 @@ private final class FakePower: PowerAssertions, @unchecked Sendable {
 
 @Suite struct RunnerCachePathTests {
     @Test func cachePathBindsTheRepoFolderAndWaitsWhileItIsMissing() throws {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("runner-cache-\(UUID().uuidString)")
+        let root = testFolder.appendingPathComponent("runner-cache-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: root) }
         let store = RunnerStore(paths: NoodlePaths(root: root))
         #expect(store.cacheRoot() == nil)

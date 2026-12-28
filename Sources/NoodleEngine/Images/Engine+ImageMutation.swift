@@ -48,16 +48,18 @@ extension Engine {
 
     private func expireRemovalWaiter(_ id: UInt64) { imageRemovalWaiters.removeValue(forKey: id)?.resume() }
 
-    public func removeImage(_ name: String, force: Bool = false) async throws -> [ImageDeleteItem] {
+    public func removeImage(_ name: String, platforms: [String] = [], force: Bool = false) async throws -> [ImageDeleteItem] {
         imageRemovals += 1
         defer { endImageRemoval() }
+        let wanted = try platforms.map { try Self.parsePlatform($0) }
         let before = Set(await imageStore.all().flatMap { $0.layers.map(\.digest) })
         let used = Set(containers.values.map(\.imageID))   // after the last await before the store call
         let removals: [ImageRemoval]
         do {
-            removals = try await imageStore.remove(name, force: force, inUse: { used.contains($0) })
+            removals = try await imageStore.remove(name, platforms: wanted, force: force, inUse: { used.contains($0) })
         } catch let e as ImageError {
             if case .conflict(let m) = e { throw EngineError.conflict(m) }
+            if case .notFound(let what) = e, !wanted.isEmpty { throw EngineError.notFound("No such image: \(what)") }
             throw mapImageError(e, name)
         }
         await dropOrphanLayers(before: before)
@@ -74,7 +76,6 @@ extension Engine {
         let after = Set(await imageStore.all().flatMap { $0.layers.map(\.digest) })
         let gone = Array(before.subtracting(after))
         guard !gone.isEmpty else { return }
-        scheduleTrim()
         await imageStore.forgetExact(gone)
         for rt in cleanupRuntimes() {
             rt.layers.subtract(gone)
@@ -82,6 +83,7 @@ extension Engine {
                 _ = try? await rt.guest.call(GuestOp.layerRemove, ["digests": .strings(gone)], boot: false)
             } else { updatePending(rt) { $0.layers.append(contentsOf: gone) }; scheduleSave() }
         }
+        scheduleTrim()
     }
 
     /// Images the daily check may remove, and the stamps to keep. An image with a container, or one seen for the first

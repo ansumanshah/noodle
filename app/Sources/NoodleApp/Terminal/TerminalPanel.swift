@@ -109,6 +109,12 @@ private struct TerminalSplitView: View {
                             }
                             Text(title).font(.caption).foregroundStyle(.secondary).lineLimit(1).help(title)
                             Spacer()
+                            if let container = session.containerWithoutShell {
+                                Button("Open Debug Shell") {
+                                    workspace.openDebugShell(containerID: container, title: tab.title, closing: (tab, id))
+                                }
+                                .buttonStyle(.neutralAction)
+                            }
                             Button("Close pane", systemImage: "xmark") {
                                 if tab.closePane(id) { workspace.closeTab(tab.id) }
                             }

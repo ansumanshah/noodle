@@ -94,6 +94,33 @@ private final class ScriptedServer: @unchecked Sendable {
         #expect(tool["role"] as? String == "tool" && tool["tool_call_id"] as? String == "call_1" && tool["content"] as? String == "hello")
     }
 
+    @Test func aContextThatStopsFittingAfterAToolRanRepeatsOnlyThatRound() async throws {
+        let refusal = (500, #"{"error":{"message":"Model load failed: SessionCreateFailed"}}"#)
+        let server = ScriptedServer([(200, Self.toolCall), refusal, refusal, (200, Self.answer)])
+        var text = "", toolRuns = 0, steps = 0
+        try await ModelPromptStream.send(messages: [.init(role: .user, content: "Read it")], to: try Self.endpoint(server),
+                                         tools: ModelTools.definitions(folders: ["/tmp"]),
+                                         runTool: { _ in toolRuns += 1; return "hello" },
+                                         smallerContext: { steps += 1; return true }, onText: { text += $0 })
+        #expect(toolRuns == 1 && steps == 2 && text == "It says hello.")
+        let last = try #require(server.bodies.last?["messages"] as? [[String: Any]])
+        #expect(last.last?["content"] as? String == "hello")
+    }
+
+    @Test func aContextThatCannotShrinkAndARefusalAfterAToolRanAreNotRetried() async throws {
+        let context = (500, #"{"error":{"message":"Model load failed: SessionCreateFailed"}}"#)
+        let weights = (503, #"{"error":{"message":"Not enough free memory to load model","type":"out_of_memory"}}"#)
+        for (script, smaller) in [([context], false), ([(200, Self.toolCall), weights], true)] {
+            let server = ScriptedServer(script)
+            do {
+                try await ModelPromptStream.send(messages: [.init(role: .user, content: "Read it")], to: try Self.endpoint(server),
+                                                 tools: ModelTools.definitions(folders: ["/tmp"]), runTool: { _ in "hello" },
+                                                 smallerContext: { smaller }, onText: { _ in })
+                Issue.record("the refusal was swallowed")
+            } catch let refusal as ModelMemoryRefusal { #expect(!refusal.transient) }
+        }
+    }
+
     @Test func toolImagesFollowTheToolResultsAsOneUserMessage() async throws {
         let server = ScriptedServer([(200, Self.toolCall), (200, Self.answer)])
         var queued = ["data:image/jpeg;base64,AAAA"]

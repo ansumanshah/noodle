@@ -1,7 +1,7 @@
 import Foundation
 
 /// The docker CLI pointed at Noodle's socket. Every child gets a scrubbed environment:
-/// no ANTHROPIC_* or CLAUDE_* variable from the caller can ride along into a container.
+/// no ANTHROPIC_*, CLAUDE_*, OPENAI_* or CODEX_* variable from the caller can ride along into a container.
 public struct DockerCLI: Sendable {
     public let executable: String
     public let environment: [String: String]
@@ -15,7 +15,7 @@ public struct DockerCLI: Sendable {
     }
 
     public static func scrub(_ env: [String: String]) -> [String: String] {
-        env.filter { k, _ in !k.hasPrefix("ANTHROPIC_") && !k.hasPrefix("CLAUDE_") && k != "NOODLE_AGENT_KEY_COMMAND" }
+        env.filter { k, _ in !["ANTHROPIC_", "CLAUDE_", "OPENAI_", "CODEX_"].contains { k.hasPrefix($0) } && k != "NOODLE_AGENT_KEY_COMMAND" }
     }
 
     @discardableResult

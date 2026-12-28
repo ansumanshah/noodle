@@ -4,8 +4,7 @@ import Testing
 
 @Suite struct ModelToolPluginTests {
     private func fixture() throws -> URL {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("noodle-model-tool-" + UUID().uuidString)
-        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let root = try scratchDir("model-tool")
         return root
     }
 

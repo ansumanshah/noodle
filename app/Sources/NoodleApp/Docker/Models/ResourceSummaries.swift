@@ -6,9 +6,13 @@ struct ImageSummary: Identifiable, Hashable, Sendable, Decodable {
     var size: Int
     var created: Int
     var containers: Int
-    enum CodingKeys: String, CodingKey { case id = "Id", repoTags = "RepoTags", size = "Size", created = "Created", containers = "Containers" }
-    init(id: String, repoTags: [String], size: Int, created: Int, containers: Int = 0) {
-        self.id = id; self.repoTags = repoTags; self.size = size; self.created = created; self.containers = containers
+    /// Each version the tag holds. `id` is the one a plain `docker run` picks, and `size` covers all of them.
+    var platforms: [ImagePlatform] = []
+    enum CodingKeys: String, CodingKey {
+        case id = "Id", repoTags = "RepoTags", size = "Size", created = "Created", containers = "Containers", platforms = "Manifests"
+    }
+    init(id: String, repoTags: [String], size: Int, created: Int, containers: Int = 0, platforms: [ImagePlatform] = []) {
+        self.id = id; self.repoTags = repoTags; self.size = size; self.created = created; self.containers = containers; self.platforms = platforms
     }
     init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
@@ -17,6 +21,8 @@ struct ImageSummary: Identifiable, Hashable, Sendable, Decodable {
         size = try c.decodeIfPresent(Int.self, forKey: .size) ?? 0
         created = try c.decodeIfPresent(Int.self, forKey: .created) ?? 0
         containers = max(0, try c.decodeIfPresent(Int.self, forKey: .containers) ?? 0)
+        // Other Docker engines list entries of other kinds here, or none.
+        platforms = (try? c.decodeIfPresent([ImagePlatform].self, forKey: .platforms)) ?? []
     }
     var displayName: String { repoTags.first ?? "<untagged>" }
     var shortID: String { String(id.replacingOccurrences(of: "sha256:", with: "").prefix(12)) }

@@ -15,13 +15,19 @@ import Testing
 
     static func inspector(_ env: AppEnvironment, _ tab: ImageTab) -> ImageInspector {
         let image = ImageSummary(id: "sha256:8192a3b4c5d6", repoTags: ["alpine:3.22"], size: 8_400_000, created: 1_760_000_000, containers: 1)
-        return ImageInspector(env: env, image: image, initialTab: tab) {}
+        return ImageInspector(env: env, image: image, reference: "alpine:3.22", initialTab: tab) {}
     }
 
     @Test func imageInfo() async {
         let env = await Fixture.loaded()
         Self.page(Self.inspector(env, .info), "image-info", route: .images,
                   shows: ["alpine:3.22", "Info", "Layers", "Security", "Size", "Tags", "Containers", "Run Image"])
+    }
+
+    @Test func imageWithTwoVersions() async {
+        let env = await Fixture.loaded()
+        Self.page(ImageInspector(env: env, image: ImagePlatformTests.both, reference: "alpine:3.22") {}, "image-two-versions", route: .images,
+                  shows: ["alpine:3.22", "Version", "ARM", "2 versions under this tag", "Run Image"])
     }
 
     @Test func imagePullPanel() {

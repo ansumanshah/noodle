@@ -69,8 +69,7 @@ struct ModelConnectApps: View {
             ForEach(ModelAgentSetup.allCases) { agent in agentRow(agent) }
             Text("""
                 Set Up writes a file that Noodle owns. Claude Code and Codex keep your own settings untouched; Continue’s \
-                config.yaml is backed up first, and Undo puts it back. Inside containers, use host.docker.internal instead of \
-                127.0.0.1.
+                config.yaml is backed up first, and Undo puts it back.
                 """)
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             Divider()
@@ -104,7 +103,7 @@ struct ModelConnectApps: View {
                 }
             }
         }
-        .alert("Couldn’t change the setup", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
+        .alert("Couldn’t change the setup", isPresented: $problem.isPresent()) {
             Button("OK") { problem = nil }
         } message: { Text(problem ?? "") }
         .onChange(of: store.status.model) { copied = nil }
@@ -118,7 +117,7 @@ struct ModelConnectApps: View {
             Text(agent.rawValue).font(.callout.weight(.medium)).frame(width: 96, alignment: .leading)
             if installed.contains(agent) {
                 if agent == .continueDev {
-                    Label("Connected", systemImage: "checkmark.circle.fill").font(.caption.weight(.medium)).foregroundStyle(Status.running)
+                    Label("Connected", systemImage: "checkmark.circle.fill").font(.caption.weight(.medium)).foregroundStyle(Status.runningInk)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 } else {
                     InlineCommand(command: agent.command(file: file)).frame(maxWidth: .infinity, alignment: .leading)

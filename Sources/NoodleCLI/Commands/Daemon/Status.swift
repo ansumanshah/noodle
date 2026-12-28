@@ -16,6 +16,7 @@ func cmdStatus() {
         // The repair needs the Docker CLI, so the hint only appears when there is one.
         if !setupContextFileExists() { out("          no `noodle` Docker context (run `noodle doctor --fix`)") }
     }
+    for line in managedLines(.current) { out(line) }
     guard up else { exit(3) }
     if let info = httpGet("/info"), info.status == 200,
        let o = try? JSONSerialization.jsonObject(with: info.body) as? [String: Any] {
@@ -27,6 +28,12 @@ func cmdStatus() {
     }
 }
 
+/// What a company's profile decides here, so IT can check that it arrived.
+func managedLines(_ settings: CompanySettings) -> [String] {
+    let parts = settings.summary
+    return parts.isEmpty ? [] : ["company:  " + parts.joined(separator: ", ")]
+}
+
 func cmdStatusJSON() {
     let up = ping()
     let docker = which("docker")
@@ -35,6 +42,7 @@ func cmdStatusJSON() {
         "schemaVersion": 1,
         "daemon": ["reachable": up],
         "paths": ["data": paths.root.path, "socket": socketPath, "launchAgent": plistURL.path],
+        "company": CompanySettings.current.summary,
         "memory": memorySnapshot(),
         "launchAgent": ["installed": FileManager.default.fileExists(atPath: plistURL.path)],
         "tools": [

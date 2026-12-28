@@ -22,7 +22,11 @@
 #   E2E_IMAGE          base image (default alpine:3.22)
 #   E2E_TIMEOUT        per-check seconds (default 180)
 #   E2E_PORT_BASE      first host port used by publish checks (default 18400)
-#   E2E_HOME_ROOT      parent directory for the throwaway NOODLE_HOME (default /tmp; keep the socket path under 100 bytes)
+#   E2E_HOME_ROOT      existing folder for the throwaway data folders, up to about 10 GB in a full run (default /tmp; at most 40
+#                      characters, because macOS limits socket paths to 104). It can be on another disk.
+#   E2E_BASE_DIR       folder for build contexts and bind mounts, under /Users (default build/e2e). One check needs it on the
+#                      internal disk: folder-on-a-disk-that-was-unplugged-and-plugged-back-in-can-be-bound attaches a disk image
+#                      there, which macOS refuses on an external disk.
 #   E2E_TRACE=1        set -x inside each check (the last lines show in a failure)
 #   E2E_SCAN_TIMEOUT   seconds for each scan-* check (default 1200; the first one downloads Grype and its multi-GB database)
 #   E2E_KEEP=1         keep NOODLE_HOME and logs on exit
@@ -59,8 +63,10 @@ E2E_FILES=(
   "$SCRIPT_DIR/e2e/helpers.sh"
   "$SCRIPT_DIR/e2e/engine.sh"
   "$SCRIPT_DIR/e2e/images.sh"
+  "$SCRIPT_DIR/e2e/platforms.sh"
   "$SCRIPT_DIR/e2e/build.sh"
   "$SCRIPT_DIR/e2e/containers.sh"
+  "$SCRIPT_DIR/e2e/cli-containers.sh"
   "$SCRIPT_DIR/e2e/exec.sh"
   "$SCRIPT_DIR/e2e/security-and-limits.sh"
   "$SCRIPT_DIR/e2e/privileged-workloads.sh"
@@ -100,8 +106,10 @@ E2E_FILES=(
   "$SCRIPT_DIR/e2e/data-folder.sh"
   "$SCRIPT_DIR/e2e/testcontainers.sh"
   "$SCRIPT_DIR/e2e/agent.sh"
+  "$SCRIPT_DIR/e2e/agent-in-a-terminal.sh"
   "$SCRIPT_DIR/e2e/devcontainers.sh"
   "$SCRIPT_DIR/e2e/worktree-stacks.sh"
+  "$SCRIPT_DIR/e2e/try-a-project.sh"
 )
 # Serial group: areas that need a daemon of their own, run after the shards. The release gate gives them their own lanes
 # (tests/e2e-groups.txt).
@@ -262,15 +270,47 @@ if [ -z "$DOCKER" ]; then echo "e2e: no docker CLI (run scripts/fetch-tools.sh)"
 
 EXTERNAL=${NOODLE_E2E_EXTERNAL:-0}
 CREATED_HOME=0
+HOME_ROOT=${E2E_HOME_ROOT:-/tmp}
+[ -d "$HOME_ROOT" ] && [ -w "$HOME_ROOT" ] || { echo "e2e: E2E_HOME_ROOT=$HOME_ROOT is not a folder this user can write to" >&2; exit 2; }
+[ ${#HOME_ROOT} -le 40 ] || { echo "e2e: E2E_HOME_ROOT is ${#HOME_ROOT} characters; use at most 40, because macOS limits socket paths to 104" >&2; exit 2; }
+stop_test_daemon() {
+  local pid=${1:-}
+  case $pid in ''|*[!0-9]*) return ;; esac
+  if kill -0 "$pid" 2>/dev/null; then
+    kill -TERM "$pid" 2>/dev/null || true
+    for _ in $(seq 1 100); do
+      kill -0 "$pid" 2>/dev/null || break
+      sleep 0.1
+    done
+    kill -KILL "$pid" 2>/dev/null || true
+  fi
+  wait "$pid" 2>/dev/null || true
+}
+# A run that was killed outright (kill -9, a crash, a power cut) could not clean up. The next one does it: a home names the run
+# that made it, and is removed with its engine once that run is gone. Homes with a .keep file stay.
+sweep_dead_runs() {
+  local home run work pid
+  for home in "$HOME_ROOT"/noodle-e2e.*; do
+    [ -f "$home/.e2e-run" ] && [ ! -e "$home/.keep" ] || continue
+    { read -r run; read -r work; } <"$home/.e2e-run" || continue
+    case $run in ''|*[!0-9]*) continue ;; esac
+    kill -0 "$run" 2>/dev/null && continue
+    for pid in $(lsof -t "$home/run/noodled.lock" 2>/dev/null); do stop_test_daemon "$pid"; done
+    echo "e2e: removing $home, left by a run that was killed" >&2
+    rm -rf "$home"
+    case $work in */noodle-e2e-work.*) rm -rf "$work" ;; esac
+  done
+}
 if [ -n "${E2E_SOCKET:-}" ]; then
   # Another engine: its socket, and a scratch NOODLE_HOME so checks that look at Noodle's files fail visibly instead of crashing.
   EXTERNAL=1
-  NOODLE_HOME=$(mktemp -d "${E2E_HOME_ROOT:-/tmp}/noodle-e2e.XXXXXX"); CREATED_HOME=1
+  NOODLE_HOME=$(mktemp -d "$HOME_ROOT/noodle-e2e.XXXXXX"); CREATED_HOME=1
   mkdir -p "$NOODLE_HOME/run"
 elif [ "$EXTERNAL" = 1 ]; then
   : "${NOODLE_HOME:?NOODLE_E2E_EXTERNAL=1 needs NOODLE_HOME}"
 else
-  NOODLE_HOME=$(mktemp -d "${E2E_HOME_ROOT:-/tmp}/noodle-e2e.XXXXXX")   # short: unix socket paths cap at 104 bytes
+  sweep_dead_runs
+  NOODLE_HOME=$(mktemp -d "$HOME_ROOT/noodle-e2e.XXXXXX")   # short: unix socket paths cap at 104 bytes
   CREATED_HOME=1
 fi
 export NOODLE_HOME
@@ -288,6 +328,7 @@ export NOODLE_RESOURCES=$RES
 
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/noodle-e2e-work.XXXXXX")
 mkdir -p "$WORK/log" "$WORK/dockercfg" "$E2E_BASE"
+[ "$CREATED_HOME" = 1 ] && printf '%s\n%s\n' "$$" "$WORK" >"$NOODLE_HOME/.e2e-run"
 # A config with no auths makes docker pick the macOS keychain helper, which prompts the user (or fails on a runner). One placeholder auth keeps logins in this file.
 printf '{"auths":{"e2e.invalid":{}}}\n' >"$WORK/dockercfg/config.json"
 [ -d "$ROOT/build/tools/cli-plugins" ] && ln -sfn "$ROOT/build/tools/cli-plugins" "$WORK/dockercfg/cli-plugins"
@@ -300,19 +341,6 @@ export DOCKER_CLI_HINTS=false
 export BUILDX_NO_DEFAULT_ATTESTATIONS=1
 
 NOODLED_PID=""
-stop_test_daemon() {
-  local pid=${1:-}
-  case $pid in ''|*[!0-9]*) return ;; esac
-  if kill -0 "$pid" 2>/dev/null; then
-    kill -TERM "$pid" 2>/dev/null || true
-    for _ in $(seq 1 100); do
-      kill -0 "$pid" 2>/dev/null || break
-      sleep 0.1
-    done
-    kill -KILL "$pid" 2>/dev/null || true
-  fi
-  wait "$pid" 2>/dev/null || true
-}
 cleanup() {
   trap - EXIT INT TERM
   if [ "$CREATED_HOME" = 1 ] && [ -f "$NOODLE_HOME/models/session.json" ] && [ -x "${K8S_NOODLE:-}" ]; then
@@ -332,11 +360,12 @@ cleanup() {
     rm -rf "$WORK" "$E2E_BASE"/ctx.* "$E2E_BASE"/bind.* 2>/dev/null
     [ "$CREATED_HOME" = 1 ] && rm -rf "$NOODLE_HOME"
   else
+    [ "$CREATED_HOME" = 1 ] && touch "$NOODLE_HOME/.keep"
     echo "e2e: kept NOODLE_HOME=$NOODLE_HOME logs=$WORK/log" >&2
   fi
 }
 trap cleanup EXIT
-trap 'exit 130' INT TERM
+trap 'exit 130' INT TERM HUP
 
 DAEMON_UP=0
 if [ "$EXTERNAL" != 1 ]; then
@@ -427,7 +456,7 @@ sweep() {
   ids=$(d ps -aq --filter name=e2e 2>/dev/null) && [ -n "$ids" ] && d rm -f -v $ids >/dev/null 2>&1
   ids=$(d network ls -q --filter name=e2e 2>/dev/null) && [ -n "$ids" ] && d network rm $ids >/dev/null 2>&1
   ids=$(d volume ls -q --filter name=e2e 2>/dev/null) && [ -n "$ids" ] && d volume rm -f $ids >/dev/null 2>&1
-  ids=$(d images -q --filter 'reference=e2e/*' 2>/dev/null | sort -u) && [ -n "$ids" ] && d rmi -f $ids >/dev/null 2>&1
+  ids=$(d images --format '{{.Repository}}:{{.Tag}}' --filter 'reference=e2e/*' 2>/dev/null | command grep '^e2e/' | sort -u) && [ -n "$ids" ] && d rmi -f $ids >/dev/null 2>&1
   return 0
 }
 

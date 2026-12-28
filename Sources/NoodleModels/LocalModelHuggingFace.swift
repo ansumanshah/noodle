@@ -37,20 +37,25 @@ public enum LocalModelHuggingFace {
         public let sha256: String
         public let bytes: UInt64
         public let shards: [Shard]?
+        /// The part that hears and speaks (`mmproj`), which llama.cpp loads beside the weights. Only pinned entries have one.
+        public let projector: Shard?
 
-        private enum CodingKeys: String, CodingKey { case logicalID, revision, filename, sha256, bytes, shards }
+        private enum CodingKeys: String, CodingKey { case logicalID, revision, filename, sha256, bytes, shards, projector }
 
-        /// Every file to download and verify, in shard order.
-        public var files: [Shard] { shards ?? [Shard(filename: filename, sha256: sha256, bytes: bytes)] }
+        /// Every file to download and verify: the weights in shard order, then the projector.
+        public var files: [Shard] { weights + (projector.map { [$0] } ?? []) }
+        private var weights: [Shard] { shards ?? [Shard(filename: filename, sha256: sha256, bytes: bytes)] }
         public var totalBytes: UInt64 { files.reduce(0) { $0 + $1.bytes } }
         /// Names inside the install directory. Shards keep their original basenames because llama.cpp finds
         /// the siblings of a split model from the first shard's name; a single file is `model.gguf`.
-        public var storedNames: [String] { shards == nil ? ["model.gguf"] : files.map { Self.basename($0.filename) } }
+        public var storedNames: [String] {
+            (shards.map { $0.map { Self.basename($0.filename) } } ?? ["model.gguf"]) + (projector == nil ? [] : [LlamaServer.projectorName])
+        }
 
         static func basename(_ filename: String) -> String { String(filename.split(separator: "/").last ?? "") }
 
         public init(logicalID: String, revision: String, filename: String, sha256: String, bytes: UInt64,
-                    shards: [Shard]? = nil) throws {
+                    shards: [Shard]? = nil, projector: Shard? = nil) throws {
             let reference = try Reference(logicalID)
             guard reference.id == logicalID, matches(revision, #"^[a-fA-F0-9]{40}$"#) else {
                 throw Failure("Hugging Face metadata must include an immutable commit SHA")
@@ -87,6 +92,15 @@ public enum LocalModelHuggingFace {
                     throw Failure("split GGUF shards are incomplete or out of order")
                 }
             }
+            if let projector {
+                let hash = projector.sha256.lowercased()
+                guard validFilename(projector.filename), Self.basename(projector.filename).lowercased().hasPrefix("mmproj"),
+                      projector.filename.lowercased().hasSuffix(".gguf"), hash.hasPrefix("sha256:"), Digest.isValid(hash),
+                      (24...maximumFileBytes).contains(projector.bytes) else {
+                    throw Failure("unsafe or unsupported projector file in Hugging Face metadata")
+                }
+                self.projector = Shard(filename: projector.filename, sha256: hash, bytes: projector.bytes)
+            } else { self.projector = nil }
             self.logicalID = logicalID
             self.revision = revision.lowercased()
             self.filename = filename
@@ -102,7 +116,8 @@ public enum LocalModelHuggingFace {
                           filename: values.decode(String.self, forKey: .filename),
                           sha256: values.decode(String.self, forKey: .sha256),
                           bytes: values.decode(UInt64.self, forKey: .bytes),
-                          shards: values.decodeIfPresent([Shard].self, forKey: .shards))
+                          shards: values.decodeIfPresent([Shard].self, forKey: .shards),
+                          projector: values.decodeIfPresent(Shard.self, forKey: .projector))
         }
 
         public func encode(to encoder: any Encoder) throws {
@@ -113,6 +128,7 @@ public enum LocalModelHuggingFace {
             try values.encode(sha256, forKey: .sha256)
             try values.encode(bytes, forKey: .bytes)
             try values.encodeIfPresent(shards, forKey: .shards)
+            try values.encodeIfPresent(projector, forKey: .projector)
         }
 
         public func downloadURL(_ filename: String? = nil) throws -> URL {

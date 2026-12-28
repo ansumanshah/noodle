@@ -10,6 +10,7 @@ import http from "node:http";
 import https from "node:https";
 import net from "node:net";
 import dns from "node:dns/promises";
+import { openai } from "./openai.mjs";
 
 // USD per million tokens, from the Claude API pricing page (2026-12-22).
 // Cache writes are priced at 2x input (the 1-hour rate) so the cap errs high.
@@ -54,9 +55,18 @@ export function parseTarget(target) {
   return m ? { host: m[1], port: Number(m[2]) } : null;
 }
 
-/** Usage tracker for one response. Feed raw body chunks; reads SSE or JSON. */
+/** What one event of a Claude stream, or a whole answer, says about usage. The output count arrives last. */
+export function readMessagesUsage(e) {
+  if (e.type === "message_start") return { model: e.message?.model, usage: e.message?.usage };
+  if (e.type === "message_delta") return { usage: e.usage, final: true };
+  if (e.type === "message") return { model: e.model, usage: e.usage, final: true };
+  return null;
+}
+
+/** Usage tracker for one response. Feed raw body chunks; reads SSE or JSON. `read` knows the provider's events. */
 export class ResponseMeter {
-  constructor() {
+  constructor(read = readMessagesUsage) {
+    this.read = read;
     this.buffer = "";
     this.usage = {};
     this.model = null;
@@ -77,27 +87,20 @@ export class ResponseMeter {
   finish() {
     const rest = this.buffer.trim();
     this.buffer = "";
-    if (rest.startsWith("{")) this.#json(rest);
+    if (rest.startsWith("{")) this.#event(rest);
     else if (rest.startsWith("data:")) this.#event(rest.slice(5).trim());
-  }
-  #merge(u) {
-    if (!u) return;
-    for (const k of ["input_tokens", "output_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"]) {
-      if (typeof u[k] === "number") this.usage[k] = u[k];
-    }
   }
   #event(data) {
     let e;
     try { e = JSON.parse(data); } catch { return; }
-    if (e.type === "message_start") { this.model = e.message?.model ?? this.model; this.#merge(e.message?.usage); }
-    if (e.type === "message_delta") { this.#merge(e.usage); this.final = true; }
-  }
-  #json(text) {
-    let body;
-    try { body = JSON.parse(text); } catch { return; }
-    if (body.type === "message") { this.model = body.model ?? this.model; this.#merge(body.usage); this.final = true; }
+    const found = e && typeof e === "object" ? this.read(e) : null;
+    if (!found) return;
+    this.model = found.model ?? this.model;
+    for (const [k, v] of Object.entries(found.usage ?? {})) if (USAGE_FIELDS.has(k) && typeof v === "number") this.usage[k] = v;
+    if (found.final) this.final = true;
   }
 }
+const USAGE_FIELDS = new Set(["input_tokens", "output_tokens", "cache_read_input_tokens", "cache_creation_input_tokens", "cached_tokens", "cache_write_tokens"]);
 
 /** Shared spend state for one run. */
 export class Budget {
@@ -137,14 +140,19 @@ export function remoteSource(value, depth = 0) {
   return null;
 }
 
+/** One response of a model on the Mac. Its whole context is about 32,000 tokens, so an answer may not claim all of it. */
+export const MAX_LOCAL_OUTPUT_TOKENS = 8192;
+
 /**
  * Validates and rewrites a /v1/messages body. Returns [body] or [null, reason].
+ * With `local`, every request goes to that model on the Mac, whatever name it asked for, and costs nothing.
  * Client tools (no `type`, or `custom`) pass; server tools (web search, web fetch, code execution,
  * MCP toolsets, computer use) would reach other hosts through Anthropic, so they are refused.
  */
-export function sanitizeBody(body, counting) {
+export function sanitizeBody(body, counting, local) {
   if (!body || typeof body !== "object" || Array.isArray(body)) return [null, "body is not a JSON object"];
-  if (typeof body.model !== "string" || !priceFor(body.model)) return [null, `model ${String(body.model)} is not allowed`];
+  if (local) body.model = local;
+  if (!local && (typeof body.model !== "string" || !priceFor(body.model))) return [null, `model ${String(body.model)} is not allowed`];
   for (const f of BLOCKED_FIELDS) if (f in body) return [null, `field ${f} is not allowed`];
   for (const t of Array.isArray(body.tools) ? body.tools : []) {
     if (t && typeof t === "object" && t.type !== undefined && t.type !== "custom") return [null, `server tool ${String(t.type)} is not allowed`];
@@ -154,7 +162,7 @@ export function sanitizeBody(body, counting) {
   if (!counting) {
     // Metering charges max_tokens when a stream ends without its final count, so it must be a real number.
     if (!Number.isInteger(body.max_tokens) || body.max_tokens < 1) return [null, "max_tokens must be a positive integer"];
-    if (body.max_tokens > MAX_OUTPUT_TOKENS) body.max_tokens = MAX_OUTPUT_TOKENS;
+    body.max_tokens = Math.min(body.max_tokens, local ? MAX_LOCAL_OUTPUT_TOKENS : MAX_OUTPUT_TOKENS);
   }
   return [body, null];
 }
@@ -172,6 +180,23 @@ export function reserveFor(model, bodyBytes) {
   return p ? (bodyBytes / 3) * p.input * 2 / 1e6 : Infinity;
 }
 
+/** The gateway's rules for Claude Code. `local` is a model on the Mac behind the same API. */
+export function anthropic(local) {
+  return {
+    headers: FORWARD_HEADERS,
+    // The Mac's model server counts no tokens; Claude Code then estimates.
+    accepts: (method, url) => FORWARD_PATHS.some(([m, re]) => m === method && re.test(url)) && !(local && url.includes("count_tokens")),
+    counts: (url) => url.startsWith("/v1/messages/count_tokens"),
+    sanitize: (body, counting) => sanitizeBody(body, counting, local),
+    credentials: (key) => (local ? {} : { "x-api-key": key }),
+    reserve: (model, bytes) => (local ? 0 : reserveFor(model, bytes)),
+    readUsage: readMessagesUsage,
+    cost: costOf,
+    // At least one token per two bytes, event framing included, capped at max_tokens. The input count came first.
+    unfinished: (body, _sent, usage, received) => ({ output_tokens: Math.max(usage.output_tokens ?? 0, Math.min(body.max_tokens, Math.ceil(received / 2))) }),
+  };
+}
+
 function refuse(res, status, message) {
   const body = JSON.stringify({ type: "error", error: { type: "invalid_request_error", message } });
   res.writeHead(status, { "content-type": "application/json", "content-length": Buffer.byteLength(body) });
@@ -179,30 +204,31 @@ function refuse(res, status, message) {
 }
 
 /**
- * Model gateway. `key` is held in this closure only.
+ * Model gateway. `key` is held in this closure only. `provider` has the rules of the API it forwards to.
  * `upstream` is a URL (https://api.anthropic.com in production, a local server in tests).
+ * With `local`, a model on the Mac, `upstream` is Noodle's Model Runner and `key` the secret part of its path.
  */
-export function createGateway({ key, upstream, budget, log, pins }) {
+export function createGateway({ key, upstream, budget, log, pins, local, provider = anthropic(local) }) {
   const base = new URL(upstream);
   const lookup = pinnedLookup(pins);
   const client = base.protocol === "https:" ? https : http;
   let inFlight = 0;
   let reserved = 0;
   return http.createServer((req, res) => {
-    const route = FORWARD_PATHS.find(([m, re]) => m === req.method && re.test(req.url));
-    if (!route) { log({ type: "gateway_deny", method: req.method, path: req.url.split("?")[0] }); return refuse(res, 404, "Noodle sandbox gateway: route not allowed"); }
+    if (!provider.accepts(req.method, req.url)) { log({ type: "gateway_deny", method: req.method, path: req.url.split("?")[0] }); return refuse(res, 404, "Noodle sandbox gateway: route not allowed"); }
     const chunks = [];
     let size = 0;
     req.on("data", (c) => { size += c.length; if (size > MAX_BODY_BYTES) { req.destroy(); return; } chunks.push(c); });
     req.on("end", () => {
       let parsed;
       try { parsed = JSON.parse(Buffer.concat(chunks).toString("utf8")); } catch { return refuse(res, 400, "Noodle sandbox gateway: body is not JSON"); }
-      const counting = req.url.startsWith("/v1/messages/count_tokens");
-      const [body, reason] = sanitizeBody(parsed, counting);
+      const counting = provider.counts(req.url);
+      let body = null, reason = "the request cannot be read";
+      try { [body, reason] = provider.sanitize(parsed, counting); } catch { /* such as a model that is an object with its own toString */ }
       if (!body) { log({ type: "gateway_deny", reason }); return refuse(res, 400, `Noodle sandbox gateway: ${reason}`); }
       const model = body.model; // validated and priced; the response's model string is never used for pricing
       const out = Buffer.from(JSON.stringify(body));
-      const hold = counting ? 0 : reserveFor(model, out.length);
+      const hold = counting ? 0 : provider.reserve(model, out.length);
       if (!counting) {
         // Refuse once spend plus what is already in flight reaches the cap. The new request's own
         // reservation is not counted, so the first call always goes out; MAX_IN_FLIGHT bounds the overrun.
@@ -214,32 +240,28 @@ export function createGateway({ key, upstream, budget, log, pins }) {
         inFlight += 1; reserved += hold;
       }
       let settled = false;
-      const meter = new ResponseMeter();
+      const meter = new ResponseMeter(provider.readUsage);
       let status = 0;
       const settle = () => {
         if (settled || counting) return;
         settled = true;
         inFlight -= 1; reserved -= hold;
         meter.finish();
-        // An upstream stream cut before message_delta never reported its output. Charge an upper bound from what
-        // streamed (at least one token per two bytes, event framing included), capped at max_tokens. The agent cannot
+        // An upstream stream cut before its last event never reported its output. Charge an upper bound. The agent cannot
         // cause this by hanging up: the upstream request keeps running and is metered when it ends.
-        if (status === 200 && !meter.final) {
-          const estimate = Math.min(body.max_tokens, Math.ceil(meter.bytes / 2));
-          meter.usage.output_tokens = Math.max(meter.usage.output_tokens ?? 0, estimate);
-        }
-        const cost = costOf(model, meter.usage) ?? 0;
+        if (status === 200 && !meter.final) Object.assign(meter.usage, provider.unfinished(body, out.length, meter.usage, meter.bytes));
+        const cost = provider.cost(model, meter.usage) ?? 0;
         budget.add(cost);
         log({ type: "meter", model, status, usage: meter.usage, cost_usd: round(cost), spent_usd: round(budget.spentUsd), limit_usd: budget.limitUsd });
       };
-      const headers = { "x-api-key": key, "accept-encoding": "identity", "content-length": out.length, host: base.host };
-      for (const h of FORWARD_HEADERS) if (req.headers[h]) headers[h] = req.headers[h];
-      const beta = filterBeta(req.headers["anthropic-beta"]);
+      const headers = { ...provider.credentials(key), "accept-encoding": "identity", "content-length": out.length, host: base.host };
+      for (const h of provider.headers) if (req.headers[h]) headers[h] = req.headers[h];
+      const beta = provider === openai ? null : filterBeta(req.headers["anthropic-beta"]);
       if (beta) headers["anthropic-beta"] = beta;
-      const up = client.request({ protocol: base.protocol, hostname: base.hostname, port: base.port || undefined, method: "POST", path: req.url, headers, lookup }, (ur) => {
+      const up = client.request({ protocol: base.protocol, hostname: base.hostname, port: base.port || undefined, method: "POST", path: local ? `/model-runner/${key}/anthropic${req.url}` : req.url, headers, lookup }, (ur) => {
         status = ur.statusCode ?? 502;
         const h = { ...ur.headers };
-        delete h["anthropic-organization-id"];
+        for (const name of ["anthropic-organization-id", "openai-organization", "openai-project", "set-cookie"]) delete h[name];
         delete h["content-length"];
         res.writeHead(status, h);
         ur.setEncoding("utf8");
@@ -413,7 +435,8 @@ async function readKey() {
 async function main() {
   const log = (e) => process.stdout.write(JSON.stringify({ src: "proxy", ...e }) + "\n");
   const allowList = (process.env.NOODLE_ALLOW_HOSTS ?? "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
-  const budget = new Budget(Number(process.env.NOODLE_BUDGET_USD ?? "1"));
+  const local = process.env.NOODLE_LOCAL_MODEL || null;
+  const budget = new Budget(local ? Infinity : Number(process.env.NOODLE_BUDGET_USD ?? "1"));
   const upstream = process.env.NOODLE_UPSTREAM ?? "https://api.anthropic.com";
   const npm = process.env.NOODLE_NPM_UPSTREAM ?? "";
   const pins = process.env.NOODLE_PINS === undefined ? undefined : parsePins(process.env.NOODLE_PINS);
@@ -421,7 +444,7 @@ async function main() {
   // Listen only on the run's internal network: the alias "proxy" resolves there and nowhere else,
   // so containers on the default bridge cannot spend the key or use the allow list.
   const host = process.env.NOODLE_LISTEN_HOST ?? (await dns.lookup("proxy", { family: 4 })).address;
-  createGateway({ key, upstream, budget, log, pins }).listen(8080, host);
+  createGateway({ key, upstream, budget, log, pins, local, provider: process.env.NOODLE_PROVIDER === "openai" ? openai : anthropic(local) }).listen(8080, host);
   key = null; // only the gateway closure keeps it
   createEgressProxy({ allowList, log, pins }).listen(3128, host);
   if (npm) createRegistryMirror({ upstream: npm, log, pins }).listen(4873, host);

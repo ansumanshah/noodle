@@ -91,7 +91,7 @@ t_local_names_open_no_listener_without_a_named_container() {
 NM_HTTP=$((PORT_BASE + 92)); NM_HTTPS=$((PORT_BASE + 93)); NM_HTTP_FB=$((PORT_BASE + 94)); NM_HTTPS_FB=$((PORT_BASE + 95))
 nm_up() { # starts the second daemon; sets NM_HOME NM_SOCK NM_PID, defines nd
   [ -n "${NOODLED:-}" ] || skip "noodled not built"
-  NM_HOME=$(mktemp -d /tmp/noodle-nm.XXXXXX); NM_SOCK=$NM_HOME/run/docker.sock; NM_PID=""
+  NM_HOME=$(mktemp -d "${E2E_HOME_ROOT:-/tmp}/noodle-nm.XXXXXX"); NM_SOCK=$NM_HOME/run/docker.sock; NM_PID=""
   mkdir -p "$NM_HOME/boot"
   for f in vmlinux initramfs.cpio.gz; do [ -f "$RES/$f" ] && { cp -c "$RES/$f" "$NM_HOME/boot/$f" 2>/dev/null || cp "$RES/$f" "$NM_HOME/boot/$f"; }; done
   trap nm_down EXIT

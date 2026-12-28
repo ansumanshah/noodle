@@ -197,7 +197,8 @@ YML
   # reachability: names resolve only on shared networks
   eq "$("${dc[@]}" exec -T client wget -qO- http://api)" api
   eq "$("${dc[@]}" exec -T api wget -qO- http://db)" db
-  fails "${dc[@]}" exec -T client nslookup db
+  # Not nslookup: it succeeds on an answer without addresses, which the Mac's resolver gives for a name that does not exist.
+  fails "${dc[@]}" exec -T client getent hosts db
   fails "${dc[@]}" exec -T client wget -q -T 3 -O /dev/null http://db
   eq "$("${dc[@]}" exec -T api wget -qO- http://127.0.0.1:8081)" sidecar    # sidecar's port is on api's loopback
   eq "$("${dc[@]}" exec -T sidecar wget -qO- http://127.0.0.1)" api

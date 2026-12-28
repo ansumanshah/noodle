@@ -4,7 +4,7 @@ import Testing
 
 /// One-shot unix server: answers any request with `total` body bytes (read-until-close) and records how many it wrote.
 private final class BodyServer: @unchecked Sendable {
-    let path = "/tmp/noodle-body-\(UUID().uuidString.prefix(8)).sock"
+    let path = "\(testFolder.path)/noodle-body-\(UUID().uuidString.prefix(8)).sock"
     let total: Int
     private let lock = NSLock()
     private var _written = 0
@@ -102,11 +102,16 @@ private final class BodyServer: @unchecked Sendable {
     }
 
     @Test func logStreamKeepsOnlyTheNewestLinesWhenTheReaderLags() async throws {
-        let (bytes, input) = AsyncThrowingStream<Data, Error>.makeStream()
-        input.yield(Data((0..<6_000).map { "line \($0)\n" }.joined().utf8))
-        input.finish()
+        let (produced, allProduced) = AsyncStream<Void>.makeStream()
+        var chunks = [Data((0..<6_000).map { "line \($0)\n" }.joined().utf8)]
+        // Asked for a second chunk only once every line of the first is out, so the reader is sure to lag behind.
+        let bytes = AsyncThrowingStream<Data, Error> {
+            if let chunk = chunks.popLast() { return chunk }
+            allProduced.finish()
+            return nil
+        }
         let entries = DockerAPI.logEntries(bytes, tty: true)
-        try await Task.sleep(for: .milliseconds(300))   // the reader lags behind the producer
+        for await _ in produced {}
         var texts: [String] = []
         for try await e in entries { texts.append(e.text) }
         #expect(texts.count == 5_000)

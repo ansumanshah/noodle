@@ -51,11 +51,13 @@ extension RawSession {
         }
         let data = try Data(contentsOf: home.appendingPathComponent("images.json"))
         guard let catalog = try JSONSerialization.jsonObject(with: data) as? [String: RawJSON] else { throw rawError("invalid image catalog") }
-        let matches = catalog.values.filter { image in
+        var matches = catalog.values.filter { image in
             let id = image["id"] as? String ?? ""
             let tags = image["repoTags"] as? [String] ?? []
             return id == source || id == "sha256:" + source || tags.contains(source) || tags.contains(source + ":latest")
         }
+        // One tag may hold the same image for several platforms.
+        if matches.count > 1 { matches = matches.filter { $0["architecture"] as? String == "arm64" } }
         guard matches.count == 1, let image = matches.first else {
             throw rawError("image must already exist in --home (or supply a rootfs directory): \(source)")
         }
@@ -116,7 +118,7 @@ extension RawSession {
         try wire.send(["op": "unpack_layer", "digest": layer.digest, "diff_id": layer.diff, "media": layer.media, "size": layer.bytes])
         _ = try wire.response()
         let input = try FileHandle(forReadingFrom: layer.url); defer { try? input.close() }
-        while let chunk = try input.read(upToCount: 1024 * 1024), !chunk.isEmpty { try wire.write(chunk) }
+        while let chunk = try autoreleasepool(invoking: { try input.read(upToCount: 1024 * 1024) }), !chunk.isEmpty { try wire.write(chunk) }
         shutdown(wire.fd, SHUT_WR)
         let result = try wire.response()
         guard result["diff_id"] as? String == layer.diff else { throw rawError("unpacked layer digest mismatch") }

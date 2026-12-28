@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Lists leftover Noodle test folders in /tmp and their real disk use. Deletes them only with --delete.
+# Lists leftover Noodle test folders in E2E_HOME_ROOT (default /tmp) and their real disk use. Deletes them only with --delete.
 # Skips anything modified in the last MINUTES (default 360), and any folder holding a .keep file.
 #   scripts/clean-test-homes.sh [--delete] [MINUTES]
 set -euo pipefail
@@ -12,6 +12,9 @@ fi
 minutes=${1:-360}
 [[ $minutes =~ ^[0-9]+$ ]] || { echo "usage: $0 [--delete] [MINUTES]" >&2; exit 2; }
 
+root=${E2E_HOME_ROOT:-/tmp}
+[[ -d $root ]] || { echo "$0: no folder $root" >&2; exit 2; }
+root=$(cd "$root" && pwd -P)   # /tmp is a link, which find would not follow
 total=0
 count=0
 while IFS= read -r dir; do
@@ -28,7 +31,7 @@ while IFS= read -r dir; do
   if [[ $delete == 1 ]]; then
     rm -rf -- "$dir"
   fi
-done < <(find /private/tmp -maxdepth 1 -type d -name 'noodle*' -mmin "+$minutes" | sort)
+done < <(find "$root" -maxdepth 1 -type d -name 'noodle*' -mmin "+$minutes" | sort)
 
 verb=$([[ $delete == 1 ]] && echo removed || echo "would remove")
 printf '%s %d folders, %d MB\n' "$verb" "$count" $((total / 1024))

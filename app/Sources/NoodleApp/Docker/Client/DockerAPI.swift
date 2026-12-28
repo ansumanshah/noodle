@@ -26,7 +26,7 @@ struct DockerAPI: Sendable {
     func vmStatus() async throws -> VMReadiness? { try await json(VMReadiness.self, "/noodle/vm/status?usage=1", timeout: 3) }
     func containers() async throws -> [ContainerSummary] { try await json([ContainerSummary].self, "/containers/json?all=1") }
     func inspect(_ id: String) async throws -> ContainerDetails { try await json(ContainerDetails.self, "/containers/\(enc(id))/json") }
-    func images() async throws -> [ImageSummary] { try await json([ImageSummary].self, "/images/json") }
+    func images() async throws -> [ImageSummary] { try await json([ImageSummary].self, "/images/json?manifests=1") }
     static func imageSearchTarget(_ term: String) -> String {
         // Only RFC 3986 unreserved characters may pass through a query value.
         let allowed = CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~")
@@ -58,10 +58,10 @@ struct DockerAPI: Sendable {
         let bytes = try await socket.stream("GET", "/events")
         return AsyncThrowingStream { cont in
             let task = Task {
-                var lines = LineSplitter()
+                var lines = LineBuffer()
                 do {
                     for try await chunk in bytes {
-                        for line in lines.feed(chunk) {
+                        for line in lines.add(chunk) {
                             if let e = try? JSONDecoder().decode(DockerEvent.self, from: line) { cont.yield(e) }
                         }
                     }
@@ -98,11 +98,11 @@ struct DockerAPI: Sendable {
         let bytes = try await socket.stream("GET", "/containers/\(enc(id))/stats?stream=1")
         return AsyncThrowingStream { cont in
             let task = Task {
-                var lines = LineSplitter()
+                var lines = LineBuffer()
                 var n = 0
                 do {
                     for try await chunk in bytes {
-                        for line in lines.feed(chunk) {
+                        for line in lines.add(chunk) {
                             guard let obj = try? JSONSerialization.jsonObject(with: line) as? [String: Any] else { continue }
                             n += 1
                             cont.yield(Self.sample(obj, index: n))

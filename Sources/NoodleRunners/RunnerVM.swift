@@ -41,7 +41,7 @@ public enum RunnerVM {
         return machine
     }
 
-    /// The same `Lock` file the app holds while a machine runs. Nil when someone else holds it or it cannot be opened.
+    /// The same `Lock` file the app holds while a machine runs. Release it with `DataFolderCopy.unlock`. Nil when someone else holds it or it cannot be opened.
     public static func lock(_ directory: URL) -> Int32? {
         let fd = open(directory.appendingPathComponent("Lock").path, O_RDWR | O_CREAT | O_NOFOLLOW | O_CLOEXEC, 0o600)
         guard fd >= 0 else { return nil }
@@ -57,14 +57,14 @@ public enum RunnerVM {
             throw RunnerVMError.suspended(base.path)
         }
         guard let fd = lock(base) else { throw RunnerVMError.inUse(base.path) }
-        close(fd)
+        DataFolderCopy.unlock(fd)
     }
 
     /// Clones the disks into the new folder `directory` and returns its lock, held for as long as the clone is in use.
     public static func clone(base: URL, to directory: URL) throws -> Int32 {
         try check(base: base)
         guard let baseLock = lock(base) else { throw RunnerVMError.inUse(base.path) }
-        defer { close(baseLock) }
+        defer { DataFolderCopy.unlock(baseLock) }
         try FileManager.default.createDirectory(at: directory.deletingLastPathComponent(), withIntermediateDirectories: true,
                                                 attributes: [.posixPermissions: 0o700])
         guard mkdir(directory.path, 0o700) == 0 else { throw RunnerVMError.clone(String(cString: strerror(errno))) }
@@ -78,7 +78,7 @@ public enum RunnerVM {
             }
             return held
         } catch {
-            if let held { close(held) }
+            if let held { DataFolderCopy.unlock(held) }
             try? FileManager.default.removeItem(at: directory)
             throw error
         }
@@ -91,7 +91,7 @@ public enum RunnerVM {
             if (try? folder.resourceValues(forKeys: [.isSymbolicLinkKey]))?.isSymbolicLink == true { continue }
             guard let fd = lock(folder) else { continue }
             try? FileManager.default.removeItem(at: folder)
-            close(fd)
+            DataFolderCopy.unlock(fd)
         }
     }
 }

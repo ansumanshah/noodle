@@ -29,21 +29,12 @@ extension Engine {
         _ = try? await rt.guest.call(GuestOp.setTime, ["sec": .int(sec), "nsec": .int(Int64((now - Double(sec)) * 1e9))])
         await enableHostLoopback(in: rt)
         if rt === main { await modelBridgeObserver?(true) }
-        let r = pendingLists(rt)
-        if !r.layers.isEmpty, (try? await rt.guest.call(GuestOp.layerRemove, ["digests": .strings(r.layers)])) != nil {
-            updatePending(rt) { $0.layers.removeAll { r.layers.contains($0) } }
-            scheduleSave()
+        // Removals made while this VM slept: their blocks go back to the Mac too (ADR 0026). This trim never boots, so a
+        // removal that stops the VM cannot start it again and again.
+        if !pendingLists(rt).isEmpty {
+            await applyPendingRemovals(rt, layers: true)
+            scheduleTrim(mayBoot: false)
         }
-        for id in r.containers {
-            guard (try? await rt.guest.call(GuestOp.remove, ["container": .string(id)])) != nil else { continue }
-            updatePending(rt) { $0.containers.removeAll { $0 == id } }
-            scheduleSave()
-        }
-        for name in r.volumes {
-            try? await withLock("volume:\(name)") { try await removePendingGuestVolume(name, rt) }
-        }
-        // Removals made while this VM slept were just applied: their blocks go back to the Mac too (ADR 0026).
-        if !r.layers.isEmpty || !r.containers.isEmpty || !r.volumes.isEmpty { scheduleTrim() }
         rt.epoch = boot
         if rt === main { Task { await self.migrateLayerCopies() } }
     }
@@ -51,7 +42,7 @@ extension Engine {
     func vmDidStop(_ rt: GuestRuntime) async {
         if rt === main { await modelBridgeObserver?(false) }
         let mine = containers.values.filter { runtime(for: $0) === rt }
-        for c in mine { stopHealth(c.id) }
+        for c in mine { stopHealth(c.id); folderReturns?.remove(containerID: c.id) }
         if rt === main { hostEvents.removeAll(); hostLoopbackRelay?.closeAll() }
         await rt.guest.disconnect()
         rt.epoch = -1

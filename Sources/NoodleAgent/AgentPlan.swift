@@ -65,6 +65,8 @@ public struct AgentSandboxPlan: Sendable, Equatable {
                "-e", "NOODLE_BUDGET_USD=\(config.budgetUSD)",
                "-e", "NOODLE_UPSTREAM=\(config.upstream)",
                "-e", "NOODLE_PINS=\(pinsValue)",
+               "-e", "NOODLE_PROVIDER=\(config.agent == .codex ? "openai" : "anthropic")",
+               "-e", "NOODLE_LOCAL_MODEL=\(config.local ? config.model : "")",
                "-e", "NOODLE_NPM_UPSTREAM=\(config.registries ? AgentSandbox.npmRegistry : "")",
                "--label", "\(GuestEgressRule.label)=\(proxyEgress)",
                "--entrypoint", "node", config.image, "/opt/noodle-agent/proxy.mjs"]
@@ -81,7 +83,7 @@ public struct AgentSandboxPlan: Sendable, Equatable {
         let proxyEnv = ["HTTPS_PROXY", "HTTP_PROXY", "https_proxy", "http_proxy"].flatMap { ["-e", "\($0)=\(Self.proxyURL)"] }
         let egress = Self.proxyPorts.map { "\(proxyIP):\($0)" }.joined(separator: ",")
         let npm = config.registries ? ["-e", "npm_config_registry=\(Self.npmMirrorURL)"] : []
-        return ["run", "--name", agentName, "--label", "\(Self.label)=\(runID)", "--network", networkName,
+        return ["run"] + (config.interactive ? Self.terminal : []) + ["--name", agentName, "--label", "\(Self.label)=\(runID)", "--network", networkName,
                 "--label", "\(GuestEgressRule.label)=\(egress)"]
             + Self.hardening
             + ["--read-only",
@@ -92,22 +94,43 @@ public struct AgentSandboxPlan: Sendable, Equatable {
                "-v", "\(workDir.path)/.git:/work/.git:ro",
                "-v", "\(inputDir.path):/run/noodle:ro",
                "-e", "HOME=/home/agent",
-               "-e", "ANTHROPIC_BASE_URL=\(Self.gatewayURL)",
-               "-e", "ANTHROPIC_API_KEY=\(Self.placeholderKey)",
                "-e", "NO_PROXY=proxy", "-e", "no_proxy=proxy"]
-            + proxyEnv + npm
+            + agentEnvironment.flatMap { ["-e", $0] }
+            + (config.interactive ? (Self.interactiveEnvironment + [sessionLimit]).flatMap { ["-e", $0] } : [])
+            + proxyEnv + npm + (config.local ? localEnvironment.flatMap { ["-e", $0] } : [])
             + [config.image]
-            + claudeArguments
+            + agentArguments
     }
 
-    /// Flags for headless Claude Code, appended to the image's run-claude.sh entry point, which adds
-    /// -p, stream-json output and bypassPermissions (the container is the sandbox).
+    /// Docker's own keys for leaving a container start with Ctrl-P, which is the previous message in Claude Code.
+    static let terminal = ["-it", "--detach-keys", "ctrl-^,ctrl-^,ctrl-^"]
+    /// TERM and COLORTERM have no value here: docker reads them from the terminal's environment.
+    static let interactiveEnvironment = ["TERM", "COLORTERM", "NOODLE_INTERACTIVE=1", "DISABLE_LOGIN_COMMAND=1", "DISABLE_LOGOUT_COMMAND=1"]
+
+    /// The container ends itself a little after the host would have, for when `noodle` was killed.
+    var sessionLimit: String { "NOODLE_SESSION_SECONDS=\(config.timeoutSeconds + 30)" }
+
+    /// Flags for Claude Code, appended to the image's run-claude.sh entry point, which adds bypassPermissions (the
+    /// container is the sandbox) and, for a headless run, -p and stream-json output.
     public var claudeArguments: [String] {
-        ["--model", config.model, "--effort", config.effort,
-         "--max-budget-usd", String(format: "%.2f", config.budgetUSD),
-         "--disallowedTools", AgentSandbox.disallowedTools.joined(separator: ","),
+        (config.local
+            ? ["--model", "local", "--tools", AgentLocalModel.tools.joined(separator: ","), "--system-prompt", AgentLocalModel.systemPrompt]
+            : ["--model", config.model, "--effort", config.effort]
+                // Works only in a headless run. The gateway and the host hold the budget of an interactive one.
+                + (config.interactive ? [] : ["--max-budget-usd", String(format: "%.2f", config.budgetUSD)]))
+        + ["--disallowedTools", AgentSandbox.disallowedTools.joined(separator: ","),
          // "user" resolves to the empty tmpfs home, so this loads nothing but the project when asked.
          "--setting-sources", config.projectSettings ? "project" : "user"]
+    }
+
+    /// Claude Code takes an unknown model for one with a large window, and would never shorten the conversation in time.
+    var localEnvironment: [String] {
+        let context = config.contextTokens ?? 32_768
+        return ["CLAUDE_CODE_MAX_CONTEXT_TOKENS=\(context)", "CLAUDE_CODE_MAX_OUTPUT_TOKENS=\(min(8192, context / 4))", "CLAUDE_CODE_MAX_RETRIES=3",
+                // No single result may take more than a quarter: Claude Code can only shorten what came before the last step.
+                "CLAUDE_CODE_FILE_READ_MAX_OUTPUT_TOKENS=\(context / 4)", "BASH_MAX_OUTPUT_LENGTH=\(context / 2)",
+                // Side requests (window title, suggested prompts, recap) would hold up the one model on this Mac for minutes.
+                "CLAUDE_CODE_DISABLE_TERMINAL_TITLE=1", "CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION=false", "CLAUDE_CODE_ENABLE_AWAY_SUMMARY=0"]
     }
 
     /// Idempotent; each command may fail harmlessly if the object is already gone.
@@ -116,6 +139,9 @@ public struct AgentSandboxPlan: Sendable, Equatable {
     }
 
     public var killAgent: [String] { ["rm", "-f", agentName] }
+
+    /// Prints `true` while the agent's container runs.
+    var agentIsRunning: [String] { ["inspect", "-f", "{{.State.Running}}", agentName] }
 
     /// The proxy's address and the internal network's gateway, read once the proxy is running.
     public var inspectProxyIP: [String] {

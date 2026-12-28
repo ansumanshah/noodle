@@ -15,6 +15,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 
@@ -139,67 +140,118 @@ func (t *exportTarget) ensure(hexPart string, fetch func(digest string) ([]byte,
 	return os.WriteFile(filepath.Join(t.dir, hexPart), data, 0600)
 }
 
-// archive writes a docker-save tar for the exported manifest. Layers BuildKit skipped are named but absent.
-func (t *exportTarget) archive(path, manifestDigest, configDigest string, fetch func(digest string) ([]byte, error)) error {
-	mhex, ok := validDigest(manifestDigest)
-	chex, ok2 := validDigest(configDigest)
-	if !ok || !ok2 {
-		return status.Error(codes.FailedPrecondition, "worker returned no image digest")
+type descriptor struct {
+	Digest   string
+	Platform *struct{ OS, Architecture string }
+}
+
+// archive writes a docker-save tar for the exported image, or for every platform of an exported index, and returns
+// the config digests in it. Layers BuildKit skipped are named but absent.
+func (t *exportTarget) archive(path, digest string, fetch func(digest string) ([]byte, error)) ([]string, error) {
+	var top struct {
+		Config    *descriptor
+		Manifests []descriptor
 	}
-	for _, hexPart := range []string{mhex, chex} {
-		if err := t.ensure(hexPart, fetch); err != nil {
-			return err
+	if err := t.read(digest, fetch, &top); err != nil {
+		return nil, err
+	}
+	images := []string{digest}
+	if top.Config == nil {
+		images = images[:0]
+		for _, m := range top.Manifests {
+			if m.Platform == nil || m.Platform.OS != "unknown" { // "unknown" marks an attestation, not an image
+				images = append(images, m.Digest)
+			}
 		}
 	}
-	data, err := os.ReadFile(filepath.Join(t.dir, mhex))
-	if err != nil {
-		return status.Error(codes.FailedPrecondition, "worker did not export the image manifest")
-	}
-	var manifest struct {
-		Config struct{ Digest string }
-		Layers []struct{ Digest string }
-	}
-	if err := json.Unmarshal(data, &manifest); err != nil || manifest.Config.Digest != configDigest {
-		return status.Error(codes.FailedPrecondition, "exported manifest does not match the image config")
+	if len(images) == 0 {
+		return nil, status.Error(codes.FailedPrecondition, "worker exported no image")
 	}
 	entry := func(d string) string { return "blobs/sha256/" + strings.TrimPrefix(d, "sha256:") }
-	layers := make([]string, 0, len(manifest.Layers))
-	files := []string{chex}
-	for _, l := range manifest.Layers {
-		lhex, ok := validDigest(l.Digest)
-		if !ok {
-			return status.Error(codes.FailedPrecondition, "exported manifest has an invalid layer digest")
-		}
-		layers = append(layers, entry(l.Digest))
-		if t.has(lhex) {
-			files = append(files, lhex)
+	var configs, files []string
+	var items []map[string]any
+	add := func(hexPart string) {
+		if !slices.Contains(files, hexPart) {
+			files = append(files, hexPart)
 		}
 	}
-	index, err := json.Marshal([]map[string]any{{"Config": entry(configDigest), "RepoTags": []string{}, "Layers": layers}})
+	for _, image := range images {
+		var manifest struct {
+			Config descriptor
+			Layers []descriptor
+		}
+		if err := t.read(image, fetch, &manifest); err != nil {
+			return nil, err
+		}
+		chex, ok := validDigest(manifest.Config.Digest)
+		if !ok {
+			return nil, status.Error(codes.FailedPrecondition, "exported manifest names no image config")
+		}
+		if err := t.ensure(chex, fetch); err != nil {
+			return nil, err
+		}
+		if slices.Contains(configs, manifest.Config.Digest) {
+			continue
+		}
+		add(chex)
+		layers := make([]string, 0, len(manifest.Layers))
+		for _, l := range manifest.Layers {
+			lhex, ok := validDigest(l.Digest)
+			if !ok {
+				return nil, status.Error(codes.FailedPrecondition, "exported manifest has an invalid layer digest")
+			}
+			layers = append(layers, entry(l.Digest))
+			if t.has(lhex) {
+				add(lhex)
+			}
+		}
+		configs = append(configs, manifest.Config.Digest)
+		items = append(items, map[string]any{"Config": entry(manifest.Config.Digest), "RepoTags": []string{}, "Layers": layers})
+	}
+	index, err := json.Marshal(items)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	out, err := os.OpenFile(path, os.O_WRONLY|os.O_TRUNC, 0600)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer out.Close()
 	tw := tar.NewWriter(out)
 	for _, hexPart := range files {
 		if err := addFile(tw, t.dir, hexPart); err != nil {
-			return err
+			return nil, err
 		}
 	}
 	if err := tw.WriteHeader(&tar.Header{Name: "manifest.json", Mode: 0644, Size: int64(len(index)), Typeflag: tar.TypeReg}); err != nil {
-		return err
+		return nil, err
 	}
 	if _, err := tw.Write(index); err != nil {
-		return err
+		return nil, err
 	}
 	if err := tw.Close(); err != nil {
+		return nil, err
+	}
+	return configs, out.Close()
+}
+
+// read decodes an exported manifest or index.
+func (t *exportTarget) read(digest string, fetch func(digest string) ([]byte, error), into any) error {
+	hexPart, ok := validDigest(digest)
+	if !ok {
+		return status.Error(codes.FailedPrecondition, "worker returned no image digest")
+	}
+	if err := t.ensure(hexPart, fetch); err != nil {
 		return err
 	}
-	return out.Close()
+	data, err := os.ReadFile(filepath.Join(t.dir, hexPart))
+	if err != nil {
+		return status.Error(codes.FailedPrecondition, "worker did not export the image manifest")
+	}
+	if err := json.Unmarshal(data, into); err != nil {
+		return status.Error(codes.FailedPrecondition, "worker exported an invalid manifest")
+	}
+	return nil
 }
 
 func addFile(tw *tar.Writer, dir, hexPart string) error {

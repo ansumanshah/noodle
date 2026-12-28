@@ -6,14 +6,17 @@ extension Engine {
     // MARK: save / load / import
 
     /// Write a `docker save` archive of `names` to `url`.
-    public func saveImages(_ names: [String], to url: URL) async throws {
-        do { try await imageStore.save(names, to: url) } catch { throw mapImageError(error, names.first ?? "") }
+    public func saveImages(_ names: [String], platform: String? = nil, to url: URL) async throws {
+        for name in names { _ = try await localImage(name, platform: platform) }
+        let wanted = try platform.map { try Self.parsePlatform($0) }
+        do { try await imageStore.save(names, platform: wanted, to: url) } catch { throw mapImageError(error, names.first ?? "") }
     }
 
     /// Load a (possibly gzip) `docker save` archive. Layers are unpacked lazily at first container start.
-    public func loadImages(from url: URL) async throws -> [LocalImage] {
+    public func loadImages(from url: URL, platforms: [String] = []) async throws -> [LocalImage] {
         do {
-            let loaded = try await imageStore.load(from: url, maximumExpandedBytes: UploadLimits.maximumBytes)
+            let wanted = try platforms.map { try Self.parsePlatform($0) }
+            let loaded = try await imageStore.load(from: url, platforms: wanted, maximumExpandedBytes: UploadLimits.maximumBytes)
             for i in loaded { emit("image", "load", id: i.id, attributes: ["name": i.repoTags.first ?? i.id]) }
             return loaded
         } catch Gzip.GzipError.tooLarge {

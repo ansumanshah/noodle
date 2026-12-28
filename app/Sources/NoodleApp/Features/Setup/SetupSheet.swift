@@ -129,8 +129,8 @@ struct SetupStepRow: View {
 
     private var tint: Color {
         switch mark {
-        case .failed: Status.warning
-        case .done: Status.running
+        case .failed: Status.warningInk
+        case .done: Status.runningInk
         case .upcoming: .secondary
         case .current: tone.ink
         }

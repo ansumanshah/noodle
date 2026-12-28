@@ -26,8 +26,8 @@ struct StatePill: View {
         HStack(spacing: 5) {
             if pending != nil { ProgressView().controlSize(.mini) } else { StateDot(state: state, size: 6) }
             Text(pending ?? state.capitalized).contentTransition(.interpolate)
-                .foregroundStyle(pending == nil && state == "running" ? AnyShapeStyle(Status.running)
-                                 : pending == nil && (state == "dead" || state == "failed") ? AnyShapeStyle(Status.error)
+                .foregroundStyle(pending == nil && state == "running" ? AnyShapeStyle(Status.runningInk)
+                                 : pending == nil && (state == "dead" || state == "failed") ? AnyShapeStyle(Status.errorInk)
                                  : AnyShapeStyle(.secondary))
         }
         .font(.caption.weight(.medium))
@@ -123,7 +123,7 @@ struct EmptyState: View {
 
     private var tile: some View {
         let side: CGFloat = compact ? 40 : 56
-        let tint: Color = warning ? Status.warning : compact ? .secondary : tone.ink
+        let tint: Color = warning ? Status.warningInk : compact ? .secondary : tone.ink
         let fill: Color = warning ? Status.warning.opacity(0.10) : compact ? Color.primary.opacity(0.06) : tone.soft
         return Image(systemName: symbol)
             .font(.system(size: compact ? 17 : 24, weight: .medium))
@@ -156,7 +156,7 @@ struct ErrorBanner: View {
     let dismiss: () -> Void
     var body: some View {
         HStack(spacing: Space.m) {
-            Image(systemName: "exclamationmark.circle").font(.title3.weight(.medium)).foregroundStyle(Status.error)
+            Image(systemName: "exclamationmark.circle").font(.title3.weight(.medium)).foregroundStyle(Status.errorInk)
             Text(message).font(.callout).lineLimit(2).textSelection(.enabled).help(message)
             Spacer(minLength: 0)
             Button("Dismiss", systemImage: "xmark", action: dismiss).labelStyle(.iconOnly).buttonStyle(.borderless).hoverFill()

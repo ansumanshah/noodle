@@ -46,6 +46,58 @@ import NoodleModels
         #expect(calls == 3)
     }
 
+    @Test func aContextThatDoesNotFitIsRecognised() {
+        let body = #"{"error":{"message":"Model load failed: SessionCreateFailed","type":"model_load_failed"}}"#
+        #expect(ModelMemoryRefusal.matches(status: 500, body: body) && ModelMemoryRefusal.matchesContext(status: 500, body: body))
+        #expect(!ModelMemoryRefusal.matches(status: 500, body: "Model load failed: FileNotFound"))
+    }
+
+    @Test func theChatSaysItsContextIsSmallerAndPassesOnAChosenSize() async throws {
+        let store = ModelsPageStore(demo: false, chatHistory: ModelChatHistory(), assistantStore: ModelAssistantStore())
+        let ran = CommandLog()
+        store.runCommand = { arguments, _ in
+            ran.add(arguments)
+            return arguments.contains("status")
+                ? CLI.Result(code: 0, output: #"{"phase":"ready","model":"m","contextTokens":16384,"fullContextTokens":32768}"#)
+                : CLI.Result(code: 0, output: arguments.contains("catalog") ? "[]" : "")
+        }
+        await store.pollStatus { LocalModelStatus(phase: .ready, model: "m", contextTokens: 32768) }
+        #expect(ModelContextNote.text(store.status) == nil)
+        #expect(await store.useSmallerContext())
+        #expect(ran.all.first == ["model", "_smaller-context", "m"])
+        let note = try #require(ModelContextNote.text(store.status))
+        #expect(note.contains(16384.formatted()) && note.contains(32768.formatted()))
+
+        _ = store.chat.appendUser("hi", modelID: "m")
+        store.chat.configure(assistantID: nil, settings: .init(contextLength: 20_000))
+        ran.clear()
+        _ = await store.useSmallerContext()
+        #expect(ran.all.first == ["model", "_smaller-context", "m", "--min-context", "20000"])
+        await store.perform(.start("m"))
+        #expect(ran.all.contains(["model", "serve", "m", "--min-context", "20000"]))
+        store.runCommand = { _, _ in CLI.Result(code: 1, output: "noodle: the context stays at 32768 tokens, because 20000 were asked for") }
+        #expect(await store.useSmallerContext() == false)
+    }
+
+    @Test func aChatThatKeepsMoreHistoryLoadsTheFullContextAgainAndOnlyForItsOwnModel() async throws {
+        let store = ModelsPageStore(demo: false, chatHistory: ModelChatHistory(), assistantStore: ModelAssistantStore())
+        let ran = CommandLog()
+        store.runCommand = { arguments, _ in
+            ran.add(arguments)
+            return CLI.Result(code: 0, output: arguments.contains("status") ? #"{"phase":"ready","model":"m","contextTokens":32768}"# : "")
+        }
+        await store.pollStatus { LocalModelStatus(phase: .ready, model: "m", contextTokens: 8192, fullContextTokens: 32768) }
+        _ = store.chat.appendUser("hi", modelID: "m")
+        store.chat.configure(assistantID: nil, settings: .init(contextLength: 8000))
+        try await store.restoreChosenContext()
+        #expect(ran.all.isEmpty, "8192 already holds it")
+        store.chat.configure(assistantID: nil, settings: .init(contextLength: 20_000))
+        try await store.restoreChosenContext()
+        #expect(ran.all.first == ["model", "serve", "m", "--min-context", "20000"])
+        #expect(store.status.contextTokens == 32768 && store.status.fullContextTokens == nil)
+        #expect(store.chosenContextArguments(for: "another") == [])
+    }
+
     @Test func cancellingTheWaitStopsRetrying() async {
         var calls = 0
         let task = Task { @MainActor in
@@ -171,4 +223,13 @@ import NoodleModels
         store.dismissMemoryRefusal()
         #expect(!store.memoryRefused && store.memoryRefusalReason == nil)
     }
+}
+
+/// The commands a store ran, from whichever thread ran them.
+private final class CommandLog: @unchecked Sendable {
+    private let lock = NSLock()
+    private var commands: [[String]] = []
+    var all: [[String]] { lock.withLock { commands } }
+    func add(_ arguments: [String]) { lock.withLock { commands.append(arguments) } }
+    func clear() { lock.withLock { commands = [] } }
 }

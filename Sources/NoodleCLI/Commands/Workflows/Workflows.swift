@@ -5,14 +5,14 @@ import NoodleRunners
 // noodle workflows: improve, check and try a repo's GitHub workflow files on this Mac. Files are only written after
 // the diff is shown and --write confirms it; nothing here calls a GitHub write API.
 
-let workflowsUsage = "usage: noodle workflows suggest [path] [--json] [--apply ID]... [--all] [--write] | check [path] | "
+let workflowsUsage = "usage: noodle workflows suggest [path] [--json] [--apply ID]... [--all] [--write] | check [path] [--arbitre] | "
     + "mock init <workflow> [--force] | run <workflow> [--job NAME] [--event NAME|FILE] [--mocks FILE]"
 
 func cmdWorkflows(_ args: [String]) {
     let rest = Array(args.dropFirst())
     switch args.first {
     case "suggest": workflowsSuggest(WorkflowArgs(rest, flags: ["--json", "--all", "--write"], valued: ["--apply"]))
-    case "check": workflowsCheck(WorkflowArgs(rest, flags: [], valued: []))
+    case "check": workflowsCheck(WorkflowArgs(rest, flags: ["--arbitre"], valued: []))
     case "mock":
         guard rest.first == "init" else { usageDie(workflowsUsage) }
         workflowsMockInit(WorkflowArgs(Array(rest.dropFirst()), flags: ["--force"], valued: []))

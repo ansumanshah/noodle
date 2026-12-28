@@ -12,6 +12,8 @@ struct ChatAgentPending: Identifiable, Equatable {
     let detail: String
     /// Hidden lines, length or invisible characters, said before Allow.
     var warnings: [String] = []
+    /// What "Always" would allow in this folder; nil when no rule can cover it.
+    var always: ToolRule.Action?
     var lines: Int { detail.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).count }
 }
 
@@ -24,9 +26,14 @@ final class ChatAgentSession {
     private(set) var conversationID: UUID?
     private(set) var folder: URL?
     var level = ChatAgentApproval.writes
-    private(set) var internet = false
+    /// The toolchain and memory stay for the next folder; internet goes back off with every session.
+    var setup = ChatAgentSetup()
     /// Secret-looking files were included in this copy, because the person asked.
     private(set) var includesSecrets = false
+    /// The image that is coming down right now.
+    var downloading: ChatAgentToolchain?
+    /// Toolchains that need no download.
+    var installed: Set<ChatAgentToolchain> = []
     /// A limit that was hit, in plain words; cleared when the next message starts.
     var notice: String?
     var changes: [ChatAgentChange] = []
@@ -35,6 +42,11 @@ final class ChatAgentSession {
     /// Paths the person left out of Apply.
     var excluded: Set<String> = []
     var report: ChatAgentApplyReport?
+    /// Every Apply that can still be undone, newest first, from any chat.
+    private(set) var applied: [ChatAgentApplied] = []
+    /// Apply, Undo or Apply Again while it changes the person's folder. One at a time; turning Agent off waits for it.
+    private var folderWork: Task<Void, Never>?
+    var changingFolder: Bool { folderWork != nil }
     var pending: ChatAgentPending?
 
     let limits: ChatAgentLimits
@@ -42,11 +54,20 @@ final class ChatAgentSession {
     let root: URL
     /// Folders the agent may never copy: Noodle's own data.
     let protected: [URL]
-    @ObservationIgnored var containerID: String?
-    @ObservationIgnored var workspace: ChatAgentWorkspace?
+    /// Beside `root`, which is emptied at every start; old versions must outlive the session.
+    let undo: ChatAgentUndoStore
+    /// Tests replace this, so nothing lands in the real Trash.
+    @ObservationIgnored var trash = ChatAgentWorkspace.moveToTrash
+    var containerID: String?
+    @ObservationIgnored var attempt = UUID()
+    /// The setup of the container that still runs while its replacement downloads.
+    @ObservationIgnored var beforeChange: ChatAgentSetup?
+    var workspace: ChatAgentWorkspace?
     @ObservationIgnored var steps = 0
-    @ObservationIgnored var decision: CheckedContinuation<Bool, Never>?
-    @ObservationIgnored private var session = UUID().uuidString
+    @ObservationIgnored var decision: CheckedContinuation<ModelToolApproval.Decision, Never>?
+    /// The remembered answers. nil in tests and previews.
+    @ObservationIgnored var rules: ToolRules?
+    @ObservationIgnored var session = UUID().uuidString
     @ObservationIgnored private var quitObserver: NSObjectProtocol?
 
     init(container: any ChatAgentContainer = DockerChatAgentContainer(), limits: ChatAgentLimits = .init(),
@@ -56,14 +77,30 @@ final class ChatAgentSession {
         self.limits = limits
         self.root = root
         self.protected = protected
+        undo = ChatAgentUndoStore(root: root.deletingLastPathComponent().appendingPathComponent("agent-undo", isDirectory: true))
+    }
+
+    func loadApplied() async {
+        let undo = undo
+        applied = await Task.detached(priority: .utility) { undo.list() }.value
+    }
+
+    /// nil when another change is still running.
+    func changeFolder<Result: Sendable>(_ work: @escaping @Sendable () -> Result) async -> Result? {
+        guard folderWork == nil else { return nil }
+        let task = Task.detached { work() }
+        folderWork = Task { _ = await task.value }
+        defer { folderWork = nil }
+        return await task.value
     }
 
     func isOn(for conversation: UUID?) -> Bool { conversation != nil && conversation == conversationID && phase != .off }
 
-    /// At launch: removes containers and copies a crash or force quit left behind.
+    /// At launch: removes containers and copies a crash or force quit left behind, and old versions past their time.
     func sweepLeftovers() {
-        let (container, root) = (container, root)
+        let (container, root, undo) = (container, root, undo)
         Task.detached(priority: .utility) {
+            undo.prune()
             await container.sweep()
             try? FileManager.default.removeItem(at: root)
         }
@@ -73,73 +110,63 @@ final class ChatAgentSession {
     func start(folder: URL, conversation: UUID, internet: Bool = false, includeSecrets: Bool = false) async {
         await end()
         self.folder = folder
-        self.internet = internet
+        setup.internet = internet
         includesSecrets = includeSecrets
         conversationID = conversation
         phase = .starting
         session = UUID().uuidString
-        let (root, session, protected) = (root, session, protected)
+        attempt = UUID()
+        let (root, session, protected, undo, trash, current) = (root, session, protected, undo, trash, attempt)
         do {
             await container.sweep()
+            guard attempt == current else { return }
             // Earlier copies belong to sessions that ended with the app; nothing else lives here.
             try? FileManager.default.removeItem(at: root)
-            workspace = try await Task.detached {
-                try ChatAgentWorkspace.prepare(source: folder, root: root, session: session, protected: protected, includeSecrets: includeSecrets)
+            let copy = try await Task.detached {
+                var copy = try ChatAgentWorkspace.prepare(source: folder, root: root, session: session, undo: undo,
+                                                          protected: protected, includeSecrets: includeSecrets)
+                copy.trash = trash
+                return copy
             }.value
-            try await boot()
+            guard attempt == current else { copy.remove(); return }
+            workspace = copy
             watchQuit()
+            try await boot()
         } catch {
+            guard attempt == current else { return }
             workspace?.remove()
             workspace = nil
             phase = .failed(String(localized: "Agent could not start: \(error.localizedDescription)"))
         }
     }
 
-    private func boot() async throws {
-        guard let work = workspace?.work else { return }
-        containerID = try await container.start(work: work, internet: internet, session: session)
-        phase = .ready
-    }
-
-    /// Internet is fixed when a container is made, so changing it swaps the container. Files in the copy stay.
-    /// If the old container cannot be removed, nothing changes: two containers must never share the copy.
-    func setInternet(_ on: Bool) async {
-        guard on != internet else { return }
-        guard phase == .ready, let id = containerID else { internet = on; return }
-        do {
-            try await container.remove(id)
-        } catch {
-            notice = String(localized: "Internet was not changed: the old container could not be removed (\(error.localizedDescription)).")
-            return
-        }
-        internet = on
-        containerID = nil
-        phase = .starting
-        do { try await boot() } catch { phase = .failed(String(localized: "Agent could not restart: \(error.localizedDescription)")) }
-    }
-
     /// Turns Agent off: removes the container and the copy. Unapplied changes go with it, and internet goes back off.
+    /// The session is off before anything here waits for the engine, so a newer one can start meanwhile.
     func end() async {
+        await folderWork?.value
+        attempt = UUID()
         decide(false)
-        if let id = containerID { try? await container.remove(id) }
-        containerID = nil
-        workspace?.remove()
-        workspace = nil
+        let (id, copy) = (containerID, workspace)
+        (containerID, workspace, downloading, beforeChange) = (nil, nil, nil, nil)
         changes = []
         changesUnknown = false
         excluded = []
         report = nil
         notice = nil
-        internet = false
+        setup.internet = false
         phase = .off
         conversationID = nil
+        if let id { try? await container.remove(id) }
+        copy?.remove()
     }
 
     func beginTurn() { steps = 0; notice = nil; report = nil }
 
-    func decide(_ allow: Bool) {
+    func decide(_ allow: Bool) { decide(allow ? .once : .deny) }
+
+    func decide(_ answer: ModelToolApproval.Decision) {
         pending = nil
-        decision?.resume(returning: allow)
+        decision?.resume(returning: answer)
         decision = nil
     }
 
@@ -148,10 +175,15 @@ final class ChatAgentSession {
         guard quitObserver == nil else { return }
         quitObserver = NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: nil) { [weak self] _ in
             MainActor.assumeIsolated {
-                guard let self, let id = self.containerID else { return }
+                guard let self, self.phase != .off else { return }
+                let id = self.containerID
                 let container = self.container
                 let done = DispatchSemaphore(value: 0)
-                Task.detached { try? await container.remove(id); done.signal() }
+                Task.detached {
+                    // One that is being made has no id yet; it is found by its label.
+                    if let id { try? await container.remove(id) } else { await container.sweep() }
+                    done.signal()
+                }
                 _ = done.wait(timeout: .now() + 3)
                 self.workspace?.remove()
             }

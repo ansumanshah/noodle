@@ -1,0 +1,273 @@
+/* The page with all four apps. Same file on the four sites. Each site sets --apps-display, its own
+   heading font, --apps-top, the height of its fixed header, and --apps-width, its page width. The panels keep their colours in
+   light and dark: they come from the app icons. */
+.apps-page {
+  width: min(var(--apps-width, 1120px), 100% - 32px);
+  margin-inline: auto;
+  padding-block: clamp(48px, 7vw, 96px) 40px;
+}
+.apps-page :is(h1, h2, p, ul) {
+  margin: 0;
+}
+.apps-head h1 {
+  max-width: 15ch;
+  font-family: var(--apps-display, inherit);
+  font-size: clamp(2.6rem, 1.2rem + 5vw, 5.2rem);
+  font-weight: 600;
+  line-height: 1.02;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+.apps-head > p {
+  max-width: 46ch;
+  margin-top: 22px;
+  font-size: 1.2rem;
+  line-height: 1.5;
+  opacity: 0.72;
+}
+.apps-head nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 28px;
+  margin-block: 40px 56px;
+}
+.apps-head nav a {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  color: inherit;
+  font-size: 0.95rem;
+  font-weight: 550;
+  text-decoration: none;
+}
+.apps-head nav img {
+  transition: transform 0.4s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+.apps-head nav a:hover img {
+  transform: translateY(-5px);
+}
+.apps-head nav a:active img {
+  transform: scale(0.94);
+}
+.apps-page img {
+  display: block;
+  max-width: none;
+}
+
+.apps-stack {
+  display: grid;
+  gap: 20px;
+}
+.apps-mark {
+  margin-bottom: -20px;
+  scroll-margin-top: calc(var(--apps-top, 0px) + 16px);
+}
+.apps-panel {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  height: 640px;
+  overflow: clip;
+  border-radius: 36px;
+  corner-shape: squircle;
+  color: var(--on);
+  background: var(--panel);
+}
+.apps-noodle {
+  --panel: #f7c548;
+  --on: #1d1503;
+}
+.apps-tripod {
+  --panel: #14523a;
+  --on: #eefaf3;
+}
+.apps-packet {
+  --panel: #f8954a;
+  --on: #1f0d00;
+}
+.apps-kite {
+  --panel: #0a5fc2;
+  --on: #fff;
+}
+.apps-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 44px 0 44px 44px;
+}
+.apps-name {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.apps-page .apps-name h2 {
+  margin: 0;
+  font-family: inherit;
+  font-size: 1.35rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  color: inherit;
+}
+.apps-name span {
+  padding: 4px 11px;
+  border-radius: 99px;
+  font-size: 0.82rem;
+  font-weight: 550;
+  background: color-mix(in srgb, var(--on) 13%, transparent);
+}
+.apps-panel .apps-line {
+  margin-top: auto;
+  padding-top: 32px;
+  font-family: var(--apps-display, inherit);
+  font-size: clamp(2rem, 1.1rem + 2.3vw, 3.2rem);
+  font-weight: 600;
+  line-height: 1.05;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+.apps-panel .apps-text {
+  max-width: 46ch;
+  margin-top: 18px;
+  font-size: 1.05rem;
+  line-height: 1.5;
+}
+.apps-panel ul {
+  align-self: stretch;
+  max-width: 44ch;
+  margin-top: 18px;
+  padding: 0;
+  list-style: none;
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
+.apps-panel li {
+  padding-block: 7px;
+  border-top: 1px solid color-mix(in srgb, var(--on) 22%, transparent);
+}
+.apps-panel .apps-go {
+  display: inline-flex;
+  align-items: center;
+  min-height: 46px;
+  margin-top: 20px;
+  padding-inline: 20px;
+  border-radius: 14px;
+  corner-shape: squircle;
+  font-weight: 600;
+  text-decoration: none;
+  color: var(--panel);
+  background: var(--on);
+  transition: transform 0.35s cubic-bezier(0.2, 1.3, 0.4, 1);
+}
+.apps-go:hover {
+  transform: translateY(-2px);
+}
+.apps-go:active {
+  transform: scale(0.96);
+}
+.apps-page a:focus-visible {
+  outline: 3px solid currentColor;
+  outline-offset: 4px;
+}
+.apps-go:focus-visible {
+  outline-color: var(--on);
+}
+
+.apps-pictures {
+  position: relative;
+}
+.apps-pictures img {
+  position: absolute;
+  height: auto;
+}
+.apps-noodle img:only-child,
+.apps-packet img:only-child {
+  top: 64px;
+  left: 48px;
+  width: 940px;
+  border-radius: 14px;
+  box-shadow: 0 30px 70px rgb(0 0 0 / 0.3);
+}
+.apps-tripod img:only-child {
+  top: 28px;
+  left: 50%;
+  width: 640px;
+  translate: -50%;
+}
+.apps-kite .apps-pictures img {
+  border-radius: 30px;
+  box-shadow: 0 30px 70px rgb(0 0 0 / 0.35);
+}
+.apps-kite .apps-pictures img:first-child {
+  top: 72px;
+  right: 56px;
+  width: 440px;
+}
+.apps-kite .apps-pictures img:last-child {
+  top: 190px;
+  left: 40px;
+  width: 250px;
+  border-radius: 38px;
+}
+
+/* Tall enough to hold a whole panel: each one stays while the next slides over it. */
+@media (min-width: 960px) and (min-height: 760px) {
+  .apps-panel {
+    position: sticky;
+    top: calc(var(--apps-top, 0px) + 16px);
+  }
+  .apps-panel ~ .apps-panel {
+    box-shadow: 0 -14px 36px rgb(0 0 0 / 0.16);
+  }
+}
+@media (max-width: 959px) {
+  .apps-panel {
+    grid-template-columns: minmax(0, 1fr);
+    height: auto;
+    border-radius: 28px;
+  }
+  .apps-copy {
+    padding: 26px 24px 0;
+  }
+  .apps-pictures {
+    height: 400px;
+  }
+  .apps-noodle img:only-child,
+  .apps-packet img:only-child {
+    top: 36px;
+    left: 24px;
+    width: 720px;
+  }
+  .apps-tripod img:only-child {
+    width: min(520px, 125vw);
+  }
+  .apps-kite .apps-pictures img:first-child {
+    top: 36px;
+    right: 20px;
+    width: 300px;
+  }
+  .apps-kite .apps-pictures img:last-child {
+    top: 110px;
+    left: 20px;
+    width: 180px;
+    border-radius: 28px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .apps-pictures img {
+      animation: apps-rise cubic-bezier(0.2, 0.8, 0.2, 1) both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 90%;
+    }
+    @keyframes apps-rise {
+      from {
+        transform: translateY(90px);
+      }
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .apps-page :is(a, img) {
+    transition: none;
+  }
+}

@@ -39,7 +39,7 @@ struct SectionPill: View {
             .background {
                 if selected {
                     RoundedRectangle(cornerRadius: Control.radius, style: .continuous)
-                        .fill(route.tone.soft)
+                        .fill(route.tone.base.opacity(0.2))
                         .matchedGeometryEffect(id: "selected", in: selection)
                 }
             }

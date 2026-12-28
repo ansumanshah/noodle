@@ -53,11 +53,7 @@ private final class SlowLookup: @unchecked Sendable {
 }
 
 @MainActor @Suite struct TerminalSlowLookupTests {
-    private func settle(_ done: () -> Bool) async {
-        for _ in 0..<500 where !done() { try? await Task.sleep(for: .milliseconds(10)) }
-    }
-
-    @Test func tabAppearsBeforeTheLookupReturnsAndSplitsWork() async {
+    @Test func tabAppearsBeforeTheLookupReturnsAndSplitsWork() async throws {
         let slow = SlowLookup()
         let w = TerminalWorkspace(socketPath: "/tmp/n.sock", docker: slow.find(), demo: false)
         w.open()
@@ -67,7 +63,7 @@ private final class SlowLookup: @unchecked Sendable {
         w.tabs[0].split(.horizontal, demo: false)
         #expect(w.tabs[0].layout.panes.count == 2)
         slow.release(); slow.release()
-        await settle { w.tabs.allSatisfy { $0.launch != nil } }
+        try await waitUntil { w.tabs.allSatisfy { $0.launch != nil } }
         #expect(w.tabs.map(\.id) == ids && w.selectedTab == ids[1])
         #expect(w.tabs[0].sessions.values.allSatisfy { $0.launch != nil })
         let tokens = Set(w.tabs[0].sessions.values.map(\.launch?.executable))

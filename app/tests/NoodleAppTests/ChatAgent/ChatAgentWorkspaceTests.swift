@@ -4,15 +4,10 @@ import Testing
 
 /// The copy, the review and Apply: changed, added and deleted files, conflicts, links and paths that try to escape.
 @Suite struct ChatAgentWorkspaceTests {
-    private func workspace() throws -> (ChatAgentWorkspace, URL) {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("noodle-chat-agent-ws-\(UUID().uuidString)")
-        return (try ChatAgentWorkspace.prepare(source: try ChatAgentFixture.folder(), root: root, session: "s"), root)
-    }
-
     private func text(_ url: URL, _ path: String) -> String? { try? String(contentsOf: url.appendingPathComponent(path), encoding: .utf8) }
 
     @Test func reviewListsAddedChangedAndDeletedThenApplyCopiesBack() throws {
-        var (ws, root) = try workspace()
+        var (ws, root) = try ChatAgentFixture.workspace()
         defer { try? FileManager.default.removeItem(at: root); try? FileManager.default.removeItem(at: ws.source) }
         #expect(try ws.changes().isEmpty)
         try "ONE\n".write(to: ws.work.appendingPathComponent("a.txt"), atomically: true, encoding: .utf8)
@@ -34,7 +29,7 @@ import Testing
     }
 
     @Test func applySkipsFilesChangedInTheFolderSinceTheCopy() throws {
-        var (ws, root) = try workspace()
+        var (ws, root) = try ChatAgentFixture.workspace()
         defer { try? FileManager.default.removeItem(at: root); try? FileManager.default.removeItem(at: ws.source) }
         try "agent".write(to: ws.work.appendingPathComponent("a.txt"), atomically: true, encoding: .utf8)
         try "mine".write(to: ws.source.appendingPathComponent("a.txt"), atomically: true, encoding: .utf8)
@@ -44,7 +39,7 @@ import Testing
     }
 
     @Test func aMovedFileIsNeverDeletedWhenItsNewPlaceWasNotWritten() throws {
-        var (ws, root) = try workspace()
+        var (ws, root) = try ChatAgentFixture.workspace()
         defer { try? FileManager.default.removeItem(at: root); try? FileManager.default.removeItem(at: ws.source) }
         let fm = FileManager.default
         // Only the letter case changes: the new name is the old file on APFS, so the add is refused.
@@ -62,7 +57,7 @@ import Testing
     }
 
     @Test func aFileMovedOntoAnotherIsKeptWhenThatOneIsRefused() throws {
-        var (ws, root) = try workspace()
+        var (ws, root) = try ChatAgentFixture.workspace()
         defer { try? FileManager.default.removeItem(at: root); try? FileManager.default.removeItem(at: ws.source) }
         let fm = FileManager.default
         _ = try fm.replaceItemAt(ws.work.appendingPathComponent("a.txt"), withItemAt: ws.work.appendingPathComponent("gone.txt"))
@@ -76,7 +71,7 @@ import Testing
     }
 
     @Test func reviewSaysWhenALargeFileIsReplaced() throws {
-        let (ws, root) = try workspace()
+        let (ws, root) = try ChatAgentFixture.workspace()
         defer { try? FileManager.default.removeItem(at: root); try? FileManager.default.removeItem(at: ws.source) }
         try Data(count: 1_200_000).write(to: ws.source.appendingPathComponent("a.txt"))
         try "tiny".write(to: ws.work.appendingPathComponent("a.txt"), atomically: true, encoding: .utf8)
@@ -84,7 +79,7 @@ import Testing
     }
 
     @Test func onlyReviewedContentIsAppliedAndPermissionsStay() throws {
-        var (ws, root) = try workspace()
+        var (ws, root) = try ChatAgentFixture.workspace()
         defer { try? FileManager.default.removeItem(at: root); try? FileManager.default.removeItem(at: ws.source) }
         let live = ws.source.appendingPathComponent("a.txt").path, copy = ws.work.appendingPathComponent("a.txt")
         func mode() throws -> Int? { try FileManager.default.attributesOfItem(atPath: live)[.posixPermissions] as? Int }
@@ -103,7 +98,7 @@ import Testing
     }
 
     @Test func reviewShowsNewLinesOfARewrittenFileAndHiddenCharacters() throws {
-        let (ws, root) = try workspace()
+        let (ws, root) = try ChatAgentFixture.workspace()
         defer { try? FileManager.default.removeItem(at: root); try? FileManager.default.removeItem(at: ws.source) }
         try (0..<300).map { "old \($0)" }.joined(separator: "\n").write(to: ws.source.appendingPathComponent("a.txt"), atomically: true, encoding: .utf8)
         try ((0..<300).map { "new \($0)" } + ["x\u{202E}y"]).joined(separator: "\n").write(to: ws.work.appendingPathComponent("a.txt"), atomically: true, encoding: .utf8)
@@ -112,7 +107,7 @@ import Testing
     }
 
     @Test func gitFoldersAreRefusedInAnyCaseAndDepth() throws {
-        var (ws, root) = try workspace()
+        var (ws, root) = try ChatAgentFixture.workspace()
         defer { try? FileManager.default.removeItem(at: root); try? FileManager.default.removeItem(at: ws.source) }
         let paths = [".Git/hooks/pre-commit", ".GIT/config", "sub/.git/hooks/x", "sub/.Git/x"]
         let report = ws.apply(paths.map { ChatAgentChange(path: $0, kind: .added) })
@@ -122,10 +117,9 @@ import Testing
     }
 
     @Test func escapingPathsAndLinksAreRefused() throws {
-        var (ws, root) = try workspace()
+        var (ws, root) = try ChatAgentFixture.workspace()
         defer { try? FileManager.default.removeItem(at: root); try? FileManager.default.removeItem(at: ws.source) }
-        let outside = FileManager.default.temporaryDirectory.appendingPathComponent("noodle-outside-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: outside, withIntermediateDirectories: true)
+        let outside = try scratchDir("outside")
         defer { try? FileManager.default.removeItem(at: outside) }
         // A link the agent made in the copy is listed but never applied, and never followed.
         try FileManager.default.createSymbolicLink(at: ws.work.appendingPathComponent("escape"), withDestinationURL: outside)

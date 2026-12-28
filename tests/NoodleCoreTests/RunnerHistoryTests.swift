@@ -4,7 +4,7 @@ import Testing
 @testable import NoodleRunners
 
 private func tempStore() throws -> RunnerStore {
-    let root = FileManager.default.temporaryDirectory.appendingPathComponent("runner-history-\(UUID().uuidString)")
+    let root = testFolder.appendingPathComponent("runner-history-\(UUID().uuidString)")
     let store = RunnerStore(paths: NoodlePaths(root: root))
     try FileManager.default.createDirectory(at: store.logDirectory, withIntermediateDirectories: true)
     return store

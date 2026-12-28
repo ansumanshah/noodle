@@ -24,6 +24,10 @@ func cmdMachine(_ args: [String]) {
         machineStop(name: name); machineStart(name: name)
     case "shell": machineShell(rest)
     case "delete": machineDelete(rest)
+    case "snapshot": machineSnapshot(rest)
+    case "snapshots": machineSnapshotList(rest)
+    case "restore": machineRestore(rest)
+    case "clone": machineClone(rest)
     case "status":
         let names = rest.filter { $0 != "--json" }
         guard names.count == 1, !names[0].hasPrefix("-"), rest.count - names.count <= 1 else { usageDie("usage: noodle machine status NAME [--json]") }

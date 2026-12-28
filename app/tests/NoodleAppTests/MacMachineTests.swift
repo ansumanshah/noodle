@@ -235,8 +235,7 @@ import Testing
     }
 
     private func temporaryHome() throws -> URL {
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("noodle-mac-test-\(UUID())", isDirectory: true)
-        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: false)
+        let url = try scratchDir("mac-test")
         return url
     }
 }

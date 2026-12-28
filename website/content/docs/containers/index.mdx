@@ -120,23 +120,52 @@ noodle kubernetes delete --yes
 | `use-context [--remove] [--kubeconfig PATH]` | The only command that touches `~/.kube/config`. It backs the file up first and edits only the entries named `noodle`. Needs `kubectl`. |
 | `shared-folders [on\|off]` | Shows or changes whether the cluster and privileged containers can use your [approved folders](/docs/cli/). The first `start` of a new cluster turns it on and says so. Changing it restarts the workload VM. Also under **Settings > File Sharing**. |
 
+### Use your own images
+
+Build an image as usual and name it in your YAML. No registry is needed:
+
+```sh
+docker build -t myapp:dev .
+kubectl create deployment myapp --image=myapp:dev
+```
+
+Noodle copies an image into the cluster when you build, tag or load it. An image that was already on this Mac is copied when a pod asks for it, which can take a minute or two. After a rebuild under the same tag, run `kubectl rollout restart deployment/myapp`.
+
+Give the image a tag other than `latest`, or set `imagePullPolicy: IfNotPresent`. Kubernetes always asks a registry for `latest`, even when it has the image. The cluster runs arm64 images only; `noodle kubernetes status` names an image it could not take. A copied image takes disk space twice: once in Noodle and once in the cluster.
+
 ### What to know before using it
 
 - k3s runs as a privileged container in the workload VM. With shared folders on, each folder approved with `noodle share add` is mounted into the node at its own path, so a pod's `hostPath` naming that path is the Mac folder. Any other `hostPath`, such as an unapproved `/Users/…` path, points inside the node and sees nothing from the Mac. Run `noodle kubernetes start` after approving a folder so the node picks it up.
 - With shared folders on, every privileged workload in that VM can reach every approved folder, not only its own. `noodle share remove FOLDER` ends access at the next VM restart; add `--restart` to end it now.
 - Pods see Mac edits only when they read again. File-change events are not relayed into the workload VM.
 - Traefik and metrics-server are disabled. CoreDNS and local-path storage are on. The network backend is flannel `host-gw`.
-- `LoadBalancer` services work on any port: while the node runs, a small helper checks Services every two seconds and publishes each port on `127.0.0.1`. A port the Mac already uses fails for that service only. `NodePort` ports need `--ports` (for example `--ports 8080-8089,8443`, at most 256).
+- `LoadBalancer` services work on any port: while the node runs, a small helper checks Services every 10 to 60 seconds and publishes each port on `127.0.0.1`. A port the Mac already uses fails for that service only. `NodePort` ports need `--ports` (for example `--ports 8080-8089,8443`, at most 256).
 - Changing `--api-port` or `--ports` recreates the container and keeps the data volume.
 - The workload VM's device policy has not been security reviewed. Do not run workloads in it that you would not run as root in a VM that shares a network with your Mac.
 
 **Checked:** these end-to-end cases passed: `k8s-start-ready`, `k8s-start-is-idempotent`, `k8s-stop-leaves-nothing-running`, `k8s-delete-leaves-nothing`, `k8s-nothing-until-start`, `k8s-state-survives-daemon-restart`, `k8s-pvc-survives-stop-start`, `k8s-port-forward`, `k8s-pod-dns-resolves-service`, `k8s-loadbalancer-any-port`, `k8s-loadbalancer-on-localhost`, `k8s-use-context-edits-only-ours`, `k8s-ordinary-containers-keep-working`.
 
+<span id="without-docker"></span>
+
+## A test container without docker
+
+`noodle container` starts, fills, inspects and removes a container by itself. Docker is still for builds and Compose, and works for everything else too.
+
+```sh
+noodle container run redis:8-alpine --name cache --port 6379   # prints the free 127.0.0.1 port
+printf 'SET a 1\n' | noodle container exec cache -- redis-cli
+noodle container logs cache --tail 20
+noodle container rm cache --yes
+noodle image list
+```
+
+`run` pulls a missing image, publishes ports on 127.0.0.1 only and waits up to 60 s (`--wait`) for the health check or for the ports to be listened on. A container that fails to start is removed and its last log lines are shown. `exec` exits with the command's own code and takes piped input. For agents, see [container tools over MCP](/docs/models/mcp/#containers).
+
 <span id="edit"></span>
 
 ## noodle container edit and ports
 
-Change a container without recreating it. Use `docker container` for every other container subcommand.
+Change a container without recreating it.
 
 ```sh
 noodle container edit web --publish 127.0.0.1:9090:80 --dry-run

@@ -20,7 +20,6 @@ final class SetupFlow {
     var importSourceName: String?
     var importKinds = Set(SetupImportKind.allCases)
     var defaultReason: String?
-    var progress: Double?
     var downloads: [String: SetupDownload] = [:]
     var status = ""
     var problem: SetupProblem?

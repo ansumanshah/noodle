@@ -10,6 +10,10 @@ actor DemoDocker: DockerService {
     private var imageItems: [ImageSummary]
     private var volumeItems: [VolumeSummary]
     private var networkItems: [NetworkSummary]
+    private var modelChoices: [ModelProjectAccess] = [
+        .init(name: "shop", folder: "/Users/demo/Code/shop", state: .asked),
+        .init(name: "notes", folder: "/Users/demo/Code/notes", state: .waiting),
+    ]
     private var subscribers: [UUID: AsyncThrowingStream<DockerEvent, Error>.Continuation] = [:]
 
     init(mode: Mode) {
@@ -46,7 +50,7 @@ actor DemoDocker: DockerService {
                 : c("a41f07", "shop-worker-1", "shop/worker:latest", "Exited (1) 4 minutes ago", age: 7_400, project: "shop", service: "worker", needs: ["db", "redis"], networks: ["shop_backend"]),
             c("48e0b7", "blog-ghost-1", "ghost:5-alpine", "Exited (0) 3 days ago", age: 260_000, project: "blog", service: "ghost", ports: [(2368, 2368)]),
             c("5a91ce", "blog-mysql-1", "mysql:8.4", "Exited (0) 3 days ago", age: 260_000, project: "blog", service: "mysql"),
-            c("e2d7f8", "minio", "minio/minio:latest", "Up 41 minutes", age: 2_500, ports: [(9000, 9000), (9001, 9001)]),
+            c("e2d7f8", "minio", "cgr.dev/chainguard/minio:latest", "Up 41 minutes", age: 2_500, ports: [(9000, 9000), (9001, 9001)]),
             c("d7c2e1", "noodle-app-open-webui-app-1", "ghcr.io/open-webui/open-webui:v0.13.4", "Up 3 hours", age: 11_000,
               project: "noodle-app-open-webui", service: "app", ports: [(3000, 8080)]),
             c("b09a41", "scratch-alpine", "alpine:3.22", "Exited (0) 5 minutes ago", age: 900),
@@ -58,7 +62,7 @@ actor DemoDocker: DockerService {
             ImageSummary(id: "sha256:4d5e6f708192", repoTags: ["redis:7-alpine"], size: 41_000_000, created: now - 2_000_000, containers: 1),
             ImageSummary(id: "sha256:5e6f708192a3", repoTags: ["ghost:5-alpine"], size: 480_000_000, created: now - 3_400_000, containers: 1),
             ImageSummary(id: "sha256:6f708192a3b4", repoTags: ["mysql:8.4"], size: 590_000_000, created: now - 3_000_000, containers: 1),
-            ImageSummary(id: "sha256:708192a3b4c5", repoTags: ["minio/minio:latest"], size: 188_000_000, created: now - 600_000, containers: 1),
+            ImageSummary(id: "sha256:708192a3b4c5", repoTags: ["cgr.dev/chainguard/minio:latest"], size: 188_000_000, created: now - 600_000, containers: 1),
             ImageSummary(id: "sha256:8192a3b4c5d6", repoTags: ["alpine:3.22"], size: 8_400_000, created: now - 4_000_000, containers: 1),
             ImageSummary(id: "sha256:92a3b4c5d6e7", repoTags: [], size: 312_000_000, created: now - 5_000_000, containers: 0),
         ] : []
@@ -104,6 +108,11 @@ actor DemoDocker: DockerService {
     }
     func modelConnection() async throws -> ModelRunnerConnection {
         .init(host: "http://host.docker.internal:11346/model-runner/demo", proxy: "http://127.0.0.1:11346")
+    }
+    func modelProjects() async throws -> [ModelProjectAccess] { modelChoices }
+    func setModelProject(_ project: ModelProjectAccess, allowed: Bool) async throws {
+        guard let index = modelChoices.firstIndex(where: { $0.id == project.id }) else { return }
+        modelChoices[index] = .init(name: project.name, folder: project.folder, state: allowed ? .allowed : .refused)
     }
     func inspect(_ id: String) async throws -> ContainerDetails {
         guard let c = items.first(where: { $0.id == id }) else { throw HTTPFailure(status: 404, message: "No such container") }

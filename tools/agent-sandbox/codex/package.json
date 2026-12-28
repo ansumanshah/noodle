@@ -1,0 +1,9 @@
+{
+  "name": "noodle-agent-sandbox-codex",
+  "private": true,
+  "type": "module",
+  "description": "Codex for Noodle agent sandboxes",
+  "dependencies": {
+    "@openai/codex": "0.179.0"
+  }
+}

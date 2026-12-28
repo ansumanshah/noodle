@@ -4,8 +4,9 @@ import NoodleCore
 import NoodleModels
 
 extension ModelRunner {
-    func serve(_ model: String, host: String, port: Int, keepAlive: LocalModelKeepAlive? = nil,
-               checkBudget: Bool = true) throws -> LocalModelStatus {
+    /// One attempt of `serve`. `context` is a smaller context to load with, nil for the normal one.
+    func serveOnce(_ model: String, host: String, port: Int, keepAlive: LocalModelKeepAlive?,
+                   checkBudget: Bool, keeping chosen: Int?, context: Int?) throws -> LocalModelStatus {
         let modelFile = try store.path(for: model)
         guard files.fileExists(atPath: modelFile.path) else {
             throw CLIError("model \(model) is not installed. Pull or import it first.")
@@ -16,12 +17,14 @@ extension ModelRunner {
         if llama, LlamaServer.needsLargeMac(modelFile), LlamaServer.cpuMoELayers(physicalMemory: ProcessInfo.processInfo.physicalMemory) == nil {
             throw CLIError(LlamaServer.tooLittleMemory)
         }
-        let loaded = liveSession().map { $0.model == model } == true
-        let smallContext = checkBudget && !loaded ? try budgetContext(for: model, llama: llama) : nil
+        let loaded = try liveSession().map { $0.model == model } == true && !contextNeedsRestart(for: model, to: context, keeping: chosen)
+        let smallContext = try context ?? (checkBudget && !loaded ? budgetContext(for: model, llama: llama, keeping: chosen) : nil)
         // llama-server holds one model per process, so a change of engine or llama.cpp model starts a fresh one.
         if let current = liveSession(), (current.llamaServer == true) != llama || (llama && current.model != model) {
             try stop(allModels: true)
         }
+        // The process keeps the context it started with, so a different one needs a new process.
+        if try contextNeedsRestart(for: model, to: smallContext, keeping: chosen) { try stop(allModels: true) }
         let launchKeepAlive = ModelKeepAliveSetting.effective(explicit: keepAlive, root: store.directory.deletingLastPathComponent())
         _ = try launchKeepAlive.idleEvictSeconds()
         let sameEngine = { (other: Session) in (other.llamaServer == true) == llama && (!llama || other.model == model) }
@@ -48,6 +51,8 @@ extension ModelRunner {
                                  backend: backend)
             config.created = Date()
             config.contextTokens = smallContext
+            if smallContext != nil { config.fullContextTokens = try normalContext(for: model) }
+            config.chosenContext = chosen
             config.llamaServer = llama ? true : nil
             config.keepAlive = launchKeepAlive
             try ModelAPIKey.current(in: store.directory)
@@ -57,7 +62,7 @@ extension ModelRunner {
         }
 
         if created { return try spawnRuntime(session, model: model) }
-        return try attachRunning(session, model: model, backend: backend)
+        return try attachRunning(session, model: model, backend: backend, keeping: chosen)
     }
 
     /// How long a launch may take, and how recent a launch in flight must be to be joined.
@@ -85,18 +90,20 @@ extension ModelRunner {
                     }
                     return try readyStatusWithName(current)
                 } catch {
+                    let failure = contextFailure(current, backend: session.resolvedBackend, after: error)
                     try? stop(onlyID: session.id)
-                    throw error
+                    throw failure ?? error
                 }
             }
             Thread.sleep(forTimeInterval: 0.15)
         }
+        let failure = contextFailure(session, backend: session.resolvedBackend)
         try? stop(onlyID: session.id)
-        throw CLIError("model server did not become ready. See 'noodle model logs'.")
+        throw failure ?? CLIError("model server did not become ready. See 'noodle model logs'.")
     }
 
     /// Joins a runtime another launch started, waits for it and switches it to `model`.
-    private func attachRunning(_ session: Session, model: String, backend: LocalModelBackend?) throws -> LocalModelStatus {
+    private func attachRunning(_ session: Session, model: String, backend: LocalModelBackend?, keeping chosen: Int?) throws -> LocalModelStatus {
         guard waitFor({ ready(session) }, seconds: Self.launchSeconds) else {
             throw CLIError("model server is not ready. See 'noodle model logs'.")
         }
@@ -105,7 +112,10 @@ extension ModelRunner {
                 throw CLIError("the model server changed while loading")
             }
             if current.llamaServer != true { try ModelMLXRuntime.prepareModels(store: store) }
-            try preload(model, session: &current)
+            do { try preload(model, session: &current) } catch {
+                throw contextFailure(current, backend: backend ?? .llamaCPP, after: error) ?? error
+            }
+            current.chosenContext = chosen ?? (current.model == model ? current.chosenContext : nil)
             current.model = model
             current.backend = backend
             try save(current)
@@ -162,7 +172,8 @@ extension ModelRunner {
     func restart() throws -> Bool {
         guard let session = liveSession() else { return false }
         try stop(allModels: true)
-        _ = try serve(session.model, host: session.host, port: session.port, keepAlive: session.keepAlive, checkBudget: false)
+        _ = try serve(session.model, host: session.host, port: session.port, keepAlive: session.keepAlive, checkBudget: false,
+                      keeping: session.chosenContext, context: session.fullContextTokens == nil ? nil : session.contextTokens)
         return true
     }
 

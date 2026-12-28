@@ -5,8 +5,9 @@ extension ImageStore {
     // MARK: save / load (docker archive)
 
     /// The tar is written off the actor; the images' blobs stay pinned so a concurrent prune cannot delete them mid-write.
-    public func save(_ names: [String], to url: URL) async throws {
-        let imgs = SaveOCILayout.named(try names.map { ($0, try resolve($0)) })
+    /// The archive format has one image per tag, so a tag held for several platforms is saved for `platform`, else the Mac's own.
+    public func save(_ names: [String], platform: Platform? = nil, to url: URL) async throws {
+        let imgs = SaveOCILayout.named(try names.map { ($0, try resolve($0, platform: platform)) })
         let digests = imgs.flatMap { [$0.id] + $0.layers.map(\.digest) }
         pin(digests)
         defer { unpin(digests) }
@@ -66,23 +67,28 @@ extension ImageStore {
     /// `reusableBlobs`: digests the caller already lets the builder read. A layer named `blobs/sha256/<hex>` for one
     /// of them, absent from the archive or present at the stored size, is not copied or hashed: the image uses the
     /// stored, verified blob instead.
-    public func load(from url: URL, buildTags: [String]? = nil, expectedBuildConfig: String? = nil, reusableBlobs: Set<String> = [],
-                     maximumExpandedBytes: Int64 = .max, progress: @escaping ProgressHandler = { _ in }) async throws -> [LocalImage] {
+    public func load(from url: URL, buildTags: [String]? = nil, expectedBuildConfigs: Set<String>? = nil, reusableBlobs: Set<String> = [],
+                     platforms: [Platform] = [], maximumExpandedBytes: Int64 = .max, progress: @escaping ProgressHandler = { _ in }) async throws -> [LocalImage] {
         try validateCatalog()
-        if let expectedBuildConfig {
-            guard expectedBuildConfig.hasPrefix("sha256:"), Digest.isValid(expectedBuildConfig), buildTags != nil else {
+        if let expectedBuildConfigs {
+            guard !expectedBuildConfigs.isEmpty, buildTags != nil,
+                  expectedBuildConfigs.allSatisfy({ $0.hasPrefix("sha256:") && Digest.isValid($0) }) else {
                 throw ImageError.invalid("invalid builder config digest or tags")
             }
             guard !Gzip.isGzip(url) else { throw ImageError.invalid("builder archive must be uncompressed") }
         }
         // Gunzip, extraction, hashing and blob installs run off the actor; only the catalog change below runs on it.
-        let items = try await readArchive(url, single: buildTags != nil, expectedBuildConfig: expectedBuildConfig,
+        let items = try await readArchive(url, expectedImages: buildTags.map { _ in expectedBuildConfigs?.count ?? 1 }, expectedBuildConfigs: expectedBuildConfigs,
                                           reusableBlobs: reusableBlobs, maximumExpandedBytes: maximumExpandedBytes, progress: progress)
         let digests = items.flatMap { $0.layers.map(\.digest) }
         defer { unpin(digests) }
         var images = images
         var loaded: [LocalImage] = []
-        for item in items {
+        func has(_ item: ArchiveImage, _ wanted: Platform) -> Bool {
+            wanted.matches(os: item.config.os ?? "linux", architecture: item.config.architecture ?? "arm64", variant: item.config.variant)
+        }
+        for wanted in platforms where !items.contains(where: { has($0, wanted) }) { throw ImageError.invalid("the archive has no image for \(wanted)") }
+        for item in items where platforms.isEmpty || platforms.contains(where: { has(item, $0) }) {
             let cfg = item.config
             let id = try blobs.put(item.configData)
             var img = images[id] ?? LocalImage(
@@ -91,7 +97,8 @@ extension ImageStore {
                 variant: cfg.variant, parent: "", comment: "")
             for t in buildTags ?? item.repoTags {
                 do {
-                    Self.setTag(&images, familiar: try ImageReference.parse(t).familiar, on: &img)
+                    // One archive may carry a tag for several platforms.
+                    Self.setTag(&images, familiar: try ImageReference.parse(t).familiar, on: &img, sharing: Set(loaded.map(\.id)))
                 } catch { throw ImageError.invalid("invalid RepoTag \(t)") }
             }
             images[id] = img
@@ -109,11 +116,11 @@ extension ImageStore {
     }
 
     /// Extracts and installs the archive's layers. Each layer is pinned before install; the caller unpins on success.
-    @concurrent nonisolated func readArchive(_ url: URL, single: Bool, expectedBuildConfig: String?, reusableBlobs: Set<String> = [],
+    @concurrent nonisolated func readArchive(_ url: URL, expectedImages: Int?, expectedBuildConfigs: Set<String>?, reusableBlobs: Set<String> = [],
                                              maximumExpandedBytes: Int64, progress: @escaping ProgressHandler) async throws -> [ArchiveImage] {
         var pinned: [String] = []
         do {
-            let options = ArchiveOptions(single: single, expectedBuildConfig: expectedBuildConfig, reusableBlobs: reusableBlobs,
+            let options = ArchiveOptions(expectedImages: expectedImages, expectedBuildConfigs: expectedBuildConfigs, reusableBlobs: reusableBlobs,
                                          maximumExpandedBytes: maximumExpandedBytes)
             return try await readArchive(url, options: options, progress: progress, pinned: &pinned)
         } catch {
@@ -123,8 +130,8 @@ extension ImageStore {
     }
 
     private struct ArchiveOptions {
-        let single: Bool
-        let expectedBuildConfig: String?
+        let expectedImages: Int?
+        let expectedBuildConfigs: Set<String>?
         let reusableBlobs: Set<String>
         let maximumExpandedBytes: Int64
     }
@@ -169,7 +176,7 @@ extension ImageStore {
               let items = try JSONSerialization.jsonObject(with: BlobStore.readMetadata(mf)) as? [[String: Any]] else {
             throw ImageError.invalid("archive has no manifest.json (only docker save format is supported)")
         }
-        if options.single, items.count != 1 { throw ImageError.invalid("builder must produce exactly one image") }
+        if let n = options.expectedImages, items.count != n { throw ImageError.invalid("builder must produce exactly \(n) image\(n == 1 ? "" : "s")") }
         var out: [ArchiveImage] = []
         for item in items {
             out.append(try await archiveImage(item, contents, options, progress: progress, pinned: &pinned))
@@ -208,9 +215,9 @@ extension ImageStore {
         guard let cfgName = item["Config"] as? String, let cfgFile = contents.file(cfgName),
               let layerNames = item["Layers"] as? [String] else { throw ImageError.invalid("bad manifest.json entry") }
         let cfgData = try BlobStore.readMetadata(cfgFile)
-        if let expectedBuildConfig = options.expectedBuildConfig {
+        if let expected = options.expectedBuildConfigs {
             let actual = Digest.sha256(cfgData)
-            guard actual == expectedBuildConfig else { throw ImageError.digestMismatch(expected: expectedBuildConfig, actual: actual) }
+            guard expected.contains(actual) else { throw ImageError.digestMismatch(expected: expected.sorted().joined(separator: ", "), actual: actual) }
         }
         let cfg = try JSONDecoder().decode(ImageConfig.self, from: cfgData)
         let diffIDs = cfg.rootfs?.diffIDs ?? []

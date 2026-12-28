@@ -13,6 +13,7 @@ extension VirtualMachineHost {
                         throw VMError.notRunning
                     }
                     guard containerID.range(of: "^[a-f0-9]+$", options: .regularExpression) != nil else { throw VMError.invalidConfiguration("invalid container ID") }
+                    retainedShares.retire(disks: disks.takeGone())
                     var mapped = mounts
                     var entries: [String: HostShareTable.Entry] = [:]
                     for i in mapped.indices where mapped[i].kind == "bind" {
@@ -24,9 +25,10 @@ extension VirtualMachineHost {
                         }
                         let isDirectory = type == .typeDirectory
                         let root = isDirectory ? path : path.deletingLastPathComponent()
-                        let inode = HostShareKey.inode(of: root.path) ?? 0
-                        let key = retainedShares.key(for: root.path, inode: inode, readOnly: mapped[i].readOnly)
-                        entries[key] = .init(path: root.path, readOnly: mapped[i].readOnly, inode: inode)
+                        let id = HostShareKey.id(of: root.path) ?? .init(inode: 0)
+                        let key = retainedShares.key(for: root.path, id: id, readOnly: mapped[i].readOnly)
+                        entries[key] = .init(path: root.path, readOnly: mapped[i].readOnly, id: id,
+                                              fileID: HostShareKey.fileIDPath(of: root.path), device: disks.watch(root.path))
                         mapped[i].source = "/mnt/host/" + key + (isDirectory ? "" : "/" + path.lastPathComponent)
                     }
                     hostShares[containerID] = entries
@@ -35,13 +37,14 @@ extension VirtualMachineHost {
                     if shareObjects.isEmpty {   // first share of this VM: drop what earlier ones left. rmdir keeps a folder with files in it.
                         for name in (try? FileManager.default.contentsOfDirectory(atPath: placeholders)) ?? [] { rmdir(placeholders + "/" + name) }
                     }
-                    let live = retainedShares.resolve(placeholders: placeholders, inodeOf: HostShareKey.inode(of:))
+                    let live = retainedShares.resolve(placeholders: placeholders, inUse: Set(hostShares.values.flatMap(\.keys)),
+                                                      idOf: HostShareKey.id(of:))
                     for entry in live.values where entry.path.hasPrefix(placeholders + "/") {
                         try FileManager.default.createDirectory(atPath: entry.path, withIntermediateDirectories: true)
                     }
                     let changed = live.filter { shareObjects[$0.key]?.entry != $0.value }
                     for (key, entry) in changed {
-                        shareObjects[key] = (entry, VZSharedDirectory(url: URL(fileURLWithPath: entry.path), readOnly: entry.readOnly))
+                        shareObjects[key] = (entry, VZSharedDirectory(url: URL(fileURLWithPath: entry.sharedPath), readOnly: entry.readOnly))
                     }
                     // Sent only on a change: a folder bound both read-only and writable is listed twice, see `HostShareTable`.
                     if !changed.isEmpty {

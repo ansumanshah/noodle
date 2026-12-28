@@ -165,8 +165,10 @@ public struct RunnerStore: Sendable {
     public func helperActive() -> Bool {
         let fd = open(lockFile.path, O_RDWR | O_CLOEXEC)
         guard fd >= 0 else { return false }
-        defer { close(fd) }
-        return flock(fd, LOCK_EX | LOCK_NB) != 0 && errno == EWOULDBLOCK
+        // Unlocked, not only closed: a program starting at that moment would keep the lock and stop a helper from starting.
+        guard flock(fd, LOCK_EX | LOCK_NB) == 0 else { defer { close(fd) }; return errno == EWOULDBLOCK }
+        DataFolderCopy.unlock(fd)
+        return false
     }
 
     /// Takes the lock for the life of the process. Nil when another helper holds it.

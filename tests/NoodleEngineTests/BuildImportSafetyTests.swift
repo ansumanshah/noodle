@@ -5,7 +5,7 @@ import NoodleCore
 
 @Suite struct BuildImportSafetyTests {
     @Test func builderVerifiesConfigAndUsesOnlyRequestedTags() async throws {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let root = testFolder.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
         let store = ImageStore(paths: NoodlePaths(root: root))
         var old = ImageConfig(); old.created = "2026-01-01T00:00:00Z"
@@ -22,27 +22,27 @@ import NoodleCore
         let gz = root.appendingPathComponent("build.tar.gz")
         _ = try Gzip.compress(archive, to: gz)
         for invalid in [String(digest.dropFirst(7)), digest.uppercased(), "sha256:short"] {
-            await #expect(throws: (any Error).self) { _ = try await store.load(from: archive, buildTags: ["target:latest"], expectedBuildConfig: invalid) }
+            await #expect(throws: (any Error).self) { _ = try await store.load(from: archive, buildTags: ["target:latest"], expectedBuildConfigs: [invalid]) }
         }
-        await #expect(throws: (any Error).self) { _ = try await store.load(from: archive, buildTags: ["target:latest"], expectedBuildConfig: Digest.sha256(Data("wrong".utf8))) }
-        await #expect(throws: (any Error).self) { _ = try await store.load(from: gz, buildTags: ["target:latest"], expectedBuildConfig: digest) }
-        await #expect(throws: (any Error).self) { _ = try await store.load(from: archive, expectedBuildConfig: digest) }
+        await #expect(throws: (any Error).self) { _ = try await store.load(from: archive, buildTags: ["target:latest"], expectedBuildConfigs: [Digest.sha256(Data("wrong".utf8))]) }
+        await #expect(throws: (any Error).self) { _ = try await store.load(from: gz, buildTags: ["target:latest"], expectedBuildConfigs: [digest]) }
+        await #expect(throws: (any Error).self) { _ = try await store.load(from: archive, expectedBuildConfigs: [digest]) }
         for (name, entries) in [("empty", [[String: Any]]()), ("multiple", manifest + manifest)] {
             let badArchive = root.appendingPathComponent("\(name).tar")
             let badWriter = try TarWriter(url: badArchive)
             try badWriter.addFile("manifest.json", data: JSONSerialization.data(withJSONObject: entries))
             try badWriter.finish()
-            await #expect(throws: (any Error).self) { _ = try await store.load(from: badArchive, buildTags: [], expectedBuildConfig: digest) }
+            await #expect(throws: (any Error).self) { _ = try await store.load(from: badArchive, buildTags: [], expectedBuildConfigs: [digest]) }
         }
         #expect(try await store.resolve("target:latest").id == existing.id)
         #expect(try await store.resolve("keep:latest").id == existing.id)
         #expect(await store.all().count == 1)
-        let loaded = try await store.load(from: archive, buildTags: ["target:latest"], expectedBuildConfig: digest)
+        let loaded = try await store.load(from: archive, buildTags: ["target:latest"], expectedBuildConfigs: [digest])
         #expect(loaded.first?.id == digest)
         #expect(try await store.resolve("target:latest").id == digest)
         #expect(try await store.resolve("keep:latest").id == existing.id)
         await #expect(throws: ImageError.self) { _ = try await store.resolve("evil:latest") }
-        _ = try await store.load(from: archive, buildTags: [], expectedBuildConfig: digest)
+        _ = try await store.load(from: archive, buildTags: [], expectedBuildConfigs: [digest])
         await #expect(throws: ImageError.self) { _ = try await store.resolve("evil:latest") }
         let restored = ImageStore(paths: NoodlePaths(root: root))
         #expect(try await restored.resolve("target:latest").id == digest)
@@ -50,7 +50,7 @@ import NoodleCore
     }
 
     @Test func reusableBaseLayerIsTakenFromTheStoreNotTheArchive() async throws {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let root = testFolder.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
         let store = ImageStore(paths: NoodlePaths(root: root))
         let base = Data(repeating: 7, count: 4096)
@@ -71,7 +71,7 @@ import NoodleCore
             return (url, Digest.sha256(config))
         }
         let (first, firstConfig) = try archive("2026-01-01T00:00:00Z")
-        let reused = try await store.load(from: first, buildTags: ["r:1"], expectedBuildConfig: firstConfig, reusableBlobs: [baseDigest])
+        let reused = try await store.load(from: first, buildTags: ["r:1"], expectedBuildConfigs: [firstConfig], reusableBlobs: [baseDigest])
         #expect(reused.first?.layers.map(\.digest) == [baseDigest])
         #expect(try Data(contentsOf: store.blobs.url(baseDigest)) == base)
         // Named but absent, as the native builder's export leaves a base layer: only a reusable digest is accepted.
@@ -82,12 +82,12 @@ import NoodleCore
         try w3.addFile("config.json", data: config3)
         try w3.addFile("manifest.json", data: JSONSerialization.data(withJSONObject: [["Config": "config.json", "Layers": [layer]]]))
         try w3.finish()
-        await #expect(throws: (any Error).self) { _ = try await store.load(from: absent, buildTags: ["r:3"], expectedBuildConfig: Digest.sha256(config3)) }
-        let filled = try await store.load(from: absent, buildTags: ["r:3"], expectedBuildConfig: Digest.sha256(config3), reusableBlobs: [baseDigest])
+        await #expect(throws: (any Error).self) { _ = try await store.load(from: absent, buildTags: ["r:3"], expectedBuildConfigs: [Digest.sha256(config3)]) }
+        let filled = try await store.load(from: absent, buildTags: ["r:3"], expectedBuildConfigs: [Digest.sha256(config3)], reusableBlobs: [baseDigest])
         #expect(filled.first?.layers.map(\.digest) == [baseDigest])
         // Not offered for reuse: the archive's own bytes are hashed and stored as before.
         let (second, secondConfig) = try archive("2026-01-02T00:00:00Z")
-        let copied = try await store.load(from: second, buildTags: ["r:2"], expectedBuildConfig: secondConfig)
+        let copied = try await store.load(from: second, buildTags: ["r:2"], expectedBuildConfigs: [secondConfig])
         #expect(copied.first?.layers.map(\.digest) == [Digest.sha256(Data(repeating: 9, count: 4096))])
     }
 }

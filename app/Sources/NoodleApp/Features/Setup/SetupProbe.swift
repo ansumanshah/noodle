@@ -93,14 +93,7 @@ enum SetupProbe {
            let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
             saved = json["currentContext"] as? String
         }
-        var endpoints: [(name: String, host: String)] = []
-        let meta = config + "/contexts/meta"
-        for dir in ((try? FileManager.default.contentsOfDirectory(atPath: meta)) ?? []).sorted() {
-            guard let data = FileManager.default.contents(atPath: meta + "/" + dir + "/meta.json"),
-                  let context = ImportNaming.contextHost(metaJSON: data) else { continue }
-            endpoints.append(context)
-        }
-        return (saved.flatMap { $0.isEmpty ? nil : $0 }, endpoints)
+        return (saved.flatMap { $0.isEmpty ? nil : $0 }, ImportNaming.contexts(dockerConfig: config))
     }
 
     /// The startup files this shell may read, by name, for the ones that exist.

@@ -10,7 +10,7 @@ struct ChatAgentReview: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.s) {
-            if let report = agent.report { reportLines(report) }
+            if let report = agent.report { ChatAgentReport(agent: agent, report: report) }
             if !agent.changes.isEmpty {
                 Text(agent.changes.count == 1 ? String(localized: "1 file changed in the copy")
                      : String(localized: "\(agent.changes.count) files changed in the copy"))
@@ -26,12 +26,12 @@ struct ChatAgentReview: View {
                     Button("Apply to \(agent.folder?.lastPathComponent ?? "Folder")") { act { await agent.apply() } }
                         .buttonStyle(.primaryAction)
                         .disabled(agent.changes.allSatisfy { agent.excluded.contains($0.path) })
-                        .help("Copies these changes into your folder. Nothing is committed; only the files listed here change.")
+                        .help("Copies these changes into your folder. You can undo it. Deleted files go to the Trash. Nothing is committed; only the files listed here change.")
                     Button("Discard") { act { await agent.discard() } }.buttonStyle(.neutralAction)
                         .help("Throws the changes away and starts over from a fresh copy of your folder")
                     if working { ProgressView().controlSize(.small) }
                 }
-                .disabled(working)
+                .disabled(working || agent.changingFolder)
             }
         }
         .cardSurface()
@@ -49,9 +49,14 @@ struct ChatAgentReview: View {
                 rowButton(change)
             }
             if change.runsCode {
-                Label("Can run code on this Mac later (a hook, task, workflow or executable). Read it before applying.",
-                      systemImage: "exclamationmark.triangle.fill")
-                    .font(.caption).foregroundStyle(Status.warning).fixedSize(horizontal: false, vertical: true)
+                warning(String(localized: "Can run code on this Mac later (a hook, task, workflow or executable). Read it before applying."))
+            }
+            switch change.unseen {
+            case .old(let bytes)?:
+                warning(String(localized: "Replaces a file whose content can’t be shown here (binary, large or a link, \(ModelTools.size(Int(bytes)))). Undo can bring it back."))
+            case .new?:
+                warning(String(localized: "Its content can’t be shown here (binary, large or a link). Uncheck it if you don’t trust it."))
+            case nil: EmptyView()
             }
             if shown == change.path, let workspace = agent.workspace {
                 Text(workspace.diff(change)).font(.caption.monospaced()).textSelection(.enabled)
@@ -62,52 +67,29 @@ struct ChatAgentReview: View {
         }
     }
 
+    private func warning(_ text: String) -> some View {
+        Label(text, systemImage: "exclamationmark.triangle.fill")
+            .font(.caption).foregroundStyle(Status.warningInk).fixedSize(horizontal: false, vertical: true)
+    }
+
     private func rowButton(_ change: ChatAgentChange) -> some View {
         Button {
             Motion.animate(Motion.snappy) { shown = shown == change.path ? nil : change.path }
         } label: {
             HStack(spacing: Space.s) {
-                Image(systemName: symbol(change.kind)).foregroundStyle(.secondary).accessibilityHidden(true)
+                Image(systemName: change.kind.symbol).foregroundStyle(.secondary).accessibilityHidden(true)
                 Text(change.path).font(.caption.monospaced()).lineLimit(1).truncationMode(.middle)
                 Spacer(minLength: 0)
-                Text(kind(change.kind)).font(.caption).foregroundStyle(.secondary)
+                Text(change.kind.label).font(.caption).foregroundStyle(.secondary)
             }
             .frame(minHeight: RowSize.height).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("\(kind(change.kind)): \(change.path)")
-    }
-
-    @ViewBuilder private func reportLines(_ report: ChatAgentApplyReport) -> some View {
-        if !report.applied.isEmpty {
-            Label(report.applied.count == 1 ? String(localized: "Applied 1 file. Nothing was committed.")
-                  : String(localized: "Applied \(report.applied.count) files. Nothing was committed."),
-                  systemImage: "checkmark.circle").font(.caption)
-        }
-        ForEach(report.skipped, id: \.path) { item in
-            Label("\(item.path): \(item.reason)", systemImage: "exclamationmark.triangle").font(.caption)
-                .foregroundStyle(Status.warning).fixedSize(horizontal: false, vertical: true)
-        }
+        .accessibilityLabel("\(change.kind.label): \(change.path)")
     }
 
     private func act(_ work: @escaping @MainActor () async -> Void) {
         working = true
         Task { await work(); working = false }
-    }
-
-    private func symbol(_ kind: ChatAgentChange.Kind) -> String {
-        switch kind {
-        case .added: "plus.square"
-        case .modified: "pencil"
-        case .deleted: "minus.square"
-        }
-    }
-
-    private func kind(_ kind: ChatAgentChange.Kind) -> String {
-        switch kind {
-        case .added: String(localized: "Added")
-        case .modified: String(localized: "Changed")
-        case .deleted: String(localized: "Deleted")
-        }
     }
 }

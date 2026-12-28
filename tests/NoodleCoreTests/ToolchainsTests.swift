@@ -81,7 +81,7 @@ import Testing
     }
 
     @Test func snapshotRoundTripsThroughTheStore() throws {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("toolchains-\(UUID().uuidString)")
+        let root = testFolder.appendingPathComponent("toolchains-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: root) }
         let store = RunnerStore(paths: NoodlePaths(root: root))
         #expect(store.toolchains() == nil)

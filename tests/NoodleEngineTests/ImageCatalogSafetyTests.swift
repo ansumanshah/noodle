@@ -5,7 +5,7 @@ import NoodleCore
 
 @Suite struct ImageCatalogSafetyTests {
     @Test func corruptCatalogPreservesCatalogAndBlobs() async throws {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let root = testFolder.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
         let paths = NoodlePaths.resolve(environment: ["NOODLE_HOME": root.path])
         try paths.ensureDirectories()
@@ -21,14 +21,14 @@ import NoodleCore
     }
 
     @Test func missingCatalogIsValid() async throws {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let root = testFolder.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
         let store = ImageStore(paths: NoodlePaths.resolve(environment: ["NOODLE_HOME": root.path]))
         try await store.validateCatalog()
     }
 
     @Test func failedWritesLeavePublishedImagesAndBlobsUntouched() async throws {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let root = testFolder.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
         let paths = NoodlePaths(root: root)
         let store = ImageStore(paths: paths)
@@ -69,7 +69,7 @@ import NoodleCore
     }
 
     @Test func partialLoadAndInvalidRegisterDoNotPublishTags() async throws {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let root = testFolder.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
         let store = ImageStore(paths: NoodlePaths(root: root))
         var original = ImageConfig(); original.created = "2026-01-01T00:00:00Z"
@@ -99,7 +99,7 @@ import NoodleCore
     }
 
     @Test func durabilityFailurePreservesExistingCatalog() async throws {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let root = testFolder.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
         let paths = NoodlePaths(root: root)
         let store = ImageStore(paths: paths)
@@ -119,7 +119,7 @@ import NoodleCore
 
 @Suite struct PinnedBlobTests {
     @Test func collectBlobsKeepsPinnedDigestsUntilUnpinned() async throws {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let root = testFolder.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
         let paths = NoodlePaths.resolve(environment: ["NOODLE_HOME": root.path])
         try paths.ensureDirectories()

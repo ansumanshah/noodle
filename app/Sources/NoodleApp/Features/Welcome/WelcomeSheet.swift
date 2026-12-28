@@ -31,7 +31,7 @@ struct WelcomeSheet: View {
             switch kind {
             case .setup: SetupSheet(env: env).compactScrollbars()
             case .addRepo:
-                AddRunnerRepoSheet(env: env, existing: Set(env.runnerRepos.items.map(\.repo))) { env.runnerRepos.reload(env: env) }
+                AddRunnerRepoSheet(existing: Set(env.runnerRepos.items.map(\.repo))) { env.runnerRepos.reload(env: env) }
             }
         }
     }
@@ -103,7 +103,7 @@ struct WelcomePage: View {
     @ViewBuilder private var hero: some View {
         if flow.screen == .done {
             Image(systemName: "checkmark.circle.fill").resizable().symbolRenderingMode(.hierarchical)
-                .foregroundStyle(Status.running).frame(width: Tile.hero, height: Tile.hero)
+                .foregroundStyle(Status.runningInk).frame(width: Tile.hero, height: Tile.hero)
                 .accessibilityLabel(String(localized: "Done"))
         } else {
             Image(nsImage: SetupIcon.image).resizable().interpolation(.high)

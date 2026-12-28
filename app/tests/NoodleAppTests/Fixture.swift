@@ -25,7 +25,7 @@ enum Fixture {
     }()
 
     nonisolated private static func homePath() -> URL {
-        FileManager.default.temporaryDirectory.appendingPathComponent("noodle-tests-\(getpid())", isDirectory: true)
+        testFolder.appendingPathComponent("noodle-tests-\(getpid())", isDirectory: true)
     }
 
     static let locale = Locale(identifier: "en_US")

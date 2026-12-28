@@ -50,8 +50,8 @@ struct ImageLayersTab: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
                     let stored = rows.filter { $0.digest != nil }.count
-                    Text(stored > 0 ? "\(rows.count) steps, \(stored) stored layers. Base first."
-                                    : "\(rows.count) steps. Base first.")
+                    Text(stored > 0 ? "\(Fmt.count(rows.count, "step")), \(Fmt.count(stored, "stored layer")). Base first."
+                                    : "\(Fmt.count(rows.count, "step")). Base first.")
                         .font(.callout).foregroundStyle(.secondary).padding(.horizontal, Space.panel).padding(.vertical, Space.s)
                     ForEach(rows) { row in
                         Divider()

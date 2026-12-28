@@ -96,6 +96,6 @@ extension SetupFlow {
     }
 
     func fail(_ reason: SetupProblem, from: SetupStage) {
-        problem = reason; failedFrom = from; progress = nil; stage = .failed
+        problem = reason; failedFrom = from; stage = .failed
     }
 }

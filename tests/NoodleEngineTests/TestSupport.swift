@@ -10,12 +10,26 @@ extension Tag {
 
 // MARK: - Scratch paths
 
-/// A fresh, unused path in the temp directory. Nothing is created.
+/// Where tests put their files, instead of the user's temp folder. One per test process: it goes away when the process
+/// ends, and a run that was killed leaves its own to the next one. Short, because unix socket paths end at 104 bytes.
+let testFolder: URL = {
+    let parent = URL(fileURLWithPath: "/tmp"), prefix = "noodle-test."
+    for name in (try? FileManager.default.contentsOfDirectory(atPath: "/tmp")) ?? [] where name.hasPrefix(prefix) {
+        guard let pid = pid_t(name.dropFirst(prefix.count)), kill(pid, 0) == -1, errno == ESRCH else { continue }
+        try? FileManager.default.removeItem(at: parent.appendingPathComponent(name))
+    }
+    let folder = parent.appendingPathComponent(prefix + String(getpid()), isDirectory: true)
+    try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+    atexit { try? FileManager.default.removeItem(at: testFolder) }
+    return folder
+}()
+
+/// A fresh, unused path in testFolder. Nothing is created.
 func scratchPath(_ name: String = "scratch") -> URL {
-    FileManager.default.temporaryDirectory.appendingPathComponent("noodle-\(name)-\(UUID().uuidString.prefix(8))")
+    testFolder.appendingPathComponent("noodle-\(name)-\(UUID().uuidString.prefix(8))")
 }
 
-/// A fresh, created directory in the temp directory.
+/// A fresh, created directory in testFolder.
 func scratchDir(_ name: String = "scratch") throws -> URL {
     let url = scratchPath(name)
     try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)

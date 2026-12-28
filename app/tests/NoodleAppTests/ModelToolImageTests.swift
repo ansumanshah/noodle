@@ -12,8 +12,7 @@ import Testing
     }
 
     private func folder() throws -> String {
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("tool-image-\(UUID())", isDirectory: true)
-        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        let url = try scratchDir("tool-image")
         try Self.png().write(to: url.appendingPathComponent("pic.png"))
         return url.resolvingSymlinksInPath().path
     }
@@ -25,7 +24,7 @@ import Testing
 
     @Test func visionModelsGetTheImageAndTheTranscriptKeepsIt() async throws {
         let root = try folder()
-        let home = FileManager.default.temporaryDirectory.appendingPathComponent("tool-image-home-\(UUID())", isDirectory: true)
+        let home = testFolder.appendingPathComponent("tool-image-home-\(UUID())", isDirectory: true)
         defer { try? FileManager.default.removeItem(atPath: root); try? FileManager.default.removeItem(at: home) }
         let session = ModelToolSession()
         session.acceptsImages = true

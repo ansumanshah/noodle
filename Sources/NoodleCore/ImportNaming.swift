@@ -45,4 +45,13 @@ public enum ImportNaming {
               let host = docker["Host"] as? String else { return nil }
         return (name, host)
     }
+
+    /// The endpoints of every Docker context under `dockerConfig` (usually ~/.docker), always in the same order.
+    public static func contexts(dockerConfig: String) -> [(name: String, host: String)] {
+        // A URL, because it also resolves a leading ~, which DOCKER_CONFIG can hold.
+        let meta = URL(fileURLWithPath: dockerConfig).appendingPathComponent("contexts/meta").path
+        return ((try? FileManager.default.contentsOfDirectory(atPath: meta)) ?? []).sorted().compactMap {
+            FileManager.default.contents(atPath: meta + "/" + $0 + "/meta.json").flatMap(contextHost)
+        }
+    }
 }

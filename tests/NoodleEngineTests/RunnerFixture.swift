@@ -23,7 +23,7 @@ struct RunnerFixture {
         executable = Self.executableURL(testBundle: Bundle(for: ModelTestBundle.self).bundleURL,
             override: ProcessInfo.processInfo.environment["NOODLE_BIN"])
         try #require(FileManager.default.isExecutableFile(atPath: executable.path), "Build noodle alongside the active tests or set NOODLE_BIN")
-        home = FileManager.default.temporaryDirectory.appendingPathComponent("noodle-model-runner-\(UUID().uuidString)")
+        home = testFolder.appendingPathComponent("noodle-model-runner-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: home, withIntermediateDirectories: false)
         server = MLXServeRuntime.installation(in: home.appendingPathComponent("models")).appendingPathComponent("mlx-serve")
         do {

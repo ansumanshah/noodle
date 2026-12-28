@@ -4,7 +4,7 @@ import Testing
 
 @Suite struct GitCheckoutTests {
     @Test func linkedWorktreeAndOptIn() throws {
-        let top = FileManager.default.temporaryDirectory.appendingPathComponent("gitcheckout-\(UUID().uuidString)").resolvingSymlinksInPath()
+        let top = testFolder.appendingPathComponent("gitcheckout-\(UUID().uuidString)").resolvingSymlinksInPath()
         defer { try? FileManager.default.removeItem(at: top) }
         func write(_ path: String, _ text: String) throws {
             let url = top.appendingPathComponent(path)

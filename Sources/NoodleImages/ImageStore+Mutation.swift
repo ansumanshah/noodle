@@ -53,26 +53,45 @@ extension ImageStore {
         }
     }
 
+    /// Tags every platform `source` names, so a copy of a tag still holds all of them. An ID tags that one image.
     public func tag(_ source: String, as target: String) throws -> LocalImage {
-        var img = try resolve(source)
+        let preferred = try resolve(source)
         let ref = try ImageReference.parse(target)
         guard ref.digest == nil else { throw ImageError.invalid("invalid reference format: tag cannot contain a digest") }
+        let named = named(source)
         var images = images
-        Self.setTag(&images, familiar: ref.familiar, on: &img)
-        images[img.id] = img
+        for var img in named.isEmpty ? [preferred] : named {
+            Self.setTag(&images, familiar: ref.familiar, on: &img, sharing: Set(named.map(\.id)))
+            images[img.id] = img
+        }
         try persist(images)
-        return img
+        return images[preferred.id] ?? preferred
     }
 
     /// Remove by name or id. `inUse` returns true when a container (running or not) uses the image id.
-    /// Mirrors `docker rmi`: a tag with siblings is only untagged; the last reference deletes the image.
-    public func remove(_ nameOrID: String, force: Bool = false,
+    /// Mirrors `docker rmi`: a tag with siblings is only untagged; the last reference deletes the image. A name goes
+    /// from every platform it stands for, or from none when one of them has to stay.
+    /// `platforms` narrows it to those.
+    public func remove(_ nameOrID: String, platforms: [Platform] = [], force: Bool = false,
                        inUse: @Sendable (String) -> Bool = { _ in false }) throws -> [ImageRemoval] {
-        var img = try resolve(nameOrID)
+        let named = named(nameOrID)
         var images = images
         var out: [ImageRemoval] = []
-        if img.id == buildProvider { throw ImageError.conflict("image is being used by the build worker") }
-        let used = inUse(img.id)
+        let all = named.isEmpty ? [try resolve(nameOrID)] : named
+        for wanted in platforms where !all.contains(where: { $0.runs(on: wanted) }) { throw ImageError.notFound("\(nameOrID) for platform \(wanted)") }
+        for img in all where platforms.isEmpty || platforms.contains(where: { img.runs(on: $0) }) {
+            if img.id == buildProvider { throw ImageError.conflict("image is being used by the build worker") }
+            for removal in try Self.remove(img, as: nameOrID, force: force, used: inUse(img.id), from: &images)
+            where !out.contains(removal) { out.append(removal) }
+        }
+        try persist(images)
+        if out.contains(where: { $0.kind == .deleted }) { collectBlobs() }
+        return out
+    }
+
+    private static func remove(_ image: LocalImage, as nameOrID: String, force: Bool, used: Bool,
+                               from images: inout [String: LocalImage]) throws -> [ImageRemoval] {
+        var img = image
         var taggedName: String?
         if let ref = try? ImageReference.parse(nameOrID), ref.tag != nil, img.repoTags.contains(ref.familiar) { taggedName = ref.familiar }
 
@@ -80,7 +99,6 @@ extension ImageStore {
             if img.repoTags.count > 1 || (used && force) {
                 img.repoTags.removeAll { $0 == t }
                 images[img.id] = img
-                try persist(images)
                 return [ImageRemoval(kind: .untagged, value: t)]
             }
             if used { throw ImageError.conflict("conflict: unable to remove repository reference \"\(t)\" (must force) - container is using its referenced image \(img.shortID)") }
@@ -90,19 +108,13 @@ extension ImageStore {
             }
             if used {
                 guard force else { throw ImageError.conflict("conflict: unable to delete \(img.shortID) (cannot be forced) - image is being used by a container") }
-                for t in img.repoTags { out.append(ImageRemoval(kind: .untagged, value: t)) }
+                let tags = img.repoTags
                 img.repoTags = []
                 images[img.id] = img
-                try persist(images)
-                return out
+                return tags.map { ImageRemoval(kind: .untagged, value: $0) }
             }
         }
-        for t in img.repoTags { out.append(ImageRemoval(kind: .untagged, value: t)) }
-        for d in img.repoDigests { out.append(ImageRemoval(kind: .untagged, value: d)) }
         images[img.id] = nil
-        out.append(ImageRemoval(kind: .deleted, value: img.id))
-        try persist(images)
-        collectBlobs()
-        return out
+        return (img.repoTags + img.repoDigests).map { ImageRemoval(kind: .untagged, value: $0) } + [ImageRemoval(kind: .deleted, value: img.id)]
     }
 }

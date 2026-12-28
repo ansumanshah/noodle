@@ -31,6 +31,7 @@ extension RenderTests {
             ("settings-appearance", settings, nil, { _ in AnyView(AppearanceSettings()) }),
             ("settings-network", CGSize(width: 620, height: 900), nil, { AnyView(SettingsNetworkSections(env: $0)) }),
             ("settings-updates", settings, nil, { AnyView(UpdatesSettings(env: $0)) }),
+            ("settings-privacy", CGSize(width: 710, height: 640), nil, { AnyView(SettingsContentTests.managed($0)) }),
             ("setup-sheet", CGSize(width: 480, height: 360), nil, { AnyView(SetupSheet(env: $0)) }),
             ("kubernetes", CGSize(width: 900, height: 900), .kubernetes, { _ in AnyView(KubernetesPage(store: KubernetesStore())) }),
             ("machines", CGSize(width: 900, height: 560), .machines, { AnyView(MachinesPage(env: $0)) }),
@@ -44,6 +45,9 @@ extension RenderTests {
             ("networks", CGSize(width: 900, height: 560), .networks, { AnyView(NetworksPage(env: $0)) }),
             ("runners-repos", CGSize(width: 900, height: 560), .runnerRepos, { AnyView(RunnerReposPage(env: $0)) }),
             ("runners-jobs", CGSize(width: 900, height: 560), .runnerJobs, { AnyView(RunnerJobsPage(env: $0)) }),
+            ("github-runs", CGSize(width: 900, height: 560), .githubRuns, { _ in AnyView(GitHubRunsPage(store: DemoGitHubRuns.store())) }),
+            ("argo", CGSize(width: 900, height: 560), .argo, { _ in AnyView(ArgoPage(store: DemoArgo.store())) }),
+            ("jenkins", CGSize(width: 900, height: 560), .jenkins, { _ in AnyView(JenkinsPage(store: DemoJenkins.store())) }),
             ("runners-caches", CGSize(width: 900, height: 560), .runnerCaches, { AnyView(RunnerCachesPage(env: $0)) }),
             ("models-installed", CGSize(width: 920, height: 680), .chat, models(.installed, .chat)),
             ("models-library", CGSize(width: 920, height: 680), .library, models(.installed, .library)),
@@ -51,6 +55,9 @@ extension RenderTests {
             ("models-create", CGSize(width: 920, height: 680), .create, models(.installed, .create)),
             ("models-first-run", CGSize(width: 920, height: 680), .chat, models(.firstRun, .chat)),
             ("models-downloading", CGSize(width: 920, height: 680), .chat, models(.downloading, .chat)),
+            ("container-without-shell", pane, .containers, { env in
+                AnyView(RunTab(env: env, container: DebugShellAppTests.container, model: RunModel(withoutShell: DebugShellAppTests.container.id)))
+            }),
             ("terminal", CGSize(width: 900, height: 260), nil, { env in
                 let workspace = TerminalWorkspace(socketPath: env.paths.socket.path, docker: URL(fileURLWithPath: "/usr/bin/docker"), demo: true)
                 workspace.open()

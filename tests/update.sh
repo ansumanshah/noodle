@@ -19,6 +19,7 @@ cleanup() {
 trap cleanup EXIT
 export NOODLE_HOME=$work/home
 export HOME=$work/user
+export NOODLE_NO_LAUNCHCTL=1  # an update unloads the agent, which must never be the real one
 mkdir -p "$HOME"
 pass=0
 ok() { pass=$((pass + 1)); echo "ok   $1"; }
@@ -72,9 +73,15 @@ server=$!
 for _ in $(seq 50); do curl -s -o /dev/null "$base/" && break; sleep 0.1; done
 
 sign() { swift "$root/scripts/update-sign.swift" feed "$zip" "$work/key" 0.2.0 2 "$1" "Noodle-0.2.0-arm64.zip"; }
-sign arm64 >"$work/feed/arm64/appcast.json"
+if swift "$root/scripts/update-sign.swift" public - </dev/null >/dev/null 2>&1; then fail "empty signing input"; fi
 upd=("$noodle" update)
 common=(--feed-base "$base" --public-key "$pub" --app "$app")
+
+# A feed signed through stdin must verify against the same public key.
+cat "$work/key" | swift "$root/scripts/update-sign.swift" feed "$zip" - 0.2.0 2 arm64 "Noodle-0.2.0-arm64.zip" >"$work/feed/arm64/appcast.json"
+[[ $("${upd[@]}" check "${common[@]}" --current-build 1) == *"update available: 0.2.0"* ]] || fail "piped signing key"
+ok "the update signer accepts a piped key and rejects empty input"
+sign arm64 >"$work/feed/arm64/appcast.json"
 
 # 1. a genuine feed offers the update; the same build or newer is "up to date"
 [[ $("${upd[@]}" check "${common[@]}" --current-build 1) == *"update available: 0.2.0"* ]] && ok "check offers 0.2.0" || fail "check"
@@ -121,7 +128,6 @@ cp -R "$work/original.app" "$app"
 # The fixture needs a process named noodled. Some Python launchers re-exec
 # Python.app, so copy the running interpreter instead of symlinking the launcher.
 mkdir -p "$NOODLE_HOME/run" "$work/bin"
-export NOODLE_NO_LAUNCHCTL=1
 fixture_python=$(python3 -c 'import ctypes, os
 libproc = ctypes.CDLL("/usr/lib/libproc.dylib")
 libproc.proc_pidpath.argtypes = [ctypes.c_int, ctypes.c_void_p, ctypes.c_uint32]

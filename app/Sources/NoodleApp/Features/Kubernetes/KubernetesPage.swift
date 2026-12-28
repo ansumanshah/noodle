@@ -1,11 +1,13 @@
 import SwiftUI
 import AppKit
+import NoodleCore
 
 struct KubernetesPage: View {
     @State private var store: KubernetesStore
     @State private var confirmation: KubernetesStore.Action?
     @State private var windowVisible = false
     @State private var selectedPod: KubernetesPod.ID?
+    @State private var selectedApp: ArgoApp.ID?
     let search: String
 
     init(store: KubernetesStore = KubernetesStore(), search: String = "") {
@@ -22,7 +24,7 @@ struct KubernetesPage: View {
             VStack(alignment: .leading, spacing: 0) {
                 VStack(alignment: .leading, spacing: Space.l) {
                     if let error = store.statusError {
-                        Label(error, systemImage: "exclamationmark.triangle.fill").foregroundStyle(Status.warning)
+                        Label(error, systemImage: "exclamationmark.triangle.fill").foregroundStyle(Status.warningInk)
                             .textSelection(.enabled)
                     }
                     if let snapshot = store.snapshot {
@@ -32,6 +34,11 @@ struct KubernetesPage: View {
                             cluster(snapshot).box()
                             KubernetesPorts(snapshot: snapshot).box()
                             kubeconfig(snapshot).box()
+                            if let apps = snapshot.argo {
+                                KubernetesArgoApps(apps: apps.filter { ListFilter.matches(search, $0.name, $0.namespace, $0.sync, $0.health) }, error: snapshot.argoError,
+                                                   filtered: !apps.isEmpty, syncing: store.syncing, selection: $selectedApp) { app in Task { await store.sync(app) } }.box()
+                                    .transition(.opacity)
+                            }
                             KubernetesPods(pods: visiblePods(snapshot.pods), error: snapshot.podsError,
                                            running: snapshot.running, filtered: !snapshot.pods.isEmpty, selection: $selectedPod).box()
                         }
@@ -59,6 +66,8 @@ struct KubernetesPage: View {
         }
         .onDisappear { windowVisible = false }
         .motion(Motion.snappy, value: store.snapshot?.state)
+        .motion(Motion.standard, value: store.snapshot?.argo)
+        .motion(Motion.standard, value: selectedApp)
         .alert(confirmationTitle, isPresented: $confirmation.isPresent()) {
             if let action = confirmation {
                 Button(action == .context ? "Use Context" : action == .reset ? "Reset" : "Remove",

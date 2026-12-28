@@ -86,6 +86,14 @@ extension DockerModelRunner {
         return (config, weights[0], layers.filter { $0.mediaType == "application/vnd.docker.ai.license" })
     }
 
+    /// A registry gives one answer for a name that does not exist and for one that needs a sign-in.
+    static func pullError(_ error: any Error, ref: String) -> any Error {
+        switch error as? ImageError {
+        case .notFound, .denied: DockerModelRunnerError(404, "there is no public model named \(ref). Check the name, or use hf.co/<owner>/<repository> for one on Hugging Face")
+        default: error
+        }
+    }
+
     func pullOCI(_ reference: String) async throws {
         let ref = try Self.hubReference(reference)
         if let existing = try await receipts().first(where: { $0.model.tags.contains(ref.familiar) }) {
@@ -167,7 +175,7 @@ extension DockerModelRunner {
             try await Self.disk { try FileManager.default.removeItem(at: work) }
         } catch {
             try? await Self.disk { try FileManager.default.removeItem(at: work) }
-            throw error
+            throw Self.pullError(error, ref: ref.familiar)
         }
     }
 }

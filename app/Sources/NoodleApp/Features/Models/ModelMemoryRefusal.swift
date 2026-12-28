@@ -13,6 +13,11 @@ struct ModelMemoryRefusal: LocalizedError {
     static func matches(status: Int, body: String) -> Bool {
         (status == 400 && LocalModelMemoryRefusal.matches(body))
             || (status == 503 && LocalModelMemoryRefusal.loadRefused(body))
+            || matchesContext(status: status, body: body)
+    }
+
+    static func matchesContext(status: Int, body: String) -> Bool {
+        status == 500 && LocalModelMemoryRefusal.contextDidNotFit(body)
     }
 
     /// The runner's own message when generation runs out of GPU memory after the reply has started.

@@ -90,7 +90,7 @@ import Foundation
             }
         }
         defer { stub.stop() }
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("noodle-names-\(UUID().uuidString)")
+        let root = testFolder.appendingPathComponent("noodle-names-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: root) }
         let router = try NameRouter(config: .init(httpPrimary: 80, httpsPrimary: 0, httpFallback: 0, httpsFallback: 0),
                                     ca: LocalCA(paths: NoodlePaths(root: root)))

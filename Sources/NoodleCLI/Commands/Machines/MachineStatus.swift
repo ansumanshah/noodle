@@ -3,7 +3,7 @@ import Foundation
 // MARK: list, status, delete
 
 private func state(_ cfg: MachineConfig) -> String {
-    helperPID(machineDir(cfg.name)) != nil ? "running" : (cfg.ready ? "stopped" : "incomplete")
+    helperPID(machineDir(cfg.name)) != nil ? "running" : (cfg.setup == .incomplete ? "incomplete" : "stopped")
 }
 
 func machineList(_ args: [String]) {
@@ -28,10 +28,11 @@ func machineList(_ args: [String]) {
     }
     if all.isEmpty { out("No machines. Create one with `noodle machine create NAME`."); return }
     func pad(_ text: String, _ width: Int) -> String { text.padding(toLength: width, withPad: " ", startingAt: 0) }
-    out(pad("NAME", 16) + pad("STATE", 12) + pad("DISTRIBUTION", 9) + "CPUS  MEMORY     DISK")
+    let names = max(16, (all.map(\.name.count).max() ?? 0) + 2), distros = max(14, (all.map(\.distro.count).max() ?? 0) + 2)
+    out(pad("NAME", names) + pad("STATE", 12) + pad("DISTRIBUTION", distros) + "CPUS  MEMORY     DISK")
     for m in all {
         let disk = fmtBytes(allocated(machineDir(m.name).appendingPathComponent("disk.img")))
-        out(pad(m.name, 16) + pad(state(m), 12) + pad(m.distro, 9)
+        out(pad(m.name, names) + pad(state(m), 12) + pad(m.distro, distros)
             + pad(String(m.cpus), 6) + pad(fmtBytes(UInt64(m.memoryMiB) << 20), 11) + disk)
     }
 }

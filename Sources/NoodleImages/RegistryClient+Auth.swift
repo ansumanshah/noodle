@@ -151,7 +151,12 @@ extension RegistryClient {
         }
         let (data, resp) = try await transport.data(req)
         guard resp.statusCode == 200 else {
-            throw ImageError.unauthorized("token endpoint returned \(resp.statusCode) for \(scope)")
+            guard [401, 403].contains(resp.statusCode) else {
+                throw ImageError.registry(status: resp.statusCode, message: "\(host) could not give a token for \(scope)")
+            }
+            // Without a sign-in the name may simply not exist. With one, the sign-in is what was refused.
+            if cred == nil { throw ImageError.denied("token endpoint returned \(resp.statusCode) for \(scope)") }
+            throw ImageError.unauthorized("\(host) refused the sign-in (\(resp.statusCode)). Run docker login again, or docker logout to go on without one")
         }
         struct Tok: Decodable { var token: String?; var access_token: String?; var expires_in: Int? }
         let tok = try JSONDecoder().decode(Tok.self, from: data)
@@ -184,7 +189,7 @@ extension RegistryClient {
         var msg = String(data: data.prefix(512), encoding: .utf8) ?? ""
         if let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
            let errs = obj["errors"] as? [[String: Any]], let m = errs.first?["message"] as? String { msg = m }
-        if resp.statusCode == 401 || resp.statusCode == 403 { return .unauthorized("\(what): \(msg)") }
+        if resp.statusCode == 401 || resp.statusCode == 403 { return .denied("\(what): \(msg)") }
         if resp.statusCode == 404 { return .notFound("\(what)") }
         return .registry(status: resp.statusCode, message: "\(what): \(msg)")
     }

@@ -29,7 +29,7 @@ noodle names --json
 - HTTP uses port 80 and HTTPS port 443 on loopback, without root and without editing system files. If another app holds one, Noodle uses 10080 or 10443 instead and `noodle names` says why. `NOODLE_LOCAL_NAMES=0` turns names off.
 - HTTPS is served from a local certificate authority that Noodle creates. A certificate is chosen by the name the client asks for.
 - Browsers distrust the authority until you add it. `noodle names ca` prints the certificate path. `noodle names trust` adds it to your login keychain as a trusted root for SSL, and macOS asks for your password. `noodle names untrust` removes it. Noodle never runs `trust` by itself.
-- HTTPS names accept TLS 1.3 and HTTP/2, and fall back to HTTP/1.1 for clients that do not offer h2. WebSocket upgrades pass through.
+- HTTPS names use TLS 1.2 or 1.3 and speak HTTP/1.1. HTTP/2 is not offered. WebSocket upgrades pass through.
 
 **Checked:** these end-to-end cases passed: `names-container-name-serves-http`, `names-standard-port-taken-falls-back-with-message`, `names-https-selects-certificate-by-sni`, `names-dev-https-uses-noodle-ca`, `names-dev-tls13-and-h2-falls-back-to-http11`, `names-dev-websocket-upgrade-echo`.
 
@@ -89,13 +89,16 @@ Serves container and volume files read-only over WebDAV on loopback, and optiona
 noodle finder mount
 noodle finder mount ~/noodle-files
 noodle finder mount --serve-only
+noodle finder show on
 noodle finder status
 noodle finder unmount
 ```
 
-- The default mount point is `~/.noodle/run/finder`. A mount point you name must be an empty, real directory that you own, with no symlinks and no `..`. It is created if the last component is missing.
+- The default mount point is `~/.noodle/run/Noodle`. A mount point you name must be an empty, real directory that you own, with no symlinks and no `..`. It is created if the last component is missing.
 - The mount uses `/sbin/mount_webdav` with `rdonly,nosuid,nodev,noexec`. Writes, path traversal and symlink escapes are rejected. Browsing a stopped container does not start it.
 - `--serve-only` starts the server without mounting. `status` prints JSON with `url`, `mounted` and `mountpoint`.
+- `show on` keeps Noodle under Locations in Finder: it mounts now and at every engine start. `show off` stops that. Off by default.
+- Stopping the engine always unmounts.
 - `unmount` runs `umount` and then stops the server. If the mount is busy the server stays up, and you can retry.
 
 **Checked:** these end-to-end cases passed: `finder-real-mount-is-read-only-and-unmounts`, `finder-cli-repeated-operations-and-invalid-mountpoint`, `finder-rejects-writes-traversal-and-symlinks`, `finder-stopped-container-browsing-does-not-start-it`, `finder-live-container-and-volume-reads`, `finder-listener-rejects-non-loopback`, `finder-unmount-closes-listener-and-rotates-token`, `finder-range-reads-large-file`.

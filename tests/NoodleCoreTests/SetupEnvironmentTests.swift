@@ -58,14 +58,6 @@ import Testing
         #expect(SetupPlan.pathNeeded(shell: "/bin/zsh", files: [".zprofile": pathLine, ".zshrc": "export PATH=/usr/bin"]))
     }
 
-    @Test func noodleBlockNeedsItsLine() {
-        let block = "# >>> Noodle PATH >>>\n\(pathLine)\n# <<< Noodle PATH <<<\n"
-        #expect(SetupPlan.hasPathBlock("alias x=y\n" + block))
-        #expect(!SetupPlan.hasPathBlock("# >>> Noodle PATH >>>\n# <<< Noodle PATH <<<\n"))
-        #expect(!SetupPlan.hasPathBlock("# >>> Noodle PATH >>>\n# \(pathLine)\n# <<< Noodle PATH <<<\n"))
-        #expect(!SetupPlan.hasPathBlock(pathLine))
-    }
-
     // MARK: Docker selection
 
     @Test func overridesAreFoundInTheEnvironmentAndStartupFiles() {

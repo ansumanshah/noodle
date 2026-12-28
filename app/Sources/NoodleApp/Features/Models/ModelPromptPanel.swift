@@ -6,7 +6,6 @@ struct ModelPromptPanel: View {
     let store: ModelsPageStore
     var selectedModel: LocalModel?
     var openLibrary: () -> Void = {}
-    var selectModel: (String) -> Void = { _ in }
     @State private var prompt = ""
     @State private var images: [ModelDraftImage] = []
     @State private var documents: [ModelDraftDocument] = []
@@ -23,6 +22,7 @@ struct ModelPromptPanel: View {
             if store.response.state == .cancelling { return .cancelling }
             return store.response.canCancel ? .responding : .busy
         }
+        if store.agentOn, store.agent.phase == .starting { return .preparing }
         return store.busy ? .busy : .ready
     }
 
@@ -84,6 +84,7 @@ struct ModelPromptPanel: View {
         .sheet(isPresented: Bindable(store).showsAssistants) { ModelAssistantsSheet(store: store) }
         .motion(Motion.standard, value: isEmpty)
         .motion(Motion.standard, value: store.memoryRefused)
+        .motion(Motion.standard, value: store.status.fullContextTokens)
         .motion(Motion.standard, value: store.tools.pendingApproval?.id)
     }
 
@@ -166,7 +167,7 @@ struct ModelPromptPanel: View {
         VStack(alignment: .leading, spacing: Space.s) {
             if let issue = store.chat.persistenceIssue {
                 Label(issue, systemImage: "exclamationmark.triangle.fill")
-                    .font(.caption).foregroundStyle(Status.warning)
+                    .font(.caption).foregroundStyle(Status.warningInk)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityLabel("Conversation history: \(issue)")
             }
@@ -181,6 +182,14 @@ struct ModelPromptPanel: View {
                     .font(.caption).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, Space.xs)
+            }
+            if let note = ModelContextNote.text(store.status) {
+                Label(note, systemImage: "memorychip")
+                    .contentTransition(.numericText())
+                    .font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, Space.xs)
+                    .transition(.opacity)
             }
             if editing != nil {
                 Label("Editing message. Esc to cancel.", systemImage: "pencil")

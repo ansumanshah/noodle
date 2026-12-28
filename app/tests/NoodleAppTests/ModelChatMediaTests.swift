@@ -7,7 +7,7 @@ import Testing
 import NoodleModels
 
 @MainActor @Suite struct ModelChatMediaTests {
-    private let folder = FileManager.default.temporaryDirectory.appendingPathComponent("noodle-media-tests.\(UUID())")
+    private let folder = testFolder.appendingPathComponent("noodle-media-tests.\(UUID())")
 
     init() throws { try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true) }
 
@@ -30,7 +30,7 @@ import NoodleModels
             CVPixelBufferLockBaseAddress(pixels, [])
             memset(CVPixelBufferGetBaseAddress(pixels), Int32(frame * 20 % 255), CVPixelBufferGetBytesPerRow(pixels) * height)
             CVPixelBufferUnlockBaseAddress(pixels, [])
-            while !input.isReadyForMoreMediaData { try await Task.sleep(for: .milliseconds(5)) }
+            try await reached { input.isReadyForMoreMediaData }
             adaptor.append(pixels, withPresentationTime: CMTime(value: CMTimeValue(frame), timescale: 2))
         }
         input.markAsFinished()

@@ -14,7 +14,7 @@ link_up() { # [bad-digest|real]
     done
   fi
   [ -x "$LINK_CLI" ] || { echo "noodle CLI not built (set NOODLE_CLI)"; return 1; }
-  LINK_HOME=$(mktemp -d /tmp/noodle-link.XXXXXX)
+  LINK_HOME=$(mktemp -d "${E2E_HOME_ROOT:-/tmp}/noodle-link.XXXXXX")
   LINK_SOCK=$LINK_HOME/run/docker.sock; LINK_DAEMON_PID=""; LINK_MODE=${1:-fake}
   trap link_down EXIT
   mkdir -p "$LINK_HOME/boot"

@@ -244,24 +244,32 @@ pub fn openVolumeMount(m: Value) isize {
     return sys.openat2(fd, util.zdup(subpath).ptr, sys.O.PATH, 0, sys.RESOLVE_BENEATH | sys.RESOLVE_NO_MAGICLINKS);
 }
 
-fn volumePath(c: *container.Cont, clean: []const u8) ?VolumePath {
+fn openMount(m: Value) isize {
+    if (std.mem.eql(u8, m.strOr("kind", ""), "volume")) return openVolumeMount(m);
+    const source = m.strOr("source", "");
+    if (!@import("mount_path.zig").validShare(source)) return -sys.E.ACCES;
+    return container.openSource(util.zdup(source), sys.O.PATH | sys.O.DIRECTORY, true);
+}
+
+/// Volumes come from the container's spec. Mac folders come with the request, which has just shared them.
+fn volumePath(c: *container.Cont, req: Value, clean: []const u8) ?VolumePath {
     if (c.state == .running) return null;
     const spec = container.loadSpec(c.idStr()) catch return null;
     var best: ?VolumePath = null;
     var best_len: usize = 0;
-    for (spec.list("mounts")) |m| {
-        if (!std.mem.eql(u8, m.strOr("kind", ""), "volume")) continue;
+    for ([_]Value{ spec, req }, [_][]const u8{ "volume", "bind" }) |from, kind| for (from.list("mounts")) |m| {
+        if (!std.mem.eql(u8, m.strOr("kind", ""), kind)) continue;
         const target = std.mem.trim(u8, m.strOr("target", ""), "/");
         if (target.len == 0 or target.len < best_len) continue;
         const exact = std.mem.eql(u8, clean, target);
         if (!exact and !(clean.len > target.len and std.mem.startsWith(u8, clean, target) and clean[target.len] == '/')) continue;
-        const fd = openVolumeMount(m);
+        const fd = openMount(m);
         if (fd < 0) continue;
         if (best) |old| sys.close(old.fd);
         const slash = std.mem.lastIndexOfScalar(u8, target, '/');
         best = .{ .fd = fd, .rest = if (exact) "" else clean[target.len + 1 ..], .name = if (slash) |i| target[i + 1 ..] else target };
         best_len = target.len;
-    }
+    };
     return best;
 }
 
@@ -300,7 +308,7 @@ fn opArchiveGet(conn: isize, req: Value) i32 {
     defer if (vol_fd >= 0) sys.close(vol_fd);
     var whole: [1024]u8 = undefined;
     var rb: [1024]u8 = undefined; // `sp` points into it after the block below
-    if (tar.cleanPath(path, &whole)) |clean| if (volumePath(c, clean)) |v| {
+    if (tar.cleanPath(path, &whole)) |clean| if (volumePath(c, req, clean)) |v| {
         vol_fd = v.fd;
         root = v.fd;
         sp = splitPath(v.rest, &rb) orelse sp;
@@ -370,7 +378,7 @@ fn opArchivePut(conn: isize, req: Value) i32 {
     };
     var vol_fd: isize = -1;
     defer if (vol_fd >= 0) sys.close(vol_fd);
-    if (volumePath(c, clean)) |v| {
+    if (volumePath(c, req, clean)) |v| {
         vol_fd = v.fd;
         root = v.fd;
         clean = v.rest;

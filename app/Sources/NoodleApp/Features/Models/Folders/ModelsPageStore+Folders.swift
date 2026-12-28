@@ -12,18 +12,16 @@ extension ModelsPageStore {
         models.first { $0.id == Self.defaultEmbeddingModelID && $0.installed } ?? models.first { $0.kind == .embeddings && $0.installed }
     }
     var defaultEmbeddingModel: LocalModel? {
-        models.first { $0.id == Self.defaultEmbeddingModelID } ?? models.first { $0.kind == .embeddings && $0.downloadable }
+        models.first { $0.id == Self.defaultEmbeddingModelID } ?? models.first { $0.kind == .embeddings && $0.license?.isRestricted != true && $0.downloadable }
     }
 
     var searchFolders: [ModelSearchFolder] { folders.attached(to: chat.current?.id) }
 
     func chooseSearchFolder() {
-        let panel = NSOpenPanel()
-        panel.canChooseFiles = false
-        panel.canChooseDirectories = true
-        panel.prompt = String(localized: "Search Folder")
-        panel.message = String(localized: "Choose a folder to ask about. Its files stay on this Mac and are never copied.")
-        if panel.runModal() == .OK, let url = panel.url { attachSearchFolder(url) }
+        if let url = NSOpenPanel.folder(prompt: String(localized: "Search Folder"),
+                                        message: String(localized: "Choose a folder to ask about. Its files stay on this Mac and are never copied.")) {
+            attachSearchFolder(url)
+        }
     }
 
     func attachSearchFolder(_ url: URL) {

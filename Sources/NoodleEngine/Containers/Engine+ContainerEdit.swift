@@ -34,7 +34,7 @@ extension Engine {
     }
 
     /// Drops the unpublished bindings and the listeners that serve them.
-    private func applyRemovals(_ removals: [Publication], bindings: inout [String: [PortBinding]], kept: inout [PortListener]) {
+    private func applyRemovals(_ removals: [Publication], of c: ContainerRecord, bindings: inout [String: [PortBinding]], kept: inout [PortListener]) {
         for removal in removals {
             guard let wanted = removal.binding else {
                 bindings[removal.key] = nil
@@ -42,7 +42,7 @@ extension Engine {
                 continue
             }
             func matches(_ b: PortBinding) -> Bool {
-                let sameAddress = wanted.HostIp.isEmpty ? ["", "0.0.0.0", "::", settings.publishAddress].contains(b.HostIp) : wanted.HostIp == b.HostIp
+                let sameAddress = wanted.HostIp.isEmpty ? ["", "0.0.0.0", "::", publishIP("", for: c)].contains(b.HostIp) : wanted.HostIp == b.HostIp
                 return sameAddress && wanted.HostPort == b.HostPort
             }
             let previous = bindings[removal.key] ?? []
@@ -53,11 +53,11 @@ extension Engine {
     }
 
     /// Binds (or, for a stopped container, only records) each new publication.
-    private func stageAdditions(_ additions: [Publication], target: (running: Bool, endpoint: EndpointRecord), opener: @escaping PortListener.Opener,
+    private func stageAdditions(_ additions: [Publication], to c: ContainerRecord, target: (running: Bool, endpoint: EndpointRecord), opener: @escaping PortListener.Opener,
                                 bindings: inout [String: [PortBinding]], staged: inout [PortListener]) throws {
         for addition in additions {
             guard let asked = addition.binding else { continue }
-            let wanted = PortBinding(HostIp: settings.publishIP(asked.HostIp), HostPort: asked.HostPort)
+            let wanted = PortBinding(HostIp: publishIP(asked.HostIp, for: c), HostPort: asked.HostPort)
             let current = bindings[addition.key] ?? []
             let already: Bool
             if wanted.HostIp.isEmpty {
@@ -98,7 +98,7 @@ extension Engine {
         let running = c.status == .running || c.status == .paused
         var bindings = running ? c.ports : (c.hostConfig.PortBindings ?? [:]).mapValues { $0 ?? [] }
         var kept = listeners[id] ?? []
-        applyRemovals(removals, bindings: &bindings, kept: &kept)
+        applyRemovals(removals, of: c, bindings: &bindings, kept: &kept)
         c.config.Env = (c.config.Env ?? []).filter { value in
             !request.unsetEnv.contains(String(value.prefix(while: { $0 != "=" })))
         }
@@ -120,7 +120,7 @@ extension Engine {
         } else { endpoint = EndpointRecord(networkID: "", endpointID: "", ip: "127.0.0.1") }
         var staged: [PortListener] = []
         do {
-            try stageAdditions(additions, target: (running, endpoint), opener: opener, bindings: &bindings, staged: &staged)
+            try stageAdditions(additions, to: c, target: (running, endpoint), opener: opener, bindings: &bindings, staged: &staged)
             if request.dryRun {
                 staged.forEach { $0.stop() }
                 return ContainerEditResult(message: "Dry run: configuration is valid. Nothing changed")

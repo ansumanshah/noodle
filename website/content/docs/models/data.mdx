@@ -1,0 +1,122 @@
+---
+title: Ask your data
+description: Connect PostgreSQL, MySQL, SQL Server, MongoDB, DynamoDB, Redis, S3 and others, and ask questions in plain words. What Claude is told, what it never sees, and the limits.
+---
+
+Databases is a section of the app beside Models, Containers and Runners. It connects to your databases, shows their rows, and answers questions with a number, a chart or a table.
+
+## Connect
+
+- **A database container running in Noodle** is listed under **Running in Noodle**. Press **Connect**. The container needs its port published: 5432 for PostgreSQL, 3306 for MySQL and MariaDB, 1433 for SQL Server, 8123 for ClickHouse, 27017 for MongoDB, 9200 for Elasticsearch and OpenSearch, 6379 for Redis and Valkey, 9000 for MinIO, 15672 for RabbitMQ.
+- **Any other database:** press **Connect a Database…** and paste its address, such as `postgres://name:password@host:5432/database`, `mysql://name:password@host/database` or `clickhouse://name:password@host/database`. It is saved in your Keychain.
+- **SQL Server and Azure SQL:** `sqlserver://name:password@host:1433/database`. Without a database Noodle asks which one. Sign in with a SQL login, a name and a password: Windows and Microsoft Entra logins do not work.
+- **MongoDB:** paste the connection string your provider gives you, `mongodb://` or `mongodb+srv://`. If the server has several databases, add the name after the host.
+- **DynamoDB:** `dynamodb://ACCESS_KEY_ID:SECRET_ACCESS_KEY@region`, such as `@eu-west-1`. For a temporary key add `?session_token=`. See [DynamoDB](#dynamodb) for the rights it needs and what AWS charges.
+- **Elasticsearch or OpenSearch:** `elasticsearch://name:password@host:9200`, or `elasticsearch://host:9200?api_key=…`. Every index the login can read becomes a table.
+- **Redis or Valkey:** `redis://:password@host:6379/0`, or `rediss://` with TLS. The number is the database.
+- **S3 and services like it:** `s3://ACCESS_KEY_ID:SECRET_ACCESS_KEY@region/bucket` for AWS. For MinIO, Cloudflare R2 and others write the server's host in place of the region. Without a bucket, every bucket the key can list becomes a table.
+- **RabbitMQ:** `rabbitmq://name:password@host:15672`. That is the port of its management page, which has to be turned on. Your app's `amqp://` address works too.
+- **A SQLite file:** press **Connect a Database…**, then **Choose a SQLite File…**. Noodle opens it for reading only.
+- **Try Sample Data** starts a container named `noodle-sample-data` with a made-up to-do app: 2,000 people, what they did and what they paid. The first time downloads Postgres, about 120 MB. Pressing it again makes the data anew, so keep nothing of your own in it. Delete the container on the Containers page when you are done.
+
+A database that is not on this Mac must use TLS, and its certificate is checked. Add `sslrootcert=/path/to/file` for a provider with its own certificate, or `sslmode=require` to encrypt without the check. In a MongoDB address the file is `tlsCAFile`, and the check cannot be turned off. SSH tunnels are not supported.
+
+Charts built from your tables appear right away. They do not use Claude.
+
+## Import a connection
+
+Choose **Connect a Database…** and **Import from DataGrip or DBeaver…**. Select the project’s DataGrip `.idea/dataSources.xml` or DBeaver `.dbeaver/data-sources.json`. In the file picker, press **Command Shift .** to show hidden folders.
+
+Choose a server, check its host, port and database, then enter your login and press **Connect**. Repeat to add another server. Noodle reads standard PostgreSQL, MySQL, MariaDB, ClickHouse and SQL Server addresses. It shows how many entries it skipped because of embedded logins, missing or unsupported addresses, or duplicates. Skipped addresses and login details stay out of the message. It leaves passwords, tunnels, certificates and driver settings behind. If your connection needs them, set up the tunnel or use an explicit address instead.
+
+## Several databases
+
+Every database you connect stays in the list on the left, with its tables under it. **Connect a Database** at the end of the list adds the next one. Each keeps its own tabs, answers and chat, and the top of the page names the one you are in.
+
+They are grouped as **Production**, **Testing** and **This Mac**. Noodle guesses the group from the address: a host with a word such as `staging` or `test` before your domain is Testing, and any other host outside this Mac is Production. A database reached through a tunnel looks like one on this Mac. To correct a guess, open **Database** and change **This database is**.
+
+Click the database you are in to put its tables away, and again to bring them back. The left and right arrow keys do the same.
+
+When you connect through **Running in Noodle**, Noodle remembers which container you chose. If it stops, use **Show Container** to open its controls. Start or resume the container, return to Databases and press **Try Again** if needed.
+
+If the original container is gone or its port changed, use **Connect Another Database** to pick a new connection. The old login stays with the original. Addresses entered by hand and older saved addresses have no container ID. To link one to a container, connect it again through **Running in Noodle**.
+
+## Filter a table
+
+Type above the rows. **On this Mac** means Noodle recognises the words or row number and builds the filter locally. The database still runs the query. If the line says **To Anthropic’s Claude**, choose **Preview what’s sent** to review your words, the selected table and the other table details before pressing Return. Closing the preview keeps your draft. A filter does not include your chat draft or result rows.
+
+## Ask
+
+In the **Chat** panel beside a table, type a question and press Return or the send arrow. Under the answer, **Plan** shows how long Claude took to choose what to count. **Read** shows how long the database took to read it. If the first step stops, the second isn't shown. Each question stands alone.
+
+Asking needs an Anthropic API key. Noodle asks for it with your first question and shares it with Tasks. Anthropic charges the key for each question.
+
+Claude does not write the SQL. It picks what to count, from which table, for which days and split by what. Noodle checks those choices against your tables and writes the query. The answer shows them as a sentence, such as *New users week by week split by platform from last 90 days where not staff*.
+
+Click a word to change it. The database answers again and Claude is not asked. The same question asked again that day skips Claude too, until you disconnect or quit Noodle.
+
+You can ask for counts, sums, averages, medians, shares, comparisons between two periods, people who come back, and steps such as sign-up to first payment. If your tables cannot answer, Noodle says why.
+
+**Check the sentence before you trust the number.** Claude can misread a question. What the sentence has no word for, such as the column that was added up or the conditions of a later step, is written below the picture.
+
+## What Claude is told
+
+In **Ask** or **Chat**, choose **Preview what’s sent** before asking. Each preview shows only the draft for that field. On the Ask page, Noodle can reuse the plan for a repeated question when the day, time zone and table details still match. In that case it contacts only the database. You can review the question and the table details on this Mac without entering an API key. Close the preview to keep editing. If Claude’s first plan doesn’t fit the schema, Noodle can send its plan and the validation error back once for correction.
+
+When you ask, Noodle sends Anthropic’s Claude the following information.
+
+- your question
+- today's date, your time zone, and which table holds people
+- table and column names, their types, links and notes, and rough row counts
+- up to 15 common values from short text columns, such as plan names or countries, and allowed values from enum columns
+
+It never gets rows or results. The line above a chart is written on your Mac. Noodle skips sampling columns whose names suggest a person or a secret, such as `email`, `created_by` or `token`. It reads enum labels from the table definition and applies the same privacy checks before sharing them, including on retries. For column names containing the word `key`, only `event_key` and `plan_key` are treated as labels when sampling text. Values that look like full names, phone numbers or keys are left out too. Noodle leaves out multiline notes and notes that appear to contain an email address, phone number or key. These checks can miss private details. Review **Preview what’s sent** in Chat before you send your question.
+
+## Read-only
+
+Each question is one statement, with a limit of 20 seconds. PostgreSQL, MySQL and MariaDB run it in a read-only transaction, ClickHouse is told to refuse everything but reading, and a SQLite file is opened for reading only. SQL Server has no such switch: Noodle sends it one `SELECT` at a time, refuses words that change something, and undoes the transaction it ran in. A function on the server can still reach outside the database, so use a login that can only read. The databases without SQL have no switch either, and Noodle only ever sends them requests that read. **Stop** also stops it on the server. If your login can change data, Noodle says so and gives you the commands for one that can only read.
+
+## MongoDB, DynamoDB and Elasticsearch
+
+These keep documents, not tables, and cannot answer most questions themselves. Noodle looks at a sample of each collection, up to 20,000 documents, to learn its fields. For a question it reads the fields that question uses, from every document, into memory on your Mac, and counts there. The copy is used for five minutes, so a changed word is quick and numbers can be that old. It is never written to disk.
+
+- A field inside another becomes one name: `address.city` is `address_city`. Lists are left out, so items inside an order cannot be counted.
+- A collection with more than a million documents is refused, and so is one that takes longer than 20 seconds to read.
+- A field Noodle did not see in its sample is not offered. Names that look like data, such as an email address or a long number used as the name of a field, are left out and not sent to Claude.
+- A value of another kind than the rest, such as `"12,50"` among numbers, is left out, and the answer says how many there were.
+- When several documents have the same `id`, Noodle does not join by it.
+
+### DynamoDB
+
+Reading a table is a Scan. AWS charges for it by the size of the whole table. On a table with provisioned capacity Noodle reads slowly and leaves at least half of the capacity to your app, so a big table with a small capacity is refused. If the table reaches its limit, Noodle stops instead of trying again. Connecting reads up to 4 MB of each table.
+
+Give Noodle a key of its own that can only read:
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    { "Effect": "Allow", "Action": ["dynamodb:ListTables", "dynamodb:DescribeTable", "dynamodb:Scan"], "Resource": "*" }
+  ]
+}
+```
+
+Noodle cannot tell whether a key could also write. If you keep several kinds of things in one table, they appear as one table with many empty columns, and questions need the field that tells them apart.
+
+## Redis, S3 and RabbitMQ
+
+These are counted from a copy in memory, like the databases above.
+
+- **Redis:** keys that look alike are one table. `user:42` is a row of `user`, and `user:42:cart` a row of `user_cart`. A list, set, sorted set or stream with a key of its own is a table of what is in it. Every table also has how many seconds a key has left and how many bytes it takes. A Redis Cluster is refused. A field is a number when it looks like one, except when its name says version.
+- **S3:** every bucket is a table and every file a row, with its folder, type, size, date and storage class. Files are listed, never opened. AWS charges for listing, by the thousand files.
+- **RabbitMQ:** queues, exchanges, bindings, connections and consumers are tables. Messages are counted, never read or taken out. The numbers are at most five seconds old.
+
+## Limits
+
+- PostgreSQL, MySQL 8, MariaDB 10.5, SQL Server 2017, ClickHouse, SQLite, MongoDB 5, Elasticsearch 8, OpenSearch 2, Redis 6 and RabbitMQ 3.12, or newer, DynamoDB, Azure SQL and S3. Other databases [run as containers](/docs/containers/databases/), but you cannot ask them questions.
+- Times stored without a time zone are read as UTC. If your app stores local time, days begin and end at the wrong hour.
+- A question or a query reads one database. Two databases cannot be joined.
+- An answer has at most 5,000 rows. Noodle says when it left some out.
+- Amounts in different currencies are added as they are, with a note.
+- Only a column whose name ends in `_cents` is read as cents. Other whole-number amounts are shown as stored, with a note.
+- Tables are linked by their foreign keys, or by names such as `user_id` when that is safe. A key made of several columns is not followed.

@@ -1,4 +1,5 @@
 import Foundation
+import NoodleCore
 import Observation
 
 /// Settings reads happen on appearance or explicit refresh, never on a timer.
@@ -31,6 +32,7 @@ final class SettingsNetworkStore {
 
     var links: [PublicLink] = []
     var finder = FinderStatus()
+    var showInFinder = false
     var proxy = ProxyConfiguration()
     var savedProxy = ProxyConfiguration()
     var busy = false
@@ -60,6 +62,7 @@ final class SettingsNetworkStore {
             links = try JSONDecoder().decode([PublicLink].self, from: await request(env, "GET", "/noodle/links"))
             linksNote = nil
         } catch { linksNote = "Could not load public links. \(error.localizedDescription)" }
+        showInFinder = VMSettings.load(paths: env.paths).showInFinder == true
         do {
             finder = try JSONDecoder().decode(FinderStatus.self, from: await request(env, "GET", "/noodle/finder"))
             finderNote = nil
@@ -109,10 +112,17 @@ final class SettingsNetworkStore {
         } catch { linksNote = "Could not change the link password. Use 8 to 256 characters. \(error.localizedDescription)" }
     }
 
-    func setFinder(enabled: Bool, env: AppEnvironment) async {
+    /// The switch: keeps Noodle in Finder's Locations now and at every engine start.
+    func setShowInFinder(_ on: Bool, env: AppEnvironment) async { await runFinder(["show", on ? "on" : "off"], env: env) }
+
+    /// Mounts for now, without changing the setting.
+    func mountFinder(env: AppEnvironment) async { await runFinder(["mount"], env: env) }
+
+    private func runFinder(_ arguments: [String], env: AppEnvironment) async {
         guard !busy, !env.demo else { return }
         busy = true
-        let result = await CLI.run(["finder", enabled ? "mount" : "unmount"], timeout: 30)
+        let result = await CLI.run(["finder"] + arguments, timeout: 30)
+        showInFinder = VMSettings.load(paths: env.paths).showInFinder == true
         finderNote = result.code == 0 ? nil : "Finder operation failed. Refresh to check its state. \(result.output.trimmingCharacters(in: .whitespacesAndNewlines))"
         do {
             finder = try JSONDecoder().decode(FinderStatus.self, from: await request(env, "GET", "/noodle/finder"))

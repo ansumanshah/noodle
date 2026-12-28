@@ -23,6 +23,7 @@ public struct EndpointSettings: Codable, Sendable, Equatable {
     public var GlobalIPv6PrefixLen = 0
     public var DriverOpts: [String: String]?
     public var DNSNames: [String]?
+    public var GwPriority = 0
     public init() {}
     public init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
@@ -30,7 +31,7 @@ public struct EndpointSettings: Codable, Sendable, Equatable {
         MacAddress = c.get(.MacAddress, ""); NetworkID = c.get(.NetworkID, ""); EndpointID = c.get(.EndpointID, "")
         Gateway = c.get(.Gateway, ""); IPAddress = c.get(.IPAddress, ""); IPPrefixLen = c.get(.IPPrefixLen, 0)
         IPv6Gateway = c.get(.IPv6Gateway, ""); GlobalIPv6Address = c.get(.GlobalIPv6Address, ""); GlobalIPv6PrefixLen = c.get(.GlobalIPv6PrefixLen, 0)
-        DriverOpts = c.opt(.DriverOpts); DNSNames = c.opt(.DNSNames)
+        DriverOpts = c.opt(.DriverOpts); DNSNames = c.opt(.DNSNames); GwPriority = c.get(.GwPriority, 0)
     }
 }
 

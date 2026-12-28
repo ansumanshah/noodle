@@ -77,7 +77,6 @@ struct LinuxVMStatusCard: View {
 
 struct MacVMStatusCard: View {
     let store: MacMachineStore
-    let env: AppEnvironment
     var compact = false
 
     var body: some View {

@@ -82,12 +82,15 @@ public struct DockerfileFolder: Sendable, Equatable {
         }
         guard found == .typeRegular else { throw FileError.notRegular(target.path) }
         guard fileManager.isWritableFile(atPath: target.path) else { throw FileError.readOnly(target.path) }
+        let permissions = try fileManager.attributesOfItem(atPath: target.path)[.posixPermissions]
         let scratch = try fileManager.url(for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: target, create: true)
         defer { try? fileManager.removeItem(at: scratch) }
         let staged = scratch.appending(path: target.lastPathComponent)
         try data.write(to: staged)
         // By default this keeps the original's permissions, dates and extended attributes.
         _ = try fileManager.replaceItemAt(target, withItemAt: staged)
+        // It drops the permissions of a file whose group the user is not in, as in /tmp.
+        if let permissions { try fileManager.setAttributes([.posixPermissions: permissions], ofItemAtPath: target.path) }
     }
 
     /// What sits at `url` without following a final symlink; nil when nothing does.

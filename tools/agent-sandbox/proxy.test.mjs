@@ -51,7 +51,7 @@ describe("metering", () => {
   });
 });
 
-async function gatewayWithUpstream({ limit = 1, reply }) {
+async function gatewayWithUpstream({ limit = 1, reply, local }) {
   const seen = [];
   const upstream = http.createServer((req, res) => {
     let b = ""; req.on("data", (c) => (b += c));
@@ -60,13 +60,34 @@ async function gatewayWithUpstream({ limit = 1, reply }) {
   const upPort = await listen(upstream);
   const logs = [];
   const budget = new Budget(limit);
-  const gw = createGateway({ key: "sk-ant-real-key", upstream: `http://127.0.0.1:${upPort}`, budget, log: (e) => logs.push(e) });
+  const gw = createGateway({ key: "sk-ant-real-key", upstream: `http://127.0.0.1:${upPort}`, budget, log: (e) => logs.push(e), local });
   const port = await listen(gw);
   return { port, seen, logs, budget };
 }
 
 const post = (port, path, body, headers = {}) => fetch(`http://127.0.0.1:${port}${path}`, { method: "POST", headers: { "content-type": "application/json", "x-api-key": "placeholder", authorization: "Bearer stolen", ...headers }, body: JSON.stringify(body) });
 const json = (usage) => (res) => { res.writeHead(200, { "content-type": "application/json" }); res.end(JSON.stringify({ type: "message", model: "claude-opus-5-5", usage })); };
+
+describe("gateway to a model on the Mac", () => {
+  test("sends every model name to the one local model, at no cost, with the secret only in the path", async () => {
+    const g = await gatewayWithUpstream({ local: "qwen3.5-4b", limit: Infinity, reply: json({ input_tokens: 9_000_000, output_tokens: 10 }) });
+    const r = await post(g.port, "/v1/messages?beta=true", { model: "claude-haiku-5-5", max_tokens: 32000, messages: [] });
+    expect(r.status).toBe(200);
+    const [seen] = g.seen;
+    expect(seen.url).toBe("/model-runner/sk-ant-real-key/anthropic/v1/messages?beta=true");
+    expect(seen.body).toMatchObject({ model: "qwen3.5-4b", max_tokens: 8192 });
+    expect(seen.headers["x-api-key"]).toBeUndefined();
+    expect(g.budget.spentUsd).toBe(0);
+    expect(JSON.stringify(g.logs)).not.toContain("sk-ant-real-key");
+  });
+  test("still refuses server tools, other routes and token counting", async () => {
+    const g = await gatewayWithUpstream({ local: "qwen3.5-4b", limit: Infinity, reply: json({}) });
+    expect((await post(g.port, "/v1/messages", { max_tokens: 5, messages: [], tools: [{ type: "web_fetch_20260209", name: "web_fetch" }] })).status).toBe(400);
+    expect((await post(g.port, "/v1/messages/count_tokens", { messages: [] })).status).toBe(404);
+    expect((await post(g.port, "/models/create", {})).status).toBe(404);
+    expect(g.seen).toHaveLength(0);
+  });
+});
 
 describe("gateway", () => {
   test("replaces client credentials with the real key and clamps max_tokens", async () => {

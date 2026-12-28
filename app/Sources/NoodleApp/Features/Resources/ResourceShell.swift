@@ -24,6 +24,8 @@ struct ResourceShell<Content: View>: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            // Above the table, not over it: the first row is often the one the message is about.
+            if let message = error.wrappedValue { ErrorBanner(message: message) { error.wrappedValue = nil } }
             ZStack {
                 if case .down(let m) = env.connection.phase, !loaded {
                     DaemonDownView(env: env, message: m).transition(.opacity)
@@ -37,10 +39,10 @@ struct ResourceShell<Content: View>: View {
                 } else { content.transition(.opacity) }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .overlay(alignment: .top) { if let e = error.wrappedValue { ErrorBanner(message: e) { error.wrappedValue = nil } } }
         }
         .pageSummary(loaded && !isEmpty ? summary : nil)
         .motion(Motion.standard, value: loaded)
         .motion(Motion.standard, value: isEmpty)
+        .motion(Motion.standard, value: error.wrappedValue)
     }
 }

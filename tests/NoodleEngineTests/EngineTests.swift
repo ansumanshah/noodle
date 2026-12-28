@@ -4,7 +4,7 @@ import Testing
 @testable import NoodleCore
 
 func tempPaths() -> NoodlePaths {
-    NoodlePaths(root: FileManager.default.temporaryDirectory.appendingPathComponent("noodle-eng-" + UUID().uuidString, isDirectory: true))
+    NoodlePaths(root: testFolder.appendingPathComponent("noodle-eng-" + UUID().uuidString, isDirectory: true))
 }
 
 /// Registers a tiny local image (one tar layer) so containers can be created without a registry or VM.
@@ -144,7 +144,7 @@ func makeImage(_ engine: Engine, tag: String = "tiny:latest", cmd: [String]? = [
     }
 
     @Test func tarStatParsing() throws {
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("t-" + UUID().uuidString + ".tar")
+        let url = testFolder.appendingPathComponent("t-" + UUID().uuidString + ".tar")
         defer { try? FileManager.default.removeItem(at: url) }
         let w = try TarWriter(url: url)
         try w.addFile("dir/hello.txt", data: Data("hello".utf8), mode: 0o640, mtime: 1_700_000_000)

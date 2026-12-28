@@ -1,0 +1,49 @@
+---
+title: Tools
+description: Add MCP servers to your chats. Each one runs in its own container, without your files or the internet unless you allow them.
+---
+
+Tools let a model do more than write: search GitHub issues, query a database, read a folder. Noodle runs them from any MCP server that starts with a command.
+
+## Add a server
+
+Open **Models > Tools** and choose **Add Tools…**. Paste what the server's README shows:
+
+- the `mcpServers` JSON
+- an `npx`, `uvx` or `docker run` command
+- a `claude mcp add` command
+- an image name
+
+Then check what it gets: values such as API keys, the network and folders. Noodle starts it once to read its list of tools. In a chat, the model can now ask to use them.
+
+## What a server can reach
+
+| Setting | What it means |
+|---|---|
+| Network off | Nothing. This is the default. |
+| Some sites | Only the sites you list, over HTTPS unless you add a port |
+| Internet | Public addresses. Never this Mac or your local network. |
+| Folders | None, until you share one. Read-only unless you turn on **Can change files**, also when the setup asks to write. |
+
+Packages are downloaded in a separate step that has no access to your folders or keys.
+
+Keys are kept in your Keychain. The running container has them, so use keys with only the access the server needs.
+
+## Approvals
+
+Every call asks first and shows its arguments. **Always Allow This Tool** remembers the answer for the folder the chat works on.
+
+**Approvals**, at the end of the list on the Tools page, shows every remembered answer by folder: tools, writing files, and commands Agent runs. Set each one to **Allow**, **Ask** or **Never**, or forget it.
+
+- An allowed command covers the same command with more after it, such as `npm test --watch`. A line that joins or redirects commands always goes through the usual question.
+- **Never** refuses without asking, even when Agent runs freely, and wins over **Allow** in any folder. To refuse a tool you have not used yet, uncheck it in its server's list. Noodle also looks for the command inside longer lines, but a model can hide one. What really limits Agent is its container and the copy of your folder.
+- Write rules cover the file tool. A command Agent runs can still change files in its copy.
+- Allowing Agent to write covers its copy. Your folder still changes only when you press Apply.
+
+The answers are kept in Noodle's own folder, not in your project, so neither a model nor Agent can change them.
+
+## Starting and stopping
+
+A server starts when a chat first uses it and stops after five minutes without a call. The page shows its state and log. Tools take space in the model's context, so turn off the ones you don't need.
+
+**Copy for Other Apps** gives you a setup for Claude Code, Cursor and others that runs the same image with the same folders. Those apps start it themselves, so it follows their approvals. Keychain values are left blank, but a key written into the command itself is copied with it. Other apps cannot keep a site list, and npx and uvx servers download their package at every start there, so both get normal network access.

@@ -20,7 +20,7 @@ import NoodleModels
     }
 
     private func temporaryHome() -> URL {
-        FileManager.default.temporaryDirectory.appendingPathComponent("noodle-attachment-tests.\(UUID())")
+        testFolder.appendingPathComponent("noodle-attachment-tests.\(UUID())")
     }
 
     @Test func downscaleBoundsLongSideAndNeverUpscales() throws {
@@ -52,14 +52,6 @@ import NoodleModels
         let url = try #require((parts[1]["image_url"] as? [String: String])?["url"])
         #expect(url.hasPrefix("data:image/jpeg;base64,"))
         #expect(Data(base64Encoded: String(url.dropFirst("data:image/jpeg;base64,".count))) == jpeg)
-    }
-
-    @Test func visionCapabilityComesFromModelsList() {
-        let list = Data(#"{"data":[{"id":"a","capabilities":["chat","vision"]},{"id":"b","capabilities":["chat"]}]}"#.utf8)
-        #expect(ModelChatAttachments.supportsImages(modelsJSON: list, model: "a"))
-        #expect(!ModelChatAttachments.supportsImages(modelsJSON: list, model: "b"))
-        #expect(!ModelChatAttachments.supportsImages(modelsJSON: list, model: "missing"))
-        #expect(!ModelChatAttachments.supportsImages(modelsJSON: Data("{}".utf8), model: "a"))
     }
 
     @Test func attachmentsPersistAsFilesAndDeleteWithTheChat() throws {
@@ -101,7 +93,7 @@ import NoodleModels
 
     // A cancelled turn's image goes at the next launch; named, recent and foreign files stay.
     @Test func sweepRemovesOnlyOldUnreferencedFiles() throws {
-        let home = FileManager.default.temporaryDirectory.appendingPathComponent("sweep-\(UUID())", isDirectory: true)
+        let home = testFolder.appendingPathComponent("sweep-\(UUID())", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: home) }
         let kept = try ModelChatAttachments.save(Data([1]), home: home)
         let orphan = try ModelChatAttachments.save(Data([2]), home: home)

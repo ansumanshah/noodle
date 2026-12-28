@@ -9,7 +9,7 @@ import { Reveal } from '@/components/ui/Reveal';
 import { commonPaths, products } from '@/lib/site';
 
 export const metadata: Metadata = {
-  title: 'Noodle Docs',
+  title: 'Docs',
   description: 'Guides for running local AI models, containers and CI jobs on your Mac with Noodle.',
   alternates: { canonical: '/docs/' },
 };

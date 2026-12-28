@@ -1,4 +1,5 @@
 import Foundation
+import NoodleCore
 import Testing
 @testable import NoodleCLI
 
@@ -14,6 +15,7 @@ import Testing
         for line in source[switchStart.upperBound...].split(separator: "\n") where line.hasPrefix("case ") {
             let labels = line.dropFirst(4).prefix { $0 != ":" }
             for label in labels.split(separator: ",") {
+                if label.contains("DebugShell.command") { names.insert(DebugShell.command); continue }
                 names.insert(label.trimmingCharacters(in: .whitespaces).trimmingCharacters(in: CharacterSet(charactersIn: "\"")))
             }
         }
@@ -60,6 +62,19 @@ import Testing
         #expect(top.contains("proxy [set]") && top.contains("link [list|stop|auth]"))
         #expect(top.contains("confirmation needed with no terminal"))
         #expect(CommandTable.groupHelp("status").contains("Usage: noodle status [--json]"))
+    }
+
+    @Test func containerAndImageCommandsAreInTheTable() {
+        #expect(CommandTable.entries("container").map(\.sub) == ["run", "list", "logs", "exec", "start", "stop", "rm", "edit", "ports"])
+        #expect(CommandTable.entries("image").map(\.sub) == ["list", "rm", "layers"])
+        #expect(CommandTable.entries("mcp").first?.flags.contains("--containers") == true)
+        #expect(CommandTable.topLevelHelp(version: "1").contains("Docker is for builds and Compose, and works for everything else too."))
+    }
+
+    /// `noodle debug CONTAINER` and the developer checks share one command.
+    @Test func debugHelpListsTheShellAndTheChecks() {
+        #expect(CommandTable.entries("debug").map(\.sub) == [nil, "boot-console", "run", "bench"])
+        #expect(CommandTable.groupHelp("debug").contains("\n  <container> "))
     }
 
     @Test func jsonFlagIsListedForEveryJSONCommand() {

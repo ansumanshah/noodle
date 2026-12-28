@@ -25,6 +25,13 @@ Tini 0.19.0 (https://github.com/krallin/tini), MIT.
 Bundled in the guest initramfs as docker-init.
 Copyright (c) 2015 Thomas Orozco <thomas@orozco.fr>
 
+Database clients (MIT), used only by the Noodle application for Data:
+PostgresNIO (https://github.com/vapor/postgres-nio), Copyright (c) 2019 Tanner Nelson
+MySQLNIO (https://github.com/vapor/mysql-nio), Copyright (c) 2023 Qutheory, LLC
+MongoKitten (https://github.com/orlandos-nl/MongoKitten), Copyright (c) 2016-2023 Joannis Orlandos & Robbert Brandsma
+BSON (https://github.com/orlandos-nl/BSON), Copyright (c) 2016-2023 Robbert Brandsma & Joannis Orlandos
+DNSClient (https://github.com/orlandos-nl/DNSClient), Copyright (c) 2021 Joannis Orlandos <joannis@orlandos.nl>
+
 Terminal colour palettes in the Noodle application come from
 iTerm2-Color-Schemes (https://github.com/mbadolato/iTerm2-Color-Schemes),
 MIT, Copyright (c) 2011 to Present Mark Badolato. Individual themes keep their

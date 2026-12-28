@@ -16,9 +16,13 @@ async function assets(page) {
   // Scripts marked noModule are legacy polyfills that browsers with ES modules never fetch.
   for (const m of html.matchAll(/<script\b([^>]*)\bsrc="([^"]+)"([^>]*)>/g)) {
     if (/noModule/.test(m[1] + m[3])) continue;
+    if (/^https?:\/\//.test(m[2])) continue;
     urls.add(m[2]);
   }
-  for (const m of html.matchAll(/<link\b[^>]*rel="stylesheet"[^>]*href="([^"]+)"/g)) urls.add(m[1]);
+  for (const m of html.matchAll(/<link\b[^>]*rel="stylesheet"[^>]*href="([^"]+)"/g)) {
+    if (/^https?:\/\//.test(m[1])) continue;
+    urls.add(m[1]);
+  }
   let js = 0;
   let css = 0;
   const hints = ['next-themes', 'radix', 'orama', 'lucide', 'tailwind-merge', 'cva', 'useSearchContext', 'animate', 'react-dom', 'clipboard', 'IntersectionObserver', 'sidebar', 'framer'];

@@ -20,13 +20,13 @@ enum ContainerActions {
             env.nav.selectedContainers.subtract(ids)
         }
     }
-    static func openInTerminal(env: AppEnvironment, id: String) {
+    static func openInTerminal(env: AppEnvironment, id: String, debugShell: Bool = false) {
         guard let c = env.containers.container(id), c.isRunning else { return }
         guard let workspace = TerminalWindows.current else {
             env.connection.message = String(localized: "Open a Noodle window to use the embedded terminal.")
             return
         }
-        workspace.open(container: c)
+        if debugShell { workspace.openDebugShell(containerID: c.id, title: c.name) } else { workspace.open(container: c) }
     }
     static func openInBrowser(env: AppEnvironment, id: String) {
         if let url = env.containers.container(id)?.openablePorts.first?.url { NSWorkspace.shared.open(url) }

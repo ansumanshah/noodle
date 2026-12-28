@@ -65,6 +65,7 @@ struct ModelLibraryRow: View {
             if let speedText { parts.append(speedText) }
         }
         if let kindLabel { parts.append(kindLabel) }
+        if state == .available, let license = model.license { parts.append(license.label) }
         if let note = ModelLibraryPolicy.notes[model.id] { parts.append(note) }
         if let reason = model.unsupported { parts.append(reason) } else if let fitReason { parts.append(fitReason) } else if let budgetLabel { parts.append(budgetLabel) }
         return Text(parts.joined(separator: " · "))
@@ -86,6 +87,7 @@ struct ModelLibraryRow: View {
         var parts: [String] = [model.name, ExternalModelText.subtitle(model, running: state == .running) ?? state.rawValue,
                                ModelLibraryPolicy.size(model.bytes)]
         if let reason = model.unsupported { parts.append(reason) }
+        if state == .available, let license = model.license { parts.append(license.label) }
         if let fit {
             parts.append("needs " + ModelLibraryPolicy.memory(fit))
             if let words = fit.wordsPerSecond { parts.append("about \(words) words per second") }
@@ -153,7 +155,7 @@ private struct ModelLibraryRowAction: View {
                     .disabled(busy || status.phase != .stopped)
                     .help(status.phase == .stopped ? "Start \(model.name)" : "Stop the running model before starting another")
             case .available:
-                Button("Download", systemImage: "arrow.down") { perform(.download(model.id)) }
+                ModelDownloadButton(model: model, symbol: "arrow.down") { perform(.download(model.id)) }
                     .buttonStyle(ControlButtonStyle(tint: .primary, fill: true)).disabled(busy)
             case .importNeeded where model.unsupported != nil:
                 Text("Can't load").font(.caption).foregroundStyle(.secondary)
@@ -241,6 +243,11 @@ struct ModelLibrarySelection: View {
                     LabeledContent("Format", value: model.backend == .mlx ? "MLX" : "GGUF")
                     LabeledContent("Model ID") {
                         Text(model.id).font(.callout.monospaced()).textSelection(.enabled)
+                    }
+                    if let license = model.license {
+                        LabeledContent("License") {
+                            if let url = license.url { Link(license.name, destination: url) } else { Text(verbatim: license.name) }
+                        }
                     }
                 }
                 .font(.callout).foregroundStyle(.secondary)

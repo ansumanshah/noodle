@@ -45,17 +45,13 @@ private func storageMove(_ folder: String) {
     var move = DataFolderMove(source: paths.root, target: target, locationFile: DataLocation.file(), control: CLIEngineControl())
     move.progress = { out($0) }
     // Ctrl-C, a closed terminal or a TERM stops the copy at the next file, and the move undoes itself.
-    let signals = [SIGINT, SIGTERM, SIGHUP].map { number in
-        signal(number, SIG_IGN)
-        let source = DispatchSource.makeSignalSource(signal: number, queue: .global())
-        source.setEventHandler { DataFolderCopy.cancelled.store(true, ordering: .relaxed) }
-        source.resume()
-        return source
-    }
+    let signals = StopSignals { _ in DataFolderCopy.cancelled.store(true, ordering: .relaxed) }
     do { try move.run() } catch { die(error.localizedDescription) }
-    signals.forEach { $0.cancel() }
+    signals.cancel()
     // The Docker context and CLI plugin links name paths inside the data folder: point them at the new one.
     LazyToolPlugin.retargetLinks(receiptFile: move.target.appendingPathComponent("setup.json"), from: paths.root, to: move.target)
+    let moved = NoodlePaths(root: move.target)
+    if FileManager.default.fileExists(atPath: ComposeErrors.file(moved).path) { _ = try? ComposeErrors.linkTarget("docker-compose", paths: moved) }
     if wasSetUp {
         let r = run(CLIEngineControl.noodle, ["setup", "--no-use", "--no-start"])
         if r.code != 0 { err("warning: could not update the Docker context; run `noodle setup`: \(r.out)") }
@@ -78,6 +74,7 @@ struct CLIEngineControl: EngineControl {
     func stop() throws {
         let r = run(Self.noodle, ["stop"])
         guard r.code == 0 else { throw CLIError("cannot stop Noodle: \(r.out)") }
+        try holdEngine()
     }
 
     func start() throws {
@@ -87,7 +84,7 @@ struct CLIEngineControl: EngineControl {
 
     /// The engine's and the runner helper's LaunchAgents keep log paths (and `NOODLE_HOME`) inside the data folder.
     func repoint(from old: URL, to new: URL) throws {
-        for plist in [plistURL, runnersAgentPlist] { try DataLocation.repointAgent(plist, from: old, to: new) }
+        for plist in [plistURL, SetAsideAgent.file(for: plistURL), runnersAgentPlist] { try DataLocation.repointAgent(plist, from: old, to: new) }
         // launchd keeps the copy it loaded: unload the stopped engine's agent so `noodle start` loads the new file.
         if launchdLoaded() { _ = run("/bin/launchctl", ["bootout", launchdTarget]) }
     }

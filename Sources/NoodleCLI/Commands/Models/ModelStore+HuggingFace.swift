@@ -53,6 +53,9 @@ extension ModelStore {
         // Re-pulls verify the installed immutable receipt, without following a moving Hub branch.
         if FileManager.default.fileExists(atPath: target.deletingLastPathComponent().path) {
             let receipt = try huggingFaceReceipt(at: target.deletingLastPathComponent(), for: reference)
+            if receipt.projector == nil, try ModelCatalog.huggingFaceReceipt(reference.id)?.projector != nil {
+                throw CLIError("the installed \(reference.id) is from before Noodle could talk to it. Remove it, then pull it again to add its voice.")
+            }
             report?(.init(phase: .verifying, receivedBytes: receipt.totalBytes, totalBytes: receipt.totalBytes))
             for (name, file) in zip(receipt.storedNames, receipt.files) {
                 let stored = target.deletingLastPathComponent().appendingPathComponent(name)
@@ -70,6 +73,9 @@ extension ModelStore {
         try requireBudget(LocalModel(id: reference.id, name: reference.id, bytes: total, installed: false, downloadable: true,
                                      residentBytes: ModelCatalog.entries[reference.id]?.residentBytes), containerBytes: 0)
         err("Downloading \(reference.id) · \(receipt.filename) (\(total) bytes\(receipt.shards.map { ", \($0.count) shards" } ?? ""))")
+        if let pin = ModelCatalog.entries[reference.id] { printLicense(pin.terms) } else {
+            err("License: see https://huggingface.co/\(reference.organization)/\(reference.repository)")
+        }
         try stage { staging in
             var done: UInt64 = 0
             for (name, file) in zip(receipt.storedNames, receipt.files) {

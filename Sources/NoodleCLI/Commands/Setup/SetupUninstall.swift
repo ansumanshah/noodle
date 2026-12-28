@@ -38,6 +38,7 @@ func setupUninstall(_ args: [String]) {
         if let hash = receipt["cli-sha256"], (try? Digest.sha256(file: cli)) == hash { try setupFM.removeItem(at: cli) }
         let fallbackCLI = paths.root.appendingPathComponent("bin/noodle")
         if let hash = receipt["fallback-cli-sha256"], (try? Digest.sha256(file: fallbackCLI)) == hash { try setupFM.removeItem(at: fallbackCLI) }
+        if (try? setupFM.destinationOfSymbolicLink(atPath: socketPath)) != nil { unlink(socketPath) }
         if setupFM.fileExists(atPath: socketPath) {
             let attrs = try setupFM.attributesOfItem(atPath: socketPath)
             if attrs[.type] as? FileAttributeType == .typeSocket { try setupFM.removeItem(atPath: socketPath) }

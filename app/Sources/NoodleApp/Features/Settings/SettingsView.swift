@@ -18,6 +18,7 @@ struct SettingsView: View {
             ImportSettings(env: env).tabItem { Label("Import", systemImage: "square.and.arrow.down") }.tag("import")
             AppearanceSettings().tabItem { Label("Appearance", systemImage: "textformat.size") }.tag("appearance")
             DiagnosticsSettings(env: env).tabItem { Label("Diagnostics", systemImage: "stethoscope") }.tag("diagnostics")
+            PrivacySettings(env: env).tabItem { Label("Privacy", systemImage: "hand.raised") }.tag("privacy")
             UpdatesSettings(env: env).tabItem { Label("Updates", systemImage: "arrow.down.circle") }.tag("updates")
         }
         .tint(WorkspaceStyle.accent)

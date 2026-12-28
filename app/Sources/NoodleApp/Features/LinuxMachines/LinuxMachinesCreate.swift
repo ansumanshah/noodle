@@ -32,7 +32,7 @@ struct LinuxMachinesCreateSheet: View {
                 }.pickerStyle(.segmented)
                 TextField("Name", text: $name, prompt: Text("dev"))
                 if nameTaken {
-                    Text("A machine named \(name) already exists.").font(.subheadline).foregroundStyle(Status.warning)
+                    Text("A machine named \(name) already exists.").font(.subheadline).foregroundStyle(Status.warningInk)
                 } else if !name.isEmpty && !valid {
                     Text("Use lowercase letters, digits and dashes.").font(.subheadline).foregroundStyle(.secondary)
                 }
@@ -44,7 +44,7 @@ struct LinuxMachinesCreateSheet: View {
                 }
             }.disabled(store.busy)
             if let error = store.error {
-                Text(error).font(.callout).foregroundStyle(Status.error).textSelection(.enabled)
+                Text(error).font(.callout).foregroundStyle(Status.errorInk).textSelection(.enabled)
             }
             if store.busy { ProgressView("Creating machine. The first download can take minutes.") }
             HStack {

@@ -37,7 +37,7 @@ with tempfile.TemporaryDirectory(prefix="noodle-names-") as tmp:
                  ["update", "check", "--current-build", "oops"], ["status", "--typo"], ["start", "typo"], ["stop", "typo"], ["tools", "remove", "typo"],
                  ["machine", "delete", "x", "--yes", "--typo"], ["machine", "stop", "x", "typo"], ["kubernetes", "stop", "typo"], ["bench"], ["debug", "bench", "typo"]]:
         invoke(args, False)
-    assert "agent build|run|list" in invoke(["help"], True), "agent missing from help"
+    assert "agent build|run|allow|list" in invoke(["help"], True), "agent missing from help"
     assert not (root / "data").exists(), "help or rejected command changed the Noodle home"
     data = root / "data"
     (data / "privileged").mkdir(parents=True)

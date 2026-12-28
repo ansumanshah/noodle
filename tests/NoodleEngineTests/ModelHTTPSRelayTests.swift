@@ -4,48 +4,28 @@ import NoodleCore
 import Testing
 @testable import NoodleCLI
 
-/// A one-thread HTTP/1.0 stub on 127.0.0.1. `GET /stream` sends one chunk, waits for `release`, then sends the rest.
-private final class StubServer: @unchecked Sendable {
-    let fd: Int32
-    let port: UInt16
-    let release = DispatchSemaphore(value: 0)
+/// A one-thread HTTP/1.0 stub. `GET /stream` sends one chunk, waits for `release`, then sends the rest.
+private struct StubServer: Sendable {
+    let server: LoopbackServer
+    let release: DispatchSemaphore
     /// Signalled when the peer of `GET /watch` goes away (read returns 0), i.e. the relay closed its upstream connection.
-    let watchEnded = DispatchSemaphore(value: 0)
+    let watchEnded: DispatchSemaphore
+    var port: UInt16 { server.port }
 
-    init(port wanted: UInt16 = 0) {
-        let sock = socket(AF_INET, SOCK_STREAM, 0)
-        var yes: Int32 = 1
-        setsockopt(sock, SOL_SOCKET, SO_REUSEADDR, &yes, socklen_t(MemoryLayout<Int32>.size))
-        var address = sockaddr_in(sin_len: UInt8(MemoryLayout<sockaddr_in>.size), sin_family: sa_family_t(AF_INET), sin_port: wanted.bigEndian,
-                                  sin_addr: in_addr(s_addr: UInt32(0x7f000001).bigEndian), sin_zero: (0, 0, 0, 0, 0, 0, 0, 0))
-        var length = socklen_t(MemoryLayout<sockaddr_in>.size)
-        withUnsafeMutablePointer(to: &address) {
-            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
-                _ = bind(sock, $0, length)
-                _ = listen(sock, 8)
-                _ = getsockname(sock, $0, &length)
-            }
-        }
-        fd = sock
-        port = UInt16(bigEndian: address.sin_port)
-        Thread.detachNewThread { [self] in
-            while true {
-                let client = accept(fd, nil, nil)
-                if client < 0 { return }
-                serve(client)
-            }
-        }
+    init(port: UInt16 = 0) throws {
+        let release = DispatchSemaphore(value: 0), watchEnded = DispatchSemaphore(value: 0)
+        server = try LoopbackServer(port: port) { Self.serve($0, release, watchEnded) }
+        (self.release, self.watchEnded) = (release, watchEnded)
     }
 
-    func stop() { shutdown(fd, SHUT_RDWR); close(fd) }
+    func stop() { server.stop() }
 
-    private func serve(_ client: Int32) {
-        defer { close(client) }
+    private static func serve(_ client: Int32, _ release: DispatchSemaphore, _ watchEnded: DispatchSemaphore) {
         var buffer = [UInt8](repeating: 0, count: 8192)
         let count = read(client, &buffer, buffer.count)
         guard count > 0 else { return }
         let request = String(decoding: buffer[0..<count], as: UTF8.self)
-        func send(_ text: String) { _ = text.withCString { write(client, $0, strlen($0)) } }
+        func send(_ text: String) { LoopbackServer.send(text, to: client) }
         guard request.contains("Authorization: Bearer k") else {
             return send("HTTP/1.0 401 Unauthorized\r\nContent-Length: 4\r\n\r\ndeny")
         }
@@ -80,7 +60,7 @@ private final class StubServer: @unchecked Sendable {
         let dir = try scratchDir("relay")
         let authority = ModelLANCA(root: dir, host: host)
         let bundle = try authority.identityBundle(ip: nil).bundle
-        let stub = StubServer()
+        let stub = try StubServer()
         let target = NWEndpoint.hostPort(host: .ipv4(.loopback), port: NWEndpoint.Port(rawValue: stub.port)!)
         let relay = try ModelHTTPSRelay(identity: ModelHTTPSRelay.identity(bundle: bundle), port: 0, loopbackOnly: loopbackOnly,
                                         maxConnections: maxConnections, handshakeSeconds: handshake) { target }
@@ -195,7 +175,10 @@ private final class StubServer: @unchecked Sendable {
         let f = try fixture(); defer { f.cleanup() }
         #expect(try output(curl(f)).text == "ok\n200")
         f.stub.stop()
-        let again = StubServer(port: f.stub.port); defer { again.stop() }
+        // A process another test is starting can hold the old port for a moment.
+        var restarted = try? StubServer(port: f.stub.port)
+        for _ in 0..<100 where restarted == nil { usleep(20_000); restarted = try? StubServer(port: f.stub.port) }
+        let again = try #require(restarted); defer { again.stop() }
         #expect(try output(curl(f)).text == "ok\n200")
     }
 

@@ -7,8 +7,11 @@
     "quickstart",
     "catalog",
     "create",
+    "data",
     "settings",
     "profiles",
+    "agent",
+    "tools",
     "api",
     "mcp"
   ]

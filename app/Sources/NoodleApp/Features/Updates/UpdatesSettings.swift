@@ -8,17 +8,22 @@ struct UpdatesSettings: View {
     @State private var checking = false
     @State private var warning = ""
 
+    private var managed: Bool { !env.demo && updater.isManaged }
+
     var body: some View {
         Form {
             if let error = updater.restartError {
-                Text(error).foregroundStyle(Status.error).textSelection(.enabled)
+                Text(error).foregroundStyle(Status.errorInk).textSelection(.enabled)
+            }
+            if managed {
+                Text("Your company manages updates to Noodle.")
             }
             Section {
                 LabeledContent("Version", value: updater.currentVersion)
                 LabeledContent("Status") {
                     HStack(spacing: 8) {
                         if busy { ProgressView().controlSize(.small).transition(.opacity) }
-                        Text(statusText).foregroundStyle(failed ? Status.error : Color.secondary)
+                        Text(statusText).foregroundStyle(failed ? Status.errorInk : Color.secondary)
                             .contentTransition(.opacity).id(statusText)
                             .transition(.opacity)
                     }
@@ -30,11 +35,11 @@ struct UpdatesSettings: View {
                         guard !env.demo else { return }
                         Task { await updater.check(manual: true) }
                     }
-                        .disabled(env.demo || busy || checking || updater.status == .unavailable)
+                        .disabled(env.demo || managed || busy || checking || updater.status == .unavailable)
                     if case .ready = updater.status {
                         Button("Restart to Update") { restart() }
                             .buttonStyle(.primaryAction)
-                            .disabled(env.demo || checking)
+                            .disabled(env.demo || managed || checking)
                             .transition(.scale(scale: 0.96).combined(with: .opacity))
                     }
                 }
@@ -46,7 +51,7 @@ struct UpdatesSettings: View {
                     guard !env.demo else { return }
                     updater.automatic = $0
                 }))
-                    .disabled(env.demo || updater.status == .unavailable)
+                    .disabled(env.demo || managed || updater.status == .unavailable)
             } footer: { Text("""
                 Checks every six hours while the Noodle window is open and downloads a verified update in the background. When \
                 off, only Check Now contacts the update server.

@@ -5,7 +5,11 @@ import NoodleModels
 /// Fixed answers for `--demo-welcome` and the self-test renders. No process, network or file is touched.
 @MainActor @Observable
 final class ScriptedWelcomeSource: WelcomeSource {
-    static let model = LocalModel(id: "qwen3.5-4b", name: "Qwen 3.5 4B", bytes: 3_060_000_000, installed: false, downloadable: true, backend: .mlx)
+    static let model: LocalModel = {
+        var model = LocalModel(id: "qwen3.5-4b", name: "Qwen 3.5 4B", bytes: 3_060_000_000, installed: false, downloadable: true, backend: .mlx)
+        model.license = ModelLicense(id: "Apache-2.0", url: nil)
+        return model
+    }()
 
     var starter: LocalModel? = ScriptedWelcomeSource.model
     var modelReady = false

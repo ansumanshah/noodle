@@ -8,8 +8,10 @@ func cmdToolPlugin(_ args: [String]) -> Never {
     let original = Array(args.dropFirst(3))
     if original == ["docker-cli-plugin-metadata"] { out(metadata); exit(0) }
     let link = URL(fileURLWithPath: args[2])
+    if name == Tools.modelPlugin, ComposeErrors.applies(to: original) { printErrorsWhereComposeDoes() }
     toolsInstall(names: [name], link: false, lazy: true, lazyLink: link, handoff: {
-        let executable = Tools.pluginDirectory(paths).appendingPathComponent(name)
+        let managed = Tools.pluginDirectory(paths).appendingPathComponent(name)
+        let executable = (try? ComposeErrors.linkTarget(name, paths: paths)) ?? managed
         if name == Tools.modelPlugin { prepareModelToolEnvironment(original: original) }
         var argv = ([link.path] + original).map { strdup($0) }
         argv.append(nil)
@@ -17,6 +19,33 @@ func cmdToolPlugin(_ args: [String]) -> Never {
         die("cannot execute \(name): \(String(cString: strerror(errno)))", code: 126)
     })
     die("plugin handoff did not execute", code: 126)
+}
+
+/// See `ComposeErrors`. Without Noodle's script (another Compose), the terminal still shows the reason.
+private func printErrorsWhereComposeDoes() {
+    if let descriptor = env[ComposeErrors.variable].flatMap(Int32.init), descriptor > 2, fcntl(descriptor, F_GETFD) >= 0 {
+        return printErrors(to: descriptor)
+    }
+    var current = stat(), null = stat()
+    guard fstat(STDERR_FILENO, &current) == 0, stat("/dev/null", &null) == 0, current.st_rdev == null.st_rdev, current.st_ino == null.st_ino else { return }
+    var path = [CChar](repeating: 0, count: 4096)
+    guard proc_pidpath(getppid(), &path, UInt32(path.count)) > 0, String(cString: path).contains("compose") else { return }
+    let terminal = open("/dev/tty", O_WRONLY | O_NOCTTY | O_CLOEXEC)
+    if terminal >= 0 { printErrors(to: terminal) }
+}
+
+/// The filter outlives this process, which becomes the plugin, and ends with it. It also holds the plugin's output, which
+/// Compose reads to the end: so the reason is printed before Compose says "exit status 1".
+private func printErrors(to descriptor: Int32) {
+    let filter = Process(), errors = Pipe()
+    filter.executableURL = URL(fileURLWithPath: "/usr/bin/awk")
+    filter.arguments = [ComposeErrors.filter]
+    filter.standardInput = errors
+    filter.standardOutput = FileHandle(fileDescriptor: descriptor)
+    filter.standardError = FileHandle(fileDescriptor: STDOUT_FILENO)
+    guard (try? filter.run()) != nil else { return }
+    dup2(errors.fileHandleForWriting.fileDescriptor, STDERR_FILENO)
+    try? errors.fileHandleForWriting.close()
 }
 
 func installPluginStubs(cli: URL, only names: Set<String>) throws {

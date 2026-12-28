@@ -69,6 +69,19 @@ public struct ImageListFilter: Sendable {
     public var before: String?
     public var since: String?
     public init() {}
+
+    /// A pattern names a tag, or a repository with every tag in it. The repository may hold a port: `localhost:5000/app`.
+    public func matchesReference(_ tag: String) -> Bool {
+        let repository = Self.repository(tag)
+        return references.contains { ImageStore.glob($0, tag) || ImageStore.glob($0, repository) }
+    }
+
+    /// `name` of `name:tag` and of `name@sha256:...`.
+    public static func repository(_ reference: String) -> String {
+        let name = reference.split(separator: "@", maxSplits: 1).first.map(String.init) ?? reference
+        let slash = name.lastIndex(of: "/") ?? name.startIndex
+        return name[slash...].lastIndex(of: ":").map { String(name[..<$0]) } ?? name
+    }
 }
 
 public struct PruneImagesResult: Sendable {

@@ -43,16 +43,14 @@ struct SharingSettings: View {
             if let note { Text(note).foregroundStyle(.secondary) }
         }
         .formStyle(.grouped)
-        .confirmationDialog("Restart the VM for Kubernetes and privileged containers?", isPresented: Binding(
-            get: { confirmKubernetes != nil }, set: { if !$0 { confirmKubernetes = nil } })) {
+        .confirmationDialog("Restart the VM for Kubernetes and privileged containers?", isPresented: $confirmKubernetes.isPresent()) {
             Button(confirmKubernetes == true ? "Share and Restart" : "Stop Sharing and Restart") {
                 if let on = confirmKubernetes { Task { await setKubernetesFolders(on) } }
             }
         } message: {
             Text("Containers running in it stop. Run `noodle kubernetes start` afterwards to bring the cluster back with the new setting.")
         }
-        .confirmationDialog("End Kubernetes access to this folder now?", isPresented: Binding(
-            get: { confirmRevoke != nil }, set: { if !$0 { confirmRevoke = nil } })) {
+        .confirmationDialog("End Kubernetes access to this folder now?", isPresented: $confirmRevoke.isPresent()) {
             Button("Restart Now") { Task { await setKubernetesFolders(true, restart: true) } }
             Button("Later", role: .cancel) {}
         } message: {
@@ -79,11 +77,7 @@ struct SharingSettings: View {
 
     private func add() {
         guard !env.demo else { return }
-        let panel = NSOpenPanel()
-        panel.canChooseFiles = false
-        panel.canChooseDirectories = true
-        panel.allowsMultipleSelection = false
-        guard panel.runModal() == .OK, let url = panel.url else { return }
+        guard let url = NSOpenPanel.folder() else { return }
         do {
             let path = try VMSettings.canonicalDirectory(url.path)
             var settings = VMSettings.load(paths: env.paths)

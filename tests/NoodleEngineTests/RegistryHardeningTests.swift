@@ -23,7 +23,7 @@ private final class HardeningProtocol: URLProtocol, @unchecked Sendable {
     private var digest: String { Digest.sha256(blob) }
 
     private func rig(host: String) throws -> (RegistryClient, BlobStore, ImageReference, URL) {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("noodle-hard-\(UUID().uuidString)")
+        let root = testFolder.appendingPathComponent("noodle-hard-\(UUID().uuidString)")
         let paths = NoodlePaths(root: root)
         try paths.ensureDirectories()
         let cfg = URLSessionConfiguration.ephemeral
@@ -43,6 +43,24 @@ private final class HardeningProtocol: URLProtocol, @unchecked Sendable {
             try await client.fetchBlob(ref, digest: digest, expectedSize: Int64(blob.count), into: store)
         }
         #expect(!store.has(digest))
+    }
+
+    /// The token server's answer decides what a person is told: wrong name, wrong sign-in or a server in trouble.
+    @Test(arguments: [(401, false, "denied"), (403, false, "denied"), (401, true, "unauthorized"), (403, true, "unauthorized"),
+                      (429, false, "registry"), (503, true, "registry")])
+    func aRefusedTokenSaysWhoIsAtFault(status: Int, signedIn: Bool, expected: String) async throws {
+        let (client, _, _, root) = try rig(host: "registry.example"); defer { try? FileManager.default.removeItem(at: root) }
+        HardeningProtocol.handler = { req in
+            if req.urlPath == "/token" { return (status, [:], Data()) }
+            return (401, ["WWW-Authenticate": "Bearer realm=\"https://registry.example/token\",service=\"r\""], Data())
+        }
+        let credential = signedIn ? RegistryCredential(username: "me", password: "old", identityToken: nil) : nil
+        do {
+            _ = try await client.authorization(scheme: "https", host: "registry.example", scope: "repository:t/blob:pull", credential: credential)
+            Issue.record("a refused token was accepted")
+        } catch let error as ImageError {
+            #expect("\(Mirror(reflecting: error).children.first?.label ?? "")" == expected)
+        }
     }
 
     @Test func tokenIsReusedAcrossBlobsAndClearedOn401() async throws {

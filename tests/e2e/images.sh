@@ -25,6 +25,55 @@ t_image_save_and_load_round_trip() {
   d load -i "$f" >/dev/null
   d image inspect e2e/sl:1 >/dev/null
 }
+# Chainguard's images and others carry /dev/null and its like in a layer.
+t_image_with_device_files_in_a_layer_runs() {
+  local f=$WORK/devnodes.tar
+  d save -o "$WORK/devbase.tar" "$IMG"
+  python3 - "$WORK/devbase.tar" "$f" <<'PY'
+import hashlib, io, json, sys, tarfile
+layer = io.BytesIO()
+with tarfile.open(fileobj=layer, mode="w") as t:
+    for name, minor in (("dev/null", 3), ("dev/zero", 5)):
+        i = tarfile.TarInfo(name); i.type = tarfile.CHRTYPE; i.devmajor = 1; i.devminor = minor; i.mode = 0o666; t.addfile(i)
+    i = tarfile.TarInfo("marker"); i.size = 3; t.addfile(i, io.BytesIO(b"ok\n"))
+layer = layer.getvalue()
+with tarfile.open(sys.argv[1]) as old, tarfile.open(sys.argv[2], "w") as new:
+    def add(name, data):
+        i = tarfile.TarInfo(name); i.size = len(data); new.addfile(i, io.BytesIO(data))
+    entry = json.load(old.extractfile("manifest.json"))[0]
+    config = json.load(old.extractfile(entry["Config"]))
+    config["rootfs"]["diff_ids"].append("sha256:" + hashlib.sha256(layer).hexdigest())
+    config.pop("history", None)
+    for name in entry["Layers"]: add(name, old.extractfile(name).read())
+    add("devices/layer.tar", layer); add("devices.json", json.dumps(config).encode())
+    add("manifest.json", json.dumps([{"Config": "devices.json", "RepoTags": ["e2e/devices:1"], "Layers": entry["Layers"] + ["devices/layer.tar"]}]).encode())
+PY
+  d load -i "$f" >/dev/null
+  eq "$(d run --rm e2e/devices:1 sh -c 'cat /marker; echo x > /dev/null && head -c 2 /dev/zero | wc -c')" "$(printf 'ok\n2')"
+}
+# Qdrant's image has one layer in it two times.
+t_image_with_the_same_layer_twice_runs_and_builds() {
+  local f=$WORK/twice.tar
+  d save -o "$WORK/twicebase.tar" "$IMG"
+  python3 - "$WORK/twicebase.tar" "$f" <<'PY'
+import io, json, sys, tarfile
+with tarfile.open(sys.argv[1]) as old, tarfile.open(sys.argv[2], "w") as new:
+    def add(name, data):
+        i = tarfile.TarInfo(name); i.size = len(data); new.addfile(i, io.BytesIO(data))
+    entry = json.load(old.extractfile("manifest.json"))[0]
+    config = json.load(old.extractfile(entry["Config"]))
+    config["rootfs"]["diff_ids"].append(config["rootfs"]["diff_ids"][0])
+    config.pop("history", None)
+    for name in entry["Layers"]: add(name, old.extractfile(name).read())
+    add("twice.json", json.dumps(config).encode())
+    add("manifest.json", json.dumps([{"Config": "twice.json", "RepoTags": ["e2e/twice:1"], "Layers": entry["Layers"] + entry["Layers"][:1]}]).encode())
+PY
+  d load -i "$f" >/dev/null
+  eq "$(d image inspect -f '{{len .RootFS.Layers}}' e2e/twice:1)" "$(( $(insp "$IMG" '{{len .RootFS.Layers}}') + 1 ))"
+  eq "$(d run --rm e2e/twice:1 echo ran)" ran
+  printf 'FROM e2e/twice:1\nRUN echo built > /built\n' | d build -q -t e2e/twice:2 - >/dev/null
+  eq "$(d run --rm e2e/twice:2 cat /built)" built
+}
 t_container_export_and_image_import_round_trip() {
   d create --name e2e-exp "$IMG" >/dev/null
   d export e2e-exp | d import - e2e/imp:1 >/dev/null
@@ -62,7 +111,7 @@ t_registry_push_then_pull_round_trip() {
 }
 t_run_amd64_image_works_through_rosetta() {
   local got status=0; got=$(d run --rm --platform linux/amd64 "$IMG" uname -m) || status=$?
-  d pull -q --platform linux/arm64 "$IMG" >/dev/null   # the amd64 pull took over the shared tag; give it back
+  drop_intel
   eq "$status $got" "0 x86_64"
   eq "$(d image inspect -f '{{.Architecture}}' "$IMG")" arm64
 }
@@ -89,7 +138,7 @@ t_image_bad_uploads_are_refused_and_leave_no_temp_files() {
   # A second daemon with a 1 MiB limit: oversized, chunked, expanding and interrupted uploads are refused and leave no temp files.
   [ -n "${NOODLED:-}" ] || NOODLED=$(ls "$ROOT/.build/release/noodled" "$ROOT/build/Noodle.app/Contents/MacOS/noodled" 2>/dev/null | head -n 1)
   [ -x "$NOODLED" ] || skip "noodled binary not found"
-  local home; home=$(mktemp -d /tmp/noodle-lim.XXXXXX)
+  local home; home=$(mktemp -d "${E2E_HOME_ROOT:-/tmp}/noodle-lim.XXXXXX")
   mkdir -p "$home/boot"
   NOODLE_HOME=$home NOODLE_MAX_UPLOAD_BYTES=1048576 "$NOODLED" >"$home/noodled.log" 2>&1 &
   local pid=$!

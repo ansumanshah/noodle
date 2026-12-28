@@ -19,6 +19,8 @@ let package = Package(
             .product(name: "NoodleCore", package: "Noodle"),
             .product(name: "NoodleModels", package: "Noodle"),
             .product(name: "NoodleRunners", package: "Noodle"),
+            .product(name: "NoodleAgent", package: "Noodle"),
+            .product(name: "NoodleData", package: "Noodle"),
             .product(name: "SwiftTerm", package: "SwiftTerm"),
         ], resources: [.process("Resources/Localizable.xcstrings"), .process("Resources/apps.json")]),
         .testTarget(name: "NoodleAppTests", dependencies: [
@@ -26,6 +28,8 @@ let package = Package(
             .product(name: "NoodleCore", package: "Noodle"),
             .product(name: "NoodleModels", package: "Noodle"),
             .product(name: "NoodleRunners", package: "Noodle"),
+            .product(name: "NoodleAgent", package: "Noodle"),
+            .product(name: "NoodleData", package: "Noodle"),
             .product(name: "ViewInspector", package: "ViewInspector"),
         ], path: "tests/NoodleAppTests", exclude: ["Fixtures"]),
     ]

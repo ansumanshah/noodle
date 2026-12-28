@@ -19,9 +19,13 @@ extension Engine {
     /// so a cached build never asks the registry for the tag. Otherwise an image the Mac pulled from a public registry is
     /// left to the builder, which caches it. Loopback registries and registries the Mac holds credentials for are pulled
     /// here, because the guest can reach neither and must not receive the credentials.
-    func resolveBuildBase(_ reference: String, pull: Bool, preferLocal: Bool = false) async throws -> BuildBase? {
+    /// `platform` is the one the build step asks for, nil for the Mac's own.
+    func resolveBuildBase(_ reference: String, pull: Bool, preferLocal: Bool = false, platform: Platform? = nil) async throws -> BuildBase? {
         guard let ref = try? ImageReference.parse(reference) else { return nil }
-        var local = await imageStore.buildBase(matching: ref)
+        var local = await imageStore.buildBase(matching: ref, platform: platform)
+        if local == nil, !pull, ref.digest == nil, let other = await imageStore.named(ref.familiar).first {
+            local = try await base(ref, platform: platform ?? .arm64, insteadOf: other)
+        }
         if let local { imageLastUsed[local.id] = Date() }   // a `FROM` is a use (ADR 0027)
         // Before the credential lookup, which can start a credential helper. A digest pin whose manifest the Mac
         // never stored (it pulled one platform of an index) falls through to the registry as before.
@@ -43,22 +47,34 @@ extension Engine {
             // A public base the builder would pull into its own cache is pulled here once instead, like `docker build`
             // does, so the next build finds it in the Mac store and skips the registry lookup. Any failure (unknown
             // tag or digest, offline) leaves the pull and its error to the builder, as before.
-            guard preferLocal, (try? await runPull(ref.description, platform: nil, credential: nil) { _ in }) != nil,
-                  let image = await imageStore.buildBase(matching: ref) else { return nil }
+            guard preferLocal,
+                  let image = try? await runPull(ref.description, platform: platform, credential: nil, takingTag: false, progress: { _ in }) else { return nil }
             try? await imageStore.restoreBlobs(image.id, lease: .seconds(3600))
             return try? baseDescriptor(for: image, pinned: ref.digest)
         }
         if local == nil {
             do {
-                try await runPull(ref.description, platform: nil, credential: nil) { _ in }
+                local = try await runPull(ref.description, platform: platform, credential: nil, takingTag: false) { _ in }
             } catch {
                 throw EngineError.badRequest("cannot pull base image \(reference) on the Mac: \(error). If the registry needs credentials, run docker login for it first")
             }
-            local = await imageStore.buildBase(matching: ref)
         }
         guard let image = local else { throw EngineError.notFound("base image \(reference)") }
         try await imageStore.restoreBlobs(image.id, lease: .seconds(3600))
         return try baseDescriptor(for: image, pinned: ref.digest)
+    }
+
+    /// The base for `platform` when this Mac holds the name for another one only. One that never came from a registry is used
+    /// as it is, and BuildKit warns, as with Docker. One that did is not a stand-in: its files would end up in an image
+    /// labelled for the wrong CPU.
+    private func base(_ ref: ImageReference, platform: Platform, insteadOf other: LocalImage) async throws -> LocalImage {
+        do {
+            return try await runPull(ref.description, platform: platform, credential: nil, takingTag: false) { _ in }
+        } catch {
+            guard await imageStore.cameFromRegistry(other, ref: ref) else { return other }
+            throw EngineError.badRequest("base image \(ref.familiar) is on this Mac for \(other.platform) only, and it could not be pulled for \(platform): \(error). "
+                + "Check the connection and that the image exists for \(platform), or build with --platform \(other.platform)")
+        }
     }
 
     private func baseDescriptor(for image: LocalImage, pinned: String?) throws -> BuildBase {
@@ -98,10 +114,11 @@ extension Engine {
     }
 
     /// Lets the native builder's helper read a resolved base back, only while it holds the build capability.
-    public func nativeBaseDigest(token: String, reference: String, pull: Bool) async throws -> String? {
+    public func nativeBaseDigest(token: String, reference: String, pull: Bool, platform: String?) async throws -> String? {
         guard let owner = nativeImportOwner, token == owner.token else { throw EngineError.badRequest("invalid build capability") }
+        let platform = try platform.flatMap { $0.isEmpty ? nil : try Self.parsePlatform($0) }
         return try await withActivity {
-            guard let base = try await resolveBuildBase(reference, pull: pull, preferLocal: true) else { return nil }
+            guard let base = try await resolveBuildBase(reference, pull: pull, preferLocal: true, platform: platform) else { return nil }
             nativeBaseBlobs.formUnion(base.blobs)
             return base.digest
         }

@@ -44,7 +44,7 @@ jobs:
       - uses: ./.github/actions/setup
       - name: Which jobs this change needs
         id: changes
-        run: scripts/ci-changes.sh "${{ github.event.pull_request.base.sha || github.event.before }}" | tee -a "$GITHUB_OUTPUT"
+        run: scripts/ci-changes.sh "${{ github.event.pull_request.base.sha || github.event.before }}" >> "$GITHUB_OUTPUT"
       - name: Notices, secret scan and source export
         run: just ci-release-checks
 

@@ -19,7 +19,8 @@ extension ModelRunner {
         var reloadAfterRestart = true
         // Other devices get HTTPS too; a listener that cannot start leaves the server running and says why in status.
         var https: ModelHTTPSRelay?
-        if ModelNetworkSetting.enabled(root: store.directory.deletingLastPathComponent()) {
+        let root = store.directory.deletingLastPathComponent(), wasShared = ModelNetworkSetting.enabled(root: root)
+        if wasShared {
             let started = ModelHTTPS.start(serverPort: session.port, root: store.directory.deletingLastPathComponent()) { watch.runtimeReady }
             https = started.relay
             updateSession(session.id) {
@@ -46,6 +47,11 @@ extension ModelRunner {
             if let https { https.stop(); NoodleOwnedPorts.shared.release(ModelHTTPS.port(forServer: session.port)) }
         }
         while !runnerStopping {
+            // The arguments still open the port to the network. A company's profile may have closed it since.
+            guard !wasShared || ModelNetworkSetting.enabled(root: root) else {
+                fail(session.id, "sharing with other devices was turned off, so the model did not restart. Start it again.")
+                return
+            }
             // posix_spawn keeps the child in this process group; Foundation's Process starts its own.
             let argv = arguments.map { strdup($0) } + [nil]
             defer { for argument in argv { free(argument) } }

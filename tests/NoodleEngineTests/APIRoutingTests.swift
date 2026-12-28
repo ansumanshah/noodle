@@ -81,7 +81,7 @@ struct APIRoutingTests {
 
     @Test(arguments: ["grpc", "session", "probe"])
     func nativeAdapterProbeAndFailureUseOnlyInjectedResources(mode: String) async throws {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("noodle-build-route-" + UUID().uuidString)
+        let root = testFolder.appendingPathComponent("noodle-build-route-" + UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
         let resources = root.appendingPathComponent("resources")
         try FileManager.default.createDirectory(at: resources, withIntermediateDirectories: true)

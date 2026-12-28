@@ -43,17 +43,15 @@ import Foundation
             }
             #expect(result == 0)
             #expect(NameListener.isLoopback(peer: client))
+            #expect(Self.holdsIPv4(port: listener.port))
         }
     }
 
     @Test func occupiedIPv6CompanionRollsBackIPv4Binding() throws {
-        // The kernel picks a free IPv6 port; on a busy Mac another process can already hold the same number on IPv4,
-        // which would fail the final bind for a reason unrelated to the rollback. Retry until both are free.
+        // Below 49152, where the kernel takes the ports it picks for other tests and programs.
         var picked: (socket: Int32, port: Int)?
-        for _ in 0..<20 where picked == nil {
-            guard let candidate = Self.listenIPv6OnlyLoopback() else { continue }
-            let probe = Self.bindIPv4Loopback(port: candidate.port)
-            if probe >= 0 { Darwin.close(probe); picked = candidate } else { Darwin.close(candidate.socket) }
+        for port in (20000..<30000).shuffled().prefix(50) where picked == nil && !NameListener.loopbackAnswers(port: port) {
+            picked = Self.listenIPv6OnlyLoopback(port: port).map { ($0, port) }
         }
         let occupied = try #require(picked)
         defer { Darwin.close(occupied.socket) }
@@ -61,47 +59,45 @@ import Foundation
             let unexpected = try NameListener(port: occupied.port, scope: .loopback, label: "app.noodle.tests.occupied-v6") { Darwin.close($0) }
             unexpected.stop()
             Issue.record("Listener must fail when its IPv6 companion port is occupied.")
-        } catch { }
-        let rebound = Self.bindIPv4Loopback(port: occupied.port)
-        defer { if rebound >= 0 { Darwin.close(rebound) } }
-        #expect(rebound >= 0)
+        } catch { #expect("\(error)".hasPrefix("IPv6 port")) }
+        // Asked of this process, not by binding the port again: while macOS starts a program, the new process holds a copy
+        // of every open socket for a few milliseconds, so a port closed here can still be taken.
+        #expect(!Self.holdsIPv4(port: occupied.port))
     }
 
-    /// An IPv6-only listener on ::1 at a kernel-chosen port, or nil.
-    private static func listenIPv6OnlyLoopback() -> (socket: Int32, port: Int)? {
+    /// Whether this process has an IPv4 TCP socket bound to `port`.
+    private static func holdsIPv4(port: Int) -> Bool {
+        var list = [proc_fdinfo](repeating: proc_fdinfo(), count: 4096)
+        let bytes = proc_pidinfo(getpid(), PROC_PIDLISTFDS, 0, &list, Int32(list.count * MemoryLayout<proc_fdinfo>.stride))
+        return list.prefix(Int(bytes) / MemoryLayout<proc_fdinfo>.stride).contains { entry in
+            guard entry.proc_fdtype == UInt32(PROX_FDTYPE_SOCKET) else { return false }
+            var info = socket_fdinfo()
+            let size = Int32(MemoryLayout<socket_fdinfo>.size)
+            guard proc_pidfdinfo(getpid(), entry.proc_fd, PROC_PIDFDSOCKETINFO, &info, size) == size,
+                  info.psi.soi_family == AF_INET, info.psi.soi_kind == Int32(SOCKINFO_TCP) else { return false }
+            return Int(UInt16(bigEndian: UInt16(truncatingIfNeeded: info.psi.soi_proto.pri_tcp.tcpsi_ini.insi_lport))) == port
+        }
+    }
+
+    /// An IPv6-only listener on ::1 at `port`, or nil when it is taken.
+    private static func listenIPv6OnlyLoopback(port: Int) -> Int32? {
         let fd = socket(AF_INET6, SOCK_STREAM, 0)
         guard fd >= 0 else { return nil }
         var one: Int32 = 1
         var address = sockaddr_in6()
         address.sin6_len = UInt8(MemoryLayout<sockaddr_in6>.size)
         address.sin6_family = sa_family_t(AF_INET6)
+        address.sin6_port = UInt16(port).bigEndian
         address.sin6_addr = in6addr_loopback
-        var length = socklen_t(MemoryLayout<sockaddr_in6>.size)
+        let length = socklen_t(MemoryLayout<sockaddr_in6>.size)
         let ready = setsockopt(fd, IPPROTO_IPV6, IPV6_V6ONLY, &one, socklen_t(MemoryLayout<Int32>.size)) == 0
-            && withUnsafeMutablePointer(to: &address) { pointer in
+            && withUnsafePointer(to: &address) { pointer in
                 pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) {
-                    bind(fd, $0, length) == 0 && listen(fd, 1) == 0 && getsockname(fd, $0, &length) == 0
+                    bind(fd, $0, length) == 0 && listen(fd, 1) == 0
                 }
             }
         guard ready else { Darwin.close(fd); return nil }
-        return (fd, Int(UInt16(bigEndian: address.sin6_port)))
-    }
-
-    /// A socket bound to 127.0.0.1 at `port`, or -1 when the port is taken.
-    private static func bindIPv4Loopback(port: Int) -> Int32 {
-        let fd = socket(AF_INET, SOCK_STREAM, 0)
-        guard fd >= 0 else { return -1 }
-        var address = sockaddr_in()
-        address.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
-        address.sin_family = sa_family_t(AF_INET)
-        address.sin_port = UInt16(port).bigEndian
-        address.sin_addr.s_addr = UInt32(0x7f000001).bigEndian
-        let bound = withUnsafePointer(to: &address) {
-            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(fd, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) }
-        }
-        if bound == 0 { return fd }
-        Darwin.close(fd)
-        return -1
+        return fd
     }
 
     @Test func onlyCanonicalBrandedRoutesEnterLocalDNS() {

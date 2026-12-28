@@ -7,20 +7,21 @@ import Testing
 /// Serialized: these tests block a cooperative thread in poll() while the relay under test needs one; run in parallel they can starve it.
 @Suite(.serialized) struct HostLoopbackTests {
     private let gw: [UInt8] = [192, 168, 64, 1]
+    private let from: [UInt8] = [172, 18, 0, 3]
 
     @Test func headerParsesVersionFamilyPortAndAddress() throws {
-        let r = try #require(HostLoopback.parse([1, 4, 0x15, 0x38] + gw))
-        #expect(r.port == 5432)
+        let r = try #require(HostLoopback.parse([2, 4, 0x15, 0x38] + gw + [172, 18, 0, 3]))
+        #expect(r.port == 5432 && r.caller == "172.18.0.3" && !r.dialsModels)
         #expect(withUnsafeBytes(of: r.gateway) { Array($0) } == gw)
-        #expect(HostLoopback.header(r) == [1, 4, 0x15, 0x38] + gw)
+        #expect(HostLoopback.header(r) == [2, 4, 0x15, 0x38] + gw + [172, 18, 0, 3])
     }
 
     @Test func hostileHeadersAreRefused() {
         let bad: [[UInt8]] = [
-            [], [1, 4, 0, 80], [1, 4, 0, 80] + gw + [0],  // short, long
-            [0, 4, 0, 80] + gw, [2, 4, 0, 80] + gw, [255, 4, 0, 80] + gw,  // unknown versions
-            [1, 6, 0, 80] + gw, [1, 0, 0, 80] + gw,  // IPv6 and unknown families
-            [1, 4, 0, 0] + gw,  // port zero
+            [], [2, 4, 0, 80] + gw, [2, 4, 0, 80] + gw + from + [0],  // short, long
+            [0, 4, 0, 80] + gw + from, [1, 4, 0, 80] + gw + from, [255, 4, 0, 80] + gw + from,  // unknown versions
+            [2, 6, 0, 80] + gw + from, [2, 0, 0, 80] + gw + from,  // IPv6 and unknown families
+            [2, 4, 0, 0] + gw + from,  // port zero
         ]
         for b in bad { #expect(HostLoopback.parse(b) == nil, "\(b)") }
     }
@@ -39,7 +40,7 @@ import Testing
     }
 
     private static func claimsDir() -> URL {
-        FileManager.default.temporaryDirectory.appendingPathComponent("noodle-claims-" + UUID().uuidString)
+        testFolder.appendingPathComponent("noodle-claims-" + UUID().uuidString)
     }
 
     @Test func ownedPortSetCountsClaims() {
@@ -81,8 +82,36 @@ import Testing
         #expect(try FileManager.default.contentsOfDirectory(atPath: p.path).isEmpty)
     }
 
+    /// macOS gives a finished process's number to a new program. That program must not keep the port refused.
+    @Test func aReusedProcessNumberDoesNotKeepAClaim() throws {
+        let dir = Self.claimsDir(); defer { try? FileManager.default.removeItem(at: dir) }
+        let other = NoodleOwnedPorts(directory: dir, pid: getpid() &+ 1)
+        func claim(_ port: Int, _ text: String, made: Date = Date()) throws {
+            let folder = dir.appendingPathComponent(String(port)), file = folder.appendingPathComponent(String(getpid()))
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try Data(text.utf8).write(to: file)
+            try FileManager.default.setAttributes([.modificationDate: made], ofItemAtPath: file.path)
+        }
+        try claim(18093, "1.0")                                   // this number, another start time
+        try claim(18094, "", made: Date(timeIntervalSince1970: 1)) // an older version's claim, made before this process
+        try claim(18095, "")                                      // an older version's claim that is still good
+        #expect(!other.contains(18093) && !other.contains(18094) && other.contains(18095))
+    }
+
+    @Test func pruneRemovesOnlyStaleClaims() throws {
+        let dir = Self.claimsDir(); defer { try? FileManager.default.removeItem(at: dir) }
+        let owned = NoodleOwnedPorts(directory: dir)
+        owned.claim(18096)
+        let gone = dir.appendingPathComponent("18097")
+        try FileManager.default.createDirectory(at: gone, withIntermediateDirectories: true)
+        try Data("1.0".utf8).write(to: gone.appendingPathComponent(String(getpid())))
+        owned.prune()
+        #expect(try FileManager.default.contentsOfDirectory(atPath: dir.path).filter { $0 != ".lock" } == ["18096"])
+        #expect(NoodleOwnedPorts(directory: dir, pid: getpid() &+ 1).contains(18096))
+    }
+
     @Test func modelSessionPortIsRead() throws {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("noodle-hostlo-" + UUID().uuidString)
+        let root = testFolder.appendingPathComponent("noodle-hostlo-" + UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
         #expect(HostLoopback.modelSessionPort(root: root) == nil)
         let models = root.appendingPathComponent("models")
@@ -98,7 +127,7 @@ import Testing
         #expect(try decoder.decode(VMSettings.self, from: Data("{}".utf8)).hostLoopback)
         #expect(try decoder.decode(VMSettings.self, from: Data(#"{"host_loopback":true}"#.utf8)).hostLoopback)
         #expect(try !decoder.decode(VMSettings.self, from: Data(#"{"host_loopback":false}"#.utf8)).hostLoopback)
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("noodle-hostlo-" + UUID().uuidString)
+        let root = testFolder.appendingPathComponent("noodle-hostlo-" + UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
         let paths = NoodlePaths(root: root)
         try VMSettings(cpus: 2, memoryMiB: 1024, hostLoopback: false).save(paths: paths)
@@ -108,7 +137,7 @@ import Testing
 
     /// Finding 4: an invalid unrelated field must not turn the switch back on, and noodled refuses the file.
     @Test func undecodableSettingsFailClosed() throws {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("noodle-hostlo-" + UUID().uuidString)
+        let root = testFolder.appendingPathComponent("noodle-hostlo-" + UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
         let paths = NoodlePaths(root: root)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
@@ -125,7 +154,7 @@ import Testing
 
     /// Finding 8: a resource form opened before the switch was turned off must not write it back on.
     @Test func savingResourcesKeepsTheSwitchOnDisk() throws {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("noodle-hostlo-" + UUID().uuidString)
+        let root = testFolder.appendingPathComponent("noodle-hostlo-" + UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
         let paths = NoodlePaths(root: root)
         var form = VMSettings(cpus: 2, memoryMiB: 1024)           // snapshot taken while on
@@ -216,7 +245,7 @@ import Testing
     private static func freshOwned() -> NoodleOwnedPorts { NoodleOwnedPorts(directory: claimsDir()) }
 
     private static func makeRelay(owned: NoodleOwnedPorts) -> HostLoopbackRelay {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("noodle-hostlo-" + UUID().uuidString)
+        let root = testFolder.appendingPathComponent("noodle-hostlo-" + UUID().uuidString)
         return HostLoopbackRelay(paths: NoodlePaths(root: root), owned: owned)
     }
 

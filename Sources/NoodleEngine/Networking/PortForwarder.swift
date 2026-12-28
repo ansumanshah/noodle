@@ -27,7 +27,6 @@ final class PortListener: @unchecked Sendable {
     private var tasks: [UUID: Task<Void, Never>] = [:]
     var stopped = false
     private var refusing = false
-    let noodleOwned: Bool
     /// TCP only.
     let mux: MuxRelay?
 
@@ -42,7 +41,6 @@ final class PortListener: @unchecked Sendable {
     /// loopback relay reaches it. Published container ports leave it false.
     init(proto: String, hostIP: String, hostPort: Int, containerIP: String, containerPort: Int, noodleOwned: Bool = false,
          opener: @escaping Opener) throws {
-        self.noodleOwned = noodleOwned
         self.proto = proto; self.hostIP = hostIP.isEmpty ? "0.0.0.0" : hostIP
         self.containerIP = containerIP; self.containerPort = containerPort; self.open = opener
         mux = proto == "tcp" ? MuxRelay { try await opener("relay_mux", containerIP, containerPort) } : nil
@@ -117,7 +115,9 @@ final class PortListener: @unchecked Sendable {
     /// refused, or picks another port when the caller did not ask for one.
     static func publish(_ mapping: Mapping, endpoint: EndpointRecord, opener: @escaping Opener,
                         created: (PortListener) -> Void) throws -> [PortListener] {
-        let (proto, hostIP, hostPort, containerPort) = (mapping.proto, mapping.hostIP, mapping.hostPort, mapping.containerPort)
+        let allowed: String
+        do { allowed = try CompanySettings.current.portAddress(mapping.hostIP) } catch { throw EngineError.invalid("\(error)") }
+        let (proto, hostIP, hostPort, containerPort) = (mapping.proto, allowed, mapping.hostPort, mapping.containerPort)
         // A saved container may predate create-time checks; refuse here so the socket code never sees a bad port.
         guard (0...65535).contains(hostPort), (1...65535).contains(containerPort) else {
             throw EngineError.invalid("invalid port mapping \(hostPort):\(containerPort)")

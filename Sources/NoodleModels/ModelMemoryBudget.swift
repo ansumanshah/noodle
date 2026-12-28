@@ -11,8 +11,35 @@ public enum ModelMemoryBudget {
         max(3, totalMemory / gib > reservedGiB ? totalMemory / gib - reservedGiB : 0) * 1_000_000_000
     }
 
-    /// Memory a model needs: weights plus 15% for context and buffers, plus 0.5 GB (the library's figure).
-    public static func need(modelBytes: UInt64) -> UInt64 { modelBytes / 100 * 115 + 500_000_000 }
+    /// Memory a model needs: weights plus 0.5 GB for buffers, plus its context cache. The cache is 15% of the weights
+    /// until it is known to be more, so a known cache replaces that 15% and is never added to it.
+    public static func need(modelBytes: UInt64, cacheBytes: UInt64 = 0) -> UInt64 {
+        let (known, overflow) = (modelBytes + 500_000_000).addingReportingOverflow(cacheBytes)
+        return overflow ? .max : max(modelBytes / 100 * 115 + 500_000_000, known)
+    }
+
+    /// How a model would load: the memory it needs and, where its cache size is known, the context it gets.
+    public struct Plan: Sendable, Equatable {
+        public let need: UInt64
+        /// nil when the cache size is unknown.
+        public let window: Int?
+        /// The context is smaller than the one the model normally gets.
+        public let reduced: Bool
+    }
+
+    /// The largest context whose memory is within `free`, or the smallest allowed one when none is. Never below
+    /// `chosen`, a context size a person asked to keep. The cache only ever shrinks the context: a model whose weights
+    /// fit with the 15% margin is never called too big because of it.
+    public static func plan(_ model: LocalModel, free: UInt64, keeping chosen: Int? = nil) -> Plan {
+        guard let cost = model.contextCost else { return Plan(need: need(modelBytes: model.bytes), window: nil, reduced: false) }
+        let plans = cost.windows(keeping: chosen).map {
+            Plan(need: need(modelBytes: model.bytes, cacheBytes: cost.bytes(window: $0)), window: $0, reduced: $0 < cost.window)
+        }
+        let smallest = plans[plans.count - 1], withoutCache = need(modelBytes: model.bytes)
+        return plans.first { $0.need <= free }
+            ?? (withoutCache <= free ? Plan(need: withoutCache, window: smallest.window, reduced: smallest.reduced) : smallest)
+    }
+
     // shortcut: the saving of a halved context is not measured per model; only weights plus 0.5 GB are required for it.
     public static func smallerContextNeed(modelBytes: UInt64) -> UInt64 { modelBytes + 500_000_000 }
 
@@ -38,6 +65,12 @@ public enum ModelMemoryBudget {
         }
     }
 
+    /// What models can use beside running containers.
+    public static func free(totalMemory: UInt64, containerBytes: UInt64) -> UInt64 {
+        let budget = bytes(totalMemory: totalMemory)
+        return budget - min(budget, containerBytes)
+    }
+
     public static func fit(need: UInt64, totalMemory: UInt64, containerBytes: UInt64) -> Fit {
         let budget = bytes(totalMemory: totalMemory)
         if need > budget { return .tooBig }
@@ -46,11 +79,13 @@ public enum ModelMemoryBudget {
 
     /// Models with `residentBytes` stream from disk and were measured to load beside a VM (ADR 0025), so the formula
     /// does not apply. shortcut: image and video models keep their own check (`ModelMemoryFit`).
-    public static func fit(_ model: LocalModel, totalMemory: UInt64, containerBytes: UInt64) -> Fit {
+    /// A model that fits only with a smaller context fits: that is how it loads.
+    public static func fit(_ model: LocalModel, totalMemory: UInt64, containerBytes: UInt64, keeping chosen: Int? = nil) -> Fit {
         if model.residentBytes != nil || model.kind == .imageGeneration || model.kind == .videoGeneration || model.bytes == 0 {
             return .fits
         }
-        return fit(need: need(modelBytes: model.bytes), totalMemory: totalMemory, containerBytes: containerBytes)
+        return fit(need: plan(model, free: free(totalMemory: totalMemory, containerBytes: containerBytes), keeping: chosen).need,
+                   totalMemory: totalMemory, containerBytes: containerBytes)
     }
 
     /// Why `name` is refused, in plain words, with the largest smaller model that fits now.
@@ -63,8 +98,8 @@ public enum ModelMemoryBudget {
         case .tooBig: text += ", so it is too big for this Mac."
         default: text += " and running containers use \(gb(containerBytes)). It fits if you stop containers."
         }
-        let free = budget - min(budget, containerBytes)
-        if let other = alternatives.filter({ $0.kind == .chat && $0.residentBytes == nil && self.need(modelBytes: $0.bytes) <= free })
+        let free = free(totalMemory: totalMemory, containerBytes: containerBytes)
+        if let other = alternatives.filter({ $0.kind == .chat && $0.residentBytes == nil && plan($0, free: free).need <= free })
             .max(by: { $0.bytes < $1.bytes }) {
             text += " \(other.name) (\(other.id)) fits now."
         }

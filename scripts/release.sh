@@ -20,7 +20,7 @@
 #   NOODLE_VERSION / NOODLE_BUILD   version and integer build (default from app/Resources/Info.plist)
 #   NOODLE_BIN_DIR        prebuilt engine binaries, passed to make-app.sh
 #   NOODLE_APP_BIN_DIR    prebuilt app binary, passed to make-app.sh
-#   NOODLE_UPDATE_KEY_FILE   Ed25519 private key from `swift scripts/update-sign.swift keygen`
+#   NOODLE_UPDATE_KEY_FILE   Ed25519 private key file, or - for standard input
 #   NOODLE_UPDATE_URL_BASE   where the zip will be hosted (default: the feed base in Info.plist)
 #   NOODLE_CONFIRM_NOTARIZE=1  second key to turn for notarize
 #   NOODLE_RELEASE_OUT    output root (default build/release)
@@ -278,7 +278,9 @@ cmd_notarize() {
 
 # Publishing needs what Gatekeeper needs: a Developer ID signature on the dmg and a stapled ticket.
 check_publishable() {
-  [[ -z $(git status --porcelain) ]] || { echo "release: working tree is dirty; commit or stash before publishing" >&2; return 1; }
+  local changes pinned
+  changes=$(git status --porcelain) || { echo "release: cannot verify the source checkout" >&2; return 1; }
+  [[ -z $changes ]] || { echo "release: working tree is dirty; commit or stash before publishing" >&2; return 1; }
   real_identity || { echo "release: refusing to publish an ad hoc build; set a Developer ID identity" >&2; return 1; }
   [[ -f $dmg ]] || { echo "release: $dmg missing, run dmg first" >&2; return 1; }
   local signature
@@ -292,10 +294,39 @@ check_publishable() {
   hdiutil verify -quiet "$dmg" || { echo "release: $dmg is not a valid disk image" >&2; return 1; }
   xcrun stapler validate "$dmg" >/dev/null 2>&1 || { echo "release: $dmg has no stapled notarization ticket; run notarize first" >&2; return 1; }
   grep -q "sha256 \"$(shasum -a 256 "$dmg" | awk '{print $1}')\"" packaging/homebrew/Casks/noodle.rb || { echo "release: the cask sha256 does not match $dmg; run notarize (or update-cask.sh) and commit it" >&2; return 1; }
+  # A same-version rebuild can still have a valid signature and the old cask hash.
+  pinned=$(git log -1 --format=%H -G '^[[:space:]]*sha256 ' -- packaging/homebrew/Casks/noodle.rb) || return 1
+  if [[ -z $pinned ]] || ! git diff --quiet "$pinned" HEAD -- Sources app/Sources app/Resources Resources guest tools \
+      Package.swift Package.resolved app/Package.swift app/Package.resolved scripts engine.just justfile; then
+    echo "release: build inputs changed since the cask hash was recorded or the revision is unavailable; rebuild before publishing" >&2
+    return 1
+  fi
+}
+
+# Only the update for this version is optional. Once advertised, its bytes must match the site.
+check_update_asset() {
+  python3 - "website/public/updates/$arch/appcast.json" "$zip" "$version" "$build" "$arch" <<'PYTHON'
+import hashlib, json, pathlib, sys
+feed, archive = map(pathlib.Path, sys.argv[1:3])
+version, build, arch = sys.argv[3:]
+update = json.loads(feed.read_text()) if feed.is_file() else {}
+if not archive.is_file() and update.get("version") != version:
+    sys.exit(0)
+if not archive.is_file():
+    sys.exit("release: missing update zip advertised by this version's feed")
+digest = hashlib.sha256()
+with archive.open("rb") as stream:
+    for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+        digest.update(chunk)
+expected = dict(version=version, build=int(build), arch=arch, length=archive.stat().st_size, sha256=digest.hexdigest())
+if any(update.get(k) != v for k, v in expected.items()):
+    sys.exit("release: update zip does not match the website feed for this build")
+PYTHON
 }
 
 cmd_github() {
   check_publishable || exit 1
+  check_update_asset
   local asset assets=("$dmg" "$source_asset" "$e2fs_asset")
   # The update zip exists only when an update key signed a feed; a release without in-app updates ships none.
   [[ ! -f $zip ]] || assets+=("$zip")

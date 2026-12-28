@@ -14,7 +14,6 @@ struct OverviewCard<Content: View>: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .box()
-        .toneWash(tone)
         .accessibilityElement(children: .contain)
     }
 }

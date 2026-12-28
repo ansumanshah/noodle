@@ -1,4 +1,5 @@
 import AppKit
+import NoodleCore
 import NoodleModels
 
 extension ModelsPageStore {
@@ -14,13 +15,24 @@ extension ModelsPageStore {
     func setAgent(_ on: Bool) {
         guard on else { Task { await agent.end() }; return }
         guard !demo, let conversation = chat.current?.id ?? beginAgentConversation() else { return }
-        let panel = NSOpenPanel()
-        panel.canChooseFiles = false
-        panel.canChooseDirectories = true
-        panel.prompt = String(localized: "Use Folder")
-        panel.message = String(localized: "The agent works on a copy of this folder inside a Linux container. Your folder changes only when you press Apply.")
-        guard panel.runModal() == .OK, let url = panel.url else { return }
-        Task { await agent.start(folder: url, conversation: conversation) }
+        let promise = String(localized: "The agent works on a copy of this folder inside a Linux container. Your folder changes only when you press Apply.")
+        guard let url = NSOpenPanel.folder(prompt: String(localized: "Use Folder"), message: promise) else { return }
+        // The size is remembered from last time, and a larger model may be running now.
+        let refusal = agentMemoryRefusal(agent.setup.memoryGiB)
+        Task {
+            if refusal != nil { agent.setup.memoryGiB = 1 }
+            await agent.start(folder: url, conversation: conversation)
+            if let refusal, agent.phase == .ready { agent.notice = refusal }
+        }
+    }
+
+    func setAgentMemory(_ gib: Int) {
+        if let refusal = agentMemoryRefusal(gib) { agent.notice = refusal; return }
+        Task { await agent.change { $0.memoryGiB = gib } }
+    }
+
+    private func agentMemoryRefusal(_ gib: Int) -> String? {
+        ChatAgentSetup.refusal(memoryGiB: gib, modelBytes: residentBytes ?? 0, vmMiB: VMSettings.load(paths: NoodlePaths.resolve()).memoryMiB)
     }
 
     /// A new chat has no id until its first message; Agent needs one to belong to.
@@ -34,8 +46,9 @@ extension ModelsPageStore {
         guard agentOn else { return nil }
         agent.beginTurn()
         tools.external = { [agent] request in try await agent.run(request) }
-        return (ChatAgentTools.definitions(internet: agent.internet), { [tools] request in
-            await tools.run(request, context: .init())
+        let folders = agent.folder.map { [$0.path] } ?? []
+        return (ChatAgentTools.definitions(agent.setup) + (tools.servers?.definitions ?? []), { [tools] request in
+            await tools.run(request, context: .init(folders: folders))
         })
     }
 

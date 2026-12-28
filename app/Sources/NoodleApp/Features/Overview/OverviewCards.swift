@@ -16,7 +16,7 @@ struct DiskCard: View {
                 Text("Freed \(Fmt.bytes(freed))").font(.callout).foregroundStyle(.secondary).transition(.opacity)
             } else if disk.showsNotice {
                 Label("\(Fmt.bytes(disk.reclaimable)) can be freed", systemImage: "externaldrive.badge.exclamationmark")
-                    .font(.body.monospacedDigit()).foregroundStyle(Status.warning).transition(.opacity)
+                    .font(.body.monospacedDigit()).foregroundStyle(Status.warningInk).transition(.opacity)
             } else if disk.reclaimable > 0 {
                 Text("\(Fmt.bytes(disk.reclaimable)) reclaimable").font(.body.monospacedDigit()).contentTransition(.numericText())
             }
@@ -71,7 +71,7 @@ struct MachinesCard: View {
                         OverviewDot(color: m.isRunning ? Status.running : m.state == "incomplete" ? Status.warning : .gray)
                         Text(m.name).font(.headline).lineLimit(1)
                         Spacer(minLength: 8)
-                        Text(LinuxMachineState.word(m.state)).font(.callout).foregroundStyle(m.isRunning ? Status.running : .secondary)
+                        Text(LinuxMachineState.word(m.state)).font(.callout).foregroundStyle(m.isRunning ? Status.runningInk : .secondary)
                     }
                 } trailing: { EmptyView() } menu: {
                     if m.isRunning { Button("Open Shell") { store.openShell(m) } }

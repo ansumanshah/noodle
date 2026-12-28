@@ -11,6 +11,12 @@ import Testing
         return (flow, backend)
     }
 
+    @Test func setupCommandsRespectTheSelectedEngine() async throws {
+        try await SetupChecks.happyPath()
+        try await SetupChecks.nothingMissing()
+        try await SetupChecks.overrideWins()
+    }
+
     @Test func composeWorksAfterFirstContainer() async {
         let (flow, backend) = await prepared()
         #expect(flow.composeCheck == .idle)

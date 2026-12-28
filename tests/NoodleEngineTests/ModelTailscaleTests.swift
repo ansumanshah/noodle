@@ -24,7 +24,7 @@ import Testing
     }
 
     private func home() throws -> URL {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("tailscale-\(UUID().uuidString)")
+        let root = testFolder.appendingPathComponent("tailscale-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: root.appendingPathComponent("models"), withIntermediateDirectories: true)
         return root
     }

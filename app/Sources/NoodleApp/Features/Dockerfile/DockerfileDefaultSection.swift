@@ -18,7 +18,7 @@ struct DockerfileDefaultSection: View {
                 Button("Open Dockerfiles with Noodle") { Task { await model.makeNoodleDefault() } }
                     .disabled(model.busy || !model.canChange)
             }
-            if let error = model.error { Text(error).font(.callout).foregroundStyle(Status.error) }
+            if let error = model.error { Text(error).font(.callout).foregroundStyle(Status.errorInk) }
         } header: {
             Text("Dockerfiles")
         } footer: {

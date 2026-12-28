@@ -18,7 +18,7 @@ export function GET() {
       <link>${notes}</link>
       <guid>${notes}</guid>
       <pubDate>${new Date(`${date}T00:00:00Z`).toUTCString()}</pubDate>
-      <description>The first public release: Noodle Containers, Noodle Models and Noodle Runners in one Mac app.</description>
+      <description>Ask questions about your databases, review coding tasks before applying changes, and take snapshots of Linux machines.</description>
     </item>
   </channel>
 </rss>`;

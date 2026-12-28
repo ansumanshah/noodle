@@ -117,7 +117,7 @@ import Testing
 
 @Suite struct DiagnosticLogsTests {
     private func makeHome() throws -> (NoodlePaths, URL) {
-        let base = FileManager.default.temporaryDirectory.appendingPathComponent("noodle-diag-test-\(UUID().uuidString)")
+        let base = testFolder.appendingPathComponent("noodle-diag-test-\(UUID().uuidString)")
         let root = base.appendingPathComponent("home")
         try FileManager.default.createDirectory(at: root.appendingPathComponent("privileged"), withIntermediateDirectories: true)
         return (NoodlePaths(root: root), base)

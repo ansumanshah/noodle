@@ -47,6 +47,13 @@ type sessionState struct {
 	active  atomic.Bool
 	mu      sync.Mutex
 	bases   map[string]string
+	client  *grpc.ClientConn // the docker client's side of the session, for its registry sign-in
+}
+
+func (st *sessionState) attach(client *grpc.ClientConn) {
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	st.client = client
 }
 
 func (st *sessionState) lookup(ref string) (string, bool) {
@@ -56,18 +63,23 @@ func (st *sessionState) lookup(ref string) (string, bool) {
 	return digest, ok
 }
 
-func (st *sessionState) remember(ref, digest string) {
+func (st *sessionState) remember(key, ref, digest string) {
 	st.mu.Lock()
 	defer st.mu.Unlock()
 	if st.bases == nil {
 		st.bases = map[string]string{}
 	}
-	st.bases[ref] = digest
+	st.bases[key] = digest
 	if digest != "" {
 		// The Dockerfile frontend pins FROM to the identifier a converted source resolved to, without the oci-layout
 		// scheme, so this session's own base comes back as an image reference. Left alone it is a registry pull from
 		// a host that does not exist: BuildKit finds the manifest it just read and only the layer fetch fails.
 		st.bases[baseRepository+"@"+digest] = digest
+		// Frontends before 1.6 (`# syntax=docker/dockerfile:1.4`) pin the name in the Dockerfile instead. No registry
+		// knows this digest: the Mac wrote the manifest. A reference with its own digest keeps asking per platform.
+		if !strings.Contains(ref, "@") {
+			st.bases[ref+"@"+digest] = digest
+		}
 	}
 }
 
@@ -90,14 +102,19 @@ func failure(response *http.Response) error {
 }
 
 // resolveBase returns the manifest digest of an image the Mac supplies, or "" when the builder should pull it.
-func (a *adapter) resolveBase(ctx context.Context, st *sessionState, ref string) (string, error) {
-	if digest, ok := st.lookup(ref); ok {
+func (a *adapter) resolveBase(ctx context.Context, st *sessionState, ref, platform string) (string, error) {
+	if digest, ok := st.lookup(ref); ok { // a base this session already resolved, named by its digest
+		return digest, nil
+	}
+	key := ref + " " + platform // the same tag is another image on another platform
+	if digest, ok := st.lookup(key); ok {
 		return digest, nil
 	}
 	payload, err := json.Marshal(struct {
-		Ref  string
-		Pull bool
-	}{ref, st.pull.Load()})
+		Ref      string
+		Pull     bool
+		Platform string
+	}{ref, st.pull.Load(), platform})
 	if err != nil {
 		return "", err
 	}
@@ -113,7 +130,7 @@ func (a *adapter) resolveBase(ctx context.Context, st *sessionState, ref string)
 	if err := json.NewDecoder(io.LimitReader(response.Body, baseRequestMax)).Decode(&out); err != nil {
 		return "", err
 	}
-	st.remember(ref, out.Digest)
+	st.remember(key, ref, out.Digest)
 	return out.Digest, nil
 }
 
@@ -124,7 +141,7 @@ func (a *adapter) checkPolicy(st *sessionState, sid string, s grpc.ServerStream)
 	}
 	decision := &policysession.DecisionResponse{Action: policypb.PolicyAction_ALLOW}
 	if src := req.GetSource().GetSource(); src != nil && strings.HasPrefix(src.Identifier, "docker-image://") {
-		digest, err := a.resolveBase(s.Context(), st, strings.TrimPrefix(src.Identifier, "docker-image://"))
+		digest, err := a.resolveBase(s.Context(), st, strings.TrimPrefix(src.Identifier, "docker-image://"), platformOf(req.GetPlatform()))
 		if err != nil {
 			return err
 		}
@@ -139,6 +156,16 @@ func (a *adapter) checkPolicy(st *sessionState, sid string, s grpc.ServerStream)
 		}
 	}
 	return s.SendMsg(&policysession.CheckPolicyResponse{Result: &policysession.CheckPolicyResponse_Decision{Decision: decision}})
+}
+
+func platformOf(p *opspb.Platform) string {
+	if p == nil || p.OS == "" || p.Architecture == "" {
+		return ""
+	}
+	if p.Variant == "" {
+		return p.OS + "/" + p.Architecture
+	}
+	return p.OS + "/" + p.Architecture + "/" + p.Variant
 }
 
 // ownsStore is true for content calls aimed at the store this adapter serves.

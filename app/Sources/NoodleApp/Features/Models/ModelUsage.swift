@@ -41,8 +41,19 @@ struct ModelUsage: Equatable {
         }
     }
 
+    /// How much of the last prompt the model had already read, and what that was worth.
+    struct Cache: Equatable {
+        /// Nil until a reply says how much was reused.
+        var reused: Row?
+        /// "Saved about 4.2 s", only when the server measured its reading speed.
+        var saved: String?
+        /// "1.4 GB on disk for all models": what the runtime keeps to pick chats up again.
+        var disk: String?
+    }
+
     var context: Row?
     var speed: String?
+    var cache: Cache?
     var gpu: Row?
     var memory: Memory?
 
@@ -69,6 +80,23 @@ struct ModelUsage: Equatable {
         if let decode = metrics.decodeTokensPerSecond { rates.append(String(localized: "\(n(decode)) out")) }
         if !rates.isEmpty { parts.append(String(localized: "\(rates.joined(separator: " · ")) tok/s")) }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
+
+    /// "2.6k of 3.1k reused". A server that says nothing about its cache has no row, which is not the same as nothing
+    /// reused. `diskBytes` is what the runtime keeps on disk for every model, nil when it keeps nothing there.
+    static func cache(_ metrics: ModelGenerationMetrics?, diskBytes: Int64?) -> Cache? {
+        var row: Row?
+        if let cached = metrics?.cachedTokens, let prompt = metrics?.promptTokens, prompt > 0 {
+            let share = min(Double(cached) / Double(prompt), 1)
+            row = Row(value: cached == 0 ? String(localized: "Nothing reused")
+                      : String(localized: "\(ModelGenerationMetrics.contextText(used: min(cached, prompt), limit: prompt)) reused"), fraction: share)
+        }
+        let saved = metrics?.secondsSavedByCache.flatMap { seconds in
+            seconds >= 0.1 ? String(localized: "Saved about \(seconds.formatted(.number.precision(.fractionLength(1)))) s") : nil
+        }
+        let disk = diskBytes.flatMap { $0 > 0 ? String(localized: "\(Fmt.bytes(Int(clamping: $0))) on disk for all models") : nil }
+        guard row != nil || disk != nil else { return nil }
+        return Cache(reused: row, saved: saved, disk: disk)
     }
 
     /// llama.cpp only: "28 of 40 layers on GPU", counting layers whose experts stay on the GPU (`--n-cpu-moe` moves the rest).

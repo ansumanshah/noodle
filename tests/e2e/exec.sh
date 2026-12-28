@@ -137,3 +137,79 @@ t_exec_many_parallel_commands_keep_their_own_exit_codes() {
   wait
   for i in $(seq 1 50); do eq "$(cat "$WORK/px$i")" "$i out$i"; done
 }
+
+# `noodle debug`: the container's own shell, or a debug shell beside a container that has none.
+shell_cli() { timeout -k 5 90 "${NOODLE_CLI:-$ROOT/.build/release/noodle}" debug "$@"; }
+shell_helpers() { d ps -aq --filter "label=dev.getnoodle.debug-shell=$(d inspect -f '{{.Id}}' "$1")"; }
+noshell_image() { # an image of one static-like program, run as another user, with no shell
+  local c; c=$(mkctx)
+  printf 'FROM %s AS b\nFROM scratch\nCOPY --from=b /bin/busybox /busybox\nCOPY --from=b /lib /lib\nCOPY note /etc/note\nUSER 1000\nENTRYPOINT ["/busybox"]\n' "$IMG" >"$c/Dockerfile"
+  echo from-the-image >"$c/note"
+  d build -q -t e2e/noshell:1 "$c" >/dev/null
+}
+t_debug_shell_shows_processes_ports_and_files_of_a_container_without_a_shell() {
+  noshell_image
+  d run -d --name e2e-dbg --read-only --cap-drop ALL --security-opt no-new-privileges e2e/noshell:1 nc -lk -p 8080 -e /busybox echo served >/dev/null
+  local before out; before=$(insp e2e-dbg '{{.State.StartedAt}} {{.State.Pid}}')
+  out=$(printf 'ps\ncat /proc/1/root/etc/note\nnc -w 3 127.0.0.1 8080 </dev/null\ntouch /proc/1/root/x\nexit 7\n' | shell_cli e2e-dbg 2>&1) && return 1 || eq "$?" 7
+  has "$out" "Debug shell for e2e-dbg"
+  has "$out" "e2e-dbg is read-only"
+  has "$out" "/busybox nc -lk -p 8080"
+  has "$out" "from-the-image"
+  has "$out" "served"
+  has "$out" "Read-only file system"
+  eq "$(shell_helpers e2e-dbg)" ""
+  eq "$(insp e2e-dbg '{{.State.StartedAt}} {{.State.Pid}}')" "$before"
+}
+t_debug_shell_can_install_tools_and_ends_when_the_container_stops() {
+  noshell_image
+  d run -d --name e2e-dbg-stop e2e/noshell:1 sleep 600 >/dev/null
+  has "$(echo 'apk add --no-cache strace >/dev/null && strace -V' | shell_cli e2e-dbg-stop 2>&1)" "strace -- version"
+  ( sleep 30 | shell_cli e2e-dbg-stop >/dev/null 2>&1 ) & local waiting=$!
+  wait_for 20 eval 'test -n "$(shell_helpers e2e-dbg-stop)"'
+  d stop -t 1 e2e-dbg-stop >/dev/null
+  wait_for 20 eval 'test -z "$(shell_helpers e2e-dbg-stop)"'
+  wait "$waiting" || true
+}
+t_debug_shell_joins_a_privileged_container() {
+  noshell_image
+  d run -d --privileged --name e2e-dbg-priv e2e/noshell:1 sleep 600 >/dev/null
+  local out; out=$(echo 'cat /proc/1/root/etc/note' | shell_cli e2e-dbg-priv 2>&1)
+  has "$out" "from-the-image"
+  has "$out" "real change to e2e-dbg-priv"
+}
+t_debug_shell_is_removed_when_its_terminal_closes() {
+  noshell_image
+  d run -d --name e2e-dbg-hup e2e/noshell:1 sleep 600 >/dev/null
+  python3 -I - "${NOODLE_CLI:-$ROOT/.build/release/noodle}" debug e2e-dbg-hup <<'PYTHON'
+import os, pty, select, sys, time
+pid, fd = pty.fork()
+if pid == 0: os.execv(sys.argv[1], sys.argv[1:])
+seen, end = b"", time.time() + 60
+while b"# " not in seen and time.time() < end:
+    if select.select([fd], [], [], 0.5)[0]: seen += os.read(fd, 4096)
+assert b"# " in seen, seen
+os.close(fd)
+os.waitpid(pid, 0)
+PYTHON
+  eq "$(shell_helpers e2e-dbg-hup)" ""
+  eq "$(insp e2e-dbg-hup '{{.State.Running}}')" true
+}
+t_noodle_debug_uses_the_containers_own_shell_and_says_why_it_cannot_open() {
+  sleeper e2e-own
+  eq "$(echo 'cat /etc/hostname; exit' | shell_cli e2e-own)" "$(insp e2e-own '{{.Config.Hostname}}')"
+  eq "$(shell_helpers e2e-own)" ""
+  d stop -t 1 e2e-own >/dev/null
+  has "$(shell_cli e2e-own 2>&1 </dev/null || true)" "not running"
+  has "$(shell_cli e2e-nobody 2>&1 </dev/null || true)" "no such container"
+}
+# An egress policy lives in the container's network, so nobody joins it: not a debug shell, and not a plain `docker run`.
+t_a_container_with_an_egress_policy_cannot_be_joined() {
+  noshell_image
+  d run -d --name e2e-dbg-box --label dev.getnoodle.egress=10.0.0.2:443 e2e/noshell:1 sleep 600 >/dev/null
+  has "$(shell_cli e2e-dbg-box 2>&1 </dev/null || true)" "egress policy"
+  local how
+  for how in --pid --network; do
+    has "$(d run --rm "$how" container:e2e-dbg-box "$IMG" true 2>&1 || true)" "egress policy"
+  done
+}

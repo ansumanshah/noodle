@@ -9,6 +9,9 @@
     "workflows",
     "macos",
     "macos-vm",
+    "github-runs",
+    "jenkins",
+    "argo-cd",
     "doctor",
     "security",
     "clean"

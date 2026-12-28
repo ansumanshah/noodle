@@ -52,7 +52,7 @@ private final class StubProtocol: URLProtocol, @unchecked Sendable {
     }
 
     @Test func huggingFaceTokenFileIsPrivateAndEnvWins() throws {
-        let home = FileManager.default.temporaryDirectory.appendingPathComponent("noodle-hf-" + UUID().uuidString)
+        let home = testFolder.appendingPathComponent("noodle-hf-" + UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: home) }
         let env = ["HF_HOME": home.path]
         #expect(BrowserSignIn.huggingFaceToken(environment: env) == nil)

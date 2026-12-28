@@ -95,15 +95,17 @@ extension ModelLibraryPolicy {
         return String(cBuffer: buffer)
     }
 
-    /// usable = RAM - 5 GB (min 3); needed = weights * 1.15 + 0.5; well <= 0.8 usable, tight <= usable.
+    /// usable = RAM - 5 GB (min 3); needed = weights * 1.15 + 0.5, or the weights, their known context cache and 0.5 when
+    /// that is more; well <= 0.8 usable, tight <= usable. A model that fits only with a smaller context is tight.
     /// A model already on this Mac never reads "too big". Split GGUFs count only their resident shard.
     static func libraryFit(_ model: LocalModel, totalMemory: UInt64 = ProcessInfo.processInfo.physicalMemory,
                            bandwidth: Double = 120) -> ModelFit? {
         guard model.bytes > 0 else { return nil }
         let weights = Double(model.residentBytes ?? model.bytes) / 1e9
-        let needed = weights * 1.15 + 0.5
-        let usable = max(3, Double(totalMemory >> 30) - 5)
-        var tier: ModelTier = needed <= 0.8 * usable ? .well : needed <= usable ? .tight : .big
+        let usable = Double(ModelMemoryBudget.bytes(totalMemory: totalMemory)) / 1e9
+        let plan = model.contextCost == nil ? nil : ModelMemoryBudget.plan(model, free: ModelMemoryBudget.bytes(totalMemory: totalMemory))
+        let needed = plan.map { Double($0.need) / 1e9 } ?? weights * 1.15 + 0.5
+        var tier: ModelTier = needed <= 0.8 * usable && plan?.reduced != true ? .well : needed <= usable ? .tight : .big
         if tier == .big, (model.installed && model.source == nil) || (streamsFromDiskMinGiB[model.id].map { totalMemory >> 30 >= $0 } ?? false) {
             tier = .tight
         }

@@ -140,6 +140,8 @@ func k8sWatchLoadBalancers() {
     func stopping() -> Bool { fm.fileExists(atPath: lbStop.path) }
     // Poll every 10 s, backing off to 60 s while nothing changes. A blocked port keeps the 10 s pace, so freeing it publishes soon.
     var interval: TimeInterval = 10
+    var images: KubernetesImages?
+    defer { images?.stop() }
     var lastWanted: Set<String>?, lastPublished: Set<String>?
     while !stopping() {
         let inspected = dk(["inspect", "--type", "container", K8s.container], timeout: 20)
@@ -155,6 +157,8 @@ func k8sWatchLoadBalancers() {
         let pinned = lbPinned(node)
         let services = dk(["exec", id, "kubectl", "get", "services", "--all-namespaces", "-o", "json", "--request-timeout=10s"], timeout: 20)
         if stopping() { return }
+        if services.code == 0, images == nil { images = KubernetesImages(node: id); images?.start() }
+        let podsWait = images?.supply(k8sPods(id)) ?? false
         if services.code == 0, let data = services.out.data(using: .utf8),
            let list = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
            let items = list["items"] as? [[String: Any]] {
@@ -175,7 +179,7 @@ func k8sWatchLoadBalancers() {
                 report.append(result.code == 0 ? "\(key): published" : "\(key): blocked (\(result.out))")
             }
             lbWriteStatus(report.sorted())
-            interval = !anyBlocked && wanted == lastWanted && published == lastPublished ? min(60, interval * 2) : 10
+            interval = !anyBlocked && !podsWait && wanted == lastWanted && published == lastPublished ? min(60, interval * 2) : 10
             lastWanted = wanted; lastPublished = published
         } else {
             interval = 10

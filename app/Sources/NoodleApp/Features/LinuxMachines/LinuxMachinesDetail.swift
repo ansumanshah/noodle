@@ -1,11 +1,11 @@
 import SwiftUI
-import AppKit
 
 /// Fixed detail pane: how to get in, what it costs, and the actions. Only values Noodle can really read are shown.
 struct LinuxMachineDetail: View {
     let store: LinuxMachinesStore
     let machine: LinuxMachine
     let demo: Bool
+    let ask: (LinuxMachineRequest) -> Void
     let delete: () -> Void
 
     private var info: LinuxMachineInfo? { store.info[machine.name] }
@@ -22,23 +22,30 @@ struct LinuxMachineDetail: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             header.padding(.bottom, Space.l)
-            if !accessRows.isEmpty {
-                VStack(spacing: 0) {
-                    ForEach(Array(accessRows.enumerated()), id: \.offset) { index, row in
-                        if index > 0 { Divider().padding(.leading, 138) }
-                        CopyRow(label: row.label, value: row.value, noun: row.noun)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    if !accessRows.isEmpty {
+                        VStack(spacing: 0) {
+                            ForEach(Array(accessRows.enumerated()), id: \.offset) { index, row in
+                                if index > 0 { Divider().padding(.leading, 138) }
+                                CopyRow(label: row.label, value: row.value, noun: row.noun)
+                            }
+                        }
+                        .box(padding: 0)
+                        .padding(.bottom, Space.m)
+                    }
+                    resources
+                    if !usable {
+                        Text("Setup did not finish. Delete this machine and create it again.")
+                            .foregroundStyle(.secondary).padding(.top, Space.panel)
+                    }
+                    if usable {
+                        LinuxMachineSnapshotsCard(store: store, machine: machine, ask: ask).padding(.top, Space.m)
                     }
                 }
-                .box(padding: 0)
-                .padding(.bottom, Space.m)
             }
-            resources
-            if !usable {
-                Text("Setup did not finish. Delete this machine and create it again.")
-                    .foregroundStyle(.secondary).padding(.top, Space.panel)
-            }
-            Spacer(minLength: 20)
-            Divider()
+            .scrollBounceBehavior(.basedOnSize)
+            Divider().padding(.top, Space.m)
             actions.padding(.top, Space.m)
         }
         .padding(Space.page)
@@ -104,10 +111,11 @@ struct LinuxMachineDetail: View {
             Spacer(minLength: 0)
             if machine.isRunning {
                 action("Stop", "stop.fill", Status.stopped, labels) { run("stop") }
-                action("Restart", "arrow.clockwise", .primary, labels) { run("restart") }
+                action("Restart", "arrow.trianglehead.2.clockwise", .primary, labels) { run("restart") }
             } else if usable {
                 action("Start", "play.fill", Status.running, labels) { run("start") }
             }
+            if usable { action("Duplicate", "plus.square.on.square", .primary, labels) { ask(.duplicate(machine, snapshot: nil)) } }
             action("Delete", "trash", .primary, labels, delete)
         }
     }
@@ -124,71 +132,4 @@ struct LinuxMachineDetail: View {
     }
 
     private func run(_ action: String) { Task { await store.perform(action, machine: machine) } }
-}
-
-/// A key and a value in SF Mono with a copy button. The check mark is the confirmation.
-private struct CopyRow: View {
-    let label: String
-    let value: String
-    let noun: String
-    @State private var copied = false
-    @State private var hovering = false
-    @FocusState private var focused: Bool
-    @AppStorage("terminalTheme") private var theme = "github"
-    @Environment(\.colorScheme) private var scheme
-
-    /// Under this width the label sits above the value, so a long command, address or path gets the full line.
-    @State private var stacked = false
-    nonisolated private static let stackedWidth: CGFloat = 300
-
-    var body: some View {
-        HStack(spacing: 12) {
-            if stacked {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(label).font(.callout).foregroundStyle(.secondary).lineLimit(1)
-                    valueView
-                }
-            } else {
-                Text(label).foregroundStyle(.secondary).lineLimit(1).frame(width: 110, alignment: .leading)
-                valueView
-            }
-            Spacer(minLength: 8)
-            Button { copy() } label: {
-                Image(systemName: copied ? "checkmark.circle.fill" : "doc.on.doc").symbolRenderingMode(.monochrome)
-            }
-                .buttonStyle(.borderless).hoverFill()
-                .foregroundStyle(copied ? Status.running : Color.secondary)
-                .contentTransition(.symbolEffect(.replace))
-                .help("Copy \(noun)").accessibilityLabel("Copy \(noun)")
-        }
-        .onGeometryChange(for: Bool.self) { $0.size.width < Self.stackedWidth } action: { stacked = $0 }
-        .frame(minHeight: 24)
-        .padding(.horizontal, Space.panel).padding(.vertical, Space.s + 2)
-        .background(hovering ? Color.primary.opacity(0.04) : .clear)
-        .focused($focused)
-        .onHover { hovering = $0; if !$0 { copied = false } }
-        .onChange(of: value) { copied = false }
-        .onChange(of: focused) { if !focused { copied = false } }
-        .motion(Motion.snappy, value: copied)
-        .autoReset($copied, to: false)
-        .motion(Motion.snappy, value: hovering)
-        .contextMenu { Button("Copy \(noun.capitalized)") { copy() } }
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(label), \(value)")
-    }
-
-    /// One line in every row. Middle truncation keeps both ends of a command, address or path; selecting the text
-    /// or the copy button takes the full value, and the tooltip shows it.
-    @ViewBuilder private var valueView: some View {
-        let text = label == "Shell"
-            ? Text(CommandHighlight.text(value, palette: (TerminalTheme(rawValue: theme) ?? .github).palette(dark: scheme == .dark)))
-            : Text(value)
-        text.font(stacked ? .callout.monospaced() : .body.monospaced()).textSelection(.enabled)
-            .lineLimit(1).truncationMode(.middle).help(value)
-    }
-
-    private func copy() {
-        copyToPasteboard(value)
-        copied = true
-    }
 }

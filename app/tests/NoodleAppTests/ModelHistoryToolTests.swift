@@ -29,7 +29,7 @@ import Testing
     /// Undo files hold the previous contents of the user's files; they go when the reply that made them goes.
     @Test(arguments: [true, false])
     func removingAReplyDeletesItsUndoFile(truncate: Bool) throws {
-        let home = FileManager.default.temporaryDirectory.appendingPathComponent("history-undo-\(UUID())", isDirectory: true)
+        let home = testFolder.appendingPathComponent("history-undo-\(UUID())", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: home) }
         let history = ModelChatHistory(home: home)
         let chat = history.appendUser("Write it", modelID: "m")

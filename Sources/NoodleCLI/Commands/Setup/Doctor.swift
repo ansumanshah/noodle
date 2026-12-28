@@ -13,6 +13,7 @@ func cmdDoctor(_ args: [String]) {
     run.checkCredentialHelpers()
     run.checkPathCopy()
     run.checkProxy()
+    run.checkDisk()
     run.checkEngine()
     run.report()
 }
@@ -73,7 +74,8 @@ private final class DoctorRun {
 
     /// Whether the LaunchAgent, on disk or as loaded, starts a Noodle engine that is no longer there.
     private func agentIsStale() -> Bool {
-        var staleAgent = false
+        // The engine set its agent aside when its app was gone, and the app is not back in that place.
+        var staleAgent = !fm.fileExists(atPath: plistURL.path) && fm.fileExists(atPath: SetAsideAgent.file(for: plistURL).path)
         if fm.fileExists(atPath: plistURL.path) {
             let data = try? Data(contentsOf: plistURL)
             let plist = data.flatMap { try? PropertyListSerialization.propertyList(from: $0, format: nil) as? [String: Any] }
@@ -104,11 +106,24 @@ private final class DoctorRun {
                 self.say("LaunchAgent rewritten; run `noodle start` when ready")
             }
         }
-        if NSDictionary(contentsOf: plistURL)?["ProcessType"] as? String == "Background" {
-            issue("LaunchAgent runs the engine at background priority") {
-                _ = try setupMigrateAgentPriority()
-                self.say("LaunchAgent updated; run `noodle start` when ready")
-            }
+        let agent = NSDictionary(contentsOf: plistURL)
+        if agent?["ProcessType"] as? String == "Background" {
+            issue("LaunchAgent runs the engine at background priority") { try self.updateAgent() }
+        } else if agent != nil, setupAgentLacksSocket {
+            issue("docker commands do not start the engine; the next `noodle start` turns that on") { try self.updateAgent() }
+        }
+    }
+
+    private func updateAgent() throws {
+        try setupUpdateAgent()
+        say("LaunchAgent updated; it takes effect at the next `noodle start`")
+    }
+
+    /// A repair that may have lost data keeps the damaged disk until the person has looked at what is there.
+    func checkDisk() {
+        for url in [paths.dataDisk, paths.workloadDisk].flatMap(DiskRepair.keptOriginals) {
+            issue("the Linux disk was damaged and has been repaired; an earlier copy is kept at \(url.path)",
+                  hint: "check your volumes and containers, then delete that file to free its space")
         }
     }
 
@@ -242,7 +257,8 @@ private struct DoctorFailure: LocalizedError {
 
 private func doctorDeadSocket() -> Bool {
     guard let attributes = try? FileManager.default.attributesOfItem(atPath: socketPath),
-          attributes[.type] as? FileAttributeType == .typeSocket else { return false }
+          attributes[.type] as? FileAttributeType == .typeSocket,
+          !SleepingEngine.wouldStart(socket: socketPath, agent: plistURL) else { return false }
     let fd = socket(AF_UNIX, SOCK_STREAM, 0)
     guard fd >= 0 else { return false }
     defer { close(fd) }

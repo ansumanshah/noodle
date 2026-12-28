@@ -40,8 +40,20 @@ import Testing
         #expect(u.showsNotice)
     }
 
+    @Test func hardLinkedFilesCountOnceWhenAsked() throws {
+        let dir = testFolder.appendingPathComponent("noodle-links-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let first = dir.appendingPathComponent("a")
+        try Data(repeating: 1, count: 100_000).write(to: first)
+        let one = StorageUsage.allocatedBytes(of: dir, linkedOnce: true)
+        try FileManager.default.linkItem(at: first, to: dir.appendingPathComponent("b"))
+        #expect(StorageUsage.allocatedBytes(of: dir, linkedOnce: true) == one)
+        #expect(StorageUsage.allocatedBytes(of: dir) == one * 2)
+    }
+
     @Test func allocatedBytesCountsWhatTheFolderHolds() throws {
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let dir = testFolder.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: dir) }
         try FileManager.default.createDirectory(at: dir.appendingPathComponent("sub"), withIntermediateDirectories: true)
         try Data(count: 100_000).write(to: dir.appendingPathComponent("sub/a"))

@@ -20,6 +20,7 @@ extension ModelsPageStore {
         // Passages from this chat's search folders go after the person's files and do not count toward their limit.
         if let sources = await folderSources(for: prompt) { attachments.documents.append(sources) }
         await runPrompt(prompt, modelID: status.model, refreshOnFailure: true, attachments: attachments, transcribe: transcribe) { [self] messages, onText, onMetrics in
+            try await restoreChosenContext()
             let target = try await endpoint()
             try Task.checkCancellation()
             guard target.model == status.model else { throw ModelPromptError("The running model changed. Refresh Models and try again.") }
@@ -28,9 +29,36 @@ extension ModelsPageStore {
             try await ModelMemoryRefusal.retrying(delay: memoryRetryDelay, onWait: { [self] in waitingForMemory = $0 }, {
                 try await ModelPromptStream.send(messages: messages, to: target, settings: settings, tools: definitions,
                                                  runTool: runTool, takeImages: { [tools] in tools.takeImages() },
+                                                 smallerContext: { [self] in await useSmallerContext() },
                                                  rounds: agent.isOn(for: chat.current?.id) ? agent.limits.rounds : ModelTools.maximumRounds, onText: onText, onMetrics: onMetrics)
             })
         }
+    }
+
+    /// Restarts the running model with half its context, never less than the history this chat asks to keep.
+    /// False when it cannot go smaller or did not load.
+    func useSmallerContext() async -> Bool {
+        guard let model = status.model else { return false }
+        let result = await runCommand(["model", "_smaller-context", model] + chosenContextArguments(for: model), Command.start(model).timeout)
+        guard result.code == 0, (try? await reloadStatus()) != nil else { return false }
+        return status.phase == .ready
+    }
+
+    /// Passes on the "History kept" a person set for this chat, so a memory shortage never cuts below it.
+    /// Nothing when the open chat belongs to another model.
+    func chosenContextArguments(for model: String) -> [String] {
+        guard let current = chat.current, current.modelID == nil || current.modelID == model,
+              let chosen = current.settings?.clamped.contextLength else { return [] }
+        return ["--min-context", String(chosen)]
+    }
+
+    /// Loads the model again with its full context when it was reduced to less than the history this chat keeps.
+    func restoreChosenContext() async throws {
+        guard let model = status.model, let full = status.fullContextTokens, let now = status.contextTokens,
+              let chosen = chat.current?.settings?.clamped.contextLength, now < min(chosen, full) else { return }
+        let start = Command.start(model)
+        _ = try checked(await runCommand(["model"] + start.arguments + chosenContextArguments(for: model), start.timeout))
+        try await reloadStatus()
     }
 
     /// The request boundary is injectable so context and terminal history can be checked without a runner.

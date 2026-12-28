@@ -58,6 +58,16 @@ run() { # expected-exit args... (env already set by the caller)
   [[ $got == "$want" ]] || { echo "exit $got, want $want: release.sh $*" >>"$work/out"; return 1; }
 }
 devid="Developer ID Application: Fixture (TEAM1)"
+# Use a real disposable repository so checks of the candidate's history are meaningful.
+git -C "$fixture" init -q
+snapshot() {
+  git -C "$fixture" add -A
+  git -C "$fixture" -c core.hooksPath=/dev/null -c user.name=fixture -c user.email=test@localhost -c commit.gpgSign=false commit -qm fixture
+}
+echo /build/ >"$fixture/.gitignore"
+mkdir -p "$fixture/Sources"
+echo one >"$fixture/Sources/App.swift"
+snapshot
 
 NOODLE_SIGN_IDENTITY=- run 1 github && grep -q 'ad hoc' "$work/out" || fail "github refuses an ad hoc identity"
 ok "github refuses an ad hoc identity"
@@ -73,9 +83,31 @@ NOODLE_SIGN_IDENTITY=$devid STUB_STAPLED=1 NOODLE_CONFIRM_PUBLISH=1 run 0 github
 ok "github publishes a notarized dmg when confirmed (stub gh)"
 rm -f "$work/gh-called"
 printf '  sha256 "%064d"\n' 0 >"$cask.zero"; mv "$cask" "$cask.good"; mv "$cask.zero" "$cask"
+snapshot
 NOODLE_SIGN_IDENTITY=$devid STUB_STAPLED=1 NOODLE_CONFIRM_PUBLISH=1 run 1 github && grep -q 'cask sha256 does not match' "$work/out" && [[ ! -f $work/gh-called ]] || fail "github refuses a cask whose hash is not the dmg's"
 ok "github refuses a cask whose hash is not the dmg's"
 mv "$cask.good" "$cask"
+snapshot
+refuse() {
+  NOODLE_SIGN_IDENTITY=$devid STUB_STAPLED=1 NOODLE_CONFIRM_PUBLISH=1 run 1 github &&
+    grep -q "$1" "$work/out" && [[ ! -f $work/gh-called ]] || fail "$2"
+  ok "$2"
+}
+zip=$fixture/build/release/1.2.3/arm64/Noodle-1.2.3-arm64.zip
+feed=$fixture/website/public/updates/arm64/appcast.json
+mkdir -p "$(dirname "$zip")" "$(dirname "$feed")"
+printf good >"$zip"
+printf '{"version":"1.2.3","build":1,"arch":"arm64","length":4,"sha256":"%s"}\n' "$(shasum -a 256 <"$zip" | awk '{print $1}')" >"$feed"
+snapshot
+NOODLE_SIGN_IDENTITY=$devid STUB_STAPLED=1 run 0 github || fail "a matching update is allowed"
+printf gone >"$zip"
+refuse 'update zip' "refuses an update zip with the wrong bytes"
+rm "$zip"
+refuse 'update zip' "refuses a missing update promised by this version's feed"
+printf good >"$zip"
+echo two >"$fixture/Sources/App.swift"
+snapshot
+refuse 'changed since' "refuses an older installer after committed source changes"
 NOODLE_SIGN_IDENTITY=- NOODLE_CONFIRM_PUBLISH=1 run 1 github && [[ ! -f $work/gh-called ]] || fail "confirmed github still refuses ad hoc"
 ok "confirmed github still refuses ad hoc"
 

@@ -11,7 +11,7 @@ extension SetupFlow {
         guard let plan else { return begin() }
         guard detection?.dockerMissing == true else { return await afterDownload() }
         toolsSkipped = false
-        stage = .download; problem = nil; progress = nil; downloads = [:]; status = "Downloading…"
+        stage = .download; problem = nil; downloads = [:]; status = "Downloading…"
         let poller = Task { [weak self] in
             await poll(every: .milliseconds(250)) { self?.pollDownloads() }
         }
@@ -50,7 +50,7 @@ extension SetupFlow {
     func install() async {
         guard !abandoned, !Task.isCancelled else { return }
         guard detection != nil else { return begin() }
-        stage = .install; problem = nil; progress = nil; status = "Setting up Noodle…"
+        stage = .install; problem = nil; status = "Setting up Noodle…"
         applyStartedAt = Date(); applyWait = .setupFiles
         defer { applyStartedAt = nil }
         let addPath = pathOn && pathSupported
@@ -82,7 +82,7 @@ extension SetupFlow {
 
     func container() async {
         composeCheck = .idle
-        stage = .container; pull = PullProgress(); milliseconds = nil; progress = nil
+        stage = .container; pull = PullProgress(); milliseconds = nil
         status = "Fetching a small test image…"
         pulling = true
         let pulled = await backend.pull { [weak self] line in

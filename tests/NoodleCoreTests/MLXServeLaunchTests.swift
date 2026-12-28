@@ -89,7 +89,7 @@ import Testing
     }
 
     @Test func childGetsAPrivateHomeSoCachesStayUnderTheStore() throws {
-        let models = FileManager.default.temporaryDirectory.appendingPathComponent("mlx-launch-\(UUID().uuidString)", isDirectory: true)
+        let models = testFolder.appendingPathComponent("mlx-launch-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: models) }
         let environment = try MLXServeLaunch.environment(models: models, key: key)
         #expect(environment.set["HOME"] == models.appendingPathComponent("mlx-home").path)
@@ -103,7 +103,7 @@ import Testing
     }
 
     @Test func modelLinkPointsAtTheStoreAndIsReplaced() throws {
-        let models = FileManager.default.temporaryDirectory.appendingPathComponent("mlx-link-\(UUID().uuidString)", isDirectory: true)
+        let models = testFolder.appendingPathComponent("mlx-link-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: models) }
         let weights = models.appendingPathComponent("weights/qwen3-0.6b-mlx.mlx", isDirectory: true)
         try FileManager.default.createDirectory(at: weights, withIntermediateDirectories: true)
@@ -115,7 +115,7 @@ import Testing
     }
 
     @Test func splitGGUFLinksEveryShardUnderItsOwnName() throws {
-        let models = FileManager.default.temporaryDirectory.appendingPathComponent("mlx-split-\(UUID().uuidString)")
+        let models = testFolder.appendingPathComponent("mlx-split-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: models) }
         let bundle = models.appendingPathComponent("weights/huggingface/key", isDirectory: true)
         try FileManager.default.createDirectory(at: bundle, withIntermediateDirectories: true)
@@ -130,7 +130,7 @@ import Testing
     }
 
     @Test func ggufAndHubModelsAreDiscoverableWithoutCopyingWeights() throws {
-        let models = FileManager.default.temporaryDirectory.appendingPathComponent("mlx-gguf-\(UUID().uuidString)")
+        let models = testFolder.appendingPathComponent("mlx-gguf-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: models) }
         try FileManager.default.createDirectory(at: models, withIntermediateDirectories: true)
         let weights = models.appendingPathComponent("model.gguf")
@@ -154,7 +154,7 @@ import Testing
 }
 
 @Suite struct ModelNetworkTests {
-    private func models() -> URL { FileManager.default.temporaryDirectory.appendingPathComponent("net-\(UUID().uuidString)/models") }
+    private func models() -> URL { testFolder.appendingPathComponent("net-\(UUID().uuidString)/models") }
     private func argv(network: Bool, host: String = "127.0.0.1") -> [String] {
         MLXServeLaunch.arguments(executable: "/r/mlx-serve", modelDirectories: [], endpoint: (host: host, port: 11345),
                                  idleEvictSeconds: nil, physicalMemory: 16 << 30, network: network)
@@ -190,6 +190,8 @@ import Testing
         #expect(second != first)
         #expect(try ModelAPIKey.current(in: models) == second)
         #expect(try String(contentsOf: ModelAPIKey.headerFile(in: models), encoding: .utf8) == "Authorization: Bearer \(second)\n")
+        try ModelAPIKey.restore(first, in: models)
+        #expect(try ModelAPIKey.current(in: models) == first)
         for url in [ModelAPIKey.keyFile(in: models), ModelAPIKey.headerFile(in: models)] {
             let mode = try FileManager.default.attributesOfItem(atPath: url.path)[.posixPermissions] as? Int
             #expect(mode == 0o600)

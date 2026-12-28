@@ -4,6 +4,19 @@ import Testing
 
 /// Fake engine documents stand in for OrbStack and Docker Desktop; nothing here talks to a real engine.
 @Suite struct ImportPlanTests {
+    @Test func networksKeepWhatLimitsThem() {
+        let made = ImportPlan.networkRequest(name: "back", inspect: ["Internal": true, "Options": ["com.docker.network.bridge.host_binding_ipv4": "127.0.0.1", "com.docker.network.enable_ipv6": "false"]])
+        #expect(made["Internal"] as? Bool == true && made["Name"] as? String == "back")
+        #expect(made["Options"] as? [String: String] == ["com.docker.network.bridge.host_binding_ipv4": "127.0.0.1"])
+    }
+
+    @Test func podmanMountWordsAreLeftOutAndNamed() {
+        #expect(ImportPlan.withoutPodmanWords(bind: "data:/x:rw,noexec,rprivate").bind == "data:/x:rw,rprivate")
+        #expect(ImportPlan.withoutPodmanWords(bind: "data:/x:U").bind == "data:/x")
+        #expect(ImportPlan.withoutPodmanWords(bind: "data:/x:U").dropped == ["U"])
+        #expect(ImportPlan.withoutPodmanWords(bind: "/anon").dropped.isEmpty)
+    }
+
     @Test func digestPinnedImagesAreReferencedByDigest() {
         let digest = "alpine@sha256:" + String(repeating: "a", count: 64)
         #expect(ImportPlan.imageRefs(tags: ["alpine:3"], digests: [digest]) == ["alpine:3"])

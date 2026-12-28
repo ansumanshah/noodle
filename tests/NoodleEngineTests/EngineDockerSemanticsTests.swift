@@ -46,8 +46,7 @@ import NoodleCore
     }
 
     @Test func durableWriteReplacesTheFileAndLeavesNoTemp() throws {
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("noodle-durable-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let dir = try scratchDir("durable")
         defer { try? FileManager.default.removeItem(at: dir) }
         let file = dir.appendingPathComponent("state.json")
         try ImageDurability.write(Data("old".utf8), to: file)

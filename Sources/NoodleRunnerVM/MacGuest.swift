@@ -57,7 +57,7 @@ private let bootTimeout: TimeInterval = 240
     do {
         let machine = try RunnerVM.machine(base)
         let lock = try RunnerVM.clone(base: base, to: clone)
-        run.cleanUp = { try? FileManager.default.removeItem(at: clone); close(lock) }
+        run.cleanUp = { try? FileManager.default.removeItem(at: clone); DataFolderCopy.unlock(lock) }
         print("noodle: \(clone.lastPathComponent) is a clone of \(base.lastPathComponent), macOS \(machine.osVersion) (\(machine.osBuild))")
         fflush(stdout)
         let config = try macGuestConfiguration(clone, machine, identifier: VZMacMachineIdentifier(), address: .randomLocallyAdministered())

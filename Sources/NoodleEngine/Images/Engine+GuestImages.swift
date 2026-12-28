@@ -14,7 +14,9 @@ extension Engine {
         let r = try await rt.guest.call(GuestOp.layerHas, ["digests": .strings(image.layers.map(\.digest)), "diff_ids": .strings(image.layers.map(\.diffID))])
         let present = Set(r["present"]?.array?.compactMap(\.string) ?? [])
         if rt === main, let exact = r["exact"]?.array?.compactMap(\.string), !exact.isEmpty { try? await imageStore.noteExact(exact) }
-        for layer in image.layers where !present.contains(layer.digest) {
+        // An image may hold a layer twice, and the first unpack can free the only copy on the Mac.
+        var unpacked = present
+        for layer in image.layers where unpacked.insert(layer.digest).inserted {
             try await unpackLayerOnce(layer, imageID: image.id, in: rt)
         }
         rt.layers.formUnion(image.layers.map(\.digest))
@@ -101,7 +103,11 @@ extension Engine {
             do {
                 let stream = try await guest.openStream(StreamOp.unpackLayer, args)
                 defer { stream.close() }
-                try await stream.send(file: src.file)
+                do { try await stream.send(file: src.file) } catch let e as POSIXError where e.code == .EPIPE || e.code == .ECONNRESET {
+                    // The guest stopped reading because something is wrong with the layer. Its reason says more than "Broken pipe".
+                    _ = try await stream.readResult()
+                    throw e
+                }
                 stream.finishWriting()
                 r = try await stream.readResult()
             } catch {

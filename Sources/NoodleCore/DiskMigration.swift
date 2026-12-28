@@ -163,10 +163,10 @@ public enum DiskMigration {
         }
     }
 
-    private static func requireTools(_ tools: Tools) throws {
+    static func requireTools(_ tools: Tools) throws {
         for tool in [tools.e2fsck, tools.tune2fs] {
             guard FileManager.default.isExecutableFile(atPath: tool.path) else {
-                throw Failure("migration tool is missing at \(tool.path); reinstall Noodle's resources")
+                throw Failure("a disk tool is missing at \(tool.path); reinstall Noodle's resources")
             }
         }
     }

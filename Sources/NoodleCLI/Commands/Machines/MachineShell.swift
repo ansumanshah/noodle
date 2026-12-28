@@ -15,7 +15,7 @@ func machineShell(_ args: [String]) {
     if name == nil && all.count != 1 { die(all.isEmpty ? "no machines. Create one with `noodle machine create NAME`." : "several machines exist; name one: \(all.map(\.name).joined(separator: ", "))") }
     let target = name ?? all[0].name
     let (dir, cfg) = loadMachine(target)
-    if helperPID(dir) == nil { err("Starting \(target)"); machineStart(name: target) }
+    if helperPID(dir) == nil || cfg.setup == .needsIdentity { err("Starting \(target)"); machineStart(name: target) }
     var request = MachineRequest()
     request.tty = isatty(0) != 0 && isatty(1) != 0
     request.user = cfg.user

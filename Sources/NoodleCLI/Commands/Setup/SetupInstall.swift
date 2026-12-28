@@ -62,21 +62,40 @@ func setupWriteAgent(daemon: String? = nil) throws {
         variables["NOODLE_RESOURCES"] = (resources as NSString).expandingTildeInPath
     }
     if !variables.isEmpty { plist["EnvironmentVariables"] = variables }
+    // launchd holding the socket for an engine that is not there would leave every docker command waiting.
+    if setupFM.isExecutableFile(atPath: daemon), SleepingEngine.takesSocket(engine: daemon) { plist.merge(SleepingEngine.agentEntries(agent: plistURL)) { $1 } }
     try setupFM.createDirectory(at: plistURL.deletingLastPathComponent(), withIntermediateDirectories: true)
     try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0).write(to: plistURL, options: .atomic)
+    unlink(SetAsideAgent.file(for: plistURL).path)
 }
 
-/// Agents from 26.12.1 and earlier run the engine as Background; moves one to Standard. Returns whether it changed.
-func setupMigrateAgentPriority() throws -> Bool {
-    guard let plist = NSMutableDictionary(contentsOf: plistURL), plist["ProcessType"] as? String == "Background" else { return false }
+/// The socket the agent should have launchd hold: none for an engine from before it could take one over.
+private var setupWantedSocket: String? {
+    let program = (NSDictionary(contentsOf: plistURL)?["ProgramArguments"] as? [String])?.first ?? setupDaemonPath()
+    return SleepingEngine.takesSocket(engine: program) ? SleepingEngine.socketPath(agent: plistURL) : nil
+}
+
+/// True for an agent that does not start the engine at the first docker command although its engine can.
+var setupAgentLacksSocket: Bool { SleepingEngine.heldSocket(agent: plistURL) != setupWantedSocket }
+
+/// Brings an agent in line with its engine: 26.12.1 and earlier ran it as Background, and 26.12.10 and earlier did not hold the
+/// Docker socket. A running engine is left alone; the next start loads the new copy.
+func setupUpdateAgent() throws {
+    guard let plist = NSMutableDictionary(contentsOf: plistURL),
+          plist["ProcessType"] as? String == "Background" || setupAgentLacksSocket else { return }
     plist["ProcessType"] = "Standard"
-    try plist.write(to: plistURL)  // before bootout: a failed write leaves the loaded agent as it was
-    // launchd keeps the copy it loaded, so unload it; bootstrap fails while the old job is still leaving.
-    if launchctlAllowed || env["NOODLE_LAUNCHCTL"] != nil, setupLaunchctl(["print", launchdTarget]).code == 0 {
-        _ = setupLaunchctl(["bootout", launchdTarget])
-        _ = waitFor({ setupLaunchctl(["print", launchdTarget]).code != 0 }, seconds: 5)
-    }
-    return true
+    plist.removeObjects(forKeys: ["Sockets", "ThrottleInterval"])
+    if setupWantedSocket != nil { plist.addEntries(from: SleepingEngine.agentEntries(agent: plistURL)) }
+    try plist.write(to: plistURL)  // before unloading: a failed write leaves the loaded agent as it was
+    if !SleepingEngine.isRunning(runDirectory: paths.runDir) { setupUnloadAgent() }
+}
+
+/// launchd keeps the copy it loaded, so a changed agent has to be unloaded; bootstrap fails while the old job is still leaving.
+func setupUnloadAgent() {
+    let seam = env["NOODLE_LAUNCHCTL"]?.isEmpty == false
+    guard seam ? setupLaunchctl(["print", launchdTarget]).code == 0 : launchdLoaded() else { return }
+    _ = setupLaunchctl(["bootout", launchdTarget])
+    _ = waitFor({ setupLaunchctl(["print", launchdTarget]).code != 0 }, seconds: 5)
 }
 
 func setupRemoveAgent(label: String) throws {
@@ -88,6 +107,8 @@ func setupRemoveAgent(label: String) throws {
     }
     let file = URL(fileURLWithPath: home).appendingPathComponent("Library/LaunchAgents/\(label).plist")
     if setupFM.fileExists(atPath: file.path) { try setupFM.removeItem(at: file) }
+    unlink(SetAsideAgent.file(for: file).path)
+    unlink(SleepingEngine.socketPath(agent: file))
 }
 
 private var setupContextDirectory: URL {
@@ -201,6 +222,7 @@ func setupInstall(_ args: [String]) {
         }
         let deferredPlugins = setupClients(prefetch: args.contains("--tools"))
         try setupRepairContext()
+        do { try setupLinkDefaultSocket() } catch { err("warning: \(error.localizedDescription)") }
         // Decide before selecting, while the previous context is still current.
         let select = args.contains("--use") || (!args.contains("--no-use") && setupWantsNoodleContext())
         if select, let docker = discoveredDocker() {
@@ -213,7 +235,8 @@ func setupInstall(_ args: [String]) {
         note("Docker context currently selected: \(setupCurrentContext())")
         let tryIt = setupCurrentContext() == "noodle" ? "docker run --rm alpine echo hello" : "docker --context noodle run --rm alpine echo hello"
         if args.contains("--no-start") {
-            note("Setup complete. Run `noodle start`, then try: \(tryIt)")
+            loadAgent()
+            note("Setup complete. The first docker command starts the engine. Try: \(tryIt)")
         } else {
             cmdStart(); note("Setup complete. Try: \(tryIt)")
         }

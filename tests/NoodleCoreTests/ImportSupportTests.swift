@@ -12,6 +12,19 @@ import Testing
         #expect(ImportNaming.decide("db", exists: exists, policy: .rename) == .create("db-imported-2"))
     }
 
+    @Test func contextsAreReadInOrderAndTheRestIsSkipped() throws {
+        let config = try scratchDir("contexts"), meta = config.appendingPathComponent("contexts/meta")
+        defer { try? FileManager.default.removeItem(at: config) }
+        for (folder, text) in [("b", #"{"Name":"two","Endpoints":{"docker":{"Host":"unix:///2"}}}"#),
+                               ("a", #"{"Name":"one","Endpoints":{"docker":{"Host":"unix:///1"}}}"#), ("c", "broken")] {
+            try FileManager.default.createDirectory(at: meta.appendingPathComponent(folder), withIntermediateDirectories: true)
+            try text.write(to: meta.appendingPathComponent(folder + "/meta.json"), atomically: true, encoding: .utf8)
+        }
+        let found = ImportNaming.contexts(dockerConfig: config.path)
+        #expect(found.map(\.name) == ["one", "two"] && found.map(\.host) == ["unix:///1", "unix:///2"])
+        #expect(ImportNaming.contexts(dockerConfig: config.path + "/none").isEmpty)
+    }
+
     @Test func endpoints() throws {
         #expect(try ImportNaming.socketPath(host: "unix:///a/b.sock") == "/a/b.sock")
         #expect(throws: ImportNaming.Malformed.self) { try ImportNaming.socketPath(host: "tcp://1.2.3.4:2375") }
@@ -82,8 +95,7 @@ import Testing
     }
 
     @Test func manifestDetectsContentAndOwnership() throws {
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("tm-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let dir = try scratchDir("tm")
         defer { try? FileManager.default.removeItem(at: dir) }
         let a = dir.appendingPathComponent("a.tar"), b = dir.appendingPathComponent("b.tar")
         try tar([("v/x", "hello"), ("v/y", "world")]).write(to: a)
@@ -100,7 +112,7 @@ import Testing
         header[156] = UInt8(ascii: "x")
         Array("00000000000".utf8).enumerated().forEach { header[124 + $0.offset] = $0.element }
         Array("77777777".utf8).enumerated().forEach { header[124 + $0.offset] = $0.element }   // 8 MiB
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("pax-\(UUID()).tar")
+        let url = testFolder.appendingPathComponent("pax-\(UUID()).tar")
         defer { try? FileManager.default.removeItem(at: url) }
         try Data(header).write(to: url)
         #expect(throws: (any Error).self) { try TarManifest.manifest(of: url) }

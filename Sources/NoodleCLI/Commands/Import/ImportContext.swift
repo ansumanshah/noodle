@@ -99,11 +99,21 @@ final class ImportContext {
         return ImportPlan.volumesInUse(containerInspects: try ids.map { try dst.inspect("containers", $0) })
     }
 
+    /// The data is not in the volume but in a Mac folder or in memory, so the volume is made again with the same options.
+    private func importOptionVolume(_ name: String, options: JSON, labels: JSON) -> String {
+        if (try? dst.volumes())?.contains(where: { $0["Name"] as? String == name }) ?? true { return "skipped (exists)" }
+        if dryRun { return "would create with the same driver options" }
+        do {
+            try dst.call("POST", "/volumes/create", json: ["Name": name, "DriverOpts": options, "Labels": labels])
+            volumeTargets[name] = name
+            return "created with the same driver options"
+        } catch { return "skipped (\(error))" }
+    }
+
     func importVolume(_ v: JSON, images: [ImageInfo]) throws -> String {
         let name = v["Name"] as? String ?? ""
-        guard (v["Driver"] as? String ?? "local") == "local", (v["Options"] as? JSON)?.isEmpty ?? true else {
-            return "skipped (non-local or option-backed volume)"
-        }
+        guard (v["Driver"] as? String ?? "local") == "local" else { return "skipped (needs a volume plugin)" }
+        if let options = v["Options"] as? JSON, !options.isEmpty { return importOptionVolume(name, options: options, labels: v["Labels"] as? JSON ?? [:]) }
         let existing = Set(try dst.volumes().compactMap { $0["Name"] as? String })
         let decision = ImportNaming.decide(name, exists: { existing.contains($0) }, policy: policy)
         if dryRun {
@@ -160,7 +170,13 @@ final class ImportContext {
         if let id = try prepareImage(image, notes: &notes) { config["Image"] = id }
         let missing = try remapVolumes(info: info, host: &host)
         if !missing.isEmpty { notes.append("volumes not imported, target starts them empty: \(missing.sorted().joined(separator: ", "))") }
+        host["Binds"] = (host["Binds"] as? [String])?.map { bind in
+            let (kept, dropped) = ImportPlan.withoutPodmanWords(bind: bind)
+            if !dropped.isEmpty { notes.append("\(dropped.joined(separator: ", ")) left out of the mount \(kept)") }
+            return kept
+        }
         config["NetworkingConfig"] = try networking(info: info, host: host)
+        try remapPidOwner(&host)
         config["HostConfig"] = host
         let target: String
         switch decision {
@@ -172,6 +188,13 @@ final class ImportContext {
         if dryRun { return "would create \(target)" + suffix }
         _ = try dst.call("POST", "/containers/create?name=\(urlEscape(target))", json: config)
         return "created \(target), not started; writable-layer changes are not copied" + suffix
+    }
+
+    /// `--pid container:` holds the other engine's ID. The container has the same name here once it is imported.
+    private func remapPidOwner(_ host: inout JSON) throws {
+        guard let mode = host["PidMode"] as? String, mode.hasPrefix("container:") else { return }
+        let owner = try src.inspect("containers", String(mode.dropFirst(10)))["Name"] as? String ?? ""
+        host["PidMode"] = "container:" + owner.drop { $0 == "/" }
     }
 
     /// Makes sure the image is on Noodle. Returns the image ID a digest-pinned reference must use instead, when the container is created.
@@ -241,8 +264,9 @@ final class ImportContext {
     private func networking(info: JSON, host: JSON) throws -> JSON {
         let networks = (info["NetworkSettings"] as? JSON)?["Networks"] as? JSON ?? [:]
         guard let net = ImportPlan.network(hostConfig: host, networks: networks) else { return [:] }
+        let source = try src.object("GET", "/networks/\(urlEscape(net.name))").value as? JSON ?? [:]
         // Containers sharing a network find it already there after the first one.
-        if !dryRun, try !dst.exists("/networks/\(urlEscape(net.name))") { try dst.call("POST", "/networks/create", json: ["Name": net.name, "Driver": "bridge"]) }
+        if !dryRun, try !dst.exists("/networks/\(urlEscape(net.name))") { try dst.call("POST", "/networks/create", json: ImportPlan.networkRequest(name: net.name, inspect: source)) }
         return ["EndpointsConfig": [net.name: ["Aliases": net.aliases]]]
     }
 }

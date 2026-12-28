@@ -86,7 +86,7 @@ public final class PartialBlob: @unchecked Sendable {
     func close() {
         guard fd >= 0 else { return }
         if !isShared && !consumed { unlink(url.path) }
-        Darwin.close(fd); fd = -1
+        DataFolderCopy.unlock(fd); fd = -1
     }
 
     deinit { close() }
@@ -124,7 +124,7 @@ extension BlobStore {
             var st = stat(), onDisk = stat()
             // The path must still name this inode: a discard or promote may have unlinked or replaced it before we got the lock.
             if fstat(fd, &st) != 0 || st.st_nlink == 0 || stat(path, &onDisk) != 0
-                || onDisk.st_ino != st.st_ino || onDisk.st_dev != st.st_dev { Darwin.close(fd); continue }
+                || onDisk.st_ino != st.st_ino || onDisk.st_dev != st.st_dev { DataFolderCopy.unlock(fd); continue }
             let p = PartialBlob(url: partialURL(digest), fd: fd, isShared: true)
             try p.rehash()
             return p

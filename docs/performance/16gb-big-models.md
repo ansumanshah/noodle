@@ -51,7 +51,7 @@ UD-IQ2_XXS (8.49 GB, one file) through llama.cpp b13007 on the 16 GB Mac mini M4
 | 40 | 63.6 | 862 | 10.7 | correct duration parser with three passing asserts |
 | 2,549 | 65.8 | 159 | 9.3 | "61", correct needle in a 2.5K-token list |
 
-An earlier run with the experts on the CPU (`--n-cpu-moe 99`) loaded in 18 s and decoded 2.4 tok/s while VM tests ran. The catalog pins UD-IQ2_XXS for 16 GB and up. Raw JSON: `/Volumes/Vault/Developer/Noodle/models/model-bench/16gb/inkling-gpu2.json`.
+An earlier run with the experts on the CPU (`--n-cpu-moe 99`) loaded in 18 s and decoded 2.4 tok/s while VM tests ran. The catalog pins UD-IQ2_XXS for 16 GB and up. Raw JSON: `benchmark-results/models-2026-11-and-12/16gb/inkling-gpu2.json`.
 
 Earlier notes: the pinned GGUFs (`unsloth/Inkling-2-Mini-GGUF` at `8078d149286eec7193795413b9e0643da6d11fa1`: UD-IQ2_XXS, UD-Q2_K_XL, the dspark drafter and mmproj-F16) and the MLX 2.5-bit pack are verified on the external disk, but the swap gate never opened again. The model is a 128-expert, 8-active MoE with 24 layers (GGUF architecture `inkling2_loop`, which b13007 loads), so `LlamaServer.handles` routes it to llama.cpp.
 
@@ -68,7 +68,7 @@ The default model (`mlx-community/gemma-4-e4b-it-4bit`) with Google's drafter (`
 | rewrite an email | 0 | 33.7 | 33.9 | 1.00 |
 | rewrite an email | 1.0 | 32.8 | 31.9 | 0.97 |
 
-Not shipped: no task got faster, and it needs about 160 MB more memory. mlx-serve often gave up on the drafter mid-answer because too few guesses were accepted. By default it does not start it at all on ordinary text (its n-gram gate), so these runs send `enable_drafter: true`. Raw JSON: `/Volumes/Vault/Developer/Noodle/models/model-bench/16gb/gemma4-e4b-drafter.json`.
+Not shipped: no task got faster, and it needs about 160 MB more memory. mlx-serve often gave up on the drafter mid-answer because too few guesses were accepted. By default it does not start it at all on ordinary text (its n-gram gate), so these runs send `enable_drafter: true`. Raw JSON: `benchmark-results/models-2026-11-and-12/16gb/gemma4-e4b-drafter.json`.
 
 ## Muse Glimmer 1.5 30B (2026-12-19)
 
@@ -87,10 +87,10 @@ The shipped file through `noodle model serve` (8K context, q8 cache, all layers 
 tokens (about 110 s). It found the needle in a 2,111-token list and answered `391, Canberra`. It reasons before every
 answer even with thinking off in the request, so with thinking on and a 2,000-token limit the same two prompts ran out
 of tokens before answering. Text only: the image and video projector is not loaded.
-Raw output: `/Volumes/Vault/Developer/Noodle/models/model-bench/glimmer-1.5/`.
+Raw output: `benchmark-results/models-2026-11-and-12/glimmer-1.5/`.
 
 ## nanoattention 0.3.7
 
 Cannot run either model on 16 GB. It accepts only 4- and 8-bit MLX weights (`src/weights.zig` infers bits per tensor and rejects others; `config.zig` `supportedBits` is 4 or 8). It maps each whole safetensors file into one Metal buffer (`src/metal.m`, `fm_wrap`) rather than streaming experts, and the smallest 4-bit checkpoints are about 17 GB (Inkling) and 19 GB (Qwen 4).
 
-Raw JSON per run: `/Volumes/Vault/Developer/Noodle/models/model-bench/16gb/`.
+Raw JSON per run: `benchmark-results/models-2026-11-and-12/16gb/`.

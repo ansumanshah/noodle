@@ -226,8 +226,8 @@ struct LogLine: View, Equatable {
 
     private var color: Color {
         switch entry.level {
-        case .error: Status.error
-        case .warn: Status.warning
+        case .error: Status.errorInk
+        case .warn: Status.warningInk
         case .debug: .secondary
         case .info: .primary
         }

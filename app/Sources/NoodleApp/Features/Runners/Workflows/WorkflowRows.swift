@@ -41,8 +41,8 @@ struct WorkflowDiffText: View {
 
     private func color(_ line: Substring) -> Color {
         if line.hasPrefix("+++") || line.hasPrefix("---") || line.hasPrefix("@@") { return .secondary }
-        if line.hasPrefix("+") { return Status.running }
-        if line.hasPrefix("-") { return Status.stopped }
+        if line.hasPrefix("+") { return Status.runningInk }
+        if line.hasPrefix("-") { return Status.stoppedInk }
         return .primary
     }
 }
@@ -78,8 +78,8 @@ struct WorkflowRunLog: View {
 
     private func tint(_ mark: WorkflowMockPlan.Mark) -> Color {
         switch mark {
-        case .real: Status.running
-        case .mocked: Status.warning
+        case .real: Status.runningInk
+        case .mocked: Status.warningInk
         case .skipped: .secondary
         }
     }

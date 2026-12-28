@@ -5,7 +5,7 @@
 #   tests/recovery.sh [cycles]      default 3 kill/restart cycles
 #
 # Evidence (daemon logs per cycle, VM console log, timings) is kept under
-# build/recovery/<timestamp>/ and never deleted. Isolation: fresh NOODLE_HOME under /tmp,
+# build/recovery/<timestamp>/ and never deleted. Isolation: fresh NOODLE_HOME under E2E_HOME_ROOT (default /tmp),
 # throwaway DOCKER_CONFIG; ~/.noodle and ~/.docker are never touched.
 # Env: NOODLED, NOODLE_RESOURCES, DOCKER_BIN, E2E_IMAGE (as in tests/e2e.sh).
 set -u
@@ -22,9 +22,9 @@ RES=${NOODLE_RESOURCES:-$ROOT/build/resources}
 export NOODLE_RESOURCES=$RES
 # vm.log is opt-in; the held-disk phase reads B's "VM start attempt" lines from it.
 export NOODLE_BOOT_CONSOLE=1
-NOODLE_HOME=$(mktemp -d /tmp/noodle-rec.XXXXXX); export NOODLE_HOME
+NOODLE_HOME=$(mktemp -d "${E2E_HOME_ROOT:-/tmp}/noodle-rec.XXXXXX") || exit 2; export NOODLE_HOME
 EVID=$ROOT/build/recovery/$(date +%Y%m%d-%H%M%S); mkdir -p "$EVID"
-WORK=$(mktemp -d "${TMPDIR:-/tmp}/noodle-rec-work.XXXXXX"); mkdir -p "$WORK/cfg"
+WORK=$(mktemp -d "${TMPDIR:-/tmp}/noodle-rec-work.XXXXXX") || { rmdir "$NOODLE_HOME"; exit 2; }; mkdir -p "$WORK/cfg"
 export DOCKER_CONFIG=$WORK/cfg DOCKER_HOST=unix://$NOODLE_HOME/run/docker.sock DOCKER_CLI_HINTS=false
 unset DOCKER_CONTEXT DOCKER_TLS_VERIFY DOCKER_CERT_PATH DOCKER_API_VERSION
 mkdir -p "$NOODLE_HOME/boot"
@@ -138,7 +138,8 @@ fi
 # inode with the first (home A). While A's VM holds the disk, B's VM start gets the real
 # "storage device attachment is invalid" error; killing A releases it and B must recover.
 stop_daemon
-A=$(mktemp -d /tmp/noodle-recA.XXXXXX); B=$(mktemp -d /tmp/noodle-recB.XXXXXX)
+A=$(mktemp -d "${E2E_HOME_ROOT:-/tmp}/noodle-recA.XXXXXX") || exit 2
+B=$(mktemp -d "${E2E_HOME_ROOT:-/tmp}/noodle-recB.XXXXXX") || { rmdir "$A"; exit 2; }
 for h in "$A" "$B"; do mkdir -p "$h/boot"; cp "$NOODLE_HOME"/boot/* "$h/boot/"; done
 cleanup2() { kill -KILL "$PA" "$PB" 2>/dev/null; rm -rf "$A" "$B"; }
 trap 'cleanup2; cleanup' EXIT

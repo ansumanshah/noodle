@@ -23,6 +23,19 @@ enum Radius {
     static let card: CGFloat = 12
 }
 
+/// Every chart: quiet grid, solid colour, no gradients. The numbers carry the page, the drawing supports them.
+enum ChartStyle {
+    /// The one number a page is about.
+    static let hero = Font.system(size: 44, weight: .semibold).monospacedDigit()
+    static let line: CGFloat = 2.5
+    static let point: CGFloat = 60
+    static let grid = 0.1
+    static let area = 0.1
+    /// A bar behind the text of its own row.
+    static let bar = 0.18
+    static let barHovered = 0.3
+}
+
 /// One row height for every list and table, so pages line up when you switch between them.
 enum RowSize {
     static let height: CGFloat = 28
@@ -32,8 +45,6 @@ enum RowSize {
 enum Control {
     static let height: CGFloat = 32
     static let chipHeight: CGFloat = 28
-    /// Items inside the window toolbar (host chip, section pill), which the system keeps shorter than page controls.
-    static let barHeight: CGFloat = 24
     static let radius = Radius.panel
     static let gap = Space.s
     static let hairline: CGFloat = 0.5
@@ -91,6 +102,18 @@ enum Status {
     static let stopped = Color(nsColor: .systemRed)
     static let error = stopped
     static let warning = Color(nsColor: .systemOrange)
+
+    /// The same colours for words and symbols. The system ones reach only about 2:1 on white, so light mode gets
+    /// darker shades that pass 4.5:1 on a card, also on their own 15% fill. Dark mode keeps the system colours, with a slightly lighter red for the same reason.
+    static let runningInk = WorkspaceStyle.dynamic(light: 0x1a6e2e, dark: .systemGreen)
+    static let stoppedInk = WorkspaceStyle.dynamic(light: 0xb3261e, dark: WorkspaceStyle.rgb(0xff6961))
+    static let errorInk = stoppedInk
+    static let warningInk = WorkspaceStyle.dynamic(light: 0x8a4b00, dark: .systemOrange)
+
+    /// The readable shade of a status tint; any other colour is returned as it is.
+    static func ink(_ tint: Color) -> Color {
+        tint == running ? runningInk : tint == stopped ? stoppedInk : tint == warning ? warningInk : tint
+    }
 }
 
 extension View {
@@ -98,12 +121,15 @@ extension View {
     func standardRows() -> some View { environment(\.defaultMinListRowHeight, RowSize.height) }
 
     /// A grouped surface on the content layer: neutral fill, no border, optional wash of the page's product colour.
-    func cardSurface(padding: CGFloat = Space.panel, tinted: Bool = true) -> some View { modifier(CardSurface(padding: padding, tinted: tinted)) }
+    func cardSurface(padding: CGFloat = Space.panel, tinted: Bool = false) -> some View { modifier(CardSurface(padding: padding, tinted: tinted)) }
 
     /// The one control surface: `Control.height`, `Control.radius`, neutral fill, no border. Tinted controls (Start, Stop) keep their hue.
     func controlSurface(tint: Color = .primary, pressed: Bool = false, hovered: Bool = false, radius: CGFloat = Control.radius) -> some View {
         modifier(ControlSurface(tint: tint, pressed: pressed, hovered: hovered, radius: radius))
     }
+
+    /// Where a person writes a sentence, not a search word: larger than a control, outlined, and in the page's tone while typing.
+    func promptSurface(focused: Bool) -> some View { modifier(PromptSurface(focused: focused)) }
 
     /// The one error or warning surface: a faint fill of `tint` (`Status.error` or `Status.warning`).
     func errorSurface(_ tint: Color = Status.error, radius: CGFloat = Radius.card) -> some View {
@@ -125,6 +151,18 @@ extension View {
 extension ColorScheme {
     var controlLine: Double { self == .dark ? 0.1 : 0.2 }
     var cardFill: Double { self == .dark ? 0.07 : 0.045 }
+}
+
+private struct PromptSurface: ViewModifier {
+    let focused: Bool
+    @Environment(\.productTone) private var tone
+    @Environment(\.colorScheme) private var scheme
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
+        content.background(shape.fill(Color.primary.opacity(scheme.cardFill / 2)))
+            .overlay(shape.strokeBorder(focused ? tone.base : Color.primary.opacity(scheme.controlLine), lineWidth: focused ? 1.5 : 1))
+            .motion(Motion.snappy, value: focused)
+    }
 }
 
 private struct HoverFill: ViewModifier {
@@ -155,9 +193,8 @@ private struct ControlSurface: ViewModifier {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         // Three steps of one fill: rest, hover, pressed.
         let fill = pressed ? (neutral ? 0.16 : 0.26) : hovered ? (neutral ? 0.12 : 0.21) : (neutral ? 0.07 : 0.15)
-        content.frame(height: Control.height)
-            .glassSurface(radius: radius, tint: tint)
-            .background(tint.opacity(fill), in: shape)
+        // Straight on what is behind it, so it darkens a white card, the gray sidebar and a tinted row alike.
+        content.frame(height: Control.height).background(tint.opacity(fill), in: shape)
     }
 }
 
@@ -223,7 +260,7 @@ struct ControlButtonStyle: ButtonStyle {
     }
 
     private func label(_ configuration: Configuration, tone: WorkspaceStyle.Tone, isEnabled: Bool, hovered: Bool) -> some View {
-        let color = tint ?? tone.ink
+        let color = tint.map(Status.ink) ?? tone.ink
         let radius = round ? Control.height / 2 : Control.radius
         return configuration.label
             .font(.callout.weight(.semibold))
@@ -233,7 +270,10 @@ struct ControlButtonStyle: ButtonStyle {
             .padding(.horizontal, square ? 0 : Space.m)
             .frame(width: square ? Control.height : nil)
             .frame(maxWidth: fill ? .infinity : nil)
-            .controlSurface(tint: tint == nil ? tone.base : color, pressed: configuration.isPressed, hovered: hovered && isEnabled, radius: radius)
+            .controlSurface(tint: tint ?? tone.base, pressed: configuration.isPressed, hovered: hovered && isEnabled, radius: radius)
+            // Red and green words need the page's own ground: on a selected row's tint they lose contrast.
+            .background(tint == Status.running || tint == Status.stopped ? WorkspaceStyle.content : .clear,
+                        in: .rect(cornerRadius: radius, style: .continuous))
             .scaleEffect(configuration.isPressed ? 0.96 : 1)
             .opacity(isEnabled ? 1 : 0.45)
             .contentShape(.rect(cornerRadius: radius, style: .continuous))

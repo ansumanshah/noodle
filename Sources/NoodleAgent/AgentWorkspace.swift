@@ -99,60 +99,18 @@ public struct AgentWorkspace: Sendable {
     }
 
     @discardableResult
-    static func exec(_ exe: String, _ args: [String], environment: [String: String]? = nil) throws -> (code: Int32, out: String, data: Data) {
+    static func exec(_ exe: String, _ args: [String], environment: [String: String]? = nil, input: URL? = nil, errors: Bool = true) throws -> (code: Int32, out: String, data: Data) {
         let p = Process()
         p.executableURL = URL(fileURLWithPath: exe)
         p.arguments = args
         if let environment { p.environment = environment }
         let pipe = Pipe()
         p.standardOutput = pipe
-        p.standardError = pipe
-        p.standardInput = FileHandle.nullDevice
+        p.standardError = errors ? pipe : FileHandle.nullDevice
+        p.standardInput = try input.map { try FileHandle(forReadingFrom: $0) } ?? FileHandle.nullDevice
         try p.run()
         let data = pipe.fileHandleForReading.readDataToEndOfFile()
         p.waitUntilExit()
         return (p.terminationStatus, String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines), data)
     }
-}
-
-/// Applies a run's patch to the original folder. Never commits.
-public func applyAgentPatch(_ patch: URL, to folder: URL, git: String = "/usr/bin/git") throws -> String {
-    try applyAgentPatch(Data(contentsOf: patch), to: folder, git: git)
-}
-
-/// Applies exactly these bytes: they go to a private temporary file first, so what git checks and applies is
-/// what the caller reviewed, whatever happens to the stored patch meanwhile.
-public func applyAgentPatch(_ data: Data, to folder: URL, git: String = "/usr/bin/git") throws -> String {
-    let dir = FileManager.default.temporaryDirectory.appendingPathComponent("noodle-agent-apply-\(UUID().uuidString)")
-    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
-    defer { try? FileManager.default.removeItem(at: dir) }
-    let patch = dir.appendingPathComponent("changes.patch")
-    try data.write(to: patch)
-    // The user's own repository and config, but never the key: .gitattributes filters run during apply.
-    let env = DockerCLI.scrub(ProcessInfo.processInfo.environment)
-    let isRepo = (try? AgentWorkspace.exec(git, ["-C", folder.path, "rev-parse", "--is-inside-work-tree"], environment: env))?.out == "true"
-    // --3way stages the result but needs the index to match the folder: a file with unstaged edits (the run copied
-    // them, so the patch is based on them) fails it. Then the patch goes to the folder alone, and only the files it
-    // creates are staged, so the user's own unstaged edits stay unstaged.
-    let base = ["-C", folder.path, "apply"]
-    var threeWay = isRepo
-    if threeWay {
-        _ = try? AgentWorkspace.exec(git, ["-C", folder.path, "update-index", "-q", "--refresh"], environment: env)
-        threeWay = try AgentWorkspace.exec(git, base + ["--check", "--3way", patch.path], environment: env).code == 0
-    }
-    if !threeWay {
-        let check = try AgentWorkspace.exec(git, base + ["--check", patch.path], environment: env)
-        guard check.code == 0 else { throw AgentError.workspace("patch does not apply cleanly:\n\(check.out)") }
-    }
-    let apply = try AgentWorkspace.exec(git, base + (threeWay ? ["--3way"] : []) + [patch.path], environment: env)
-    guard apply.code == 0 else { throw AgentError.workspace("git apply failed:\n\(apply.out)") }
-    if isRepo && !threeWay {
-        let summary = try AgentWorkspace.exec(git, base + ["--summary", patch.path], environment: env).out
-        let created = summary.split(separator: "\n").compactMap { line -> String? in
-            let parts = line.split(separator: " ", maxSplits: 3)
-            return parts.count == 4 && parts[0] == "create" && parts[1] == "mode" ? String(parts[3]) : nil
-        }
-        if !created.isEmpty { _ = try AgentWorkspace.exec(git, ["-C", folder.path, "add", "--"] + created, environment: env) }
-    }
-    return apply.out
 }

@@ -9,6 +9,7 @@ import Testing
         (#"cornerRadius: *[0-9]"#, "corner radius literal: use Radius.*"),
         (#"Color\(hex|0x[0-9A-Fa-f]{6}"#, "hex colour: use the product tone"),
         (#"\.frame\([^)]*height: *(2[89]|3[0-9]|4[0-9])\b"#, "control-sized height literal: use Control.* or Tile.*"),
+        (#"\.gradient\b"#, "gradient fill: charts and controls use a solid colour (ChartStyle)"),
         (#"Color\.(red|green|orange)\b|(foregroundStyle\(|tint: )\.(red|green|orange)\b"#, "raw status colour: use Status.*"),
     ]
 

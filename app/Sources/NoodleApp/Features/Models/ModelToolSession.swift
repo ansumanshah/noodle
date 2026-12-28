@@ -11,6 +11,8 @@ struct ModelToolApproval: Identifiable, Equatable {
     let folder: String
     let diff: String
     let creates: Bool
+    /// Set when a tool server's tool waits instead of a write: its name. `path` is then the tool and `diff` its arguments.
+    var server: String?
 }
 
 /// Runs the model's tool calls for one chat turn and keeps what the transcript shows: live cards, the pending
@@ -22,6 +24,8 @@ final class ModelToolSession {
         var folders: [String] = []
         var alwaysWrite: [String] = []
         var allowAlways: @MainActor (String) -> Void = { _ in }
+        /// The folder this turn works on; empty for a chat without one. Remembered answers belong to it.
+        var place: String { folders.first ?? "" }
     }
 
     private(set) var live: [ModelToolCall] = []
@@ -45,7 +49,9 @@ final class ModelToolSession {
     @ObservationIgnored var acceptsImages = false
     /// Where a result image is saved for the transcript; nil (previews, tests) keeps it out of the chat's files.
     @ObservationIgnored var home: URL?
-    @ObservationIgnored private var imageResult: Data?
+    /// Tools from tool servers, offered beside the built-in ones and in Agent mode. nil in tests and previews.
+    @ObservationIgnored var servers: ToolServersStore?
+    @ObservationIgnored var imageResult: Data?
     @ObservationIgnored private var queuedImages: [String] = []
     /// Agent mode: runs every call in its container instead of the built-in tools (`ChatAgentSession`).
     @ObservationIgnored var external: (@MainActor (ModelToolRequest) async throws -> (String, String))?
@@ -120,15 +126,19 @@ final class ModelToolSession {
             imageResult = nil
             var (summary, text) = try await perform(request, id: call.id, context: context)
             if let data = imageResult {
-                guard let jpeg = ModelChatAttachments.downscaledJPEG(data) else { throw ModelToolError(String(localized: "That image could not be read.")) }
+                let jpeg = ModelChatAttachments.downscaledJPEG(data)
+                guard jpeg != nil || !text.isEmpty else { throw ModelToolError(String(localized: "That image could not be read.")) }
                 // Unreferenced if the turn fails before its message saves; the next launch sweeps it (ModelChatAttachments.sweep).
-                call.image = home.flatMap { try? ModelChatAttachments.save(jpeg, home: $0) }
-                if acceptsImages {
+                call.image = home.flatMap { home in jpeg.flatMap { try? ModelChatAttachments.save($0, home: home) } }
+                let note: String
+                if let jpeg, acceptsImages {
                     queuedImages.append(ModelChatAttachments.dataURL(jpeg))
-                    text = "The image follows in the next message."
+                    note = "The image follows in the next message."
                 } else {
-                    text = "This is an image, and the current model cannot see images."
+                    note = jpeg == nil ? "It came with an image that could not be read." : "This is an image, and the current model cannot see images."
                 }
+                // Tool servers often answer with words and a picture. The note comes first, so a long text cannot push it out.
+                text = text.isEmpty ? note : note + "\n\n" + text
             }
             call.state = .done
             call.summary = summary
@@ -137,9 +147,9 @@ final class ModelToolSession {
             return ModelTools.modelText(text)
         } catch let denied as Denied {
             call.state = .denied
-            call.summary = String(localized: "Not allowed to write \(denied.name)")
+            call.summary = denied.isTool ? String(localized: "Not allowed to use \(denied.name)") : String(localized: "Not allowed to write \(denied.name)")
             live[index] = call
-            return "The user did not allow this write."
+            return denied.isTool ? "The user did not allow this tool call." : "The user did not allow this write."
         } catch {
             call.state = .failed
             call.summary = error.localizedDescription
@@ -148,7 +158,7 @@ final class ModelToolSession {
         }
     }
 
-    private struct Denied: Error { let name: String }
+    struct Denied: Error { let name: String; var isTool = false }
 
     private static func running(_ request: ModelToolRequest) -> String {
         let target = (try? ModelTools.argument(request.name == "read_web_page" ? "url" : "path", in: request.arguments)) ?? ""
@@ -163,6 +173,7 @@ final class ModelToolSession {
     }
 
     private func perform(_ request: ModelToolRequest, id: String, context: Context) async throws -> (String, String) {
+        if let found = servers?.tool(named: request.name) { return try await callServer(found.server, found.tool, request, id: id, context: context) }
         if let external { return try await external(request) }
         let arguments = request.arguments
         switch request.name {
@@ -198,13 +209,16 @@ final class ModelToolSession {
         let exists = FileManager.default.fileExists(atPath: target.path)
         let previous = exists ? try ModelToolFiles.contents(of: target.path, folders: context.folders) : nil
         let name = (target.path as NSString).lastPathComponent
-        if !context.alwaysWrite.contains(target.folder) {
+        let known = servers?.rules.answer(writing: target.path, in: target.folder)
+        if known == .never { throw Denied(name: name) }
+        // A chat's own "always" only counts without the shared list: the page has to show everything that is allowed.
+        if known != .allow, servers != nil || !context.alwaysWrite.contains(target.folder) {
             let approval = ModelToolApproval(id: id, path: target.path, folder: target.folder,
                                              diff: ChatAgentPolicy.visibleLines(ModelToolFiles.diff(old: previous.map { String(decoding: $0, as: UTF8.self) }, new: content)),
                                              creates: !exists)
             switch await ask(approval) {
             case .deny: throw Denied(name: name)
-            case .always: context.allowAlways(target.folder)
+            case .always: if let rules = servers?.rules { rules.set(.allow, .write, in: target.folder) } else { context.allowAlways(target.folder) }
             case .once: break
             }
             // The wait can be long: refuse if the file moved or changed meanwhile, so Undo restores what the user saw.
@@ -227,7 +241,7 @@ final class ModelToolSession {
     }
 
     /// Waits for Allow or Deny. Stopping the reply denies.
-    private func ask(_ approval: ModelToolApproval) async -> ModelToolApproval.Decision {
+    func ask(_ approval: ModelToolApproval) async -> ModelToolApproval.Decision {
         decide(.deny)
         return await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in

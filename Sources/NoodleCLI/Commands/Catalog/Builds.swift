@@ -5,12 +5,10 @@ private let buildsUsage = "usage: noodle builds list [--json] | inspect ID | log
 
 private typealias BuildRecord = (file: URL, fields: [String: Any])
 
-// Local catalog clients. These commands never connect to the socket or start the daemon.
+// Local catalog clients. Apart from `image list|rm`, these commands never connect to the socket or start the daemon.
 func cmdBuildCatalog(_ args: [String], paths: NoodlePaths) {
     if args.first == "image" {
-        guard args.dropFirst().first == "layers" else {
-            die("usage: noodle image layers IMAGE [--json]\nFor other image commands, use docker --context noodle image.", code: 2)
-        }
+        guard args.dropFirst().first == "layers" else { cmdImages(Array(args.dropFirst())); return }
         cmdImageLayers(Array(args.dropFirst(2)), paths: paths)
         return
     }
@@ -109,6 +107,7 @@ private struct LayerCatalogImage: Decodable {
         var history: [Entry]?
     }
     var id: String
+    var architecture: String?
     var repoTags: [String]
     var repoDigests: [String]
     var layers: [Layer]
@@ -131,11 +130,14 @@ private func cmdImageLayers(_ args: [String], paths: NoodlePaths) {
         let reference = familiar(name)
         let hex = name.hasPrefix("sha256:") ? String(name.dropFirst(7)) : name
         let isID = !hex.isEmpty && hex.allSatisfy { $0.isHexDigit && !$0.isUppercase }
-        let matches = catalog.values.filter { image in
+        var matches = catalog.values.filter { image in
             image.repoTags.contains { familiar($0) == reference }
                 || image.repoDigests.contains { familiar($0) == reference }
                 || (isID && image.id.dropFirst(7).hasPrefix(hex))
         }
+        // One tag may hold the same image for several platforms: show the one this Mac runs.
+        let own = matches.filter { $0.architecture == "arm64" }
+        if !isID, own.count == 1 { matches = own }
         guard matches.count == 1, let image = matches.first else {
             die(matches.isEmpty ? "image not found: \(name)" : "image reference is ambiguous: \(name)")
         }

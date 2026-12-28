@@ -13,5 +13,13 @@ enum Fmt {
     static func ago(_ unix: Int) -> String {
         unix <= 0 ? "—" : rel.localizedString(for: Date(timeIntervalSince1970: TimeInterval(unix)), relativeTo: .now)
     }
+    /// An RFC 3339 time as people write it, such as "6 Nov 2026 at 2:30 PM". Text that is no time stays as it is.
+    static func moment(_ text: String, locale: Locale = .autoupdatingCurrent, timeZone: TimeZone = .autoupdatingCurrent) -> String {
+        guard let date = (try? Date(text, strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: true)))
+            ?? (try? Date(text, strategy: .iso8601)) else { return text }
+        var style = Date.FormatStyle(date: .abbreviated, time: .shortened, locale: locale)
+        style.timeZone = timeZone
+        return date.formatted(style)
+    }
     static func percent(_ v: Double) -> String { String(format: "%.1f%%", v) }
 }

@@ -1,4 +1,4 @@
-import Foundation
+import SwiftUI
 
 /// One Compose project as the containers' labels describe it. Nothing is stored: it is rebuilt on every refresh.
 struct ComposeProjectInfo: Identifiable, Hashable, Sendable {
@@ -11,6 +11,23 @@ struct ComposeProjectInfo: Identifiable, Hashable, Sendable {
     var id: String { name }
     var runningCount: Int { containers.filter(\.isRunning).count }
     var canRunFromFiles: Bool { !configFiles.isEmpty }
+}
+
+extension ComposeProjectInfo {
+    enum Health { case failing, running, partial }
+    /// Failing by the Overview's rule, so both pages say the same about a project.
+    var health: Health {
+        if !OverviewProblems.failing(containers).isEmpty { return .failing }
+        return !containers.isEmpty && runningCount == containers.count ? .running : .partial
+    }
+    /// Green only when everything runs.
+    var countColor: Color {
+        switch health {
+        case .failing: Status.errorInk
+        case .running: Status.runningInk
+        case .partial: .secondary
+        }
+    }
 }
 
 enum ComposeAction: Hashable, Sendable {

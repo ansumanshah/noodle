@@ -59,7 +59,7 @@ struct DockerDefaultSheet: View {
                 HStack { ProgressView().controlSize(.small); Text("Checking Docker…").foregroundStyle(.secondary) }
             }
             if let working { HStack { ProgressView().controlSize(.small); Text(working).lineLimit(2) } }
-            if let error { Text(error).foregroundStyle(Status.error).textSelection(.enabled).frame(maxHeight: 120) }
+            if let error { Text(error).foregroundStyle(Status.errorInk).textSelection(.enabled).frame(maxHeight: 120) }
             HStack {
                 if plan?.contextMissing == true {
                     Button("Add Context Only") { run(addContextOnly) }

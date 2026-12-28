@@ -1,0 +1,23 @@
+---
+title: Argo CD
+description: See what your team's Argo CD has deployed, what is behind Git and what is unwell.
+---
+
+Runners has an Argo CD page for an Argo CD your team already runs. It lists every application your token can see. The ones that are behind Git or unwell come first, with the reason Argo CD gives.
+
+Noodle only reads. The page has no Sync button, because this is usually production.
+
+## Connect
+
+Choose Connect Argo CD, then type its address, with the path if it has one. Add a token of an Argo CD account that may only get applications. Whoever runs your Argo CD can make one. In its policy, that right looks like this:
+
+```csv
+p, role:noodle, applications, get, */*, allow
+g, noodle, role:noodle
+```
+
+The address and the token are saved in your Keychain. The token goes from this Mac straight to your Argo CD.
+
+An address without `https` works only for this Mac or your own network, so nobody can read the token on the way. If your company signs its own certificates, that certificate has to be trusted in this Mac's Keychain.
+
+For an Argo CD in Noodle's own Kubernetes cluster, use the Kubernetes page. That one can sync.

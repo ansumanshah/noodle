@@ -1,0 +1,970 @@
+{
+  "updated": "2026-12-27",
+  "groups": [
+    {
+      "id": "noodle",
+      "title": "Noodle on Mac",
+      "description": "Drive local models, Docker containers, Linux VMs, GitHub Actions runners and Dockerfile builds from your coding agent.",
+      "tone": "models",
+      "slugs": [
+        "noodle",
+        "noodle-containers",
+        "noodle-models",
+        "noodle-runners",
+        "optimize-dockerfile"
+      ]
+    },
+    {
+      "id": "running-agents",
+      "title": "Running agents",
+      "description": "Parallel coding agents on one machine.",
+      "tone": "runners",
+      "slugs": [
+        "delegate",
+        "build-queue",
+        "ui-qa",
+        "local-tools",
+        "handoff"
+      ]
+    },
+    {
+      "id": "shipping-prs",
+      "title": "Shipping PRs",
+      "description": "Prove, review, file and land pull requests.",
+      "tone": "containers",
+      "slugs": [
+        "ship-pr",
+        "ready-pr",
+        "second-opinion",
+        "open-pr",
+        "watch-pr",
+        "take-over",
+        "stale-pr",
+        "reply-pr",
+        "repo-cleanup"
+      ]
+    },
+    {
+      "id": "think-and-write",
+      "title": "Think and write",
+      "description": "Settle plans, test first, hand people the steps only they can do.",
+      "tone": "models",
+      "slugs": [
+        "grill",
+        "tdd",
+        "human-steps",
+        "skill-writing"
+      ]
+    }
+  ],
+  "skills": [
+    {
+      "slug": "noodle",
+      "name": "noodle",
+      "heading": "Noodle",
+      "group": "noodle",
+      "groupTitle": "Noodle on Mac",
+      "tone": "models",
+      "requiresNoodle": true,
+      "sourceRepo": "ansumanshah/noodle",
+      "sourcePath": ".claude-plugin/skills/noodle/SKILL.md",
+      "githubUrl": "https://github.com/ansumanshah/noodle/blob/main/.claude-plugin/skills/noodle/SKILL.md",
+      "description": "Drive Noodle on a Mac from the command line. Use when a task needs Docker containers, Compose, a Linux VM, a local AI model or a GitHub Actions job on this Mac and Noodle is installed, or when a noodle command fails.",
+      "seoTitle": "Noodle: Agent Skill",
+      "seoDescription": "Drive Noodle on a Mac from the command line. Use when a task needs Docker containers, Compose, a Linux VM, a local AI model or a GitHub Actions job on...",
+      "summary": [
+        "Noodle is one Mac app with three parts: containers (the Docker Engine API), local models (an OpenAI-compatible endpoint) and runners (GitHub Actions jobs on this Mac). Everything is reachable through the noodle CLI, the standard docker CLI and plain HTTP. There is no MCP server.",
+        "One JSON object with schemaVersion: 1. It never starts anything, so it is safe to poll. Exit 0 means the engine answers; exit 3 means it is down, so run noodle start and check again. paths.socket is the Docker socket. If noodle is not on PATH, run /Applications/Noodle.app/Contents/Helpers/noodle setup --path."
+      ],
+      "sections": [
+        "1. Check state",
+        "2. Pick the part",
+        "3. Rules every command follows",
+        "When something is wrong"
+      ],
+      "install": [
+        {
+          "label": "Install Noodle (Homebrew)",
+          "cmd": "brew install --cask ansumanshah/tap/noodle"
+        },
+        {
+          "label": "Add with skills CLI",
+          "cmd": "npx skills add ansumanshah/noodle --skill noodle"
+        }
+      ]
+    },
+    {
+      "slug": "noodle-containers",
+      "name": "noodle-containers",
+      "heading": "Noodle containers",
+      "group": "noodle",
+      "groupTitle": "Noodle on Mac",
+      "tone": "containers",
+      "requiresNoodle": true,
+      "sourceRepo": "ansumanshah/noodle",
+      "sourcePath": ".claude-plugin/skills/noodle-containers/SKILL.md",
+      "githubUrl": "https://github.com/ansumanshah/noodle/blob/main/.claude-plugin/skills/noodle-containers/SKILL.md",
+      "description": "Run containers on Noodle. Use for docker run, build and Compose against the noodle context, the managed Kubernetes cluster, Linux machines, shared Mac folders, named localhost URLs, public links, image scans and importing from another engine.",
+      "seoTitle": "Noodle containers: Agent Skill",
+      "seoDescription": "Run containers on Noodle. Use for docker run, build and Compose against the noodle context, the managed Kubernetes cluster, Linux machines, shared Mac...",
+      "summary": [
+        "Noodle serves the Docker Engine API, so the standard tools work unchanged. Check noodle status --json first (exit 3: run noodle start).",
+        "Always pass --context noodle; plain docker targets Noodle only when it is the default context. Images are linux/arm64. The build worker starts on the first build and stops when idle."
+      ],
+      "sections": [
+        "Containers, builds, Compose",
+        "Mac folders",
+        "Names and ports",
+        "Kubernetes",
+        "Linux machines",
+        "Other commands",
+        "Cleanup"
+      ],
+      "install": [
+        {
+          "label": "Install Noodle (Homebrew)",
+          "cmd": "brew install --cask ansumanshah/tap/noodle"
+        },
+        {
+          "label": "Add with skills CLI",
+          "cmd": "npx skills add ansumanshah/noodle --skill noodle-containers"
+        }
+      ]
+    },
+    {
+      "slug": "noodle-models",
+      "name": "noodle-models",
+      "heading": "Noodle models",
+      "group": "noodle",
+      "groupTitle": "Noodle on Mac",
+      "tone": "models",
+      "requiresNoodle": true,
+      "sourceRepo": "ansumanshah/noodle",
+      "sourcePath": ".claude-plugin/skills/noodle-models/SKILL.md",
+      "githubUrl": "https://github.com/ansumanshah/noodle/blob/main/.claude-plugin/skills/noodle-models/SKILL.md",
+      "description": "Run local AI models with Noodle. Use to download, chat with or serve a model on this Mac, get the OpenAI-compatible base URL and key for a tool or script, call embeddings, speech, image or video endpoints, or reach the model from a container.",
+      "seoTitle": "Noodle models: Agent Skill",
+      "seoDescription": "Run local AI models with Noodle. Use to download, chat with or serve a model on this Mac, get the OpenAI-compatible base URL and key for a tool or...",
+      "summary": [
+        "Models run on the Mac itself. The container engine can stay off.",
+        "catalog is what can be pulled, list is what is installed. Check the size in the catalog against free memory before pulling a large one: qwen3.5-4b is the safe pick on 16 GB, bonsai2-27b is stronger but needs about 10 GB free. A local file works too: noodle model import file.gguf my-id."
+      ],
+      "sections": [
+        "1. Pick and download",
+        "2. One prompt, no server",
+        "3. Serve it",
+        "4. Call it",
+        "From a container or pod",
+        "Stop"
+      ],
+      "install": [
+        {
+          "label": "Install Noodle (Homebrew)",
+          "cmd": "brew install --cask ansumanshah/tap/noodle"
+        },
+        {
+          "label": "Add with skills CLI",
+          "cmd": "npx skills add ansumanshah/noodle --skill noodle-models"
+        }
+      ]
+    },
+    {
+      "slug": "noodle-runners",
+      "name": "noodle-runners",
+      "heading": "Noodle runners",
+      "group": "noodle",
+      "groupTitle": "Noodle on Mac",
+      "tone": "runners",
+      "requiresNoodle": true,
+      "sourceRepo": "ansumanshah/noodle",
+      "sourcePath": ".claude-plugin/skills/noodle-runners/SKILL.md",
+      "githubUrl": "https://github.com/ansumanshah/noodle/blob/main/.claude-plugin/skills/noodle-runners/SKILL.md",
+      "description": "Run GitHub Actions jobs on this Mac with Noodle Runners. Use to add a repository, choose a runs-on line, check that the Mac is ready for CI, see why a job is waiting or held, free disk space the runners used, or explain a build that broke after a toolchain update.",
+      "seoTitle": "Noodle runners: Agent Skill",
+      "seoDescription": "Run GitHub Actions jobs on this Mac with Noodle Runners. Use to add a repository, choose a runs-on line, check that the Mac is ready for CI, see why a...",
+      "summary": [
+        "Noodle registers self-hosted runners per repository and gives each job a fresh runner: a container for Linux jobs, a fresh folder on the Mac for macOS jobs.",
+        "It only reads. Exit 1 means at least one check is a problem; each finding carries a one-line fix. GitHub sign-in happens in the app (Settings, Docker, GitHub Container Registry, \"Also use for git clone and runners\"), and the Xcode fixes need sudo, so hand those to the user."
+      ],
+      "sections": [
+        "1. Check the Mac",
+        "2. Add a repository",
+        "3. Set runs-on",
+        "4. Watch",
+        "5. Keep it healthy",
+        "Stop"
+      ],
+      "install": [
+        {
+          "label": "Install Noodle (Homebrew)",
+          "cmd": "brew install --cask ansumanshah/tap/noodle"
+        },
+        {
+          "label": "Add with skills CLI",
+          "cmd": "npx skills add ansumanshah/noodle --skill noodle-runners"
+        }
+      ]
+    },
+    {
+      "slug": "optimize-dockerfile",
+      "name": "optimize-dockerfile",
+      "heading": "Optimize a Dockerfile",
+      "group": "noodle",
+      "groupTitle": "Noodle on Mac",
+      "tone": "containers",
+      "requiresNoodle": false,
+      "sourceRepo": "ansumanshah/noodle",
+      "sourcePath": ".claude-plugin/skills/optimize-dockerfile/SKILL.md",
+      "githubUrl": "https://github.com/ansumanshah/noodle/blob/main/.claude-plugin/skills/optimize-dockerfile/SKILL.md",
+      "description": "Make a Dockerfile build faster and its image smaller and safer, measured before and after. Use when asked to optimize, slim or review a Dockerfile, improve layer caching, or when an image is too big or a small code change forces a slow rebuild.",
+      "seoTitle": "Optimize a Dockerfile: Agent Skill",
+      "seoDescription": "Make a Dockerfile build faster and its image smaller and safer, measured before and after. Use when asked to optimize, slim or review a Dockerfile...",
+      "summary": [
+        "Works with any engine the docker CLI talks to: Docker Desktop, OrbStack, Colima, Podman's Docker socket or Noodle. Every claim in the final report comes from a measurement, not from the checklist.",
+        "Keep the original as Dockerfile.before, then run the measure.sh that sits in this skill's scripts/ folder from the project root:"
+      ],
+      "sections": [
+        "1. Measure the baseline",
+        "2. Find where the bytes and seconds go",
+        "3. Change the Dockerfile",
+        "4. Verify",
+        "5. Report"
+      ],
+      "install": [
+        {
+          "label": "Install Noodle (Homebrew)",
+          "cmd": "brew install --cask ansumanshah/tap/noodle"
+        },
+        {
+          "label": "Add with skills CLI",
+          "cmd": "npx skills add ansumanshah/noodle --skill optimize-dockerfile"
+        }
+      ]
+    },
+    {
+      "slug": "delegate",
+      "name": "delegate",
+      "heading": "Delegate",
+      "group": "running-agents",
+      "groupTitle": "Running agents",
+      "tone": "runners",
+      "requiresNoodle": false,
+      "sourceRepo": "ansumanshah/skills",
+      "sourcePath": "skills/delegate/SKILL.md",
+      "githubUrl": "https://github.com/ansumanshah/skills/blob/main/skills/delegate/SKILL.md",
+      "description": "Run headless Codex, Claude Code, Gemini CLI and Antigravity (agy) workers from any of them, Cursor or a terminal. Use for handing a task or a one-off review to another model, parallel background workers in git worktrees, or checking, answering or stopping a worker.",
+      "seoTitle": "Delegate: Agent Skill",
+      "seoDescription": "Run headless Codex, Claude Code, Gemini CLI and Antigravity (agy) workers from any of them, Cursor or a terminal. Use for handing a task or a one-off...",
+      "summary": [
+        "The delegate CLI runs headless workers in the background, one per directory, called lanes. It resumes the same session when a model is at capacity, writes a structured report.json and sends a desktop alert when a lane ends. It uses your existing codex, claude, gemini and agy logins and stores no credentials.",
+        "A lead on Claude Code targets Codex by default; Codex, Gemini CLI and Antigravity leads target Claude Code. Pass --backend codex|claude|gemini|agy|local from a plain shell, Cursor, or whenever the caller is ambiguous. A sandboxed lead must be allowed to run delegate outside the sandbox, because lane state lives outside the workspace."
+      ],
+      "sections": [
+        "Before you start",
+        "Quick second opinion",
+        "Which backend",
+        "Write the prompt",
+        "Run a batch",
+        "Verify",
+        "Safety"
+      ],
+      "install": [
+        {
+          "label": "All agents (skills CLI)",
+          "cmd": "npx skills add ansumanshah/skills --skill delegate"
+        },
+        {
+          "label": "Claude Code marketplace",
+          "cmd": "claude plugin marketplace add ansumanshah/skills"
+        },
+        {
+          "label": "Gemini CLI extension",
+          "cmd": "gemini extensions install https://github.com/ansumanshah/skills"
+        }
+      ]
+    },
+    {
+      "slug": "build-queue",
+      "name": "build-queue",
+      "heading": "Build queue",
+      "group": "running-agents",
+      "groupTitle": "Running agents",
+      "tone": "runners",
+      "requiresNoodle": false,
+      "sourceRepo": "ansumanshah/skills",
+      "sourcePath": "skills/build-queue/SKILL.md",
+      "githubUrl": "https://github.com/ansumanshah/skills/blob/main/skills/build-queue/SKILL.md",
+      "description": "Queue heavy builds and tests so parallel agents share one machine; whole-machine jobs run alone with --solo. Use before xcodebuild, swift build, gradle, cargo, expo run, a full test suite, a simulator run or a benchmark, when several agents share one Mac, or when builds are slow or fight over simulators.",
+      "seoTitle": "Build Queue: Agent Skill",
+      "seoDescription": "Queue heavy builds and tests so parallel agents share one machine; whole-machine jobs run alone with --solo. Use before xcodebuild, swift build, gradle...",
+      "summary": [
+        "Two heavy jobs run at once across every repo, worktree and agent, and a third joins when memory is free (BUILD_QUEUE_SLOTS changes the number). Default to plain build-queue <cmd>. Treat --solo as a last resort, because it drains and locks every slot on the machine. Everything else runs unwrapped.",
+        "Works on macOS (/usr/bin/lockf) and Linux (flock). If build-queue is not on PATH, the copy that ships with this skill is scripts/build-queue next to this file. Offer the user mkdir -p ~/.local/bin && install -m 755 <this skill's folder>/scripts/build-queue ~/.local/bin/build-queue and install only on their yes. Until it is installed, run commands unwrapped and say that nothing is limiting parallel builds."
+      ],
+      "sections": [
+        "Use",
+        "Caps and caches",
+        "Keep jobs short",
+        "When the slots are busy",
+        "Inspect"
+      ],
+      "install": [
+        {
+          "label": "All agents (skills CLI)",
+          "cmd": "npx skills add ansumanshah/skills --skill build-queue"
+        },
+        {
+          "label": "Claude Code marketplace",
+          "cmd": "claude plugin marketplace add ansumanshah/skills"
+        },
+        {
+          "label": "Gemini CLI extension",
+          "cmd": "gemini extensions install https://github.com/ansumanshah/skills"
+        }
+      ]
+    },
+    {
+      "slug": "ui-qa",
+      "name": "ui-qa",
+      "heading": "UI QA",
+      "group": "running-agents",
+      "groupTitle": "Running agents",
+      "tone": "runners",
+      "requiresNoodle": false,
+      "sourceRepo": "ansumanshah/skills",
+      "sourcePath": "skills/ui-qa/SKILL.md",
+      "githubUrl": "https://github.com/ansumanshah/skills/blob/main/skills/ui-qa/SKILL.md",
+      "description": "Drive and verify real app UI on macOS, iOS Simulator, iPhone, Android and web, using Tripod for iOS, Android and web, and desktop drivers for Mac windows. Use for UI QA, \"run the app and check it\", tapping, typing, screenshots, accessibility reads.",
+      "seoTitle": "UI QA: Agent Skill",
+      "seoDescription": "Drive and verify real app UI on macOS, iOS Simulator, iPhone, Android and web, using Tripod for iOS, Android and web, and desktop drivers for Mac...",
+      "summary": [
+        "One loop everywhere: resolve the exact target, read narrowly, act by element, verify the outcome. Honor a requested tool or interaction method. Shell is for builds, fixtures and logs only.",
+        "Check the chosen CLI with command -v on first use. macOS setup and permissions: first-run setup."
+      ],
+      "sections": [
+        "Route first",
+        "macOS: execute and prove"
+      ],
+      "install": [
+        {
+          "label": "All agents (skills CLI)",
+          "cmd": "npx skills add ansumanshah/skills --skill ui-qa"
+        },
+        {
+          "label": "Claude Code marketplace",
+          "cmd": "claude plugin marketplace add ansumanshah/skills"
+        },
+        {
+          "label": "Gemini CLI extension",
+          "cmd": "gemini extensions install https://github.com/ansumanshah/skills"
+        }
+      ]
+    },
+    {
+      "slug": "local-tools",
+      "name": "local-tools",
+      "heading": "Local tools",
+      "group": "running-agents",
+      "groupTitle": "Running agents",
+      "tone": "runners",
+      "requiresNoodle": false,
+      "sourceRepo": "ansumanshah/skills",
+      "sourcePath": "skills/local-tools/SKILL.md",
+      "githubUrl": "https://github.com/ansumanshah/skills/blob/main/skills/local-tools/SKILL.md",
+      "description": "Pick Packet, Tripod, Kite or Noodle over generic tools when installed: Packet for app network inspection/mocking, Tripod for iOS/Android simulators, emulators, phones and web, Kite for fast macOS ports/disk/diagnostics, and Noodle for lightweight Apple-silicon Docker containers, local models and GitHub Actions runners.",
+      "seoTitle": "Local Tools: Agent Skill",
+      "seoDescription": "Pick Packet, Tripod, Kite or Noodle over generic tools when installed: Packet for app network inspection/mocking, Tripod for iOS/Android simulators...",
+      "summary": [
+        "Check availability with command -v or MCP tool presence before using an app. When an app's own plugin skills (packet, tripod, noodle) are installed, follow them for deep workflows. If an app is absent, use the standard fallback tool and note it.",
+        "Packet captures HTTP, WebSocket, SSE and gRPC inside the app across iOS, Android, React Native, Expo, Next.js, Node and browsers. Because capture runs in-process, it skips CA certificate installs, accounts and cloud uploads."
+      ],
+      "sections": [
+        "Packet (network inspection and mocking)",
+        "Tripod (emulators, simulators, phones and web)",
+        "Kite (macOS ports, disk and diagnostics)",
+        "Noodle (containers, local models and runners)"
+      ],
+      "install": [
+        {
+          "label": "All agents (skills CLI)",
+          "cmd": "npx skills add ansumanshah/skills --skill local-tools"
+        },
+        {
+          "label": "Claude Code marketplace",
+          "cmd": "claude plugin marketplace add ansumanshah/skills"
+        },
+        {
+          "label": "Gemini CLI extension",
+          "cmd": "gemini extensions install https://github.com/ansumanshah/skills"
+        }
+      ]
+    },
+    {
+      "slug": "handoff",
+      "name": "handoff",
+      "heading": "Handoff",
+      "group": "running-agents",
+      "groupTitle": "Running agents",
+      "tone": "runners",
+      "requiresNoodle": false,
+      "sourceRepo": "ansumanshah/skills",
+      "sourcePath": "skills/handoff/SKILL.md",
+      "githubUrl": "https://github.com/ansumanshah/skills/blob/main/skills/handoff/SKILL.md",
+      "description": "Pack up a coding session before /clear, context compaction, or switching models so the next agent resumes without re-reading the repo. Use for \"write a handoff\", \"checkpoint this session\", \"prep for /clear\", or \"hand this off to another agent\".",
+      "seoTitle": "Handoff: Agent Skill",
+      "seoDescription": "Pack up a coding session before /clear, context compaction, or switching models so the next agent resumes without re-reading the repo. Use for \"write a...",
+      "summary": [
+        "Create a compact, verified checkpoint so a fresh session can continue immediately without re-exploring the codebase or repeating failed attempts.",
+        "Never summarize git state from memory. Run:"
+      ],
+      "sections": [
+        "1. Capture live state",
+        "2. Write the handoff block",
+        "3. Output and safety"
+      ],
+      "install": [
+        {
+          "label": "All agents (skills CLI)",
+          "cmd": "npx skills add ansumanshah/skills --skill handoff"
+        },
+        {
+          "label": "Claude Code marketplace",
+          "cmd": "claude plugin marketplace add ansumanshah/skills"
+        },
+        {
+          "label": "Gemini CLI extension",
+          "cmd": "gemini extensions install https://github.com/ansumanshah/skills"
+        }
+      ]
+    },
+    {
+      "slug": "ship-pr",
+      "name": "ship-pr",
+      "heading": "ship-pr",
+      "group": "shipping-prs",
+      "groupTitle": "Shipping PRs",
+      "tone": "containers",
+      "requiresNoodle": false,
+      "sourceRepo": "ansumanshah/skills",
+      "sourcePath": "skills/ship-pr/SKILL.md",
+      "githubUrl": "https://github.com/ansumanshah/skills/blob/main/skills/ship-pr/SKILL.md",
+      "description": "Take a change from working tree to a merged PR with no supervision. Use only when the user clearly says to ship or land it while they are away. Triggers on \"ship it\", \"land this\", \"ship this PR\", \"merge it when green, I'm away\", \"take this all the way to merged\". Grants merge after the gate passes; to stop before the merge, use ready-pr.",
+      "seoTitle": "Ship PR: Agent Skill",
+      "seoDescription": "Take a change from working tree to a merged PR with no supervision. Use only when the user clearly says to ship or land it while they are away. Triggers...",
+      "summary": [
+        "Run end to end and finish with a merged PR. If the user wants everything except the merge, use ready-pr, which reuses these steps.",
+        "Stay active until the PR merges. Wait on the watcher. Do not end your turn while it runs."
+      ],
+      "sections": [
+        "Grants",
+        "Steps",
+        "Proof",
+        "Merge gate",
+        "When to ask",
+        "Comments"
+      ],
+      "install": [
+        {
+          "label": "All agents (skills CLI)",
+          "cmd": "npx skills add ansumanshah/skills --skill ship-pr"
+        },
+        {
+          "label": "Claude Code marketplace",
+          "cmd": "claude plugin marketplace add ansumanshah/skills"
+        },
+        {
+          "label": "Gemini CLI extension",
+          "cmd": "gemini extensions install https://github.com/ansumanshah/skills"
+        }
+      ]
+    },
+    {
+      "slug": "ready-pr",
+      "name": "ready-pr",
+      "heading": "ready-pr",
+      "group": "shipping-prs",
+      "groupTitle": "Shipping PRs",
+      "tone": "containers",
+      "requiresNoodle": false,
+      "sourceRepo": "ansumanshah/skills",
+      "sourcePath": "skills/ready-pr/SKILL.md",
+      "githubUrl": "https://github.com/ansumanshah/skills/blob/main/skills/ready-pr/SKILL.md",
+      "description": "Do everything to get a PR ready to merge, then stop without merging. Triggers on \"get this ready for me to merge\", \"do everything but merge\", \"make it mergeable\", \"prep this PR, I'll press merge\". For a full merge while the user is away, use ship-pr.",
+      "seoTitle": "Ready PR: Agent Skill",
+      "seoDescription": "Do everything to get a PR ready to merge, then stop without merging. Triggers on \"get this ready for me to merge\", \"do everything but merge\", \"make it...",
+      "summary": [
+        "Run ship-pr steps 1 to 5 and use its merge gate as the readiness test. Stop before merge. Never merge.",
+        "Recheck the live PR at the end. It must be open, not draft, and not auto-merging. Post comments through reply-pr."
+      ],
+      "sections": [
+        "Allowed",
+        "Forbidden",
+        "Before you start and before each push",
+        "Readiness",
+        "End in one state",
+        "Finish"
+      ],
+      "install": [
+        {
+          "label": "All agents (skills CLI)",
+          "cmd": "npx skills add ansumanshah/skills --skill ready-pr"
+        },
+        {
+          "label": "Claude Code marketplace",
+          "cmd": "claude plugin marketplace add ansumanshah/skills"
+        },
+        {
+          "label": "Gemini CLI extension",
+          "cmd": "gemini extensions install https://github.com/ansumanshah/skills"
+        }
+      ]
+    },
+    {
+      "slug": "second-opinion",
+      "name": "second-opinion",
+      "heading": "second-opinion",
+      "group": "shipping-prs",
+      "groupTitle": "Shipping PRs",
+      "tone": "containers",
+      "requiresNoodle": false,
+      "sourceRepo": "ansumanshah/skills",
+      "sourcePath": "skills/second-opinion/SKILL.md",
+      "githubUrl": "https://github.com/ansumanshah/skills/blob/main/skills/second-opinion/SKILL.md",
+      "description": "Have a different model provider review a diff, in rounds, answering every finding. Use for \"second opinion\", \"cross-review\", \"have another model review this\", and high-stakes diffs. Not for a plain \"review my diff\" by the current agent. \"Panel review\" or \"three-model review\" runs three providers at once and scores each round.",
+      "seoTitle": "Second Opinion: Agent Skill",
+      "seoDescription": "Have a different model provider review a diff, in rounds, answering every finding. Use for \"second opinion\", \"cross-review\", \"have another model review...",
+      "summary": [
+        "One reviewer from a different provider by default; panel mode runs three. Post PR comments through reply-pr.",
+        "Send the intent, the out-of-scope line, the base SHA, and these severities:"
+      ],
+      "sections": [
+        "Policy",
+        "Set the scope",
+        "Pick reviewers",
+        "Brief",
+        "Ledger and answers",
+        "Next round",
+        "Panel mode",
+        "Report"
+      ],
+      "install": [
+        {
+          "label": "All agents (skills CLI)",
+          "cmd": "npx skills add ansumanshah/skills --skill second-opinion"
+        },
+        {
+          "label": "Claude Code marketplace",
+          "cmd": "claude plugin marketplace add ansumanshah/skills"
+        },
+        {
+          "label": "Gemini CLI extension",
+          "cmd": "gemini extensions install https://github.com/ansumanshah/skills"
+        }
+      ]
+    },
+    {
+      "slug": "open-pr",
+      "name": "open-pr",
+      "heading": "open-pr",
+      "group": "shipping-prs",
+      "groupTitle": "Shipping PRs",
+      "tone": "containers",
+      "requiresNoodle": false,
+      "sourceRepo": "ansumanshah/skills",
+      "sourcePath": "skills/open-pr/SKILL.md",
+      "githubUrl": "https://github.com/ansumanshah/skills/blob/main/skills/open-pr/SKILL.md",
+      "description": "Create a pull request for the current branch, or edit an existing PR's title, body, or test plan. Triggers on \"open a PR\", \"create a pull request\", \"push and open a PR\", \"update the PR description\", \"fix the PR title\", \"submit this for review\".",
+      "seoTitle": "Open PR: Agent Skill",
+      "seoDescription": "Create a pull request for the current branch, or edit an existing PR's title, body, or test plan. Triggers on \"open a PR\", \"create a pull request\", \"push...",
+      "summary": [
+        "Open or update a PR for the current branch. Post any comment through reply-pr.",
+        "- Weak: fix: add null check in session loader - Strong: fix: stop crash when a saved session has no title"
+      ],
+      "sections": [
+        "Steps",
+        "Title",
+        "Body",
+        "Test plan",
+        "Size",
+        "Rate limit fallback",
+        "Hand off"
+      ],
+      "install": [
+        {
+          "label": "All agents (skills CLI)",
+          "cmd": "npx skills add ansumanshah/skills --skill open-pr"
+        },
+        {
+          "label": "Claude Code marketplace",
+          "cmd": "claude plugin marketplace add ansumanshah/skills"
+        },
+        {
+          "label": "Gemini CLI extension",
+          "cmd": "gemini extensions install https://github.com/ansumanshah/skills"
+        }
+      ]
+    },
+    {
+      "slug": "watch-pr",
+      "name": "watch-pr",
+      "heading": "watch-pr",
+      "group": "shipping-prs",
+      "groupTitle": "Shipping PRs",
+      "tone": "containers",
+      "requiresNoodle": false,
+      "sourceRepo": "ansumanshah/skills",
+      "sourcePath": "skills/watch-pr/SKILL.md",
+      "githubUrl": "https://github.com/ansumanshah/skills/blob/main/skills/watch-pr/SKILL.md",
+      "description": "Watch CI and review bots on an existing pull request and handle each event: triage failures, rerun flakes, fix bot and reviewer findings. Triggers on \"watch the PR\", \"keep an eye on CI\", \"wait for checks\", \"handle the review comments\", \"fix CI failures on the PR\".",
+      "seoTitle": "Watch PR: Agent Skill",
+      "seoDescription": "Watch CI and review bots on an existing pull request and handle each event: triage failures, rerun flakes, fix bot and reviewer findings. Triggers on...",
+      "summary": [
+        "Watch one PR until it is ready. Post comments through reply-pr.",
+        "If GraphQL fails, run gh api rate_limit. Fall back to REST for the PR and check runs."
+      ],
+      "sections": [
+        "Start one watcher",
+        "Rate limits",
+        "Handle each event",
+        "Keep it current",
+        "Merging",
+        "Stop"
+      ],
+      "install": [
+        {
+          "label": "All agents (skills CLI)",
+          "cmd": "npx skills add ansumanshah/skills --skill watch-pr"
+        },
+        {
+          "label": "Claude Code marketplace",
+          "cmd": "claude plugin marketplace add ansumanshah/skills"
+        },
+        {
+          "label": "Gemini CLI extension",
+          "cmd": "gemini extensions install https://github.com/ansumanshah/skills"
+        }
+      ]
+    },
+    {
+      "slug": "take-over",
+      "name": "take-over",
+      "heading": "take-over",
+      "group": "shipping-prs",
+      "groupTitle": "Shipping PRs",
+      "tone": "containers",
+      "requiresNoodle": false,
+      "sourceRepo": "ansumanshah/skills",
+      "sourcePath": "skills/take-over/SKILL.md",
+      "githubUrl": "https://github.com/ansumanshah/skills/blob/main/skills/take-over/SKILL.md",
+      "description": "Finish someone else's unfinished PR, branch, or agent session toward its original goal, keeping their credit. Triggers on \"pick up this PR\", \"finish this branch\", \"continue where the other agent stopped\", \"take over this work\", \"resume the stalled delegate worker\", \"complete PR 123\".",
+      "seoTitle": "Take Over: Agent Skill",
+      "seoDescription": "Finish someone else's unfinished PR, branch, or agent session toward its original goal, keeping their credit. Triggers on \"pick up this PR\", \"finish this...",
+      "summary": [
+        "Finish work that another person or agent started. Post comments through reply-pr.",
+        "A handoff note is a claim, not proof. Check it."
+      ],
+      "sections": [
+        "Treat the handoff as a lead",
+        "Keep credit",
+        "Where to work",
+        "Steps",
+        "Report"
+      ],
+      "install": [
+        {
+          "label": "All agents (skills CLI)",
+          "cmd": "npx skills add ansumanshah/skills --skill take-over"
+        },
+        {
+          "label": "Claude Code marketplace",
+          "cmd": "claude plugin marketplace add ansumanshah/skills"
+        },
+        {
+          "label": "Gemini CLI extension",
+          "cmd": "gemini extensions install https://github.com/ansumanshah/skills"
+        }
+      ]
+    },
+    {
+      "slug": "stale-pr",
+      "name": "stale-pr",
+      "heading": "stale-pr",
+      "group": "shipping-prs",
+      "groupTitle": "Shipping PRs",
+      "tone": "containers",
+      "requiresNoodle": false,
+      "sourceRepo": "ansumanshah/skills",
+      "sourcePath": "skills/stale-pr/SKILL.md",
+      "githubUrl": "https://github.com/ansumanshah/skills/blob/main/skills/stale-pr/SKILL.md",
+      "description": "Judge whether an old pull request that fell behind its base should still exist, and refresh it if so. Triggers on \"refresh this PR\", \"rebase this old PR\", \"is this PR still relevant\", \"update the stale PR\", \"should we close this PR\", \"revive PR 123\". A question about relevance stays read-only.",
+      "seoTitle": "Stale PR: Agent Skill",
+      "seoDescription": "Judge whether an old pull request that fell behind its base should still exist, and refresh it if so. Triggers on \"refresh this PR\", \"rebase this old...",
+      "summary": [
+        "Update an old PR, and decide if it should live. Post comments only when asked, through reply-pr.",
+        "- Is the problem already solved? - Did interfaces move? - Does ownership now overlap with other code? - Was the code this PR changes removed? - Would it bring back old behavior? - Does the benefit still pay for upkeep?"
+      ],
+      "sections": [
+        "Rules",
+        "Steps",
+        "Verdict",
+        "For REFRESH",
+        "Report"
+      ],
+      "install": [
+        {
+          "label": "All agents (skills CLI)",
+          "cmd": "npx skills add ansumanshah/skills --skill stale-pr"
+        },
+        {
+          "label": "Claude Code marketplace",
+          "cmd": "claude plugin marketplace add ansumanshah/skills"
+        },
+        {
+          "label": "Gemini CLI extension",
+          "cmd": "gemini extensions install https://github.com/ansumanshah/skills"
+        }
+      ]
+    },
+    {
+      "slug": "reply-pr",
+      "name": "reply-pr",
+      "heading": "reply-pr",
+      "group": "shipping-prs",
+      "groupTitle": "Shipping PRs",
+      "tone": "containers",
+      "requiresNoodle": false,
+      "sourceRepo": "ansumanshah/skills",
+      "sourcePath": "skills/reply-pr/SKILL.md",
+      "githubUrl": "https://github.com/ansumanshah/skills/blob/main/skills/reply-pr/SKILL.md",
+      "description": "Write and post a GitHub comment on the user's behalf, with the required model-attribution callout. Triggers on \"reply to this comment\", \"respond to the reviewer\", \"post a comment on the PR\", \"leave a review comment\", \"resolve the thread\". Not for PR descriptions, commit messages, or text the user wants posted verbatim.",
+      "seoTitle": "Reply PR: Agent Skill",
+      "seoDescription": "Write and post a GitHub comment on the user's behalf, with the required model-attribution callout. Triggers on \"reply to this comment\", \"respond to the...",
+      "summary": [
+        "Use this skill for every comment you post to GitHub as the user: PR comments, inline review comments, replies to bots or humans, and written reasons for dismissing a finding. Skip PR descriptions, commit messages, and text the user gave you to post verbatim; post that unchanged.",
+        "Open every comment with a callout. Put the reply after it, outside the callout."
+      ],
+      "sections": [
+        "Format",
+        "Write the reply",
+        "Before posting",
+        "Post",
+        "After posting"
+      ],
+      "install": [
+        {
+          "label": "All agents (skills CLI)",
+          "cmd": "npx skills add ansumanshah/skills --skill reply-pr"
+        },
+        {
+          "label": "Claude Code marketplace",
+          "cmd": "claude plugin marketplace add ansumanshah/skills"
+        },
+        {
+          "label": "Gemini CLI extension",
+          "cmd": "gemini extensions install https://github.com/ansumanshah/skills"
+        }
+      ]
+    },
+    {
+      "slug": "repo-cleanup",
+      "name": "repo-cleanup",
+      "heading": "Repo cleanup",
+      "group": "shipping-prs",
+      "groupTitle": "Shipping PRs",
+      "tone": "containers",
+      "requiresNoodle": false,
+      "sourceRepo": "ansumanshah/skills",
+      "sourcePath": "skills/repo-cleanup/SKILL.md",
+      "githubUrl": "https://github.com/ansumanshah/skills/blob/main/skills/repo-cleanup/SKILL.md",
+      "description": "Wrap up a repo after agent work: merge finished branches to main, remove merged worktrees and branches, clear build output, logs, caches and test leftovers, and show what is taking space. Use when asked to \"clean up\", \"merge to main and clean up\", \"remove worktrees\", \"free disk space\", or to tidy a repo at the end of a task.",
+      "seoTitle": "Repo Cleanup: Agent Skill",
+      "seoDescription": "Wrap up a repo after agent work: merge finished branches to main, remove merged worktrees and branches, clear build output, logs, caches and test...",
+      "summary": [
+        "Leave the repo with finished work on main, no stale worktrees or branches, and no regenerable files. Work inside the current repo unless the user names more. Read the repo's AGENTS.md or CLAUDE.md first: its merge, review and lock rules win over this file.",
+        "main in this file means the repo's default branch. Find it once with git symbolic-ref --short refs/remotes/origin/HEAD (drop the origin/ prefix) and use that name everywhere below. If that fails because origin/HEAD was never set, run git remote set-head origin -a and retry."
+      ],
+      "sections": [
+        "1. Survey (read-only)",
+        "2. Merge finished work to main",
+        "3. Remove merged worktrees and branches",
+        "4. Clear build output, logs, caches and test leftovers",
+        "5. Report"
+      ],
+      "install": [
+        {
+          "label": "All agents (skills CLI)",
+          "cmd": "npx skills add ansumanshah/skills --skill repo-cleanup"
+        },
+        {
+          "label": "Claude Code marketplace",
+          "cmd": "claude plugin marketplace add ansumanshah/skills"
+        },
+        {
+          "label": "Gemini CLI extension",
+          "cmd": "gemini extensions install https://github.com/ansumanshah/skills"
+        }
+      ]
+    },
+    {
+      "slug": "grill",
+      "name": "grill",
+      "heading": "Grill",
+      "group": "think-and-write",
+      "groupTitle": "Think and write",
+      "tone": "models",
+      "requiresNoodle": false,
+      "sourceRepo": "ansumanshah/skills",
+      "sourcePath": "skills/grill/SKILL.md",
+      "githubUrl": "https://github.com/ansumanshah/skills/blob/main/skills/grill/SKILL.md",
+      "description": "Interview a user to settle a plan, design, decision, or idea. Use for \"grill me\", \"poke holes in this\", \"stress-test my plan\", \"interview me about this\", or before building from fuzzy requirements.",
+      "seoTitle": "Grill: Agent Skill",
+      "seoDescription": "Interview a user to settle a plan, design, decision, or idea. Use for \"grill me\", \"poke holes in this\", \"stress-test my plan\", \"interview me about this\"...",
+      "summary": [
+        "Challenge the premise once at the start: is this the right problem to solve? Make that a root decision. Recommend a problem and outcome, with a reason. Record each decision with an ID, prerequisites, status, and answer. Record explicit choices already made as settled. Turn remaining assumptions into open nodes. Attach prerequisites before asking about scope, constraints, tradeoffs, or success checks. Treat unresolved facts as prerequisites too. The askable set is every open decision whose prerequisites are settled. Finish this step when every known open choice has a node and dependencies.",
+        "Answer factual questions from the repo, tools, docs, or web. Use a fresh-context subagent for lookups when the harness provides one. Give it a narrow question and the sources it needs. Otherwise, look up facts directly. While a lookup runs, ask the questions that do not depend on its result. Ask the user for choices; bring evidence for facts. Finish each lookup by recording its source and settling the factual prerequisite."
+      ],
+      "sections": [
+        "Build the decision tree",
+        "Own the fact finding",
+        "Ask one complete round",
+        "Confirm the settled plan"
+      ],
+      "install": [
+        {
+          "label": "All agents (skills CLI)",
+          "cmd": "npx skills add ansumanshah/skills --skill grill"
+        },
+        {
+          "label": "Claude Code marketplace",
+          "cmd": "claude plugin marketplace add ansumanshah/skills"
+        },
+        {
+          "label": "Gemini CLI extension",
+          "cmd": "gemini extensions install https://github.com/ansumanshah/skills"
+        }
+      ]
+    },
+    {
+      "slug": "tdd",
+      "name": "tdd",
+      "heading": "TDD",
+      "group": "think-and-write",
+      "groupTitle": "Think and write",
+      "tone": "models",
+      "requiresNoodle": false,
+      "sourceRepo": "ansumanshah/skills",
+      "sourcePath": "skills/tdd/SKILL.md",
+      "githubUrl": "https://github.com/ansumanshah/skills/blob/main/skills/tdd/SKILL.md",
+      "description": "Build features and fix bugs through test-driven development. Use for test-first implementation, \"red green\", \"TDD\", a bug fix needing a regression test, or integration tests at a module boundary.",
+      "seoTitle": "TDD: Agent Skill",
+      "seoDescription": "Build features and fix bugs through test-driven development. Use for test-first implementation, \"red green\", \"TDD\", a bug fix needing a regression test...",
+      "summary": [
+        "Read the project's runner and commands in package.json, Makefile, or justfile. List each proposed public interface with one line on what tests there catch and miss. Agree on these boundaries and their caller-visible behaviors with the user before testing. Skip this agreement only for a single bug fix; test the boundary where the bug appears. Finish when the boundaries, behaviors, and test commands are settled.",
+        "Write one test for the result a caller needs. Take its expected value from a known literal, a worked example, or the spec. Keep the expectation independent of the implementation's calculation. Finish when this test expresses one observable behavior and an independent expectation."
+      ],
+      "sections": [
+        "Agree on public boundaries",
+        "Run one vertical slice",
+        "Choose collaborators",
+        "Refactor on green",
+        "Report the evidence"
+      ],
+      "install": [
+        {
+          "label": "All agents (skills CLI)",
+          "cmd": "npx skills add ansumanshah/skills --skill tdd"
+        },
+        {
+          "label": "Claude Code marketplace",
+          "cmd": "claude plugin marketplace add ansumanshah/skills"
+        },
+        {
+          "label": "Gemini CLI extension",
+          "cmd": "gemini extensions install https://github.com/ansumanshah/skills"
+        }
+      ]
+    },
+    {
+      "slug": "human-steps",
+      "name": "human-steps",
+      "heading": "Human steps",
+      "group": "think-and-write",
+      "groupTitle": "Think and write",
+      "tone": "models",
+      "requiresNoodle": false,
+      "sourceRepo": "ansumanshah/skills",
+      "sourcePath": "skills/human-steps/SKILL.md",
+      "githubUrl": "https://github.com/ansumanshah/skills/blob/main/skills/human-steps/SKILL.md",
+      "description": "Generate an interactive shell script for tasks a person must perform. Use when setting up credentials or CI secrets, provisioning a third-party service, planning a migration with manual stages, or replacing a long list of dashboard click instructions.",
+      "seoTitle": "Human Steps: Agent Skill",
+      "seoDescription": "Generate an interactive shell script for tasks a person must perform. Use when setting up credentials or CI secrets, provisioning a third-party service...",
+      "summary": [
+        "Keep entered values in the person's terminal process and their chosen destinations. Never collect those values in agent chat or tools; use script prompts for entry.",
+        "Read .env.example, README, CI secrets. and vars. references, and service config. Inspect names and references rather than live credential files. List stages in dependency order. For every produced value, list its source, destination path or GitHub repository, and secret flag. Include payments, DNS approvals, and cutovers as explicit stages when required. Show the list to the user and get confirmation before generating the script. Finish when every value has a source, destination, and secret flag in the confirmed list."
+      ],
+      "sections": [
+        "1. Confirm the scope",
+        "2. Verify the human path",
+        "3. Generate the script",
+        "4. Check and hand over"
+      ],
+      "install": [
+        {
+          "label": "All agents (skills CLI)",
+          "cmd": "npx skills add ansumanshah/skills --skill human-steps"
+        },
+        {
+          "label": "Claude Code marketplace",
+          "cmd": "claude plugin marketplace add ansumanshah/skills"
+        },
+        {
+          "label": "Gemini CLI extension",
+          "cmd": "gemini extensions install https://github.com/ansumanshah/skills"
+        }
+      ]
+    },
+    {
+      "slug": "skill-writing",
+      "name": "skill-writing",
+      "heading": "Skill writing",
+      "group": "think-and-write",
+      "groupTitle": "Think and write",
+      "tone": "models",
+      "requiresNoodle": false,
+      "sourceRepo": "ansumanshah/skills",
+      "sourcePath": "skills/skill-writing/SKILL.md",
+      "githubUrl": "https://github.com/ansumanshah/skills/blob/main/skills/skill-writing/SKILL.md",
+      "description": "Write agent instructions in SKILL.md, AGENTS.md, CLAUDE.md, and their linked docs. Use when creating or editing a skill, writing or trimming AGENTS.md or CLAUDE.md, or fixing a skill that misses triggers, triggers wrongly, or runs inconsistently.",
+      "seoTitle": "Skill Writing: Agent Skill",
+      "seoDescription": "Write agent instructions in SKILL.md, AGENTS.md, CLAUDE.md, and their linked docs. Use when creating or editing a skill, writing or trimming AGENTS.md or...",
+      "summary": [
+        "Treat the description as an always-loaded pointer that costs context each turn. Use it to tell the agent when to load the body. Lead with the key action or topic. Name each distinct trigger once. Keep procedure in the body. Apply the same rule to an AGENTS.md line that points to another document. Finish when each intended case has one clear trigger and each word helps routing.",
+        "Use model invocation when the agent or another skill must discover the skill itself. Give that skill an agent-facing description with its triggering cases. Use disable-model-invocation: true when only a person should type the invocation. Give that version a human-facing one-line description. In Claude Code this hides the description from automatic context; other harnesses may still load it. Check the target harness's docs for which frontmatter fields it reads and whether it auto-triggers from the description. Finish when the chosen mode and its context behavior match that harness."
+      ],
+      "sections": [
+        "Make the pointer earn its context",
+        "Choose who invokes it",
+        "Order content by need",
+        "Give each step a finish line",
+        "State the desired action",
+        "Prune to one source",
+        "Grow it from real runs",
+        "Check before delivery"
+      ],
+      "install": [
+        {
+          "label": "All agents (skills CLI)",
+          "cmd": "npx skills add ansumanshah/skills --skill skill-writing"
+        },
+        {
+          "label": "Claude Code marketplace",
+          "cmd": "claude plugin marketplace add ansumanshah/skills"
+        },
+        {
+          "label": "Gemini CLI extension",
+          "cmd": "gemini extensions install https://github.com/ansumanshah/skills"
+        }
+      ]
+    }
+  ]
+}

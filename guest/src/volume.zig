@@ -40,6 +40,8 @@ fn procFd(buf: *[64]u8, fd: isize) [:0]const u8 {
 
 const Copy = struct {
     root: isize,
+    /// Writing to a folder on the Mac, which has no Linux owners and may refuse attributes.
+    on_mac: bool = false,
     alloc: std.mem.Allocator,
     links: std.AutoHashMapUnmanaged([2]u64, [:0]const u8) = .empty,
     path: [4096]u8 = undefined,
@@ -48,7 +50,8 @@ const Copy = struct {
 
     fn metadata(self: *Copy, src_parent: isize, dst_parent: isize, name: [:0]const u8, dst: isize, st: sys.Stat) !void {
         const flags = sys.AT_EMPTY_PATH | sys.AT_SYMLINK_NOFOLLOW;
-        _ = try check(sys.fchownat(dst, "", st.uid, st.gid, flags));
+        const owned = sys.fchownat(dst, "", st.uid, st.gid, flags);
+        if (!self.on_mac) _ = try check(owned);
         if (st.mode & sys.S.IFMT != sys.S.IFLNK) _ = try check(sys.chmodFd(dst, st.mode & 0o7777));
         // l*xattr resolves the pinned parent but never follows the image-controlled final component.
         var sb: [320]u8 = undefined;
@@ -63,7 +66,8 @@ const Copy = struct {
                 const attr = std.mem.span(@as([*:0]const u8, @ptrCast(&self.names[i])));
                 i += attr.len + 1;
                 const n = try check(sys.lgetxattr(from.ptr, attr.ptr, &self.data));
-                _ = try check(sys.lsetxattr(to.ptr, attr.ptr, self.data[0..@intCast(n)]));
+                const set = sys.lsetxattr(to.ptr, attr.ptr, self.data[0..@intCast(n)]);
+                if (!self.on_mac) _ = try check(set);
             }
         }
         const times = [2]sys.Timespec{
@@ -165,6 +169,71 @@ pub fn prepare(root: isize, volumes: isize, work: isize, name: [:0]const u8, tar
     // renameat fails atomically if the destination has acquired even one entry.
     const rc = sys.renameat(work, stage, volumes, name.ptr);
     if (rc != -sys.E.NOTEMPTY and rc != -sys.E.EXIST) _ = try check(rc);
+}
+
+const seed_copying = ".noodle-copying";
+const seed_ready = ".noodle-ready";
+
+/// Copy the image's folder at `target` into `dst` when that is empty: a folder on the Mac or a volume in memory. The copy is
+/// made in a folder inside `dst` and moved out once complete, so a failed or killed start never leaves part of it behind.
+pub fn seed(root: isize, dst: isize, target: [:0]const u8, on_mac: bool) !void {
+    last_errno = 0;
+    if (!@import("mount_path.zig").valid(target)) return error.InvalidMount;
+    var st: sys.Stat = undefined;
+    if (sys.fstatat(dst, seed_ready, &st, sys.AT_SYMLINK_NOFOLLOW) == 0) return publish(dst);
+    _ = try check(util.rmTreeChecked(dst, seed_copying));
+    var entries = Entries{};
+    if (try entries.next(dst) != null) return;
+    const src = sys.openat2(root, target.ptr, sys.O.RDONLY | sys.O.DIRECTORY, 0, sys.RESOLVE_IN_ROOT | sys.RESOLVE_NO_MAGICLINKS | no_xdev);
+    if (src == -sys.E.NOENT) return;
+    _ = try check(src);
+    defer sys.close(src);
+    var image = Entries{};
+    if (try image.next(src) != null) {
+        _ = try check(sys.mkdirat(dst, seed_copying, 0o700));
+        errdefer {
+            const cause = last_errno;
+            _ = util.rmTreeChecked(dst, seed_copying);
+            last_errno = cause;
+        }
+        const stage = try check(sys.openat(dst, seed_copying, dir_flags, 0));
+        defer sys.close(stage);
+        const from = try check(sys.openat(src, ".", dir_flags, 0)); // `image` has moved the offset of `src`
+        defer sys.close(from);
+        var copy = Copy{ .root = stage, .on_mac = on_mac, .alloc = util.arena() };
+        try copy.directory(from, stage, 0, 0);
+        _ = try check(sys.renameat(dst, seed_copying, dst, seed_ready));
+        try publish(dst);
+    }
+    if (on_mac) return; // the folder itself keeps the mode its owner gave it
+    _ = try check(sys.fstat(src, &st));
+    var folder = Copy{ .root = dst, .alloc = util.arena() };
+    try folder.metadata(src, dst, ".", dst, st);
+}
+
+/// Move a complete copy into place. A name that appeared in the folder meanwhile is not ours and stays.
+fn publish(dst: isize) !void {
+    const ready = try check(sys.openat(dst, seed_ready, dir_flags, 0));
+    defer sys.close(ready);
+    while (true) {
+        // Read from the start every time: moving an entry can make a listing skip others.
+        const listing = try check(sys.openat(ready, ".", dir_flags, 0));
+        defer sys.close(listing);
+        var entries = Entries{};
+        const name = try entries.next(listing) orelse break;
+        var st: sys.Stat = undefined;
+        if (sys.fstatat(dst, name.ptr, &st, sys.AT_SYMLINK_NOFOLLOW) == 0) {
+            _ = try check(util.rmTreeChecked(ready, name.ptr));
+            continue;
+        }
+        _ = try check(sys.fstatat(ready, name.ptr, &st, sys.AT_SYMLINK_NOFOLLOW));
+        // macOS moves a folder to another parent only when its owner may write to it.
+        const locked = st.mode & sys.S.IFMT == sys.S.IFDIR and st.mode & 0o200 == 0;
+        if (locked) _ = try check(sys.fchmodat(ready, name.ptr, st.mode & 0o7777 | 0o200));
+        _ = try check(sys.renameat(ready, name.ptr, dst, name.ptr));
+        if (locked) _ = try check(sys.fchmodat(dst, name.ptr, st.mode & 0o7777));
+    }
+    _ = try check(util.rmTreeChecked(dst, seed_ready));
 }
 
 // Detach the directory before reclaiming it. A retry first finishes any interrupted deletion.
@@ -279,4 +348,39 @@ test "volume seeding preserves files and metadata, confines links, and publishes
     try prepare(root, volumes, work, "seed", "/data", false);
     _ = try check(sys.fstatat(volumes, "seed/file", &other, 0));
     try std.testing.expectEqual(file.ino, other.ino);
+}
+
+test "a copy into a folder is complete or absent, and an interrupted one is finished" {
+    if (@import("builtin").os.tag != .linux) return error.SkipZigTest;
+    util.initArena();
+    var tmp = std.testing.tmpDir(.{});
+    defer tmp.cleanup();
+    const outer = tmp.dir.handle;
+    for ([_][*:0]const u8{ "image", "image/data", "image/data/sub", "mac", "half", "done", "done/.noodle-ready" }) |d| _ = try check(sys.mkdirat(outer, d, 0o700));
+    for ([_][*:0]const u8{ "image/data/a", "image/data/sub/b", "done/.noodle-ready/late", "done/.noodle-ready/kept", "done/kept" }) |f|
+        sys.close(try check(sys.openat(outer, f, sys.O.CREAT | sys.O.WRONLY, 0o600)));
+    _ = try check(sys.mkdirat(outer, "half/.noodle-copying", 0o700));
+    _ = try check(sys.fchmodat(outer, "image/data/sub", 0o500));
+    const root = try check(sys.openat(outer, "image", dir_flags, 0));
+    defer sys.close(root);
+    var st: sys.Stat = undefined;
+    for ([_][*:0]const u8{ "mac", "half" }) |name| {
+        const dst = try check(sys.openat(outer, name, dir_flags, 0));
+        defer sys.close(dst);
+        try seed(root, dst, "/data", true);
+        _ = try check(sys.fstatat(dst, "a", &st, 0));
+        _ = try check(sys.fstatat(dst, "sub/b", &st, 0));
+        _ = try check(sys.fstatat(dst, "sub", &st, 0));
+        try std.testing.expectEqual(@as(u32, 0o500), st.mode & 0o7777);
+        for ([_][*:0]const u8{ seed_copying, seed_ready }) |s| try std.testing.expectEqual(-@as(isize, sys.E.NOENT), sys.fstatat(dst, s, &st, 0));
+        _ = try check(sys.fchmodat(dst, "sub", 0o700));
+    }
+    const done = try check(sys.openat(outer, "done", dir_flags, 0));
+    defer sys.close(done);
+    try seed(root, done, "/data", true);
+    _ = try check(sys.fstatat(done, "late", &st, 0));
+    _ = try check(sys.fstatat(done, "kept", &st, 0));
+    try std.testing.expectEqual(-@as(isize, sys.E.NOENT), sys.fstatat(done, seed_ready, &st, 0));
+    try std.testing.expectEqual(-@as(isize, sys.E.NOENT), sys.fstatat(done, "a", &st, 0));
+    _ = try check(sys.fchmodat(root, "data/sub", 0o700));
 }

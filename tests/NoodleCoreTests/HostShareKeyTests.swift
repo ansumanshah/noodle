@@ -3,11 +3,11 @@ import Testing
 
 @Suite struct HostShareKeyTests {
     @Test func keyDependsOnlyOnFolderIdentityAndMode() {
-        let a = HostShareKey.key(directory: "/Users/me/app", inode: 7, readOnly: false)
-        #expect(a == HostShareKey.key(directory: "/Users/me/app", inode: 7, readOnly: false))
-        #expect(a != HostShareKey.key(directory: "/Users/me/app", inode: 7, readOnly: true))
-        #expect(a != HostShareKey.key(directory: "/Users/me/app2", inode: 7, readOnly: false))
-        #expect(a != HostShareKey.key(directory: "/Users/me/app", inode: 8, readOnly: false))
+        let a = HostShareKey.key(directory: "/Users/me/app", id: .init(inode: 7), readOnly: false)
+        #expect(a == HostShareKey.key(directory: "/Users/me/app", id: .init(inode: 7), readOnly: false))
+        #expect(a != HostShareKey.key(directory: "/Users/me/app", id: .init(inode: 7), readOnly: true))
+        #expect(a != HostShareKey.key(directory: "/Users/me/app2", id: .init(inode: 7), readOnly: false))
+        #expect(a != HostShareKey.key(directory: "/Users/me/app", id: .init(inode: 8), readOnly: false))
         #expect(a.count == 26 && a.hasPrefix("k") && a.hasSuffix("w"))
         #expect(a.dropFirst().dropLast().allSatisfy { "0123456789abcdef".contains($0) })
     }

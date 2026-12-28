@@ -4,7 +4,7 @@ import Testing
 
 @Suite struct PathsTests {
     @Test func privilegedDataMovesOnceWithoutLosingFiles() throws {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let root = testFolder.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
         let old = root.appendingPathComponent("workload")
         try FileManager.default.createDirectory(at: old, withIntermediateDirectories: true)
@@ -20,7 +20,7 @@ import Testing
     }
 
     @Test func conflictingPrivilegedFoldersArePreserved() throws {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let root = testFolder.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
         for name in ["workload", "privileged"] {
             let dir = root.appendingPathComponent(name)
@@ -34,7 +34,7 @@ import Testing
     }
 
     @Test func bootFilesPreferUserFilesThenResources() throws {
-        let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let base = testFolder.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: base) }
         let root = base.appendingPathComponent("home")
         let resources = base.appendingPathComponent("resources")
@@ -57,7 +57,7 @@ import Testing
     }
 
     @Test func appExecutableFindsBundleResources() throws {
-        let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let base = testFolder.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: base) }
         let contents = base.appendingPathComponent("Noodle.app/Contents")
         let resources = contents.appendingPathComponent("Resources")

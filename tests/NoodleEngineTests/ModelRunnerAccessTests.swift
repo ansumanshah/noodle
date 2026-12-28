@@ -13,7 +13,11 @@ struct ModelRunnerAccessTests {
         let base = access.connection.host
         #expect(base.hasPrefix("http://host.docker.internal:52434/model-runner/"))
         #expect(try access.target(base + "/v1/chat/completions", method: .POST, loopback: false) == "/engines/v1/chat/completions")
+        #expect(try access.target(access.prefix + "/v1//chat/completions", method: .POST, loopback: false) == "/engines/v1/chat/completions")
+        #expect(try access.target("/engines/llama.cpp/v1//chat/completions", method: .POST, loopback: false, named: true) == "/engines/llama.cpp/v1/chat/completions")
+        #expect(throws: DockerModelRunnerError.self) { try access.target(access.prefix + "//models//create", method: .POST, loopback: false) }
         #expect(try access.target(access.prefix + "/v1/models", method: .GET, loopback: false) == "/engines/v1/models")
+        #expect(try access.target(access.prefix + "/anthropic/v1/messages?beta=true", method: .POST, loopback: false) == "/anthropic/v1/messages?beta=true")
         #expect(access.connection.environment["HTTP_PROXY"] == "http://127.0.0.1:52434")
         #expect(access.connection.environment["NO_PROXY"]?.contains("host.docker.internal") == false)
         let decoded = try JSONDecoder().decode(ModelRunnerConnection.self, from: JSONEncoder().encode(access.connection))

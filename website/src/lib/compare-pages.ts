@@ -395,7 +395,7 @@ export const comparePages: ComparePage[] = [
     slug: 'omlx-alternative',
     product: 'models',
     title: 'oMLX alternative: MLX models with chat and an API',
-    description: 'Run MLX and GGUF models on an Apple silicon Mac with a chat window, a Create tab and an OpenAI and Anthropic compatible API. Containers and CI runners in the same app.',
+    description: 'Run MLX and GGUF models on Apple silicon Macs with chat and an OpenAI/Anthropic compatible API. Containers and CI runners in the same app.',
     eyebrow: 'oMLX alternative',
     h1: 'MLX models, a chat window and the rest of your dev tools.',
     lede: 'oMLX is a fast MLX server with a menu bar app. Noodle serves MLX too, and wraps it in a chat app with Docker containers and GitHub Actions runners next door.',
@@ -492,7 +492,7 @@ export const comparePages: ComparePage[] = [
   {
     slug: 'self-hosted-runner-mac',
     product: 'runners',
-    title: 'Self-hosted macOS runner: cut your GitHub Actions bill',
+    title: 'Self-Hosted macOS Runner: Cut Your CI Bill',
     description: 'Hosted macOS runners cost $0.062 a minute on GitHub. Run the same jobs on a Mac you own with GitHub’s official runner, one fresh runner per job.',
     eyebrow: 'macOS runner cost',
     h1: 'Your macOS CI minutes, on a Mac you already own.',

@@ -30,14 +30,15 @@ inputs() { # name command...
   local skip=(':!docs' ':!website' ':!*.md')
   case $1 in
     vm-* | memory | wake | bench) skip+=(':!app' ':!tests/NoodleCoreTests' ':!tests/NoodleEngineTests') ;;
-    # The app links NoodleCore, NoodleModels and NoodleRunners only.
     app) skip+=(':!guest' ':!tests' ':!bench' ':!tools' ':!Sources/NoodleEngine' ':!Sources/NoodleAPI' ':!Sources/NoodleDaemon'
-                ':!Sources/NoodleVM' ':!Sources/NoodleImages' ':!Sources/NoodleCLI' ':!Sources/NoodleAgent' ':!Sources/NoodleMachine') ;;
+                ':!Sources/NoodleVM' ':!Sources/NoodleImages' ':!Sources/NoodleCLI' ':!Sources/NoodleMachine') ;;
     unit) skip+=(':!app' ':!bench') ;;
     models | runners | cli-status | names-host) skip+=(':!app' ':!bench' ':!guest' ':!tests/e2e' ':!tests/NoodleCoreTests' ':!tests/NoodleEngineTests') ;;
-    update | tools | setup) skip=(':!website') ;; # these read the notices and the install docs
+    update | tools | setup | first-command-start) skip=(':!website') ;; # these read the notices and the install docs
   esac
-  { echo "$*"; sw_vers -buildVersion; git ls-files -s -- . "${skip[@]}"; git diff -- . "${skip[@]}"
+  { echo "$*"; sw_vers -buildVersion
+    case $1 in vm-e2e-*) printf 'areas=%s\n' "$E2E_SELECT" ;; esac
+    git ls-files -s -- . "${skip[@]}"; git diff -- . "${skip[@]}"
     git ls-files -o --exclude-standard -z -- . "${skip[@]}" | xargs -0 shasum 2>/dev/null; } | shasum | cut -c1-40
 }
 step() { # name command...; exit code of the command, 0 when STEPS leaves the step out
@@ -51,6 +52,7 @@ step() { # name command...; exit code of the command, 0 when STEPS leaves the st
   if [[ $always != *" $n "* && ${GATE_FRESH:-0} != 1 && $(cat "$out/passed/$n" 2>/dev/null) == "$key" ]]; then
     echo "== $n already passed $(date -r "$out/passed/$n" '+%F %T') on the same files" >>"$summary"; return 0
   fi
+  rm -f "$out/passed/$n" || return 1
   echo "== $n start $(date +%T)" >>"$summary"
   "$@" >"$out/$n.log" 2>&1; rc=$?
   echo "== $n exit $rc $(date +%T)" >>"$summary"
@@ -110,7 +112,7 @@ step models models || { note "== stage 1 failed: later stages skipped"; finish 1
 step unit solo just test-unit || { note "== stage 1 failed: later stages skipped"; finish 1; }
 
 note "== stage 2: tool checks beside the VM suites"
-for t in update tools setup runners cli-status names-host; do par step "$t" tool_check "$t"; done
+for t in update tools setup first-command-start runners cli-status names-host; do par step "$t" tool_check "$t"; done
 fi
 export E2E_INCLUDE_SLOW=1
 sel=all
@@ -133,7 +135,7 @@ vm_pool() {
     jobs+=("vm-e2e-$name $cost")
   done < <(scripts/e2e-group.sh --list)
   # Own daemon and VM each: crash recovery, the legacy disk upgrade, a killed build supervisor, and what automatic cleanup may delete.
-  for name in machines recovery migrate-disk supervisor-kill disk-reclaim image-autoprune; do want "vm-$name" && jobs+=("vm-$name 1"); done
+  for name in machines recovery migrate-disk disk-repair supervisor-kill disk-reclaim image-autoprune; do want "vm-$name" && jobs+=("vm-$name 1"); done
   export E2E_RESULTS_STAMP=$stamp
   for job in ${jobs[@]+"${jobs[@]}"}; do
     read -r name cost <<<"$job"

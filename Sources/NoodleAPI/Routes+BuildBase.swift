@@ -14,10 +14,10 @@ extension Handlers {
             return token
         }
         t.post("noodle/buildkit/base") { req, w in
-            struct Input: Decodable { let Ref: String; let Pull: Bool? }
+            struct Input: Decodable { let Ref: String; let Pull: Bool?; let Platform: String? }
             let token = try token(req)
             let input = try await req.decode(Input.self, limit: 64 << 10, invalid: "invalid base request")
-            let digest = try await engine.nativeBaseDigest(token: token, reference: input.Ref, pull: input.Pull ?? false)
+            let digest = try await engine.nativeBaseDigest(token: token, reference: input.Ref, pull: input.Pull ?? false, platform: input.Platform)
             try await w.json(["Digest": digest ?? ""])
         }
         t.get("noodle/buildkit/blob/{digest}") { req, w in

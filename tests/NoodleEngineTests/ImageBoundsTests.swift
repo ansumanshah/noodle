@@ -4,7 +4,7 @@ import NoodleCore
 @testable import NoodleImages
 
 @Suite struct ImageBoundsTests {
-    private func tmp() -> URL { FileManager.default.temporaryDirectory.appendingPathComponent("noodle-bounds-\(UUID().uuidString.prefix(8))") }
+    private func tmp() -> URL { testFolder.appendingPathComponent("noodle-bounds-\(UUID().uuidString.prefix(8))") }
 
     @Test func newRootIsPrivateAndOwnedLooseRootIsTightened() throws {
         let root = tmp(); defer { try? FileManager.default.removeItem(at: root) }

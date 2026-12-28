@@ -7,11 +7,13 @@ public enum ModelMemoryFit: Sendable, Equatable {
 
     private static let gib: UInt64 = 1 << 30
 
-    /// reserve = clamp(total / 8, 2, 8 GiB); need = bytes * 1.25 + 512 MB.
+    /// reserve = clamp(total / 8, 2, 8 GiB); need = bytes * 1.25 + 512 MB, or bytes + context cache + 512 MB when more.
     /// `good` leaves half of what is left after the reserve free; `tight` still fits with 2 GiB to spare.
-    public init(modelBytes: UInt64, totalMemory: UInt64) {
+    public init(modelBytes: UInt64, cacheBytes: UInt64 = 0, totalMemory: UInt64) {
         let reserve = min(max(totalMemory / 8, 2 * Self.gib), 8 * Self.gib)
-        let need = modelBytes &* 5 / 4 + 512 * (1 << 20)
+        let (known, overflow) = modelBytes.addingReportingOverflow(cacheBytes)
+        guard !overflow else { self = .tooBig; return }
+        let need = max(modelBytes &* 5 / 4, known) &+ 512 * (1 << 20)
         guard totalMemory >= reserve else { self = .tooBig; return }
         let usable = totalMemory - reserve
         if need <= usable / 2 {

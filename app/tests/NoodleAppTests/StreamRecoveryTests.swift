@@ -60,11 +60,9 @@ private actor RecoveryService: DockerService {
 }
 
 @MainActor @Suite(.timeLimit(.minutes(1))) struct StreamRecoveryTests {
-    /// Waits for the condition with no wall-clock deadline of its own: a loaded machine only slows it. A real
-    /// hang is caught by the suite's time limit.
+    /// A loaded machine only slows it. The suite's time limit can't end a wait that ignores cancellation, so this ends itself.
     private func until(_ predicate: () async -> Bool) async -> Bool {
-        while !(await predicate()) { try? await Task.sleep(for: .milliseconds(2)) }
-        return true
+        (try? await waitUntil(timeout: .seconds(30), poll: .milliseconds(2), predicate)) ?? false
     }
 
     @Test func hidingAHealthyWindowKeepsTheDaemonConnected() async {
@@ -76,10 +74,10 @@ private actor RecoveryService: DockerService {
         env.sync.setWindowVisible(true)
         #expect(await until { await service.eventStreams == 1 })
         #expect(env.connection.isUp)
+        let loop = env.sync.eventTask
         env.sync.setWindowVisible(false)
         #expect(await until { await service.cancelledEvents == 1 })
-        // Allow the cancelled event consumer to finish after stream termination.
-        for _ in 0..<20 { await Task.yield() }
+        await loop?.value   // Only its end shows whether it took the hidden window for a lost connection.
         #expect(env.connection.isUp)
         #expect(!env.connection.reconnecting)
     }

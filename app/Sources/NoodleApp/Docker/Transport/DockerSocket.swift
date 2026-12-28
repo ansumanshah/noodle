@@ -1,5 +1,6 @@
 import Foundation
 import Network
+import NoodleCore
 
 struct DockerSocket: Sendable {
     let path: String
@@ -19,6 +20,8 @@ struct DockerSocket: Sendable {
     }
 
     private func open(_ method: String, _ target: String, body: Data?, contentType: String?, upgrade: Bool = false) async throws -> (UnixConnection, HTTPResponseReader) {
+        // Looking must not start a stopped engine; docker commands do.
+        guard !SleepingEngine.wouldStart(socket: path, agent: CLI.launchAgentPlist) else { throw TransportError.unreachable("not running") }
         let conn = UnixConnection(path: path)
         do {
             try await withTaskCancellationHandler {
@@ -77,6 +80,17 @@ struct DockerSocket: Sendable {
         })
     }
 
+    /// Opens a two-way stream (attach). The answer is Docker's multiplexed stream; what is sent goes to the container's input.
+    func duplex(_ target: String) async throws -> DockerDuplex {
+        let (conn, reader) = try await open("POST", target, body: nil, contentType: nil, upgrade: true)
+        guard reader.head.status < 300 else {
+            let data = (try? await reader.readAll(limit: 4_096)) ?? Data()
+            conn.close()
+            throw HTTPFailure(status: reader.head.status, message: Self.errorMessage(data))
+        }
+        return DockerDuplex(conn: conn, reader: reader)
+    }
+
     /// Closes the connection when the stream is dropped without being read to the end.
     private final class Closer: @unchecked Sendable {
         let conn: UnixConnection
@@ -88,4 +102,20 @@ struct DockerSocket: Sendable {
         if let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any], let m = obj["message"] as? String { return m }
         return String(decoding: data.prefix(300), as: UTF8.self)
     }
+}
+
+/// Both ends of an attached container. Dropping it closes the connection.
+final class DockerDuplex: @unchecked Sendable {
+    private let conn: UnixConnection
+    private let reader: HTTPResponseReader
+
+    init(conn: UnixConnection, reader: HTTPResponseReader) { self.conn = conn; self.reader = reader }
+    deinit { conn.close() }
+
+    func send(_ data: Data) async throws { try await conn.send(data) }
+    /// The next bytes, or nil at the end.
+    func receive() async throws -> Data? {
+        try await withTaskCancellationHandler { try await reader.nextBody() } onCancel: { conn.close() }
+    }
+    func close() { conn.close() }
 }

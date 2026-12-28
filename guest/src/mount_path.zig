@@ -30,6 +30,62 @@ pub fn validKey(k: []const u8) bool {
     return true;
 }
 
+pub const Options = struct { flags: usize, data: [:0]const u8 };
+
+const flag_names = [_]struct { name: []const u8, flag: usize, set: bool }{
+    .{ .name = "ro", .flag = 1, .set = true },                   .{ .name = "rw", .flag = 1, .set = false },
+    .{ .name = "nosuid", .flag = 2, .set = true },               .{ .name = "suid", .flag = 2, .set = false },
+    .{ .name = "nodev", .flag = 4, .set = true },                .{ .name = "dev", .flag = 4, .set = false },
+    .{ .name = "noexec", .flag = 8, .set = true },               .{ .name = "exec", .flag = 8, .set = false },
+    .{ .name = "sync", .flag = 16, .set = true },                .{ .name = "async", .flag = 16, .set = false },
+    .{ .name = "dirsync", .flag = 128, .set = true },            .{ .name = "noatime", .flag = 1024, .set = true },
+    .{ .name = "atime", .flag = 1024, .set = false },            .{ .name = "nodiratime", .flag = 2048, .set = true },
+    .{ .name = "diratime", .flag = 2048, .set = false },         .{ .name = "relatime", .flag = 1 << 21, .set = true },
+    .{ .name = "norelatime", .flag = 1 << 21, .set = false },    .{ .name = "strictatime", .flag = 1 << 24, .set = true },
+    .{ .name = "nostrictatime", .flag = 1 << 24, .set = false },
+};
+
+/// Splits `noexec,size=1024` into mount flags and the file system's own data. A later flag wins.
+pub fn options(a: std.mem.Allocator, text: []const u8) !Options {
+    var flags: usize = 0;
+    var data: std.ArrayList(u8) = .empty;
+    var it = std.mem.tokenizeScalar(u8, text, ',');
+    next: while (it.next()) |o| {
+        for (flag_names) |f| if (std.mem.eql(u8, o, f.name)) {
+            if (f.set) flags |= f.flag else flags &= ~f.flag;
+            continue :next;
+        };
+        if (data.items.len > 0) try data.append(a, ',');
+        try data.appendSlice(a, o);
+    }
+    try data.append(a, 0);
+    return .{ .flags = flags, .data = data.items[0 .. data.items.len - 1 :0] };
+}
+
+test "mount options split into flags and data, and the last flag wins" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const o = try options(arena.allocator(), "noexec,nosuid,nodev,exec,size=1024,ro,mode=1770");
+    try std.testing.expectEqual(@as(usize, 1 | 2 | 4), o.flags);
+    try std.testing.expectEqualStrings("size=1024,mode=1770", o.data);
+    try std.testing.expectEqualStrings("", (try options(arena.allocator(), "")).data);
+}
+
+/// `target` is strictly inside `folder`; both are absolute.
+pub fn inside(target: []const u8, folder: []const u8) bool {
+    const f = std.mem.trimEnd(u8, folder, "/");
+    return target.len > f.len + 1 and std.mem.startsWith(u8, target, f) and target[f.len] == '/';
+}
+
+test "only paths strictly inside a folder count" {
+    try std.testing.expect(inside("/app/node_modules", "/app"));
+    try std.testing.expect(inside("/app/a/b", "/app/"));
+    try std.testing.expect(inside("/x", "/"));
+    try std.testing.expect(!inside("/app", "/app"));
+    try std.testing.expect(!inside("/app/", "/app"));
+    try std.testing.expect(!inside("/app2/x", "/app"));
+}
+
 test "mount targets reject traversal and embedded NUL" {
     try std.testing.expect(valid("/etc/hosts"));
     try std.testing.expect(valid("/"));

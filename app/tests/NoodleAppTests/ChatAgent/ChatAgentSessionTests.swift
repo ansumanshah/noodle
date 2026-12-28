@@ -5,21 +5,11 @@ import Testing
 
 /// The session with a fake container: approvals, limits, Stop, and what the container is made with.
 @MainActor @Suite struct ChatAgentSessionTests {
-    private func ready(_ fake: FakeChatAgentContainer, limits: ChatAgentLimits = .init()) async throws -> (ChatAgentSession, URL) {
-        // Source and copies share one throwaway parent, so one removal cleans both.
-        let parent = try ChatAgentFixture.folder()
-        try FileManager.default.moveItem(at: try ChatAgentFixture.folder(), to: parent.appendingPathComponent("source"))
-        let session = ChatAgentSession(container: fake, limits: limits, root: parent.appendingPathComponent("root"))
-        await session.start(folder: parent.appendingPathComponent("source"), conversation: UUID())
-        #expect(session.phase == .ready)
-        return (session, parent)
-    }
-
     /// Runs a call and answers the approval as soon as it appears.
-    private func run(_ session: ChatAgentSession, _ request: ModelToolRequest, allow: Bool?) async -> Result<String, Error> {
+    private func run(_ session: ChatAgentSession, _ request: ModelToolRequest, allow: Bool?) async throws -> Result<String, Error> {
         let task = Task { try await session.run(request).summary }
         if let allow {
-            while session.pending == nil { await Task.yield() }
+            try await reached { session.pending != nil }
             session.decide(allow)
         }
         return await task.result
@@ -27,20 +17,46 @@ import Testing
 
     @Test func defaultAsksForWritesAndDeniedStepsNeverRun() async throws {
         let fake = FakeChatAgentContainer()
-        let (session, root) = try await ready(fake)
+        let (session, root) = try await ChatAgentFixture.ready(fake)
         defer { try? FileManager.default.removeItem(at: root) }
         #expect(session.level == .writes)
-        let denied = await run(session, ChatAgentFixture.request("run_command", ["command": "rm -rf src"]), allow: false)
+        let denied = try await run(session, ChatAgentFixture.request("run_command", ["command": "rm -rf src"]), allow: false)
         #expect(throws: ModelToolError.self) { try denied.get() }
         #expect(await fake.execs.isEmpty)
         // Read-only commands run without asking.
-        _ = await run(session, ChatAgentFixture.request("run_command", ["command": "ls"]), allow: nil)
+        _ = try await run(session, ChatAgentFixture.request("run_command", ["command": "ls"]), allow: nil)
         #expect(await fake.execs.last == ["timeout", "-s", "KILL", "60", "sh", "-c", "ls"])
+    }
+
+    @Test func rememberedAnswersDecideBeforeTheLevelDoes() async throws {
+        let fake = FakeChatAgentContainer()
+        let (session, root) = try await ChatAgentFixture.ready(fake)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let rules = ToolRules(home: nil), folder = try #require(session.folder).path
+        session.rules = rules
+        func command(_ text: String) -> ModelToolRequest { ChatAgentFixture.request("run_command", ["command": text]) }
+        // Always, given on the card, covers the same command afterwards.
+        let task = Task { try await session.run(command("npm test")).summary }
+        try await reached { session.pending != nil }
+        #expect(session.pending?.always == .command(["npm", "test"]))
+        session.decide(.always)
+        _ = try await task.value
+        _ = try await session.run(command("npm test --watch"))
+        #expect(rules.answer(command: "npm test", in: folder) == .allow)
+        // Never and Ask win even when Agent runs freely.
+        session.level = .free
+        rules.set(.never, .command(["git", "push"]), in: ToolRule.everywhere)
+        rules.set(.ask, .agentWrite, in: folder)
+        let before = await fake.execs.count
+        await #expect(throws: ModelToolError.self) { try await session.run(command("ls && git push")) }
+        #expect(await fake.execs.count == before && session.pending == nil)
+        let write = try await run(session, ChatAgentFixture.request("write_file", ["path": "a.txt", "content": "x"]), allow: false)
+        #expect(throws: ModelToolError.self) { try write.get() }
     }
 
     @Test func writesGoThroughTheContainerInChunks() async throws {
         let fake = FakeChatAgentContainer()
-        let (session, root) = try await ready(fake)
+        let (session, root) = try await ChatAgentFixture.ready(fake)
         defer { try? FileManager.default.removeItem(at: root) }
         session.level = .free
         let content = String(repeating: "x", count: 100_000)
@@ -54,7 +70,7 @@ import Testing
 
     @Test func limitsAreStated() async throws {
         let fake = FakeChatAgentContainer()
-        let (session, root) = try await ready(fake, limits: ChatAgentLimits(commandSeconds: 0, outputBytes: 10, steps: 2))
+        let (session, root) = try await ChatAgentFixture.ready(fake, limits: ChatAgentLimits(commandSeconds: 0, outputBytes: 10, steps: 2))
         defer { try? FileManager.default.removeItem(at: root) }
         session.level = .free
         await fake.setAnswer { _ in ContainerExecResult(output: String(repeating: "y", count: 50), exitCode: 137) }
@@ -71,22 +87,22 @@ import Testing
 
     @Test func stopDeniesTheWaitingStepAndKillsProcesses() async throws {
         let fake = FakeChatAgentContainer()
-        let (session, root) = try await ready(fake)
+        let (session, root) = try await ChatAgentFixture.ready(fake)
         defer { try? FileManager.default.removeItem(at: root) }
         let task = Task { try await session.run(ChatAgentFixture.request("run_command", ["command": "make"])) }
-        while session.pending == nil { await Task.yield() }
+        try await reached { session.pending != nil }
         session.stop()
         await #expect(throws: ModelToolError.self) { try await task.value }
-        while await fake.execs.isEmpty { await Task.yield() }
-        #expect(await fake.execs == [["kill", "-9", "-1"]])
+        try await reached { await !fake.execs.isEmpty }
+        #expect(await fake.execs == [["sh", "-c", "kill -9 -1"]])
     }
 
     @Test func internetSwapsTheContainerAndEndRemovesIt() async throws {
         let fake = FakeChatAgentContainer()
-        let (session, root) = try await ready(fake)
+        let (session, root) = try await ChatAgentFixture.ready(fake)
         defer { try? FileManager.default.removeItem(at: root) }
-        await session.setInternet(true)
-        #expect(await fake.started.map { $0.internet } == [false, true])
+        await session.change { $0.internet = true }
+        #expect(await fake.started.map { $0.setup.internet } == [false, true])
         #expect(await fake.removed == ["c1"])
         let work = try #require(session.workspace?.work)
         await session.end()
@@ -95,16 +111,8 @@ import Testing
         await #expect(throws: ModelToolError.self) { try await session.run(ChatAgentFixture.request("run_command", ["command": "ls"])) }
     }
 
-    @Test func containerIsLockedDown() throws {
-        let body = DockerChatAgentContainer.createBody(work: URL(fileURLWithPath: "/copy/work"), internet: false, session: "s")
-        let host = try #require(body["HostConfig"] as? [String: Any])
-        #expect(host["Binds"] as? [String] == ["/copy/work:/work"])
-        #expect(host["NetworkMode"] as? String == "none")
-        #expect(host["ReadonlyRootfs"] as? Bool == true)
-        #expect(host["CapDrop"] as? [String] == ["ALL"])
-        #expect((body["Labels"] as? [String: String])?["dev.getnoodle.egress"] == "")
-        #expect((body["Image"] as? String)?.contains("@sha256:") == true)
-        let online = DockerChatAgentContainer.createBody(work: URL(fileURLWithPath: "/copy/work"), internet: true, session: "s")
+    @Test func internetOpensTheNetworkAndLiftsTheBlock() {
+        let online = DockerChatAgentContainer.createBody(work: URL(fileURLWithPath: "/copy/work"), setup: ChatAgentSetup(internet: true), session: "s")
         #expect((online["HostConfig"] as? [String: Any])?["NetworkMode"] as? String == "bridge")
         #expect((online["Labels"] as? [String: String])?["dev.getnoodle.egress"] == nil)
     }

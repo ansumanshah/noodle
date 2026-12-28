@@ -13,7 +13,7 @@ const intro = `# Noodle
 - Models: MLX and GGUF behind an OpenAI and Anthropic compatible endpoint on localhost (\`noodle model run qwen3.5-4b\`, \`noodle model endpoint\`)
 - Containers: the \`docker\` CLI, Compose and Buildx work unchanged against Noodle's Docker Engine API
 - Runners: change \`runs-on\` and GitHub Actions jobs run on this Mac in throwaway Linux containers, or on macOS when opted in
-- Agent skills: /.well-known/agent-skills/index.json · Full docs as one file: /llms-full.txt
+- Agent skills: /skills/ (23 SKILL.md workflows for Claude Code, Codex, Gemini CLI, Cursor and Noodle) · /.well-known/agent-skills/index.json · Full docs as one file: /llms-full.txt
 
 `;
 

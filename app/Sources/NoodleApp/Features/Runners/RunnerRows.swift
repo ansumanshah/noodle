@@ -86,7 +86,7 @@ struct RunnerTag: View {
     var warning = false
     var body: some View {
         Label(label, systemImage: symbol)
-            .font(.caption.weight(.medium)).foregroundStyle(warning ? AnyShapeStyle(Status.warning) : AnyShapeStyle(.secondary))
+            .font(.caption.weight(.medium)).foregroundStyle(warning ? AnyShapeStyle(Status.warningInk) : AnyShapeStyle(.secondary))
             .padding(.horizontal, Space.s).padding(.vertical, Space.xxs)
             .background((warning ? Status.warning : Color.primary).opacity(0.08), in: Capsule())
     }

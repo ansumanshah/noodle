@@ -9,7 +9,7 @@ struct DockerModelRunnerForwardingTests {
     @Test(arguments: ["", "/exp/vDD4.40"])
     func forwardsAuthenticatedOpenAIAndSSE(prefix: String) async throws {
         let cli = ModelRunnerCLIStub()
-        let home = FileManager.default.temporaryDirectory.appendingPathComponent("noodle-dmr-forward-" + UUID().uuidString)
+        let home = testFolder.appendingPathComponent("noodle-dmr-forward-" + UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: home) }
         let runner = DockerModelRunner(home: home, command: { try await cli.run($0) }, snapshot: { await cli.snapshot() })
         let configuration = URLSessionConfiguration.ephemeral
@@ -45,6 +45,9 @@ struct DockerModelRunnerForwardingTests {
                 }
             }
         }
+        ModelRunnerHTTPFixture.requests.withLock { $0.removeAll() }
+        _ = try await harness.call(.POST, prefix + "/anthropic/v1/messages", body: #"{"model":"hf.co/example/text-GGUF:q4_k_m","max_tokens":5,"messages":[]}"#)
+        #expect(ModelRunnerHTTPFixture.requests.withLock { $0.map { $0.url?.absoluteString } } == ["http://127.0.0.1:11345/v1/messages"])
         // Every success and upstream HTTP error released its inference lease.
         #expect(try await runner.unload(all: true, backend: "", models: []) == 1)
     }

@@ -6,7 +6,7 @@
 # dictionary. No host network preferences are modified.
 px_up() {
   [ -n "${NOODLED:-}" ] && [ -x "$NOODLED" ] || { echo 'noodled required'; return 1; }
-  PX_HOME=$(mktemp -d /tmp/noodle-px.XXXXXX)
+  PX_HOME=$(mktemp -d "${E2E_HOME_ROOT:-/tmp}/noodle-px.XXXXXX")
   PX_SOCK=$PX_HOME/run/docker.sock
   PX_SYSTEM=$PX_HOME/system-proxy.json
   PX_PID=''; PX_SERVER=''; PX_SOCKS=''
@@ -471,4 +471,19 @@ t_proxy_socks5_doctor_reports_the_proxy_and_a_test_connection() {
   has "$out" 'rejected the user name or password'
   lacks "$out" bad@
   d logout "$REG" >/dev/null
+}
+
+# A proxy that nobody answers stands in for a Mac without internet.
+t_proxy_debug_shell_without_a_connection_says_so_and_leaves_nothing() {
+  px_up
+  local c; c=$(mkctx)
+  printf 'FROM %s AS b\nFROM scratch\nCOPY --from=b /bin/busybox /busybox\nCOPY --from=b /lib /lib\nENTRYPOINT ["/busybox", "sleep", "600"]\n' "$IMG" >"$c/Dockerfile"
+  pd build -q -t e2e/px-noshell:1 "$c" >/dev/null
+  pd run -d --name e2e-px-noshell e2e/px-noshell:1 >/dev/null
+  px_set '{"mode":"custom","url":"http://127.0.0.1:9","exceptions":[],"injectIntoContainers":false}' >/dev/null
+  if NOODLE_HOME=$PX_HOME timeout -k 5 90 "${NOODLE_CLI:-$ROOT/.build/release/noodle}" debug e2e-px-noshell </dev/null >"$WORK/px-shell" 2>&1; then
+    echo 'the debug shell opened without its image'; return 1
+  fi
+  has "$(cat "$WORK/px-shell")" "about 4 MB"
+  eq "$(pd ps -a --format '{{.Names}}')" e2e-px-noshell
 }

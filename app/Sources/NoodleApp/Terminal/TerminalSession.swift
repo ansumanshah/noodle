@@ -1,5 +1,6 @@
 import AppKit
 import Darwin
+import NoodleCore
 import Observation
 import SwiftTerm
 /// Owns the PTY across tab switches. Only explicit pane, tab, panel or window close stops it.
@@ -9,6 +10,8 @@ final class TerminalSession: NSObject, Identifiable, LocalProcessTerminalViewDel
     private(set) var launch: TerminalLaunch?
     let demo: Bool
     private(set) var status: String?
+    /// The container has no shell: nothing ran, and a debug shell can open beside it.
+    private(set) var noShell = false
     @ObservationIgnored private(set) var terminal: EmbeddedTerminalView?
     @ObservationIgnored private var stopped = false
     init(launch: TerminalLaunch?, demo: Bool) {
@@ -72,7 +75,11 @@ final class TerminalSession: NSObject, Identifiable, LocalProcessTerminalViewDel
         // We use SwiftTerm's default Core Graphics renderer, so no committed GPU work needs retrying.
         view.updateUiClosed()
         let pid = view.process.shellPid
-        if pid > 0 {
+        if pid > 0, launch?.endsItself == true {
+            // What a closed terminal window sends. SwiftTerm would kill it half a second later otherwise.
+            view.process.killEscalationDelay = 60
+            kill(-pid, SIGHUP)
+        } else if pid > 0 {
             TerminalProcessCleanup.stopTree(pid)
             view.terminate()
             if let cleanup = launch?.guestCleanup { TerminalProcessCleanup.hangUpGuestShell(cleanup) }
@@ -84,7 +91,9 @@ final class TerminalSession: NSObject, Identifiable, LocalProcessTerminalViewDel
     func setTerminalTitle(source: LocalProcessTerminalView, title: String) {}
     func hostCurrentDirectoryUpdate(source: TerminalView, directory: String?) {}
     func processTerminated(source: TerminalView, exitCode: Int32?) {
-        status = exitCode.map { "Exited (\($0))" } ?? "Process ended"
+        noShell = launch?.guestCleanup != nil && exitCode == 127 && terminal?.findNext(DebugShell.missing) == true
+        if noShell { terminal?.clearSearch() }
+        status = noShell ? String(localized: "This container has no shell") : exitCode.map { "Exited (\($0))" } ?? "Process ended"
     }
     func processFailedToStart(source: TerminalView, error: LocalProcessError) {
         status = "Could not start terminal: \(error)"

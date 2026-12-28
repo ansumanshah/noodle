@@ -18,7 +18,7 @@ ag_image() {
   [ -x "${NOODLE_BIN:-$ROOT/.build/release/noodle}" ] || skip "noodle CLI not built (swift build --product noodle, or set NOODLE_BIN)"
   d image inspect "$AG_IMAGE" >/dev/null 2>&1 && return 0
   local ctx; ctx=$(mktemp -d "$E2E_BASE/ctx.XXXXXX")
-  cp "$ROOT"/tools/agent-sandbox/{proxy.mjs,run-claude.sh,sandbox-note.md} "$ROOT"/tests/e2e/agent-sandbox/* "$ctx/"
+  cp "$ROOT"/tools/agent-sandbox/{proxy.mjs,openai.mjs,run-claude.sh,sandbox-note.md} "$ROOT"/tests/e2e/agent-sandbox/* "$ctx/"
   timeout -k 5 600 "$DOCKER" build -q -t "$AG_IMAGE" "$ctx" >/dev/null
 }
 
@@ -101,6 +101,13 @@ t_agent_run_keeps_the_folder_git_key_and_egress_inside_the_sandbox() {
   ! d logs e2e-agent-upstream 2>/dev/null | grep -v '"path":"/x"' | grep -q '"auth":"bad"' || { echo "upstream saw a wrong key"; return 1; }
   ! d logs e2e-agent-upstream 2>/dev/null | grep -q '"port":8444' || { echo "something reached 8444"; return 1; }
   has "$(cat "$runs/meta.json")" '"example.org:443"'
+  # The end of the run offers it once, and only a person's own command allows it, for this project alone.
+  eq "$(grep -c "noodle agent allow example.org --project" "$WORK/agent-run.out")" 1
+  has "$(ag_cli agent allow --project "$AG_REPO")" "no extra sites"
+  ag_cli agent allow example.org --project "$AG_REPO" >/dev/null
+  eq "$(ag_cli agent allow --project "$AG_REPO")" example.org
+  has "$(ag_cli agent allow --project "$WORK")" "no extra sites"
+  ag_cli agent allow example.org --project "$AG_REPO" --remove >/dev/null
 
   # No key in the run record, the event log or the CLI output; no leftovers.
   if ag_home_has_key || grep -lF "$AG_KEY" "$WORK/agent-run.out"; then echo "key written to disk"; return 1; fi
@@ -118,6 +125,44 @@ t_agent_run_keeps_the_folder_git_key_and_egress_inside_the_sandbox() {
   eq "$(tail -1 "$AG_REPO/a.txt")" two
   eq "$(git -C "$AG_REPO" rev-list --count HEAD)" 1
   has "$(git -C "$AG_REPO" diff --cached --name-only)" hello.txt
+  ag_cli agent undo "$id" >/dev/null
+  [ ! -e "$AG_REPO/hello.txt" ] || { echo "undo left hello.txt"; return 1; }
+  eq "$(git -C "$AG_REPO" diff --cached --name-only)" ""
+  ag_cli agent rm "$id" >/dev/null
+  d rm -f e2e-agent-upstream >/dev/null
+}
+
+# The real Codex in its own image, against a stand-in for OpenAI: no login, no real key, nothing paid.
+t_agent_codex_works_in_the_sandbox_with_a_key_it_never_sees() {
+  ag_image; ag_repo
+  NOODLE_AGENT_CONTEXT=$ROOT/tools/agent-sandbox PATH="$(dirname "$DOCKER"):$PATH" ag_cli agent build --codex >"$WORK/codex-build.out" 2>&1 || { tail -5 "$WORK/codex-build.out"; return 1; }
+  local before; before=$(ag_digest "$AG_REPO")
+  local out=$WORK/codex-run.out
+  # Without its own key nothing starts, and the key command, which is for Anthropic's, is not asked.
+  if NOODLE_AGENT_KEY_COMMAND="/bin/echo $AG_KEY" ag_cli agent run "$AG_REPO" --task x --model gpt-6-luna >"$out" 2>&1; then echo "ran without a key"; return 1; fi
+  has "$(cat "$out")" OPENAI_API_KEY
+  local key=sk-e2e-$$-0123456789abcdefghij; local AG_KEY=$key; ag_upstream
+  NOODLE_AGENT_UPSTREAM=http://$AG_UP:8443 OPENAI_API_KEY=$key PATH="$(dirname "$DOCKER"):$PATH" \
+    timeout -k 5 170 "${NOODLE_BIN:-$ROOT/.build/release/noodle}" agent run "$AG_REPO" --task "-- Add a line" --model gpt-6-luna \
+      --budget 0.50 --timeout 2m >"$out" 2>&1 || { cat "$out"; return 1; }
+  local id; id=$(sed -n 's/^run \([0-9]\{8\}-[0-9]\{6\}-[0-9a-f]\{4\}\): copying.*/\1/p' "$out" | head -1)
+  local runs=$NOODLE_HOME/agent-runs/$id; local ev=$runs/events.ndjson
+  eq "$(ag_digest "$AG_REPO")" "$before"
+  eq "$(plutil -extract status raw "$runs/meta.json")" succeeded
+  eq "$(plutil -extract summary raw "$runs/meta.json")" "Added a file and a line."
+  local spent; spent=$(plutil -extract gatewaySpentUSD raw "$runs/meta.json")
+  awk -v s="$spent" 'BEGIN { exit !(s > 0.029 && s < 0.031) }' || { echo "gateway spend $spent, want 0.03"; return 1; }
+  # The log also holds the script itself, so what is looked for is put together only when it runs.
+  # What Codex saw from inside: another user, a placeholder for the key, a read-only .git and no way out.
+  has "$(cat "$ev")" OPENAI_API_KEY=noodle-gateway-placeholder; has "$(cat "$ev")" git-closed-42; has "$(cat "$ev")" no-way-out-42; has "$(cat "$ev")" user-1000
+  ! d logs e2e-agent-upstream 2>/dev/null | grep -v '"path":"/x"' | grep -q '"auth":"bad"' || { echo "upstream saw a wrong key"; return 1; }
+  if ag_home_has_key || grep -lF "$key" "$out"; then echo "key written to disk"; return 1; fi
+  eq "$(d ps -aq --filter label=dev.getnoodle.agent-run | wc -l | tr -d ' ')" 0
+  ag_cli agent apply "$id" >/dev/null
+  eq "$(cat "$AG_REPO/made-by-codex.txt")" "hello from codex"
+  eq "$(tail -1 "$AG_REPO/a.txt")" two
+  ag_cli agent undo "$id" >/dev/null
+  [ ! -e "$AG_REPO/made-by-codex.txt" ] || { echo "undo left a file"; return 1; }
   ag_cli agent rm "$id" >/dev/null
   d rm -f e2e-agent-upstream >/dev/null
 }

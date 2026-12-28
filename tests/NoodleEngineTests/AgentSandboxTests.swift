@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+@testable import NoodleCore
 @testable import NoodleAgent
 
 // Non-LLM parts of the agent sandbox. Nothing here calls the API
@@ -11,7 +12,7 @@ private let fakeKey = "sk-ant-test-0123456789abcdefghijklmnop"
 /// so a git command here can never fall through to the checkout the tests run from.
 @discardableResult
 private func sh(_ cmd: String, in dir: URL) throws -> String {
-    precondition(dir.path.hasPrefix(FileManager.default.temporaryDirectory.resolvingSymlinksInPath().path), "test shell outside the temp directory: \(dir.path)")
+    precondition(dir.path.hasPrefix(testFolder.resolvingSymlinksInPath().path), "test shell outside the temp directory: \(dir.path)")
     let quoted = "'" + dir.path.replacingOccurrences(of: "'", with: "'\\''") + "'"
     let r = try AgentWorkspace.exec("/bin/sh", ["-c", "cd \(quoted) || exit 99; " + cmd], environment: ["PATH": "/usr/bin:/bin", "HOME": dir.path,
         "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.com"])
@@ -326,6 +327,35 @@ private func config(_ folder: URL) -> AgentRunConfig {
     ws.remove()
 }
 
+@Test func applyReachesAFolderInsideARepositoryAndRefusesAConflictWithoutTouchingIt() throws {
+    let repo = try makeRepo()
+    defer { try? FileManager.default.removeItem(at: repo) }
+    let web = repo.appendingPathComponent("web")
+    try sh("mkdir web && printf 'one\\n' > web/b.txt && git add web && git commit -qm web", in: repo)
+    let patch = Data("""
+    diff --git a/b.txt b/b.txt
+    --- a/b.txt
+    +++ b/b.txt
+    @@ -1 +1 @@
+    -one
+    +two
+    diff --git a/new.txt b/new.txt
+    new file mode 100644
+    --- /dev/null
+    +++ b/new.txt
+    @@ -0,0 +1 @@
+    +hi
+
+    """.utf8)
+    _ = try applyAgentPatch(patch, to: web)
+    #expect(try String(contentsOf: web.appendingPathComponent("b.txt"), encoding: .utf8) == "two\n")
+    #expect(try sh("git diff --cached --name-only", in: repo) == "web/b.txt\nweb/new.txt")
+    // A different committed edit to the same line: refused, no conflict markers.
+    try sh("git reset -q && rm web/new.txt && printf 'mine\\n' > web/b.txt && git commit -qam mine", in: repo)
+    #expect(throws: AgentError.self) { _ = try applyAgentPatch(patch, to: web) }
+    #expect(try String(contentsOf: web.appendingPathComponent("b.txt"), encoding: .utf8) == "mine\n")
+}
+
 @Test func applyOfAMovedFileThatCannotBeWrittenKeepsTheOriginal() throws {
     let repo = try makeRepo()
     let run = try scratchDir("run-moved").resolvingSymlinksInPath()
@@ -342,21 +372,15 @@ private func config(_ folder: URL) -> AgentRunConfig {
     ws.remove()
 }
 
-@Test func gatewayPriceTableCoversEveryModelTheCLIOffers() throws {
-    let proxy = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        .appendingPathComponent("tools/agent-sandbox/proxy.mjs")
-    let source = try String(contentsOf: proxy, encoding: .utf8)
-    let table = try #require(source.range(of: "export const PRICES = {")).upperBound
-    let body = source[table...]
-    let end = try #require(body.range(of: "\n};")).lowerBound
-    let priced = Set(body[..<end].split(separator: "\n").compactMap { line -> String? in
-        let t = line.trimmingCharacters(in: .whitespaces)
-        guard t.hasPrefix("\"claude-"), let close = t.dropFirst().firstIndex(of: "\"") else { return nil }
-        return String(t[t.index(after: t.startIndex)..<close])
-    })
-    let offered = Set(AgentSandbox.pricedModels + [AgentSandbox.defaultModel])
-    #expect(offered.subtracting(priced).isEmpty, "missing from proxy.mjs PRICES: \(offered.subtracting(priced).sorted())")
-    #expect(priced.subtracting(offered).isEmpty, "priced in proxy.mjs but not offered by the CLI: \(priced.subtracting(offered).sorted())")
+@Test(arguments: [("proxy.mjs", "PRICES", AgentSandbox.claudeModels + [AgentSandbox.defaultModel]), ("openai.mjs", "OPENAI_PRICES", AgentSandbox.codexModels)])
+func gatewayPriceTableCoversEveryModelTheCLIOffers(file: String, table: String, models: [String]) throws {
+    let script = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        .appendingPathComponent("tools/agent-sandbox/\(file)")
+    let body = try String(contentsOf: script, encoding: .utf8)
+    let start = try #require(body.range(of: "export const \(table) = {")).upperBound
+    let end = try #require(body[start...].range(of: "\n};")).lowerBound
+    let priced = Set(body[start..<end].matches(of: /(?m)^\s*"([^"]+)":/).map { String($0.1) })
+    #expect(priced == Set(models))
 }
 
 @Test func agentWorkspaceReplacesASymlinkedGitDirectory() throws {
@@ -401,7 +425,8 @@ case "$1 $2" in
 esac
 case "$1" in
   create) echo cid; exit 0 ;;
-  inspect) echo 10.99.0.2 10.99.0.1; exit 0 ;;
+  inspect) [[ "$FAKE_MODE $*" == detach*State.Running* ]] && { echo true; exit 0; }
+    echo 10.99.0.2 10.99.0.1; exit 0 ;;
   exec) echo "${FAKE_PROBE:-EPERM}"; exit 0 ;;
   rm) touch "$log/removed-$3"; exit 0 ;;
   start)
@@ -421,7 +446,7 @@ case "$1" in
     done
     touch "$log/agent-started"
     case "$FAKE_MODE" in
-      edit|oauth)
+      edit|oauth|detach)
         src=ANTHROPIC_API_KEY; [ "$FAKE_MODE" = oauth ] && src=claude.ai
         echo '{"type":"system","subtype":"init","model":"claude-opus-5-5","apiKeySource":"'$src'"}'
         [ "$FAKE_MODE" = oauth ] && exec sleep 30
@@ -433,12 +458,23 @@ case "$1" in
         printf 'partial\n' > "$work/partial.txt"
         exec sleep 30 ;;
       fail) exit 3 ;;
+      codex|codex-refused)
+        echo '{"type":"thread.started","thread_id":"t"}'
+        echo '{"type":"item.started","item":{"id":"1","type":"command_execution","command":"/bin/bash -lc '"'npm test'"'","status":"in_progress"}}'
+        if [ "$FAKE_MODE" = codex-refused ]; then
+          echo '{"type":"turn.failed","error":{"message":"{\"error\":{\"message\":\"the key is not valid\"}}"}}'; exit 1
+        fi
+        printf 'hello\n' > "$work/hello.txt"
+        echo '{"type":"item.completed","item":{"id":"2","type":"file_change","changes":[{"path":"/work/hello.txt","kind":"add"}],"status":"completed"}}'
+        echo '{"type":"item.completed","item":{"id":"3","type":"agent_message","text":"Added hello.txt."}}'
+        echo '{"type":"turn.completed","usage":{"input_tokens":1,"output_tokens":1}}'
+        exit 0 ;;
     esac ;;
 esac
 exit 0
 """#
 
-private struct Harness {
+struct AgentHarness {
     let root: URL, repo: URL, log: URL, noodle: URL
     let docker: DockerCLI
     let store: AgentRunStore
@@ -453,7 +489,7 @@ private struct Harness {
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: exe.path)
         // The caller's environment carries a key on purpose: it must not reach any docker call.
         docker = DockerCLI(executable: exe.path, socketPath: "/tmp/fake.sock",
-                           base: ["PATH": "/usr/bin:/bin", "FAKE_LOG": log.path, "FAKE_MODE": mode, "FAKE_PROBE": probe, "ANTHROPIC_API_KEY": fakeKey])
+                           base: ["PATH": "/usr/bin:/bin", "FAKE_LOG": log.path, "FAKE_MODE": mode, "FAKE_PROBE": probe, "ANTHROPIC_API_KEY": fakeKey, "OPENAI_API_KEY": fakeKey, "CODEX_HOME": "/Users/me/.codex"])
         store = AgentRunStore(noodleRoot: noodle)
     }
 
@@ -476,7 +512,7 @@ private struct Harness {
     func cleanup() { try? FileManager.default.removeItem(at: root); try? FileManager.default.removeItem(at: repo) }
 }
 
-private final class Events: @unchecked Sendable {
+final class AgentEventLog: @unchecked Sendable {
     private let lock = NSLock()
     private var items: [AgentEvent] = []
     func add(_ e: AgentEvent) { lock.withLock { items.append(e) } }
@@ -484,9 +520,9 @@ private final class Events: @unchecked Sendable {
 }
 
 @Test func agentRunPassesTheKeyOnlyOverStdinAndReturnsAPatch() throws {
-    let h = try Harness(mode: "edit")
+    let h = try AgentHarness(mode: "edit")
     defer { h.cleanup() }
-    let events = Events()
+    let events = AgentEventLog()
     let meta = try h.orchestrator(config(h.repo)).run { events.add($0) }
 
     #expect(meta.status == .succeeded)
@@ -516,7 +552,7 @@ private final class Events: @unchecked Sendable {
 }
 
 @Test func agentRunIsKilledWhenTheGatewayReportsTheBudgetSpent() throws {
-    let h = try Harness(mode: "budget")
+    let h = try AgentHarness(mode: "budget")
     defer { h.cleanup() }
     let started = Date()
     let meta = try h.orchestrator(config(h.repo)).run { _ in }
@@ -530,7 +566,7 @@ private final class Events: @unchecked Sendable {
 }
 
 @Test func agentRunStopsAtTheWallClockCap() throws {
-    let h = try Harness(mode: "timeout")
+    let h = try AgentHarness(mode: "timeout")
     defer { h.cleanup() }
     var c = config(h.repo)
     c.timeoutSeconds = 1
@@ -542,7 +578,7 @@ private final class Events: @unchecked Sendable {
 }
 
 @Test func agentRunTearsDownWhenTheAgentFailsAndAllowsOneRunAtATime() throws {
-    let h = try Harness(mode: "fail")
+    let h = try AgentHarness(mode: "fail")
     defer { h.cleanup() }
     let held = try h.store.lock()
     #expect(throws: AgentError.self) { _ = try h.orchestrator(config(h.repo)).run { _ in } }
@@ -554,7 +590,7 @@ private final class Events: @unchecked Sendable {
 }
 
 @Test func agentRunStopsWhenClaudeCodeIsNotUsingTheAPIKey() throws {
-    let h = try Harness(mode: "oauth")
+    let h = try AgentHarness(mode: "oauth")
     defer { h.cleanup() }
     let started = Date()
     let meta = try h.orchestrator(config(h.repo)).run { _ in }
@@ -565,7 +601,7 @@ private final class Events: @unchecked Sendable {
 }
 
 @Test func agentRunStopsWhenTheEngineIgnoresTheEgressPolicy() throws {
-    let h = try Harness(mode: "edit", probe: "ECONNREFUSED")
+    let h = try AgentHarness(mode: "edit", probe: "ECONNREFUSED")
     defer { h.cleanup() }
     #expect(throws: AgentError.self) { _ = try h.orchestrator(config(h.repo)).run { _ in } }
     #expect(!h.calls.contains("ARGV run "))
@@ -573,12 +609,21 @@ private final class Events: @unchecked Sendable {
 }
 
 @Test func agentRunRefusesWithoutAnImageOrKeyBeforeCreatingAnything() throws {
-    let h = try Harness(mode: "edit")
+    let h = try AgentHarness(mode: "edit")
     defer { h.cleanup() }
     let o = AgentOrchestrator(config: config(h.repo), docker: h.docker, store: h.store, keySource: AgentKeySource(command: ["/usr/bin/false"]))
     #expect(throws: AgentError.self) { _ = try o.run { _ in } }
     #expect(!h.calls.contains("network create"))
     #expect(h.store.list().isEmpty)
+}
+
+@Test func noAgentReachesACloudModelWhenTheCompanyTurnedItOff() throws {
+    let h = try AgentHarness(mode: "edit")
+    defer { h.cleanup() }
+    CompanySettings.$testing.withValue(CompanySettings { $0 == .cloudAI ? true : nil }) {
+        #expect(throws: CompanyRefusal.cloudAI) { _ = try h.orchestrator(config(h.repo)).run { _ in } }
+    }
+    #expect(!h.calls.contains("network create") && h.store.list().isEmpty)
 }
 
 @Test func aRiskyFileAfterACRLFFileIsStillFlagged() {
@@ -603,4 +648,70 @@ private final class Events: @unchecked Sendable {
     #expect(reasons("diff --git a/a\u{200B}b b/a\u{200B}b\n") == ["a\u{200B}b: name has invisible or direction-changing characters"])
     #expect(reasons("diff --git nonsense\nnew file mode 100755\n").count == 2)
     #expect(reasons("diff --git a/x.txt b/x.txt\nGIT binary patch\n") == ["x.txt: binary change, its content is not shown"])
+}
+
+@Suite struct AgentAllowedSitesTests {
+    @Test func sitesBelongToOneProjectAndLiveOutsideIt() throws {
+        let fm = FileManager.default, root = testFolder.appendingPathComponent("agent-sites-\(UUID().uuidString)")
+        defer { try? fm.removeItem(at: root) }
+        let (one, two) = (root.appendingPathComponent("one"), root.appendingPathComponent("two"))
+        for folder in [one, two] { try fm.createDirectory(at: folder, withIntermediateDirectories: true) }
+        let sites = AgentAllowedSites(noodleRoot: root)
+        try sites.allow("API.example.org", for: one)
+        try sites.allow("api.example.org", for: one)
+        #expect(try sites.hosts(for: one) == ["api.example.org"])
+        #expect(try sites.hosts(for: two).isEmpty)
+        #expect(try fm.contentsOfDirectory(atPath: one.path).isEmpty)
+        #expect(throws: AgentError.self) { try sites.allow("*.example.org", for: one) }
+        #expect(throws: AgentError.self) { try sites.allow("api.anthropic.com", for: one) }
+        #expect(try sites.remove("api.example.org", for: one))
+        #expect(try sites.hosts(for: one).isEmpty)
+        // A damaged list stops the change instead of wiping the other projects.
+        try Data("nope".utf8).write(to: root.appendingPathComponent("agent-allowed-sites.json"))
+        #expect(throws: AgentError.self) { try sites.allow("example.org", for: two) }
+    }
+
+    @Test func onlyRealNamesAreOffered() {
+        let found = AgentAllowedSites.offers(["example.org:443", "example.org:443", "example.com:22", "1.2.3.4:443", "a.b;rm -rf:443", "x.api.anthropic.com:443"])
+        #expect(found.sites == ["example.org"])
+        #expect(found.others.count == 4)
+        let failed = AgentAllowedSites.offers(["git.example.org:443", "example.org:443"], allowed: ["git.example.org"])
+        #expect(failed.sites == ["example.org"] && failed.refused == ["git.example.org"])
+    }
+}
+
+@Test func aLocalModelThatCannotDoATaskIsRefusedWithTheReason() throws {
+    let folder = try scratchDir("local-model")
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let docker = DockerCLI(executable: "/usr/bin/false", socketPath: "/nowhere", base: [:])
+    func refusal(_ script: String, stopped: Bool = false) throws -> String {
+        let noodle = folder.appendingPathComponent(UUID().uuidString)
+        try "#!/bin/sh\n\(script)\n".write(to: noodle, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: noodle.path)
+        do { _ = try AgentLocalModel.connect("small", noodle: noodle.path, image: "i", docker: docker) { stopped } } catch { return error.localizedDescription }
+        return ""
+    }
+    let tooBig = try refusal(#"[ "$2" = status ] && { echo '{"phase":"stopped"}'; exit; }; echo 'noodle: small needs 9 GB' >&2; exit 1"#)
+    #expect(tooBig == "the model could not start: small needs 9 GB")
+    #expect(try refusal(#"echo '{"phase":"ready","model":"small","contextTokens":8192}'"#).contains("only 8192 tokens"))
+    // Ready with room: it goes on to ask the engine, which is not there.
+    #expect(try refusal(#"[ "$2" = status ] || exit 1; echo '{"phase":"ready","model":"small","contextTokens":32768}'"#).contains("how containers reach"))
+    #expect(try refusal("exec sleep 30", stopped: true).contains("stopped"))
+}
+
+@Test func aLocalRunReachesOnlyTheModelRunnerAndCarriesNoPriceOrSecret() throws {
+    var config = AgentRunConfig(folder: "/p", task: "x")
+    (config.model, config.local, config.registries, config.upstream) = ("hf.co/unsloth/gemma-GGUF:Q4_K_M", true, false, "http://host.docker.internal:52434")
+    let plan = AgentSandboxPlan(runID: "r", config: config, workDir: URL(fileURLWithPath: "/w"), inputDir: URL(fileURLWithPath: "/i"),
+                                pins: ["host.docker.internal": ["192.168.64.1"]])
+    #expect(plan.proxyEgress == "192.168.64.1:52434")
+    #expect(plan.createProxy.contains("NOODLE_LOCAL_MODEL=hf.co/unsloth/gemma-GGUF:Q4_K_M"))
+    #expect(!plan.claudeArguments.contains("--max-budget-usd") && plan.claudeArguments.contains("Bash,Read,Edit,Write,Glob,Grep"))
+    // The upstream is filled in after validation.
+    (config.folder, config.upstream) = (testFolder.path, AgentSandbox.modelUpstream)
+    #expect(throws: Never.self) { try config.validate() }
+    config.model = "--help"
+    #expect(throws: AgentError.self) { try config.validate() }
+    #expect(AgentLocalModel.address(in: "127.0.0.1\tlocalhost\n192.168.64.1\thost.docker.internal gateway\n") == "192.168.64.1")
+    #expect(AgentLocalModel.address(in: "8.8.8.8 host.docker.internal") == nil)
 }

@@ -157,7 +157,7 @@ func sweep() {
     }
     for url in (try? fm.contentsOfDirectory(at: runnerStore.directory, includingPropertiesForKeys: nil)) ?? []
     where url.lastPathComponent.hasPrefix(".download-") { try? fm.removeItem(at: url) }
-    guard let docker = which("docker") else { return }
+    guard ping(), let docker = which("docker") else { return }  // docker would start a stopped engine
     // The name filter is an unanchored regex, and with the engine down the output is an error message, not names.
     let listed = runWithTimeout(docker, ["ps", "-a", "--format", "{{.Names}}", "--filter", "name=" + RunnerKind.linux.prefix],
                         environment: engineDockerEnvironment, timeout: 20, errorOutput: FileHandle.nullDevice)
@@ -284,7 +284,7 @@ func end(_ child: RunnerChild, api: GitHubRunnersAPI, stopped: Bool = true) {
             if child.process.isRunning { kill(pid, SIGKILL); child.process.waitUntilExit() }
         }
     }
-    if child.kind == .linux, let docker = which("docker") { _ = runWithTimeout(docker, ["rm", "-f", child.name], environment: engineDockerEnvironment, timeout: 20) }
+    if child.kind == .linux, ping(), let docker = which("docker") { _ = runWithTimeout(docker, ["rm", "-f", child.name], environment: engineDockerEnvironment, timeout: 20) }
     // run.sh may be gone while a build it started still works in the folder.
     if let dir = child.directory, stopProcesses(inWorkFolder: dir.lastPathComponent, processes: processWorkingDirectories()) {
         if !RunnerCleanRules.removeFolder(dir) { err("runners: could not delete work folder \(dir.lastPathComponent)") }

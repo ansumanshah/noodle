@@ -29,13 +29,13 @@ private func modelPin(_ id: String, pin: Bool, store: ModelStore) throws {
 private func printModelJSON(_ value: some Encodable) { out(jsonLine(encoding: value)) }
 
 private func modelList(_ args: [String], store: ModelStore) {
-    let entries = store.list(includeCatalog: args[0] == "catalog")
+    let entries = store.list(includeCatalog: args[0] == "catalog").map(store.withContextCost)
     if args.contains("--json") {
         printModelJSON(entries)
         return
     }
     for entry in entries {
-        out("\(entry.id)\t\(fmtBytes(entry.bytes))\t\(entry.unsupported.map { "unsupported: \($0)" } ?? (entry.installed ? "installed" : "available"))")
+        out("\(entry.id)\t\(fmtBytes(entry.bytes))\t\(entry.unsupported.map { "unsupported: \($0)" } ?? (entry.installed ? "installed" : "available"))\t\(entry.license?.name ?? "-")")
     }
 }
 
@@ -50,6 +50,9 @@ private func modelStatus(_ args: [String], runner: ModelRunner) {
     if let note = ModelHTTPS.info(session: runner.liveSession(), root: paths.root)?.httpsNote { out("HTTPS network address is off: \(note)") }
     if status.pinned == true { out("Pinned: stays loaded; the memory guard unloads it only at critical pressure.") }
     if let note = status.memoryNote { out("Note: \(note)") }
+    if let tokens = status.contextTokens, let full = status.fullContextTokens {
+        out("Note: using a smaller context (\(tokens) tokens instead of \(full)), because memory was short.")
+    }
     if let note = status.lastCrash, ModelMemoryWatchdog.isStopMessage(note) {
         out("Note: " + (note.split(separator: "\n").first.map(String.init) ?? note))
     } else if status.lastCrash != nil || (status.restarts ?? 0) > 0 {
@@ -97,8 +100,16 @@ private func modelKey(_ args: [String], store: ModelStore, runner: ModelRunner) 
         out(try ModelAPIKey.current(in: store.directory))
         return
     }
-    try ModelAPIKey.rotate(in: store.directory)
-    let restarted = try store.withLock("operation") { try runner.restart() }
+    // Inside the lock, like the restart: the saved key and the one the server takes never differ while something else holds it.
+    let restarted = try store.withLock("operation") {
+        let before = try ModelAPIKey.current(in: store.directory)
+        try ModelAPIKey.rotate(in: store.directory)
+        do { return try runner.restart() } catch {
+            // The old server still runs and takes only the old key.
+            if runner.liveSession() != nil { try? ModelAPIKey.restore(before, in: store.directory) }
+            throw error
+        }
+    }
     out(restarted ? "New key saved. The model server restarted to use it; the old key no longer works."
                   : "New key saved. It applies the next time a model starts; the old key no longer works.")
 }
@@ -106,8 +117,16 @@ private func modelKey(_ args: [String], store: ModelStore, runner: ModelRunner) 
 private func modelNetwork(_ args: [String], store: ModelStore, runner: ModelRunner) throws {
     if args.count == 2, args[1] == "on" || args[1] == "off" {
         let on = args[1] == "on"
-        try ModelNetworkSetting.set(on, root: paths.root)
-        let restarted = try store.withLock("operation") { try runner.restart() }
+        let restarted = try store.withLock("operation") {
+            let before = ModelNetworkSetting.enabled(root: paths.root)
+            try ModelNetworkSetting.set(on, root: paths.root)
+            do { return try runner.restart() } catch {
+                // Turning on failed: the next start must not open up by surprise. Turning off always stays off.
+                if on { try? ModelNetworkSetting.set(before, root: paths.root) }
+                guard !on, runner.liveSession() != nil else { throw error }
+                throw CLIError("\(error.localizedDescription). Other devices can still connect until the model stops: noodle model stop")
+            }
+        }
         // The server already refuses other devices here, so Tailscale being closed is only worth a note.
         if !on { do { try ModelTailscale(root: paths.root).turnOff() } catch { err("\(error)") } }
         out("Other devices \(on ? "can now" : "can no longer") use your models" + (on ? " with your key (noodle model key)." : ".")
@@ -234,12 +253,17 @@ private func modelIDCommand(_ args: [String], store: ModelStore, runner: ModelRu
         try store.withLock("operation") { try runner.remove(id) }
         out("Removed \(id)")
     case "serve":
-        let (remaining, keepAlive) = try modelKeepAliveOptions(Array(args.dropFirst(2)))
+        let (options, chosen) = try modelMinContextOption(Array(args.dropFirst(2)))
+        let (remaining, keepAlive) = try modelKeepAliveOptions(options)
         let binding = try ModelBinding(arguments: remaining[...])
         let status = try store.withLock("operation") {
-            try runner.serve(id, host: binding.host, port: binding.port, keepAlive: keepAlive)
+            try runner.serve(id, host: binding.host, port: binding.port, keepAlive: keepAlive, keeping: chosen)
         }
         out("Serving \(id) at \((status.namedBaseURL ?? status.baseURL)?.absoluteString ?? "")")
+    case "_smaller-context":
+        let (rest, chosen) = try modelMinContextOption(Array(args.dropFirst(2)))
+        guard rest.isEmpty else { throw CLIError.usage(modelUsage) }
+        _ = try store.withLock("operation") { try runner.stepContextDown(id, keeping: chosen) }
     case "_exec" where args.count == 2:
         try runner.launch(id)
     default:
@@ -265,6 +289,18 @@ private func emitModelPullProgress(_ progress: LocalModelPullProgress) {
     guard var line = try? JSONEncoder().encode(progress) else { return }
     line.append(10)
     FileHandle.standardOutput.write(line)
+}
+
+/// `--min-context TOKENS`: a context size the person chose, which memory shortage must not reduce.
+func modelMinContextOption(_ arguments: [String]) throws -> ([String], Int?) {
+    guard let index = arguments.firstIndex(of: "--min-context") else { return (arguments, nil) }
+    guard index + 1 < arguments.count, let tokens = Int(arguments[index + 1]), tokens > 0 else {
+        throw CLIError.usage("--min-context needs a number of tokens, for example 16384")
+    }
+    var rest = arguments
+    rest.removeSubrange(index...(index + 1))
+    guard !rest.contains("--min-context") else { throw CLIError.usage("--min-context may only be specified once") }
+    return (rest, tokens)
 }
 
 private func modelKeepAliveOptions(_ arguments: [String]) throws -> ([String], LocalModelKeepAlive?) {

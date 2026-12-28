@@ -24,7 +24,7 @@ private final class PullRaceProtocol: URLProtocol, @unchecked Sendable {
 @Suite(.serialized) struct PullTagRaceTests {
     /// Two pulls of one image under different tags both await the unpack hook; neither may drop the other's tag.
     @Test func concurrentPullsOfOneImageKeepEveryTag() async throws {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("noodle-pullrace-\(UUID().uuidString)")
+        let root = testFolder.appendingPathComponent("noodle-pullrace-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: root) }
         let paths = NoodlePaths(root: root)
         try paths.ensureDirectories()

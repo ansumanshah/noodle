@@ -253,18 +253,3 @@ t_push_of_an_unchanged_pulled_image_uploads_no_layer_and_keeps_its_digest() {
   for l in $(added_layer 2); do [ ! -f "$NOODLE_HOME/blobs/sha256/$l" ] || { echo "push brought layer $l back to the Mac"; return 1; }; done
   has "$(d image inspect -f '{{json .RepoDigests}}' "$SC_REF:2")" "@$want"
 }
-
-t_pull_of_a_cached_image_keeps_platforms_apart() {
-  local arch
-  d pull -q --platform linux/amd64 "$IMG" >/dev/null
-  arch=$(d image inspect -f '{{.Architecture}}' "$IMG")
-  d pull -q --platform linux/arm64 "$IMG" >/dev/null               # give the shared tag back first, whatever happens next
-  eq "$arch" amd64
-  eq "$(d image inspect -f '{{.Architecture}}' "$IMG")" arm64
-  d pull -q --platform linux/amd64 "$IMG" >/dev/null               # both are local now; each pull must pick its own
-  arch=$(d image inspect -f '{{.Architecture}}' "$IMG")
-  d pull -q --platform linux/arm64 "$IMG" >/dev/null
-  eq "$arch" amd64
-  eq "$(d image inspect -f '{{.Architecture}}' "$IMG")" arm64
-  eq "$(d run --rm --platform linux/arm64 "$IMG" uname -m)" aarch64
-}

@@ -14,7 +14,7 @@ struct ContainerToolbarButtons: View {
         .labelStyle(.iconOnly).buttonStyle(ControlButtonStyle(tint: allRunning ? Status.stopped : Status.running, square: true))
         .disabled(selected.isEmpty || busy)
         .help(allRunning ? "Stop (⇧⌘X)" : "Start (⇧⌘S)")
-        Button("Restart", systemImage: "arrow.triangle.2.circlepath") { Task { await env.containers.perform(.restart, ids: ids) } }
+        Button("Restart", systemImage: "arrow.trianglehead.2.clockwise") { Task { await env.containers.perform(.restart, ids: ids) } }
             .labelStyle(.iconOnly).buttonStyle(.iconAction)
             .disabled(!anyRunning || busy)
             .help("Restart (⇧⌘R)")

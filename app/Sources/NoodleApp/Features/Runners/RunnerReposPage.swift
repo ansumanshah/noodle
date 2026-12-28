@@ -37,7 +37,7 @@ struct RunnerReposPage: View {
             }
         }
         .pageSummary(list.items.isEmpty ? nil : Fmt.count(list.items.count, "repo"))
-        .sheet(isPresented: $adding) { AddRunnerRepoSheet(env: env, existing: Set(list.items.map(\.repo))) { list.reload(env: env) } }
+        .sheet(isPresented: $adding) { AddRunnerRepoSheet(existing: Set(list.items.map(\.repo))) { list.reload(env: env) } }
         .pageActions([PageAction(id: "add-repo", title: "Add Repo", symbol: "plus", iconOnly: false, disabled: env.demo) { adding = true }])
         .sheet(isPresented: $workflowsRepo.isPresent()) { WorkflowsSheet(env: env, repo: workflowsRepo ?? "") }
         .alert("Remove \(removing ?? "")?", isPresented: $removing.isPresent()) {

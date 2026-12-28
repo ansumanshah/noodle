@@ -189,22 +189,24 @@ final class ResourceModel<Item: Identifiable & Hashable & Sendable> where Item.I
 }
 
 enum Route: String, CaseIterable, Identifiable, Hashable {
-    // Order: Models pages, then Containers pages, then Runners.
-    case chat, create, library, connections
+    // Order: Models pages, then Containers pages, then Databases, then Runners.
+    case chat, create, library, tools, tasks, connections
     case overview, containers, compose, images, volumes, networks, builds, machines, kubernetes
+    case data, tables
     // `runners` is the Runners Overview; its raw value stays so `--open-route=runners` still opens it.
-    case runners, runnerRepos = "runner-repos", runnerJobs = "runner-jobs", runnerCaches = "runner-caches"
+    case runners, runnerRepos = "runner-repos", runnerJobs = "runner-jobs", runnerCaches = "runner-caches", githubRuns = "github-runs", jenkins, argo
     var id: String { rawValue }
 
-    /// The three products. The header switcher picks one; the sidebar lists only its pages.
+    /// The four products. The header switcher picks one; the sidebar lists only its pages.
     enum Mode: String, CaseIterable, Identifiable, Hashable {
-        case models, containers, runners
+        case models, containers, databases, runners
         var id: String { rawValue }
 
         var title: String {
             switch self {
             case .models: String(localized: "Models")
             case .containers: String(localized: "Containers")
+            case .databases: String(localized: "Databases")
             case .runners: String(localized: "Runners")
             }
         }
@@ -212,6 +214,7 @@ enum Route: String, CaseIterable, Identifiable, Hashable {
             switch self {
             case .models: "sparkles"
             case .containers: "shippingbox"
+            case .databases: "cylinder.split.1x2"
             case .runners: "play.circle"
             }
         }
@@ -219,6 +222,7 @@ enum Route: String, CaseIterable, Identifiable, Hashable {
             switch self {
             case .models: WorkspaceStyle.models
             case .containers: WorkspaceStyle.containers
+            case .databases: WorkspaceStyle.databases
             case .runners: WorkspaceStyle.runners
             }
         }
@@ -229,15 +233,17 @@ enum Route: String, CaseIterable, Identifiable, Hashable {
             switch self {
             case .models: .chat
             case .containers: .overview
+            case .databases: .data
             case .runners: .runners
             }
         }
-        /// Command-1 to Command-3.
+        /// Command-1 to Command-4.
         var shortcutKey: KeyEquivalent {
             switch self {
             case .models: "1"
             case .containers: "2"
-            case .runners: "3"
+            case .databases: "3"
+            case .runners: "4"
             }
         }
     }
@@ -246,8 +252,9 @@ enum Route: String, CaseIterable, Identifiable, Hashable {
 
     var mode: Mode {
         switch self {
-        case .chat, .create, .library, .connections: .models
-        case .runners, .runnerRepos, .runnerJobs, .runnerCaches: .runners
+        case .chat, .create, .library, .tools, .tasks, .connections: .models
+        case .data, .tables: .databases
+        case .runners, .runnerRepos, .runnerJobs, .runnerCaches, .githubRuns, .jenkins, .argo: .runners
         default: .containers
         }
     }
@@ -278,9 +285,16 @@ enum Route: String, CaseIterable, Identifiable, Hashable {
         case .runnerRepos: String(localized: "Repos")
         case .runnerJobs: String(localized: "Jobs")
         case .runnerCaches: String(localized: "Caches")
+        case .githubRuns: String(localized: "GitHub Runs")
+        case .jenkins: "Jenkins"
+        case .argo: "Argo CD"
         case .chat: String(localized: "Chat")
         case .create: String(localized: "Create")
+        case .data: String(localized: "Ask")
+        case .tables: String(localized: "Tables")
         case .library: String(localized: "Library")
+        case .tools: String(localized: "Tools")
+        case .tasks: String(localized: "Tasks")
         case .connections: String(localized: "Connections")
         }
     }
@@ -299,9 +313,16 @@ enum Route: String, CaseIterable, Identifiable, Hashable {
         case .runnerRepos: "arrow.triangle.branch"
         case .runnerJobs: "list.bullet.rectangle"
         case .runnerCaches: "internaldrive"
+        case .githubRuns: "clock.arrow.circlepath"
+        case .jenkins: "gearshape.2"
+        case .argo: "arrow.triangle.2.circlepath"
         case .chat: "bubble.left"
         case .create: "wand.and.stars"
+        case .data: "chart.bar.xaxis"
+        case .tables: "tablecells"
         case .library: "square.stack.3d.up"
+        case .tools: "wrench.and.screwdriver"
+        case .tasks: "checklist"
         case .connections: "point.3.connected.trianglepath.dotted"
         }
     }
@@ -315,8 +336,10 @@ enum Route: String, CaseIterable, Identifiable, Hashable {
         case .machines: "containers/machines"
         case .chat, .create: "models/quickstart"
         case .library: "models/catalog"
+        case .tools: "models/tools"
+        case .tasks: "(reference)/agent/quickstart"
         case .connections: "models/api"
-        case .runners, .runnerRepos, .runnerJobs, .runnerCaches: nil
+        case .data, .tables, .runners, .runnerRepos, .runnerJobs, .runnerCaches, .githubRuns, .jenkins, .argo: nil
         }
         // Link the Markdown source on GitHub, which tracks main.
         return path.flatMap { URL(string: "https://github.com/ansumanshah/noodle/blob/main/website/content/docs/" + $0 + ".mdx") }

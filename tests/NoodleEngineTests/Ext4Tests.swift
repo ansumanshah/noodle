@@ -162,12 +162,12 @@ import NoodleCore
 
 @Suite struct VMConfigurationTests {
     @Test func missingDiskDirectoryCannotBeSynced() {
-        let disk = FileManager.default.temporaryDirectory.appendingPathComponent("noodle-missing-" + UUID().uuidString).appendingPathComponent("data.img")
+        let disk = testFolder.appendingPathComponent("noodle-missing-" + UUID().uuidString).appendingPathComponent("data.img")
         #expect(throws: Ext4Formatter.Ext4Error.self) { try Ext4Formatter.syncParentDirectory(of: disk) }
     }
 
     @Test func existingUnknownDiskIsNeverFormatted() throws {
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("disk-safety-" + UUID().uuidString)
+        let dir = testFolder.appendingPathComponent("disk-safety-" + UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: dir) }
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let disk = dir.appendingPathComponent("data.img")
@@ -182,7 +182,7 @@ import NoodleCore
     @Test func freshDiskIsFormattedWithoutReplacingExistingDisk() throws {
         guard let resources = ProcessInfo.processInfo.environment["NOODLE_RESOURCES"],
               FileManager.default.isExecutableFile(atPath: resources + "/mke2fs") else { return }
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("disk-fresh-" + UUID().uuidString)
+        let dir = testFolder.appendingPathComponent("disk-fresh-" + UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: dir) }
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let disk = dir.appendingPathComponent("data.img")
@@ -194,7 +194,7 @@ import NoodleCore
     }
 
     @Test func legacyDiskIsPreservedAndRejected() throws {
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("disk-legacy-" + UUID().uuidString)
+        let dir = testFolder.appendingPathComponent("disk-legacy-" + UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: dir) }
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let disk = dir.appendingPathComponent("data.img")
@@ -207,7 +207,7 @@ import NoodleCore
     @Test func journaledDefaultDiskRemainsSparse() throws {
         guard let resources = ProcessInfo.processInfo.environment["NOODLE_RESOURCES"],
               FileManager.default.isExecutableFile(atPath: resources + "/mke2fs") else { return }
-        let disk = FileManager.default.temporaryDirectory.appendingPathComponent("disk-sparse-" + UUID().uuidString)
+        let disk = testFolder.appendingPathComponent("disk-sparse-" + UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: disk) }
         let directory = URL(fileURLWithPath: resources, isDirectory: true)
         try Ext4Formatter.formatJournaled(at: disk, sizeBytes: 64 << 30,
@@ -230,7 +230,7 @@ import NoodleCore
     }
     /// The Virtualization configuration (devices, shares, balloon, vsock) must validate with placeholder boot files.
     @Test func configurationValidates() throws {
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("vmcfg-" + UUID().uuidString, isDirectory: true)
+        let dir = testFolder.appendingPathComponent("vmcfg-" + UUID().uuidString, isDirectory: true)
         defer { try? FileManager.default.removeItem(at: dir) }
         let paths = NoodlePaths(root: dir)
         try paths.ensureDirectories()
@@ -248,7 +248,7 @@ import NoodleCore
     }
 
     @Test func missingAssetsAreReported() throws {
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("vmcfg-" + UUID().uuidString, isDirectory: true)
+        let dir = testFolder.appendingPathComponent("vmcfg-" + UUID().uuidString, isDirectory: true)
         defer { try? FileManager.default.removeItem(at: dir) }
         let paths = NoodlePaths(root: dir)
         try paths.ensureDirectories()

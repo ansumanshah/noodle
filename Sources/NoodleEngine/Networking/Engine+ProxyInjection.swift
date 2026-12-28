@@ -52,7 +52,7 @@ extension Engine {
             }
         }
         guard !values.isEmpty else { return [] }
-        values["NO_PROXY"] = (["localhost", "127.0.0.1", "::1"] + exceptions.map {
+        values["NO_PROXY"] = (["localhost", "127.0.0.1", "::1", "host.docker.internal", HostLoopback.modelsName] + exceptions.map {
             $0.hasPrefix("*.") ? String($0.dropFirst()) : $0
         }).joined(separator: ",")
         return ["HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY"].flatMap { key -> [String] in

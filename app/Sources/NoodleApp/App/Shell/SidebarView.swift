@@ -10,6 +10,7 @@ struct SidebarView: View {
         Binding(get: {
             if env.nav.route == .compose, let project = env.nav.selectedProject { return Self.projectID(project) }
             if env.nav.route == .chat, let id = chatStore?.chat.selectedID { return Self.conversationID(id) }
+            if let databases { return SidebarDatabases.selected(databases, on: env.nav.route) }
             return env.nav.route.rawValue
         }, set: { value in
             guard let value else { return }
@@ -23,8 +24,11 @@ struct SidebarView: View {
                 env.nav.selectedProject = nil
                 env.nav.route = .chat
                 chatStore?.selectConversation(id)
+            } else if let databases, let route = SidebarDatabases.open(value, databases) {
+                env.nav.route = route
             } else if let route = Route(rawValue: value) {
                 env.nav.selectedProject = nil
+                databases?.leaveAdding()
                 env.nav.route = route
             }
         })
@@ -35,10 +39,15 @@ struct SidebarView: View {
     private static let conversationPrefix = "chat:"
     static func conversationID(_ id: UUID) -> String { conversationPrefix + id.uuidString }
 
-    /// Every row of a mode in the order arrows walk them, with projects after Compose and chats after Chat.
-    static func rowIDs(mode: Route.Mode, projects: [String], chats: [UUID] = []) -> [String] {
-        mode.routes.flatMap { route in
-            [route.rawValue] + (route == .compose ? projects.map(projectID) : route == .chat ? chats.map(conversationID) : [])
+    /// The databases, while their mode shows.
+    private var databases: DataConnections? { env.nav.mode == .databases ? .shared(demo: env.demo) : nil }
+    /// Tables stand under their database instead of a row of their own.
+    private static func rows(_ mode: Route.Mode) -> [Route] { mode.routes.filter { $0 != .tables } }
+
+    /// Every row of a mode in the order arrows walk them, with projects after Compose, chats after Chat and databases after Ask.
+    static func rowIDs(mode: Route.Mode, projects: [String], chats: [UUID] = [], databases: [String] = []) -> [String] {
+        rows(mode).flatMap { route in
+            [route.rawValue] + (route == .compose ? projects.map(projectID) : route == .chat ? chats.map(conversationID) : route == .data ? databases : [])
         }
     }
 
@@ -82,7 +91,11 @@ struct SidebarView: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("This removes the conversation from this Mac.")
+            if let chatStore, chatStore.agent.conversationID == deletingConversation, chatStore.agentHasUnappliedWork {
+                Text("This removes the conversation from this Mac, and the changes Agent made that you have not applied. Your own folder is not touched.")
+            } else {
+                Text("This removes the conversation from this Mac.")
+            }
         }
     }
 
@@ -116,7 +129,7 @@ struct SidebarView: View {
 
     private var navigationList: some View {
         List {
-            ForEach(env.nav.mode.routes) { route in
+            ForEach(Self.rows(env.nav.mode)) { route in
                 row(route, badge: badge(route), detail: detail(route))
                 if route == .chat, let store = chatStore {
                     SidebarChats(store: store, tone: route.tone,
@@ -124,6 +137,9 @@ struct SidebarView: View {
                                  showsAll: $showsAllChats, limit: chatLimit,
                                  open: { selection.wrappedValue = Self.conversationID($0) },
                                  delete: { deletingConversation = $0 })
+                }
+                if route == .data, let databases {
+                    SidebarDatabases(connections: databases, tone: route.tone, selected: selection.wrappedValue, showsTables: env.nav.route == .tables) { selection.wrappedValue = $0 }
                 }
                 if route == .compose {
                     ForEach(projects) { group in
@@ -146,9 +162,11 @@ struct SidebarView: View {
         // Short rows: a permanent scroller beside them is noise. Scrolling still works.
         .scrollIndicators(.never)
         .onMoveCommand { direction in
+            // As in any outline: left puts the tables away, right brings them back.
+            if direction == .left || direction == .right, env.nav.route == .tables, let databases, !databases.isAdding { databases.fold(databases.current, direction == .left) }
             guard direction == .up || direction == .down, let current = selection.wrappedValue,
                   let next = Self.row(after: current, in: Self.rowIDs(mode: env.nav.mode, projects: projects.compactMap(\.project),
-                                                            chats: visibleChats.map(\.id)),
+                                                            chats: visibleChats.map(\.id), databases: databases.map(SidebarDatabases.rowIDs) ?? []),
                                       down: direction == .down) else { return }
             selection.wrappedValue = next
         }

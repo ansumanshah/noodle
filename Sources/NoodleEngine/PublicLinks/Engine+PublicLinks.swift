@@ -7,6 +7,7 @@ extension Engine {
 
     public func startPublicLink(_ ref: String, port: Int?, confirmed: Bool, allowPrivileged: Bool,
                                 password: String? = nil, user: String? = nil) async throws -> PublicLinkStatus {
+        guard !CompanySettings.current.arePublicLinksOff else { throw EngineError.badRequest("\(CompanyRefusal.publicLinks)") }
         guard confirmed else { throw EngineError.invalid("publishing requires --yes or interactive confirmation") }
         let gate = try await Self.linkGate(password: password, user: user)
         let target = try publicLinkTarget(ref, port: port, allowPrivileged: allowPrivileged)
@@ -89,12 +90,13 @@ extension Engine {
             && namespaceSiblings(of: target.containerID).isEmpty
     }
 
-    /// Other live containers (running, paused or restarting) whose network mode joins this container's namespace.
+    /// Other live containers (starting, running, paused or restarting) whose network mode joins this container's namespace.
     func namespaceSiblings(of id: String) -> [ContainerRecord] {
         guard let c = containers[id] else { return [] }
         return containers.values.filter { other in
-            guard other.id != id, [.running, .paused, .restarting].contains(other.status),
+            guard other.id != id, other.isRunningLike || starting.contains(other.id),
                   other.hostConfig.NetworkMode.hasPrefix("container:") else { return false }
+            if let joined = other.joinedNetwork { return joined == id }
             let target = String(other.hostConfig.NetworkMode.dropFirst("container:".count))
             return target == id || target == c.name || (target.count >= 4 && id.hasPrefix(target))
         }

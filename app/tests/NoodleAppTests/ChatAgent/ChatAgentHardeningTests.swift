@@ -46,7 +46,7 @@ import Testing
         try ChatAgentFolderCheck.refuse(project, protected: [protected])
         // The session root counts as protected too, so a copy is never made inside or around itself.
         #expect(throws: ModelToolError.self) {
-            try ChatAgentWorkspace.prepare(source: project, root: project.appendingPathComponent("copies"), session: "s")
+            try ChatAgentWorkspace.prepare(source: project, root: project.appendingPathComponent("copies"), session: "s", undo: ChatAgentFixture.undo(in: project.appendingPathComponent("copies")))
         }
     }
 
@@ -63,19 +63,18 @@ import Testing
                                                   ".ssh/config": "c", ".git/config": "token", "app.swift": "code"])
         let root = folder.deletingLastPathComponent().appendingPathComponent("noodle-agent-copies-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: folder); try? FileManager.default.removeItem(at: root) }
-        let plain = try ChatAgentWorkspace.prepare(source: folder, root: root, session: "a")
+        let plain = try ChatAgentWorkspace.prepare(source: folder, root: root, session: "a", undo: ChatAgentFixture.undo(in: root))
         #expect(Set(plain.secretsLeftOut) == [".env.local", "id_ed25519", "certs/server.pem", ".ssh"])
         let copied = try FileManager.default.subpathsOfDirectory(atPath: plain.work.path)
         #expect(Set(copied) == ["app.swift", "certs"])
-        let included = try ChatAgentWorkspace.prepare(source: folder, root: root, session: "b", includeSecrets: true)
+        let included = try ChatAgentWorkspace.prepare(source: folder, root: root, session: "b", undo: ChatAgentFixture.undo(in: root), includeSecrets: true)
         #expect(included.secretsLeftOut.isEmpty)
         #expect(FileManager.default.fileExists(atPath: included.work.appendingPathComponent(".env.local").path))
         #expect(!FileManager.default.fileExists(atPath: included.work.appendingPathComponent(".git").path))
     }
 
     @Test func applyRefusesAFileSwappedForALinkAfterTheReview() throws {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("noodle-agent-race-\(UUID().uuidString)")
-        var ws = try ChatAgentWorkspace.prepare(source: try ChatAgentFixture.folder(), root: root, session: "s")
+        var (ws, root) = try ChatAgentFixture.workspace()
         let secret = root.appendingPathComponent("mac-secret.txt")
         defer { try? FileManager.default.removeItem(at: root); try? FileManager.default.removeItem(at: ws.source) }
         try "on the Mac".write(to: secret, atomically: true, encoding: .utf8)
@@ -90,8 +89,7 @@ import Testing
     }
 
     @Test func filesThatCanRunCodeAreFlagged() throws {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("noodle-agent-flag-\(UUID().uuidString)")
-        let ws = try ChatAgentWorkspace.prepare(source: try ChatAgentFixture.folder(), root: root, session: "s")
+        let (ws, root) = try ChatAgentFixture.workspace()
         defer { try? FileManager.default.removeItem(at: root); try? FileManager.default.removeItem(at: ws.source) }
         try FileManager.default.createDirectory(at: ws.work.appendingPathComponent(".husky"), withIntermediateDirectories: true)
         try "npm test".write(to: ws.work.appendingPathComponent(".husky/pre-commit"), atomically: true, encoding: .utf8)

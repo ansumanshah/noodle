@@ -4,7 +4,7 @@ import Testing
 
 @Suite struct FilesQuarantineTests {
     @Test func savedFileCarriesTheQuarantineFlag() throws {
-        let file = FileManager.default.temporaryDirectory.appendingPathComponent("noodle-quarantine-\(UUID().uuidString)")
+        let file = testFolder.appendingPathComponent("noodle-quarantine-\(UUID().uuidString)")
         try Data("#!/bin/sh\n".utf8).write(to: file)
         defer { try? FileManager.default.removeItem(at: file) }
         try FilesModel.quarantine(file)

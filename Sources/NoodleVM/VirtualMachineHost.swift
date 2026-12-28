@@ -12,6 +12,7 @@ public final class VirtualMachineHost: NSObject, VZVirtualMachineDelegate, @unch
     var hostShares: [String: [String: HostShareTable.Entry]] = [:]
     /// Stopping the VM (idle sleep, shutdown) drops every retained share.
     var retainedShares = HostShareTable()
+    var disks = MountedDisks()
     /// A new VZSharedDirectory object is a new share to the guest and invalidates bind mounts already in use, so an
     /// object is replaced only when its key moves to the placeholder.
     var shareObjects: [String: (entry: HostShareTable.Entry, directory: VZSharedDirectory)] = [:]
@@ -25,6 +26,8 @@ public final class VirtualMachineHost: NSObject, VZVirtualMachineDelegate, @unch
     let readyListenerHandler = GuestListenerDelegate()
     var announced = false
     var announceWaiters: [UUID: CheckedContinuation<Void, Never>] = [:]
+    /// Connections the guest has not answered yet. `release()` fails them: the framework drops theirs with the VM.
+    var pendingConnects: [UUID: CheckedContinuation<Int32, Error>] = [:]
     public let configuredMemory: UInt64
 
     /// `onStop` fires once when the guest powers off or the VM errors.
@@ -113,9 +116,12 @@ public final class VirtualMachineHost: NSObject, VZVirtualMachineDelegate, @unch
         vm = nil; balloon = nil; socketDevice = nil; readyListener = nil
         let waiters = announceWaiters; announceWaiters = [:]
         for w in waiters.values { w.resume() }
+        let connects = pendingConnects; pendingConnects = [:]
+        for c in connects.values { c.resume(throwing: VMError.notRunning) }
         hostShares.removeAll()
         retainedShares.removeAll()
         shareObjects.removeAll()
+        disks.removeAll()
         closeConsole()
     }
 

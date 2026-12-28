@@ -17,6 +17,8 @@ enum ChatAgentApproval: String, CaseIterable, Identifiable, Sendable {
 /// The caps on one agent run. Each one is named in the UI when it is hit.
 struct ChatAgentLimits: Equatable, Sendable {
     var commandSeconds = 60
+    /// The same limit with a toolchain, where installing packages and first builds take longer.
+    var buildSeconds = 300
     var outputBytes = 16_000
     var steps = 25
     /// Model rounds per message; above `steps` would never matter, so it only has to be larger.

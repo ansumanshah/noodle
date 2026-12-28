@@ -7,6 +7,9 @@
     " · %@" : {
 
     },
+    " and " : {
+
+    },
     " and %lld more" : {
 
     },
@@ -14,6 +17,18 @@
 
     },
     "·" : {
+
+    },
+    "“%@” is a program on a Mac, and Noodle only runs tools in containers. Look for the npx, uvx or docker run setup in the server’s README." : {
+
+    },
+    "“%@” is not a folder to share." : {
+
+    },
+    "“%@” is not a site name. Write names like api.github.com, without https:// or *." : {
+
+    },
+    "“%@” is not an image name." : {
 
     },
     "/" : {
@@ -49,12 +64,52 @@
         }
       }
     },
+    "%@ · %@ · %lld undone" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · %2$@ · %3$lld undone"
+          }
+        }
+      }
+    },
+    "%@ · %@ · undone" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · %2$@ · undone"
+          }
+        }
+      }
+    },
     "%@ · %lld" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
             "value" : "%1$@ · %2$lld"
+          }
+        }
+      }
+    },
+    "%@ · %lld GB" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · %2$lld GB"
+          }
+        }
+      }
+    },
+    "%@ · %lld MB download" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · %2$lld MB download"
           }
         }
       }
@@ -102,16 +157,38 @@
     "%@ already exists and Noodle did not write it. Move it aside, then try again." : {
 
     },
+    "%@ API key" : {
+
+    },
     "%@ can be freed" : {
 
     },
     "%@ changed after the write, so it was left as it is." : {
 
     },
+    "%@ changed while waiting for your answer, so nothing was run." : {
+
+    },
     "%@ changed while waiting for your answer, so nothing was written." : {
 
     },
+    "%@ could not be downloaded: %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ could not be downloaded: %2$@"
+          }
+        }
+      }
+    },
     "%@ couldn’t be read." : {
+
+    },
+    "%@ days" : {
+
+    },
+    "%@ did not start" : {
 
     },
     "%@ didn't finish for %@. %@" : {
@@ -134,19 +211,106 @@
         }
       }
     },
+    "%@ failed." : {
+
+    },
+    "%@ has already finished. The image’s default command ends by itself." : {
+
+    },
     "%@ has no readable text. Pages that load their content with scripts aren’t supported." : {
 
     },
     "%@ has no text to read. Scanned PDFs aren’t supported." : {
 
     },
+    "%@ has to be set up first. Press New Task: what you wrote is still there." : {
+
+    },
     "%@ in" : {
 
+    },
+    "%@ in %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ in %2$@."
+          }
+        }
+      }
+    },
+    "%@ is %@ of the total." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ is %2$@ of the total."
+          }
+        }
+      }
+    },
+    "%@ is %@ of the total. The top three make up %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ is %2$@ of the total. The top three make up %3$@."
+          }
+        }
+      }
     },
     "%@ is empty." : {
 
     },
+    "%@ is free." : {
+
+    },
+    "%@ is highest every day." : {
+
+    },
+    "%@ is highest every month." : {
+
+    },
+    "%@ is highest every week." : {
+
+    },
+    "%@ is highest, with %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ is highest, with %2$@."
+          }
+        }
+      }
+    },
+    "%@ is in use by %@. Delete that container first." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ is in use by %2$@. Delete that container first."
+          }
+        }
+      }
+    },
+    "%@ is in use by %@. Delete those containers first." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ is in use by %2$@. Delete those containers first."
+          }
+        }
+      }
+    },
+    "%@ is not a folder on this Mac. Add the folder you want to share." : {
+
+    },
     "%@ is not running" : {
+
+    },
+    "%@ is not set up yet. It is downloaded once, about 400 MB, and what you wrote stays here." : {
 
     },
     "%@ is outside %@. The agent only works on the folder copy." : {
@@ -165,6 +329,9 @@
     "%@ is removed for good. You can download it from Apple again." : {
 
     },
+    "%@ is running in Noodle. Connect it to see its builds and their logs." : {
+
+    },
     "%@ is set in this environment. A shell with it set ignores the saved context until you unset it." : {
 
     },
@@ -177,8 +344,61 @@
     "%@ isn’t a text file, so it can’t be attached." : {
 
     },
+    "%@ leads every day, with %@ of the total." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ leads every day, with %2$@ of the total."
+          }
+        }
+      }
+    },
+    "%@ leads every month, with %@ of the total." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ leads every month, with %2$@ of the total."
+          }
+        }
+      }
+    },
+    "%@ leads every week, with %@ of the total." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ leads every week, with %2$@ of the total."
+          }
+        }
+      }
+    },
+    "%@ less than %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ less than %2$@."
+          }
+        }
+      }
+    },
+    "%@ license" : {
+
+    },
     "%@ model" : {
 
+    },
+    "%@ more than %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ more than %2$@."
+          }
+        }
+      }
     },
     "%@ needs more memory than this Mac has. Pick a smaller model." : {
 
@@ -192,6 +412,19 @@
           }
         }
       }
+    },
+    "%@ of %@ · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ of %2$@ · %3$@"
+          }
+        }
+      }
+    },
+    "%@ on disk for all models" : {
+
     },
     "%@ out" : {
 
@@ -212,6 +445,12 @@
     "%@ reclaimable" : {
 
     },
+    "%@ reused" : {
+
+    },
+    "%@ rows" : {
+
+    },
     "%@ Run “%@” in Terminal for details." : {
       "localizations" : {
         "en" : {
@@ -221,6 +460,9 @@
           }
         }
       }
+    },
+    "%@ runs on a website, not in a container. Noodle only runs servers that start with a command." : {
+
     },
     "%@ s" : {
 
@@ -232,6 +474,29 @@
 
     },
     "%@ Showing the last loaded containers." : {
+
+    },
+    "%@ stop here, %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ stop here, %2$@"
+          }
+        }
+      }
+    },
+    "%@ stopped with exit code %lld. Its log may say why." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ stopped with exit code %2$lld. Its log may say why."
+          }
+        }
+      }
+    },
+    "%@ stops and starts again." : {
 
     },
     "%@ taken →" : {
@@ -278,6 +543,26 @@
         }
       }
     },
+    "%@, %@. Base first." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@, %2$@. Base first."
+          }
+        }
+      }
+    },
+    "%@, %@. Not allowed by your company." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@, %2$@. Not allowed by your company."
+          }
+        }
+      }
+    },
     "%@, %lld running" : {
       "localizations" : {
         "en" : {
@@ -294,6 +579,16 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "%1$@, %2$lld tags"
+          }
+        }
+      }
+    },
+    "%@, at %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@, at %2$@"
           }
         }
       }
@@ -320,6 +615,15 @@
           }
         }
       }
+    },
+    "%@, not a full month" : {
+
+    },
+    "%@, one row" : {
+
+    },
+    "%@, so far" : {
+
     },
     "%@, worktree %@" : {
       "localizations" : {
@@ -350,6 +654,9 @@
           }
         }
       }
+    },
+    "%@. Base first." : {
+
     },
     "%@. Choose who answers in this chat" : {
 
@@ -387,6 +694,9 @@
         }
       }
     },
+    "%@+ rows" : {
+
+    },
     "%lld" : {
 
     },
@@ -410,6 +720,9 @@
 
     },
     "%lld files" : {
+
+    },
+    "%lld files changed" : {
 
     },
     "%lld files changed in the copy" : {
@@ -454,6 +767,22 @@
     "%lld GB" : {
 
     },
+    "%lld GB for Agent does not fit beside the running model. Stop the model or pick a smaller one first." : {
+
+    },
+    "%lld GB for Agent does not fit on this Mac." : {
+
+    },
+    "%lld GB for Agent does not fit: all containers together have %@ GB. Raise the memory in Settings > Resources first." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld GB for Agent does not fit: all containers together have %2$@ GB. Raise the memory in Settings > Resources first."
+          }
+        }
+      }
+    },
     "%lld hidden or dependency folders and files skipped." : {
 
     },
@@ -477,6 +806,18 @@
       }
     },
     "%lld machines" : {
+
+    },
+    "%lld min" : {
+
+    },
+    "%lld more" : {
+
+    },
+    "%lld more files were left alone." : {
+
+    },
+    "%lld more to add after this one." : {
 
     },
     "%lld of %lld containers counted" : {
@@ -561,6 +902,9 @@
     "%lld pt" : {
 
     },
+    "%lld rows" : {
+
+    },
     "%lld running" : {
 
     },
@@ -580,20 +924,22 @@
     "%lld skipped" : {
 
     },
-    "%lld steps, %lld stored layers. Base first." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$lld steps, %2$lld stored layers. Base first."
-          }
-        }
-      }
+    "%lld smaller tables are left out." : {
+
     },
-    "%lld steps. Base first." : {
+    "%lld tables, hidden" : {
+
+    },
+    "%lld to look at" : {
+
+    },
+    "%lld tools for your chats" : {
 
     },
     "%lld unchanged files were not read again." : {
+
+    },
+    "%lld versions under this tag" : {
 
     },
     "%lld/%lld" : {
@@ -602,16 +948,6 @@
           "stringUnit" : {
             "state" : "new",
             "value" : "%1$lld/%2$lld"
-          }
-        }
-      }
-    },
-    "%lld/%lld running" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$lld/%2$lld running"
           }
         }
       }
@@ -637,6 +973,9 @@
     "1 file" : {
 
     },
+    "1 file changed" : {
+
+    },
     "1 file changed in the copy" : {
 
     },
@@ -652,7 +991,13 @@
     "1 page" : {
 
     },
+    "1 row" : {
+
+    },
     "1 secret file left out" : {
+
+    },
+    "1 tool for your chats" : {
 
     },
     "2 seconds" : {
@@ -662,6 +1007,9 @@
 
     },
     "8 to 256 characters" : {
+
+    },
+    "A container name starts with a letter or digit. After that it can also have dots, dashes and underscores, but no spaces." : {
 
     },
     "A copy of %@, at /work in the container" : {
@@ -682,10 +1030,28 @@
     "A pinned model is never unloaded for being idle. Noodle unloads it only when memory is critical." : {
 
     },
+    "A project with a models section in its Compose file can use the models on this Mac. Any other project can call model-runner.docker.internal once you allow it here." : {
+
+    },
+    "A quote in that command is not closed." : {
+
+    },
     "A running container with a web port gets a name ending in .localhost, over HTTP and HTTPS. For HTTPS without a browser warning, run noodle names trust once." : {
 
     },
+    "A second machine with everything on the disk of the first, also keys and logins you stored there. It gets its own address, machine ID and SSH host keys." : {
+
+    },
+    "About %@ tokens in every message" : {
+
+    },
+    "Activity" : {
+
+    },
     "Add" : {
+
+    },
+    "Add a filter" : {
 
     },
     "Add a password to %@" : {
@@ -724,6 +1090,12 @@
     "Add Repo…" : {
 
     },
+    "Add Tools" : {
+
+    },
+    "Add Tools…" : {
+
+    },
     "ADD where COPY does the job" : {
 
     },
@@ -751,6 +1123,9 @@
     "After this" : {
 
     },
+    "against" : {
+
+    },
     "Agent" : {
 
     },
@@ -763,7 +1138,28 @@
     "Agent could not start: %@" : {
 
     },
+    "Agent is on in another chat, with changes to its copy of %@ that are not applied yet. They are lost when you start here. Your own folder is not touched." : {
+
+    },
+    "Agent is ready with %@" : {
+
+    },
+    "Agent won’t ask again before writing in its copy of this folder. Your folder still changes only when you press Apply. Tools lists what you allowed." : {
+
+    },
+    "Agent won’t ask again for this command in this folder, whatever follows it. Such a command can run any script in the copy. Tools lists what you allowed." : {
+
+    },
+    "Agent: write files in its copy" : {
+
+    },
+    "Agent’s container was not changed: %@" : {
+
+    },
     "All" : {
+
+    },
+    "All Charts" : {
 
     },
     "All containers in this Compose project are removed. Volumes and images are kept." : {
@@ -775,7 +1171,16 @@
     "Allow" : {
 
     },
+    "Allow %@" : {
+
+    },
+    "Allow %@ for this folder" : {
+
+    },
     "Allow a public repo (a pull request from a fork can run code on this Mac)" : {
+
+    },
+    "Allow for This Folder" : {
 
     },
     "Allow Once" : {
@@ -793,6 +1198,9 @@
     "alpine:latest" : {
 
     },
+    "Already applied." : {
+
+    },
     "Also copy from %@" : {
 
     },
@@ -805,13 +1213,49 @@
     "Also use for git clone and runners" : {
 
     },
+    "Always Allow “%@”" : {
+
+    },
+    "Always Allow This Tool" : {
+
+    },
+    "Always Allow Writes" : {
+
+    },
     "Always for This Folder" : {
+
+    },
+    "An example, from a made-up habit app" : {
 
     },
     "An unused model unloads after this long. The next request loads it again." : {
 
     },
+    "and" : {
+
+    },
+    "and %lld more" : {
+
+    },
+    "Another container is already called %@. Choose a different name." : {
+
+    },
+    "Answer for %@" : {
+
+    },
+    "Answers come from a copy in memory, at most five minutes old." : {
+
+    },
+    "Answers come from a copy in memory, at most five minutes old. Making it reads whole tables, which AWS charges for." : {
+
+    },
     "Answers with no special instructions. Add your own assistant to give the model a role." : {
+
+    },
+    "Anthropic API key" : {
+
+    },
+    "Anthropic’s Claude receives your question and table details, including common values. Result rows stay on this Mac." : {
 
     },
     "Anyone with the link can connect unless it has a password, which Noodle checks on this Mac before a request reaches the app. Traffic passes through Cloudflare, which can read it, passwords included. The app behind a link keeps its mounted folders and network access." : {
@@ -829,16 +1273,37 @@
     "API key hidden" : {
 
     },
+    "API token" : {
+
+    },
+    "api.github.com, example.com" : {
+
+    },
     "Appearance" : {
 
     },
     "Apple VM worker CPU. 100% equals one host core." : {
 
     },
+    "Applied" : {
+
+    },
+    "Applied %lld files again." : {
+
+    },
     "Applied %lld files. Nothing was committed." : {
 
     },
+    "Applied 1 file again." : {
+
+    },
     "Applied 1 file. Nothing was committed." : {
+
+    },
+    "Applied changes" : {
+
+    },
+    "Applied. Undo takes these changes out of your folder again." : {
 
     },
     "Applies to docker buildx build. Plain docker build uses the engine’s default builder." : {
@@ -850,7 +1315,13 @@
     "Apply %@" : {
 
     },
+    "Apply Again" : {
+
+    },
     "Apply Change" : {
+
+    },
+    "Apply changes that can run code?" : {
 
     },
     "Apply to %@" : {
@@ -859,7 +1330,22 @@
     "Approval" : {
 
     },
+    "Approvals" : {
+
+    },
     "Approved folders" : {
+
+    },
+    "Argo CD" : {
+
+    },
+    "Argo CD has no applications yet." : {
+
+    },
+    "As the machine changes that can grow to %@." : {
+
+    },
+    "As you use it that can grow to its full %lld GiB." : {
 
     },
     "Ask" : {
@@ -874,10 +1360,19 @@
     "Ask about the files in a folder. Answers cite them, and the files stay on this Mac" : {
 
     },
+    "Ask about your data" : {
+
+    },
     "Ask anything" : {
 
     },
     "Ask anything. It stays on this Mac." : {
+
+    },
+    "Ask Claude…" : {
+
+    },
+    "Ask for a token of an Argo CD account that may only get applications. Saved in your Keychain." : {
 
     },
     "Ask for every command" : {
@@ -895,6 +1390,9 @@
     "Ask visitors for a password" : {
 
     },
+    "Ask your data" : {
+
+    },
     "Ask…" : {
 
     },
@@ -908,6 +1406,9 @@
 
     },
     "Assistants could not be saved. They are still available in this window." : {
+
+    },
+    "At most %lld sites. Use Internet for more." : {
 
     },
     "Attach file" : {
@@ -954,10 +1455,28 @@
     "Base image has no version" : {
 
     },
+    "Basic tools" : {
+
+    },
+    "Before last restore" : {
+
+    },
+    "Before you ask" : {
+
+    },
+    "Behind Git" : {
+
+    },
+    "Belongs with" : {
+
+    },
     "Best for this Mac" : {
 
     },
     "Beta" : {
+
+    },
+    "Biggest loss" : {
 
     },
     "Binary file, %@. Save it to Downloads to open it." : {
@@ -966,7 +1485,10 @@
     "Binary or large file, so its content is not shown here. Uncheck it if you do not trust it." : {
 
     },
-    "Browse container files and volumes through a read-only mount. Browsing a stopped container does not start it." : {
+    "Both share the Mac folder %@." : {
+
+    },
+    "Both versions of each file stay on this Mac for %lld days. A file you edited since is left as it is." : {
 
     },
     "Browse Images" : {
@@ -1005,6 +1527,12 @@
     "Builds" : {
 
     },
+    "Builds of every job in one list, each with its log. Noodle only reads: it starts and changes nothing." : {
+
+    },
+    "Builds show up here once a job has run." : {
+
+    },
     "Builds this folder with Noodle and tags the image %@." : {
 
     },
@@ -1015,6 +1543,33 @@
 
     },
     "built-in" : {
+
+    },
+    "by %@, A to Z" : {
+
+    },
+    "by %@, highest first" : {
+
+    },
+    "by %@, lowest first" : {
+
+    },
+    "by %@, newest first" : {
+
+    },
+    "by %@, oldest first" : {
+
+    },
+    "by %@, Z to A" : {
+
+    },
+    "by a command" : {
+
+    },
+    "by an agent" : {
+
+    },
+    "By your company" : {
 
     },
     "Cache" : {
@@ -1029,7 +1584,19 @@
     "Caches" : {
 
     },
+    "can change files" : {
+
+    },
+    "Can change files" : {
+
+    },
     "Can run code on this Mac later (a hook, task, workflow or executable). Read it before applying." : {
+
+    },
+    "Can use the models. Its Compose file asks for one." : {
+
+    },
+    "Can use the models. You allowed it." : {
 
     },
     "Can’t list this folder" : {
@@ -1059,10 +1626,10 @@
     "Cancelling…" : {
 
     },
-    "Change" : {
+    "Cannot use the models. You removed its access." : {
 
     },
-    "Change %@?" : {
+    "Change" : {
 
     },
     "Change launcher shortcut" : {
@@ -1086,7 +1653,19 @@
     "Changed in the copy after you reviewed it, so it was not applied. Look at it again." : {
 
     },
+    "Changed in your folder at the same moment, so it was left as it is." : {
+
+    },
     "Changed in your folder since the copy, so it was left as it is." : {
+
+    },
+    "Changed since then, so it was left as it is." : {
+
+    },
+    "Changes Agent applied" : {
+
+    },
+    "Charts and questions read whole tables, and AWS charges for that by their size." : {
 
     },
     "Chat" : {
@@ -1110,6 +1689,15 @@
     "Chat with AI that runs on your Mac" : {
 
     },
+    "Chats that MLX models have read stay on disk, so they can be picked up again later" : {
+
+    },
+    "Chats without a folder" : {
+
+    },
+    "Chats won’t ask again before writing in %@. Tools lists what you allowed." : {
+
+    },
     "Chatting with %@" : {
 
     },
@@ -1126,6 +1714,12 @@
 
     },
     "Check Now" : {
+
+    },
+    "Check the license" : {
+
+    },
+    "Check the server before signing in. Passwords, tunnels and driver settings aren’t imported." : {
 
     },
     "Check the spelling or try another search." : {
@@ -1176,16 +1770,28 @@
     "Choose a builder" : {
 
     },
+    "Choose a DataGrip dataSources.xml or DBeaver data-sources.json file with supported database addresses." : {
+
+    },
     "Choose a folder to ask about. Its files stay on this Mac and are never copied." : {
 
     },
     "Choose a new or empty folder for Noodle's data." : {
 
     },
+    "Choose a SQLite File…" : {
+
+    },
     "Choose Folder…" : {
 
     },
     "Choose IPSW…" : {
+
+    },
+    "Choose Repos" : {
+
+    },
+    "Choose Repos…" : {
 
     },
     "Choose the model for this chat" : {
@@ -1197,10 +1803,34 @@
     "Choose what to copy" : {
 
     },
+    "Choose what to count" : {
+
+    },
     "Choose who answers in this chat" : {
 
     },
     "Chosen at start from free memory" : {
+
+    },
+    "Claude" : {
+
+    },
+    "Claude Answers Your Questions" : {
+
+    },
+    "Claude Code or Codex works on a copy of your folder in a container, with Claude, OpenAI or a model on this Mac. Your files change only when you press Apply." : {
+
+    },
+    "Claude is choosing what to count…" : {
+
+    },
+    "Claude never sees" : {
+
+    },
+    "Claude sees" : {
+
+    },
+    "Claude sees the names of tables and columns and short lists of values, never your rows." : {
 
     },
     "Clean Up" : {
@@ -1260,6 +1890,9 @@
     "Close terminal panel" : {
 
     },
+    "Cloud AI" : {
+
+    },
     "Code copied before dependencies install" : {
 
     },
@@ -1269,10 +1902,16 @@
     "Collapsed" : {
 
     },
+    "Columns" : {
+
+    },
     "Command" : {
 
     },
     "Command runs through a shell" : {
+
+    },
+    "Compare" : {
 
     },
     "Compose" : {
@@ -1287,7 +1926,46 @@
     "Compose needs attention" : {
 
     },
+    "Compose projects" : {
+
+    },
     "Confirm the shutdown inside macOS if prompted." : {
+
+    },
+    "Connect" : {
+
+    },
+    "Connect %@" : {
+
+    },
+    "Connect a Database" : {
+
+    },
+    "Connect a Database…" : {
+
+    },
+    "Connect Another Database" : {
+
+    },
+    "Connect Argo CD" : {
+
+    },
+    "Connect Argo CD…" : {
+
+    },
+    "Connect Jenkins" : {
+
+    },
+    "Connect Jenkins…" : {
+
+    },
+    "Connect your app’s database and ask in plain words. Every answer says what it counted, and you can change the colored words. Noodle only reads." : {
+
+    },
+    "Connect Your Own…" : {
+
+    },
+    "Connect your team's Argo CD to see what is live, what is behind Git and what is unwell. Noodle only reads: it deploys and changes nothing." : {
 
     },
     "Connect…" : {
@@ -1313,6 +1991,16 @@
     },
     "Container" : {
 
+    },
+    "Container for Agent: %@, %lld GB of memory" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Container for Agent: %1$@, %2$lld GB of memory"
+          }
+        }
+      }
     },
     "Container logs" : {
 
@@ -1365,7 +2053,13 @@
     "Copies a short setup with this server’s address and key." : {
 
     },
-    "Copies these changes into your folder. Nothing is committed; only the files listed here change." : {
+    "Copies an mcpServers setup for Claude Code, Cursor and others. It runs the same container; fill in the values yourself. There it can use the internet, except an image set to Network Off." : {
+
+    },
+    "Copies the changes into your folder. Nothing is committed." : {
+
+    },
+    "Copies these changes into your folder. You can undo it. Deleted files go to the Trash. Nothing is committed; only the files listed here change." : {
 
     },
     "Copy" : {
@@ -1398,16 +2092,28 @@
     "Copy Command" : {
 
     },
+    "Copy for Other Apps" : {
+
+    },
     "Copy from %@" : {
 
     },
     "Copy ID" : {
 
     },
+    "Copy it for an app in a container. Its key is part of the address, so any API key works there." : {
+
+    },
     "Copy key" : {
 
     },
+    "Copy Key" : {
+
+    },
     "Copy Link" : {
+
+    },
+    "Copy Log" : {
 
     },
     "Copy Name" : {
@@ -1425,6 +2131,12 @@
     "Copy Shell Command" : {
 
     },
+    "Copy SQL" : {
+
+    },
+    "Copy Table" : {
+
+    },
     "Copy the command that starts %@ on Noodle" : {
 
     },
@@ -1440,22 +2152,37 @@
     "Copying from %@…" : {
 
     },
-    "Copying the folder and starting the container…" : {
+    "Copying the folder…" : {
 
     },
-    "Could not download the agent image (Alpine Linux)." : {
+    "Could not be moved to the Trash, so it was kept (%@)." : {
+
+    },
+    "Could not download the image %@." : {
 
     },
     "Could not export the chat: %@" : {
 
     },
+    "Could not find %@. Check the name and this Mac’s internet connection." : {
+
+    },
+    "Could not keep a copy for Undo, so it was not applied." : {
+
+    },
     "Could not list what the agent changed, so there is nothing to apply (%@)." : {
+
+    },
+    "Could not pull the image (%lld)." : {
 
     },
     "Could not read %@." : {
 
     },
     "Could not read the agent’s copy." : {
+
+    },
+    "Could not run the image (%lld)." : {
 
     },
     "Could not stop the agent’s processes, so nothing was applied (%@)." : {
@@ -1473,6 +2200,9 @@
           }
         }
       }
+    },
+    "Could not write in your folder (%@)." : {
+
     },
     "Could not write in your folder." : {
 
@@ -1528,6 +2258,15 @@
     "Couldn’t sleep the VM: %@" : {
 
     },
+    "Count" : {
+
+    },
+    "Counted" : {
+
+    },
+    "counting “%@”" : {
+
+    },
     "CPU" : {
 
     },
@@ -1541,9 +2280,6 @@
 
     },
     "Create" : {
-
-    },
-    "Create %@?" : {
 
     },
     "Create an isolated Ubuntu or Alpine environment with its own IP and home folder." : {
@@ -1583,7 +2319,28 @@
     "Custom image" : {
 
     },
+    "Cuts off every device that has the old key" : {
+
+    },
     "Data folder" : {
+
+    },
+    "Database" : {
+
+    },
+    "Database address" : {
+
+    },
+    "Databases" : {
+
+    },
+    "Databases for commands and agents" : {
+
+    },
+    "Databases opened" : {
+
+    },
+    "day by day" : {
 
     },
     "Days before removal" : {
@@ -1676,7 +2433,13 @@
     "Deleted" : {
 
     },
+    "Deleting snapshot" : {
+
+    },
     "Deny" : {
+
+    },
+    "Deploy what Git says now. Things removed from Git stay." : {
 
     },
     "Describe a picture" : {
@@ -1688,6 +2451,12 @@
     "Describe the change" : {
 
     },
+    "Describe the rows you want" : {
+
+    },
+    "Describe the rows you want, such as “%@ last week”" : {
+
+    },
     "Details: %@" : {
 
     },
@@ -1697,10 +2466,34 @@
     "Diagnostics" : {
 
     },
+    "Did not start" : {
+
+    },
     "Didn’t finish" : {
 
     },
     "Discard" : {
+
+    },
+    "Discard Agent’s changes?" : {
+
+    },
+    "Discard and Start Here" : {
+
+    },
+    "Disconnect" : {
+
+    },
+    "Disconnect Argo CD" : {
+
+    },
+    "Disconnect Argo CD?" : {
+
+    },
+    "Disconnect Jenkins" : {
+
+    },
+    "Disconnect Jenkins?" : {
 
     },
     "Disk" : {
@@ -1776,6 +2569,9 @@
     "Done" : {
 
     },
+    "Done, no changes" : {
+
+    },
     "Double-click to open. Save to Downloads exports it as a .tar." : {
 
     },
@@ -1789,6 +2585,9 @@
 
     },
     "Download %@ from Hugging Face" : {
+
+    },
+    "Download %@?" : {
 
     },
     "Download a model to start. Everything runs on this Mac." : {
@@ -1815,10 +2614,32 @@
     "Downloading" : {
 
     },
+    "Downloading %@" : {
+
+    },
+    "Downloading %@, about %lld MB…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Downloading %1$@, about %2$lld MB…"
+          }
+        }
+      }
+    },
+    "Downloading %@…" : {
+
+    },
     "Downloading model" : {
 
     },
+    "Downloading Postgres, about 120 MB…" : {
+
+    },
     "Downloading the app. The first time takes a few minutes." : {
+
+    },
+    "Downloading the package…" : {
 
     },
     "Downloading the starter model" : {
@@ -1842,6 +2663,15 @@
     "Duplicate" : {
 
     },
+    "Duplicate %@" : {
+
+    },
+    "Duplicates" : {
+
+    },
+    "Duplicate…" : {
+
+    },
     "Duplicating" : {
 
     },
@@ -1863,19 +2693,28 @@
     "Edit Mocks" : {
 
     },
+    "Edit Tools" : {
+
+    },
+    "Edit…" : {
+
+    },
     "Editing message. Esc to cancel." : {
 
     },
     "Editing the dropped picture" : {
 
     },
+    "Embedded logins" : {
+
+    },
+    "empty" : {
+
+    },
     "Enable" : {
 
     },
     "Enable downloads k3s and creates a local cluster." : {
-
-    },
-    "Enable Finder view" : {
 
     },
     "Enable Kubernetes" : {
@@ -1899,6 +2738,9 @@
     "Engine stopped" : {
 
     },
+    "Enter an Address" : {
+
+    },
     "Environment (%lld)" : {
 
     },
@@ -1908,7 +2750,28 @@
     "Estimated guest working memory and its configured limit" : {
 
     },
+    "Every app and device that uses the old key stops working until you give it the new one. A running model restarts." : {
+
+    },
+    "Every container of this project can use the models" : {
+
+    },
+    "Every folder" : {
+
+    },
+    "every time" : {
+
+    },
+    "Every time" : {
+
+    },
+    "Everyone goes on" : {
+
+    },
     "Everything changed since this snapshot is lost." : {
+
+    },
+    "Example chat. Nothing is sent." : {
 
     },
     "exit %lld" : {
@@ -1935,6 +2798,9 @@
     "Failed" : {
 
     },
+    "Failed at: %@" : {
+
+    },
     "Failing" : {
 
     },
@@ -1951,6 +2817,9 @@
 
     },
     "Files stay on this Mac and are never copied." : {
+
+    },
+    "Fill in %@ first." : {
 
     },
     "Filter" : {
@@ -1983,6 +2852,9 @@
     "Finished" : {
 
     },
+    "first %@ rows" : {
+
+    },
     "Fixed in %@" : {
 
     },
@@ -2001,6 +2873,9 @@
     "Follow new output" : {
 
     },
+    "Follow your team's runs" : {
+
+    },
     "Font size" : {
 
     },
@@ -2013,7 +2888,19 @@
     "Force Stop…" : {
 
     },
+    "Forget %@" : {
+
+    },
+    "Forget Key" : {
+
+    },
+    "Forget this answer" : {
+
+    },
     "Format" : {
+
+    },
+    "Free · %@" : {
 
     },
     "Free disk space" : {
@@ -2022,7 +2909,13 @@
     "Free Memory" : {
 
     },
+    "Free. Works best for a small, clear task, such as one bug or one function." : {
+
+    },
     "Freed %@" : {
+
+    },
+    "from" : {
 
     },
     "From %@" : {
@@ -2043,10 +2936,28 @@
     "Getting ready…" : {
 
     },
+    "Git" : {
+
+    },
+    "git push" : {
+
+    },
     "GitHub Actions jobs on this Mac" : {
 
     },
+    "GitHub Runs" : {
+
+    },
     "GitHub Sign-In" : {
+
+    },
+    "Give Agent another folder" : {
+
+    },
+    "Give Claude Code a task and it works on a copy of your folder, in a container. You see every change before it reaches your files. Setting up downloads Claude Code, about 400 MB, once." : {
+
+    },
+    "Give your models tools such as GitHub, a database or a browser. Paste the setup from any MCP server’s README. Each one runs in its own container, without your files or the internet unless you allow them." : {
 
     },
     "Go Back" : {
@@ -2058,7 +2969,13 @@
     "GPU / CPU" : {
 
     },
+    "Group" : {
+
+    },
     "Group by Repository" : {
+
+    },
+    "Health" : {
 
     },
     "Hide %@" : {
@@ -2070,6 +2987,9 @@
     "Hide options" : {
 
     },
+    "Hide Row and Chat" : {
+
+    },
     "Hide Sidebar" : {
 
     },
@@ -2078,6 +2998,36 @@
     },
     "Hide tags" : {
 
+    },
+    "Highest in %@: %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Highest in %1$@: %2$@."
+          }
+        }
+      }
+    },
+    "Highest in the week of %@: %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Highest in the week of %1$@: %2$@."
+          }
+        }
+      }
+    },
+    "Highest on %@: %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Highest on %1$@: %2$@."
+          }
+        }
+      }
     },
     "History kept (tokens)" : {
 
@@ -2104,6 +3054,12 @@
 
     },
     "ID" : {
+
+    },
+    "If that is not found, by number" : {
+
+    },
+    "If the first plan doesn’t fit, Noodle sends Claude the plan and the reason once for correction." : {
 
     },
     "Image" : {
@@ -2136,6 +3092,9 @@
     "Import from another engine" : {
 
     },
+    "Import from DataGrip or DBeaver…" : {
+
+    },
     "Import Model" : {
 
     },
@@ -2143,6 +3102,27 @@
 
     },
     "Imported from your own model files." : {
+
+    },
+    "In Atlas, open Database Access and add a user with the role Only read any database. Then connect with that name and password." : {
+
+    },
+    "In AWS, make an IAM user with only this policy and connect with its access key." : {
+
+    },
+    "In progress" : {
+
+    },
+    "In sync" : {
+
+    },
+    "in the" : {
+
+    },
+    "in the app" : {
+
+    },
+    "In total" : {
 
     },
     "In use" : {
@@ -2176,6 +3156,9 @@
     "Info and Up" : {
 
     },
+    "Inside containers" : {
+
+    },
     "Install macOS" : {
 
     },
@@ -2200,28 +3183,61 @@
     "Internet" : {
 
     },
-    "Internet on" : {
-
-    },
-    "Internet was not changed: the old container could not be removed (%@)." : {
+    "Interrupted" : {
 
     },
     "Isolated kubeconfig at ~/.local/share/noodle/kubernetes/kubeconfig" : {
 
     },
+    "It can send what it sees to any site. It never reaches this Mac or your local network." : {
+
+    },
+    "It can’t send anything anywhere. Tools that call a web service need their site." : {
+
+    },
+    "It covers every folder and wins over Allow. Anything after the command is refused too." : {
+
+    },
     "It exited without being asked to. Start it again to keep using this model." : {
+
+    },
+    "It needs a value for %@. Choose Edit to fill it in." : {
+
+    },
+    "It reaches only these sites, over HTTPS unless you add a port." : {
+
+    },
+    "It takes almost no space now." : {
+
+    },
+    "It was saved on %@. You cannot go back to it afterwards. The machine itself does not change." : {
+
+    },
+    "It won’t ask again in chats without a folder. Tools lists what you allowed." : {
+
+    },
+    "It won’t ask again when working on %@. Tools lists what you allowed." : {
 
     },
     "Its containers and network are removed. Images and your project files are kept." : {
 
     },
-    "Its disk and everything stored inside it are removed for good. Folders shared from your Mac are not touched." : {
+    "Its content can’t be shown here (binary, large or a link). Uncheck it if you don’t trust it." : {
+
+    },
+    "Its disk, its snapshots and everything stored inside it are removed for good. Folders shared from your Mac are not touched." : {
 
     },
     "Its GitHub Actions jobs run here." : {
 
     },
     "Its jobs stop running on this Mac, and its cache is deleted." : {
+
+    },
+    "Its next request is refused. An answer being written is finished." : {
+
+    },
+    "Its old version could not be kept for Undo, so it was left as it is (%@)." : {
 
     },
     "Job (all)" : {
@@ -2248,16 +3264,28 @@
     "Keep a model loaded for" : {
 
     },
+    "Keep the container you have" : {
+
+    },
     "Keep the current model" : {
 
     },
     "Keeping this Mac awake until the job ends" : {
 
     },
+    "Keeps Noodle under Locations in Finder, so you can browse container files and volumes, read-only. Browsing a stopped container does not start it." : {
+
+    },
     "Keeps the Noodle data folder, including containers, images, volumes, downloaded tools and models." : {
 
     },
+    "Kept on this Mac. Passwords, questions and rows are never in it." : {
+
+    },
     "Kept, because it may have moved to %@, which was not applied." : {
+
+    },
+    "Kept, because the copy has a file or folder with this name again." : {
 
     },
     "Key" : {
@@ -2284,6 +3312,9 @@
     "Last reply: time to first token, prompt and writing speed" : {
 
     },
+    "Last request: how much of the chat the model did not have to read again" : {
+
+    },
     "Later" : {
 
     },
@@ -2300,6 +3331,9 @@
 
     },
     "Leave a field empty to use what the model suggests. History kept only trims what the app sends." : {
+
+    },
+    "Leave this value out" : {
 
     },
     "Left out of the copy: %@. Click to make a fresh copy that includes them." : {
@@ -2329,10 +3363,16 @@
     "Library" : {
 
     },
+    "License" : {
+
+    },
     "Lightweight local Kubernetes" : {
 
     },
     "Like Noodle?" : {
+
+    },
+    "Line" : {
 
     },
     "Line %lld" : {
@@ -2428,6 +3468,9 @@
 
     },
     "Loading machines…" : {
+
+    },
+    "Loading snapshots…" : {
 
     },
     "Loading the model" : {
@@ -2546,16 +3589,34 @@
     "macOS VM · %@" : {
 
     },
+    "Made-up data, in the container %@" : {
+
+    },
+    "Make a new key?" : {
+
+    },
     "Make a request" : {
 
     },
     "Make a second Mac from this one. It takes almost no space until the two differ." : {
 
     },
+    "Make a token in Jenkins, on your own page under Security. Leave both empty if anyone may read this Jenkins. Saved in your Keychain." : {
+
+    },
+    "Make an access key with only this policy and connect with it. In MinIO, add it under Policies." : {
+
+    },
+    "Make It Safer…" : {
+
+    },
     "Make Noodle my default" : {
 
     },
     "Make pictures, voices and clips" : {
+
+    },
+    "Making up 2,000 people…" : {
 
     },
     "Manage assistants…" : {
@@ -2570,6 +3631,16 @@
     "Memory the model and the Linux VM hold, out of this Mac's memory" : {
 
     },
+    "Memory was short, so this model remembers less of a chat: %@ tokens instead of %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Memory was short, so this model remembers less of a chat: %1$@ tokens instead of %2$@."
+          }
+        }
+      }
+    },
     "Memory: %@" : {
 
     },
@@ -2577,6 +3648,9 @@
 
     },
     "Message is too long" : {
+
+    },
+    "Missing or unsupported addresses" : {
 
     },
     "Mode" : {
@@ -2615,6 +3689,9 @@
     "Models chat is still replying. Try again when it finishes." : {
 
     },
+    "month by month" : {
+
+    },
     "More options" : {
 
     },
@@ -2643,6 +3720,9 @@
 
     },
     "Move…" : {
+
+    },
+    "Moved to the Trash: %@" : {
 
     },
     "Moved. Restarting Noodle…" : {
@@ -2678,6 +3758,12 @@
     "Networks with attached containers can’t be deleted." : {
 
     },
+    "Never" : {
+
+    },
+    "Never let Agent run a command" : {
+
+    },
     "Never unload" : {
 
     },
@@ -2696,6 +3782,9 @@
     "New Key" : {
 
     },
+    "New Key…" : {
+
+    },
     "New lines appear here as the container writes them." : {
 
     },
@@ -2705,13 +3794,47 @@
     "New Machine" : {
 
     },
+    "New machine from “%@” of %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "New machine from “%1$@” of %2$@"
+          }
+        }
+      }
+    },
+    "New machine from %@" : {
+
+    },
+    "New Query" : {
+
+    },
+    "New Query (⌘T)" : {
+
+    },
+    "New Task" : {
+
+    },
+    "New Task…" : {
+
+    },
     "New terminal" : {
+
+    },
+    "newest first" : {
 
     },
     "Next Terminal Tab" : {
 
     },
     "No" : {
+
+    },
+    "No applications" : {
+
+    },
+    "No applications match." : {
 
     },
     "No approved folders" : {
@@ -2724,6 +3847,9 @@
 
     },
     "No cache matches “%@”" : {
+
+    },
+    "No change" : {
 
     },
     "No chats match" : {
@@ -2742,6 +3868,12 @@
 
     },
     "No containers in this project" : {
+
+    },
+    "no containers running" : {
+
+    },
+    "No database was opened yet." : {
 
     },
     "No failed containers" : {
@@ -2771,6 +3903,9 @@
     "No log was kept for this job." : {
 
     },
+    "No longer here in the copy: deleted, renamed, or moved into a folder the review skips, such as node_modules. Apply moves your file to the Trash." : {
+
+    },
     "No matches" : {
 
     },
@@ -2798,6 +3933,9 @@
     "No models yet" : {
 
     },
+    "No network" : {
+
+    },
     "No other app opened these files before. To pick one, use Get Info in Finder." : {
 
     },
@@ -2822,10 +3960,16 @@
     "No preview" : {
 
     },
+    "No project has asked for a model yet." : {
+
+    },
     "No projects or containers running. Start a container from your terminal to see it here:" : {
 
     },
     "No public links. Create one with noodle link CONTAINER." : {
+
+    },
+    "No reply yet" : {
 
     },
     "No repo has a cache yet. Linux jobs create one on their first run." : {
@@ -2840,10 +3984,19 @@
     "No restore image chosen" : {
 
     },
+    "No result" : {
+
+    },
     "No results for “%@”" : {
 
     },
+    "No rows" : {
+
+    },
     "No running containers" : {
+
+    },
+    "No runs yet" : {
 
     },
     "No service ports forwarded." : {
@@ -2864,13 +4017,31 @@
     "No suggestions for these workflows." : {
 
     },
+    "No table" : {
+
+    },
+    "No tasks yet" : {
+
+    },
     "No terminal open" : {
+
+    },
+    "No tools yet" : {
 
     },
     "None" : {
 
     },
+    "None allowed" : {
+
+    },
+    "None of your folders" : {
+
+    },
     "Noodle" : {
+
+    },
+    "Noodle skipped these entries." : {
 
     },
     "Noodle · %@" : {
@@ -2882,7 +4053,25 @@
     "Noodle checks the files before adding this model to your library." : {
 
     },
+    "Noodle could not open %@." : {
+
+    },
     "Noodle could not read the server key. Check that the model is still running." : {
+
+    },
+    "Noodle does not know the option %@." : {
+
+    },
+    "Noodle does not support the docker run option %@ for tools." : {
+
+    },
+    "Noodle follows up to %lld repos." : {
+
+    },
+    "Noodle forgets the address and the token. Nothing changes in Argo CD." : {
+
+    },
+    "Noodle forgets the address and the token. Nothing changes in Jenkins." : {
 
     },
     "Noodle has no tool called %@." : {
@@ -2897,13 +4086,40 @@
     "Noodle lives in the menu bar. Start with one of these." : {
 
     },
+    "Noodle never changes your data. It only sends requests that read. PostgreSQL, MySQL, MariaDB, ClickHouse and SQLite are also told to refuse anything else. Every question stops after 20 seconds." : {
+
+    },
+    "Noodle only reads, but this login could also change data." : {
+
+    },
+    "Noodle only reads. It cannot tell whether this login could change data." : {
+
+    },
+    "Noodle only reads. It never changes your data." : {
+
+    },
     "Noodle stops, so running containers stop. It copies everything to %@, checks the copy, starts from there, then deletes the old folder. Agent changes you have not applied are discarded. Keep that disk connected while Noodle runs." : {
 
     },
     "Noodle updates" : {
 
     },
+    "Noodle uses this name for the disk a restore replaces." : {
+
+    },
+    "Noodle’s data folder is being moved" : {
+
+    },
+    "Not allowed to use %@" : {
+
+    },
     "Not allowed to write %@" : {
+
+    },
+    "Not compared" : {
+
+    },
+    "Not connected" : {
 
     },
     "Not enough disk space" : {
@@ -2921,6 +4137,9 @@
     "Not Now" : {
 
     },
+    "Not on a network" : {
+
+    },
     "not published" : {
 
     },
@@ -2933,10 +4152,28 @@
     "Not set up" : {
 
     },
+    "Not split" : {
+
+    },
+    "Not started yet" : {
+
+    },
     "Nothing downloading" : {
 
     },
     "Nothing here makes the image bigger or the build slower than it needs to be." : {
+
+    },
+    "Nothing in %@ fits. Remove a condition." : {
+
+    },
+    "Nothing matches these choices." : {
+
+    },
+    "Nothing open" : {
+
+    },
+    "Nothing reused" : {
 
     },
     "Nothing runs and nothing polls while off" : {
@@ -2945,10 +4182,22 @@
     "Nothing to save" : {
 
     },
+    "Nothing was applied, because the old versions could not be kept for Undo (%@)." : {
+
+    },
+    "Nothing was changed: %@" : {
+
+    },
+    "Nothing was changed: the snapshots of %@ are not the same any more. Look at the list and try again." : {
+
+    },
     "of %@" : {
 
     },
     "Off" : {
+
+    },
+    "Off, so only this Mac can use your models. Turn it on to chat from your phone or use this Mac’s models on another computer. Every device needs your key." : {
 
     },
     "Off: only this Mac can use your models." : {
@@ -2964,6 +4213,9 @@
 
     },
     "OK" : {
+
+    },
+    "oldest first" : {
 
     },
     "On" : {
@@ -2984,13 +4236,34 @@
     "On this Mac" : {
 
     },
+    "On This Mac" : {
+
+    },
     "On this Mac from other apps" : {
+
+    },
+    "once per person" : {
+
+    },
+    "Once per person" : {
+
+    },
+    "One row per person is in" : {
 
     },
     "One-off commands run without a terminal. For an interactive shell:" : {
 
     },
+    "Only %@" : {
+
+    },
+    "Only differs from %@ in upper and lower case, so it was left as it is. Rename it yourself if you want it." : {
+
+    },
     "Only GGUF repositories are supported." : {
+
+    },
+    "Only the first part is shown. See all of it with: noodle agent diff %@" : {
 
     },
     "Open" : {
@@ -3008,6 +4281,9 @@
     "Open a shell in %@. A stopped machine starts first." : {
 
     },
+    "Open as Query" : {
+
+    },
     "Open Chat" : {
 
     },
@@ -3017,6 +4293,9 @@
     "Open Container" : {
 
     },
+    "Open Debug Shell" : {
+
+    },
     "Open Dockerfiles with Noodle" : {
 
     },
@@ -3024,6 +4303,9 @@
 
     },
     "Open Folder" : {
+
+    },
+    "Open in Argo CD" : {
 
     },
     "Open in browser" : {
@@ -3036,6 +4318,9 @@
 
     },
     "Open in Finder" : {
+
+    },
+    "Open in Jenkins" : {
 
     },
     "Open in Terminal" : {
@@ -3074,6 +4359,12 @@
     "Open shell in %@" : {
 
     },
+    "Open the database before running a query." : {
+
+    },
+    "OpenAI" : {
+
+    },
     "Opens .dockerfile files" : {
 
     },
@@ -3086,6 +4377,15 @@
     "Or by IP address" : {
 
     },
+    "Organizations with $10 million or more in yearly revenue may not use it commercially. Below that, commercial use is allowed. Downloading it means you accept the license." : {
+
+    },
+    "Organizations with $10 million or more in yearly revenue, counting affiliates, need a paid license from Lightricks for anything beyond personal use, testing and research. Limits on use apply to everyone. Downloading it means you accept the license." : {
+
+    },
+    "Other devices" : {
+
+    },
     "Other devices on your network can chat with and use the models on this Mac with this key. Their prompts run on this Mac. Turn this off or make a new key to cut access. A new key restarts a running model." : {
 
     },
@@ -3093,6 +4393,12 @@
 
     },
     "Output cut at %@, the output limit." : {
+
+    },
+    "over" : {
+
+    },
+    "Over time" : {
 
     },
     "Overview" : {
@@ -3113,13 +4419,25 @@
     "Pass proxy to new containers" : {
 
     },
+    "Passed" : {
+
+    },
     "Password" : {
 
     },
     "Password protected" : {
 
     },
+    "Paste a server’s setup first." : {
+
+    },
+    "Paste one command, without “%@”." : {
+
+    },
     "Paste the address and key into the other app’s settings." : {
+
+    },
+    "Paste the setup from the server’s README: its mcpServers JSON, an npx, uvx or docker run command, or an image name." : {
 
     },
     "Paste the token here" : {
@@ -3131,7 +4449,36 @@
     "Paused" : {
 
     },
+    "People" : {
+
+    },
+    "People with “%@” on day %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "People with “%1$@” on day %2$lld"
+          }
+        }
+      }
+    },
+    "People with “%@” on days %lld to %lld" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "People with “%1$@” on days %2$lld to %3$lld"
+          }
+        }
+      }
+    },
+    "Period" : {
+
+    },
     "Permanently deletes everything in this folder, including any files you placed there." : {
+
+    },
+    "Phones, tablets and other computers on your network can use the models on this Mac, but only with your key. What they send stays on this Mac." : {
 
     },
     "Physical memory charged to the Apple VM worker, including its overhead." : {
@@ -3147,6 +4494,12 @@
 
     },
     "Pick a repo, then change one line in its workflow. Jobs start here in seconds, with warm caches, and cost nothing." : {
+
+    },
+    "Pick a table on the left, or write a query." : {
+
+    },
+    "Pick repos to see their GitHub Actions runs here, wherever they ran. Noodle only reads: it starts and changes nothing." : {
 
     },
     "Pick what else you want" : {
@@ -3167,6 +4520,9 @@
     "Plain docker commands go to another engine. See what changes before you switch." : {
 
     },
+    "Plan" : {
+
+    },
     "Play" : {
 
     },
@@ -3183,6 +4539,15 @@
 
     },
     "Ports you publish with -p stay on this Mac only." : {
+
+    },
+    "Postgres could not be downloaded: %@" : {
+
+    },
+    "postgres://name:password@host:5432/database" : {
+
+    },
+    "PostgreSQL, MySQL, MariaDB, SQL Server, ClickHouse, MongoDB, DynamoDB, Elasticsearch, Redis, S3 or RabbitMQ. Your hosting provider calls it the connection string or database URL. Saved in your Keychain." : {
 
     },
     "Prefer the terminal?" : {
@@ -3206,7 +4571,16 @@
     "Preview truncated at 256 KB" : {
 
     },
+    "Preview what’s sent" : {
+
+    },
+    "Previous result" : {
+
+    },
     "Previous Terminal Tab" : {
+
+    },
+    "Privacy" : {
 
     },
     "Private only" : {
@@ -3222,6 +4596,9 @@
 
     },
     "Processors" : {
+
+    },
+    "Production" : {
 
     },
     "Projects" : {
@@ -3242,16 +4619,40 @@
     "Public links" : {
 
     },
+    "Published ports" : {
+
+    },
     "Pull" : {
 
     },
     "Pull Image" : {
 
     },
+    "Put %lld files back the way they were." : {
+
+    },
+    "Put 1 file back the way it was." : {
+
+    },
     "Put the Linux VM to sleep while no container runs" : {
 
     },
+    "Puts the agent’s version of these files back" : {
+
+    },
+    "Puts your old version of these files back" : {
+
+    },
     "Quantization" : {
+
+    },
+    "Query" : {
+
+    },
+    "Query %lld" : {
+
+    },
+    "Query: %@" : {
 
     },
     "Question" : {
@@ -3270,6 +4671,12 @@
 
     },
     "Random seed" : {
+
+    },
+    "Ranking" : {
+
+    },
+    "Read" : {
 
     },
     "Read %@" : {
@@ -3291,13 +4698,37 @@
     "read from cache, saved %@ s" : {
 
     },
+    "Read License" : {
+
+    },
+    "read only" : {
+
+    },
+    "Read only" : {
+
+    },
+    "Read Tables Again" : {
+
+    },
+    "Read the database" : {
+
+    },
     "Read web pages and the folders you add. Writing a file always asks first" : {
+
+    },
+    "Read-only." : {
 
     },
     "Reading %@…" : {
 
     },
     "Reading the Dockerfile" : {
+
+    },
+    "Reading the runs…" : {
+
+    },
+    "Reading the tables…" : {
 
     },
     "Reading weights" : {
@@ -3320,6 +4751,9 @@
 
     },
     "Ready to chat once it starts." : {
+
+    },
+    "Ready to review" : {
 
     },
     "Ready to use" : {
@@ -3370,6 +4804,12 @@
     "Remove %@?" : {
 
     },
+    "Remove Access" : {
+
+    },
+    "Remove access for %@" : {
+
+    },
     "Remove audio" : {
 
     },
@@ -3400,7 +4840,13 @@
     "Remove the password?" : {
 
     },
+    "Remove this condition" : {
+
+    },
     "Remove this repo's cache volume" : {
+
+    },
+    "Remove this task?" : {
 
     },
     "Remove unused images" : {
@@ -3410,6 +4856,12 @@
 
     },
     "Remove volumes (deletes the project's data)" : {
+
+    },
+    "Remove…" : {
+
+    },
+    "Removed tools" : {
 
     },
     "Removes %@ and frees about %@. " : {
@@ -3440,10 +4892,19 @@
     "Rename…" : {
 
     },
+    "Replace…" : {
+
+    },
     "Replaces a binary or large file. What it held before is not shown." : {
 
     },
+    "Replaces a file whose content can’t be shown here (binary, large or a link, %@). Undo can bring it back." : {
+
+    },
     "reply" : {
+
+    },
+    "Repo" : {
 
     },
     "Repo caches" : {
@@ -3558,6 +5019,16 @@
     "Restore %@" : {
 
     },
+    "Restore %@ to “%@”?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Restore %1$@ to “%2$@”?"
+          }
+        }
+      }
+    },
     "Restore image" : {
 
     },
@@ -3600,7 +5071,19 @@
     "Review the error before reinstalling Compose." : {
 
     },
+    "Revision" : {
+
+    },
+    "Row" : {
+
+    },
+    "Row Details" : {
+
+    },
     "Run" : {
+
+    },
+    "Run (⌘↩)" : {
 
     },
     "Run a command in %@" : {
@@ -3636,10 +5119,22 @@
     "Run Locally" : {
 
     },
+    "Run on %@" : {
+
+    },
     "Run one from your terminal, or start a Compose project. It appears here as soon as it starts." : {
 
     },
     "Run this command in the container?" : {
+
+    },
+    "Run this in your database, then connect with the new name and password." : {
+
+    },
+    "Run this in your database, then connect with the new name and password. On Azure SQL, run the first line in the database master and the rest, without USE, in your own." : {
+
+    },
+    "Run this on the server, then connect with the new name and password. This login sees every queue and can change none." : {
 
     },
     "Runners" : {
@@ -3669,6 +5164,12 @@
     "Running containers, tagged images and volumes are kept." : {
 
     },
+    "Running for" : {
+
+    },
+    "Running in Noodle" : {
+
+    },
     "Running model: %@" : {
 
     },
@@ -3685,6 +5186,9 @@
     "Running now" : {
 
     },
+    "Runs show up here once a workflow has run." : {
+
+    },
     "Runs the image’s default command with no published ports." : {
 
     },
@@ -3698,6 +5202,12 @@
 
     },
     "Save" : {
+
+    },
+    "Save and Ask" : {
+
+    },
+    "Save Key" : {
 
     },
     "Save macOS to disk and power it off. The next start picks up where you were." : {
@@ -3718,10 +5228,25 @@
     "Saved" : {
 
     },
+    "Saved about %@ s" : {
+
+    },
     "Saved assistants could not be opened. Changes will stay in memory; the existing file has been kept." : {
 
     },
     "Saved chats could not be opened. New chats will stay in memory; the existing file has been kept." : {
+
+    },
+    "Saved in your Keychain and shared with Tasks. Anthropic charges this key for each question." : {
+
+    },
+    "Saved in your Keychain. The server gets them, so use keys with only the access it needs." : {
+
+    },
+    "Saved in your Keychain. The task pays with this key; %@ itself never sees it." : {
+
+    },
+    "Saves everything on the machine’s disk. Running programs, and files in a folder shared from your Mac, are not part of it." : {
 
     },
     "Saves logs, settings and versions with secrets removed. Nothing is uploaded." : {
@@ -3788,6 +5313,9 @@
     "Search your repos or type owner/repo" : {
 
     },
+    "Search, or type owner/repo or github.example.com/owner/repo" : {
+
+    },
     "Searching a folder needs a small embedding model that runs on this Mac." : {
 
     },
@@ -3803,6 +5331,15 @@
     "See Details" : {
 
     },
+    "See what Agent changed in your folders, and undo it" : {
+
+    },
+    "See what your team has deployed" : {
+
+    },
+    "See your Jenkins builds here" : {
+
+    },
     "Seed" : {
 
     },
@@ -3816,6 +5353,15 @@
 
     },
     "Select a job" : {
+
+    },
+    "Select a row to see all of it." : {
+
+    },
+    "Select a run" : {
+
+    },
+    "Select an application" : {
 
     },
     "Selected model" : {
@@ -3854,6 +5400,9 @@
     "Services" : {
 
     },
+    "Set by your company" : {
+
+    },
     "Set NOODLE_API_KEY to your API key." : {
 
     },
@@ -3861,6 +5410,9 @@
 
     },
     "Set Up" : {
+
+    },
+    "Set Up %@" : {
 
     },
     "Set up %@ to use this server" : {
@@ -3872,13 +5424,19 @@
     "Set Up Noodle…" : {
 
     },
-    "Set Up writes a file that Noodle owns. Claude Code and Codex keep your own settings untouched; Continue’s config.yaml is backed up first, and Undo puts it back. Inside containers, use host.docker.internal instead of 127.0.0.1." : {
+    "Set up Tasks" : {
+
+    },
+    "Set Up writes a file that Noodle owns. Claude Code and Codex keep your own settings untouched; Continue’s config.yaml is backed up first, and Undo puts it back." : {
 
     },
     "Sets where plain docker commands go. DOCKER_HOST or DOCKER_CONTEXT set in a shell still wins. Containers stay on the engine that started them." : {
 
     },
     "Setting things up…" : {
+
+    },
+    "Setting up %@…" : {
 
     },
     "Setting up Tailscale. The first time can take a minute." : {
@@ -3902,10 +5460,22 @@
     "Settings…" : {
 
     },
+    "Setup" : {
+
+    },
     "Setup did not finish. Delete this machine and create it again." : {
 
     },
+    "Share" : {
+
+    },
+    "Share a Folder…" : {
+
+    },
     "Share and Restart" : {
+
+    },
+    "Share of %@" : {
 
     },
     "Shells are off in demo mode" : {
@@ -3956,6 +5526,9 @@
     "Show fewer" : {
 
     },
+    "Show Fewer" : {
+
+    },
     "Show in Builds" : {
 
     },
@@ -3965,7 +5538,16 @@
     "Show key" : {
 
     },
+    "Show Logs" : {
+
+    },
+    "Show Noodle in Finder" : {
+
+    },
     "Show or hide reasoning" : {
+
+    },
+    "Show Row and Chat" : {
 
     },
     "Show Sidebar" : {
@@ -3980,8 +5562,30 @@
     "Show the lines that arrived while paused" : {
 
     },
+    "Show this over time" : {
+
+    },
     "Show timestamps" : {
 
+    },
+    "showing the first %@, filter to see others" : {
+
+    },
+    "Shows a code to scan with your phone’s camera" : {
+
+    },
+    "Shows the %lld biggest groups. The table has all of them." : {
+
+    },
+    "Shows the first %lld rows. Copy Table has all %lld." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Shows the first %1$lld rows. Copy Table has all %2$lld."
+          }
+        }
+      }
     },
     "Shows what will be removed before anything is deleted" : {
 
@@ -4007,6 +5611,9 @@
     "Sign in with browser" : {
 
     },
+    "Sign In…" : {
+
+    },
     "Sign Out" : {
 
     },
@@ -4020,6 +5627,9 @@
 
     },
     "Single-node k3s cluster running directly inside the Noodle Linux VM." : {
+
+    },
+    "Sites it could not reach" : {
 
     },
     "Size" : {
@@ -4037,7 +5647,16 @@
     "Smaller base image available" : {
 
     },
+    "Snapshot of %@" : {
+
+    },
     "Snapshots" : {
+
+    },
+    "Some sites" : {
+
+    },
+    "Source" : {
 
     },
     "Source data stays in place. Volumes are read through temporary containers that Noodle removes when the copy finishes." : {
@@ -4052,10 +5671,25 @@
     "Space only this snapshot holds." : {
 
     },
+    "Space only this snapshot uses. Deleting it frees this much." : {
+
+    },
     "Speech" : {
 
     },
     "Speed" : {
+
+    },
+    "Spend up to" : {
+
+    },
+    "Spending limit reached" : {
+
+    },
+    "Split" : {
+
+    },
+    "split by" : {
 
     },
     "Split side by side" : {
@@ -4172,7 +5806,13 @@
     "Starting engine…" : {
 
     },
+    "Starting the container…" : {
+
+    },
     "Starting the project…" : {
+
+    },
+    "Starting the task…" : {
 
     },
     "Starting your model" : {
@@ -4182,6 +5822,9 @@
 
     },
     "Starts in about a second. Nothing runs at login." : {
+
+    },
+    "Starts when needed" : {
 
     },
     "Stats" : {
@@ -4225,6 +5868,9 @@
 
     },
     "Stop %@" : {
+
+    },
+    "Stop after" : {
 
     },
     "Stop Build" : {
@@ -4293,6 +5939,9 @@
     "Stopped at %lld steps for this message, the step limit. Send another message to go on." : {
 
     },
+    "Stopped." : {
+
+    },
     "Stopping" : {
 
     },
@@ -4329,19 +5978,49 @@
     "Switch Context" : {
 
     },
+    "Sync" : {
+
+    },
+    "Syncing…" : {
+
+    },
     "System" : {
 
     },
     "t" : {
 
     },
+    "Table" : {
+
+    },
+    "Table with people" : {
+
+    },
+    "Tables" : {
+
+    },
     "Take down “%@”?" : {
+
+    },
+    "Take one before an upgrade or an experiment, and go back to it if that goes wrong." : {
 
     },
     "Take Snapshot" : {
 
     },
+    "Take Snapshot…" : {
+
+    },
+    "Taking snapshot" : {
+
+    },
     "Target from Docker’s saved context and this app’s environment. A shell can override it." : {
+
+    },
+    "Tasks" : {
+
+    },
+    "Tasks has to be set up first. Press Set Up, then New Task: what you wrote is still there." : {
 
     },
     "Temperature" : {
@@ -4359,7 +6038,13 @@
     "Test Connection" : {
 
     },
+    "Testing" : {
+
+    },
     "That content is larger than 1 MB." : {
+
+    },
+    "That does not look like an API key from %@. Copy the whole key, on one line." : {
 
     },
     "That folder holds Noodle’s own data, so the agent can’t use it. Pick a project folder." : {
@@ -4371,7 +6056,13 @@
     "That is not a web address." : {
 
     },
-    "The agent container is not running. Turn Agent off and on again." : {
+    "That is not valid JSON. Copy the whole block, from the first { to the last }." : {
+
+    },
+    "The agent container is not running. Choose Try Again beside the Agent switch." : {
+
+    },
+    "The agent container is still starting. Try again in a moment." : {
 
     },
     "The agent has changes you have not applied" : {
@@ -4383,10 +6074,35 @@
     "The app stays in Applications. Move it to the Trash after quitting." : {
 
     },
+    "The biggest drop is before “%@”: %@ of %@ stop there." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The biggest drop is before “%1$@”: %2$@ of %3$@ stop there."
+          }
+        }
+      }
+    },
     "The build failed. Its full log is in Builds." : {
 
     },
+    "The changes could not be applied: %@" : {
+
+    },
+    "The changes could not be undone: %@" : {
+
+    },
+    "The charts work without it. Asking in your own words needs an Anthropic API key." : {
+
+    },
     "The chat could not be saved. It is still available in this window." : {
+
+    },
+    "The command asks to change files in %@. It is read-only until you turn that on." : {
+
+    },
+    "The command does not name a package to run." : {
 
     },
     "The command stopped with status %d." : {
@@ -4401,10 +6117,16 @@
     "The connection dropped before Gemma 4 E2B finished downloading." : {
 
     },
-    "The container can reach the internet" : {
+    "The data inside is permanently removed." : {
 
     },
-    "The data inside is permanently removed." : {
+    "The demo has no database." : {
+
+    },
+    "The disk goes back to how it was then. The disk of now is kept as “Before last restore”, so you can undo this." : {
+
+    },
+    "The docker run command does not name an image." : {
 
     },
     "The embedding model returned vectors of different sizes, so the folder couldn’t be indexed. Restart the model and try again." : {
@@ -4414,6 +6136,12 @@
 
     },
     "The file ended early; nothing was saved" : {
+
+    },
+    "The files were changed, but Noodle could not note that down (%@)." : {
+
+    },
+    "The files with a warning can start programs on this Mac later. Apply only if you read them." : {
 
     },
     "The first scan downloads a scanner and a vulnerability database that uses about 3.2 GB on disk. This can take several minutes. Clear Scan Database removes it again." : {
@@ -4434,7 +6162,47 @@
     "The folder has more than %lld files. Pick a smaller folder." : {
 
     },
+    "The folder is copied, secrets in it included, and %@ sends what it reads to %@. Its container reaches only %@, package registries and sites you allowed for this folder." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The folder is copied, secrets in it included, and %1$@ sends what it reads to %2$@. Its container reaches only %3$@, package registries and sites you allowed for this folder."
+          }
+        }
+      }
+    },
+    "The folder is copied, secrets in it included. The model runs on this Mac and nothing goes to Anthropic. The container reaches only that model, package registries and sites you allowed for this folder." : {
+
+    },
+    "The folder is not at %@ any more, so nothing was changed." : {
+
+    },
     "The folder was moved to the Trash or deleted. Remove it and attach it again." : {
+
+    },
+    "The internet, but not this Mac or your local network" : {
+
+    },
+    "The kept version is missing or damaged, so it was left as it is." : {
+
+    },
+    "The Keychain did not let Noodle read its list of databases, so this change is not saved." : {
+
+    },
+    "The Keychain did not let Noodle read this database's address." : {
+
+    },
+    "The language tools and the memory in the agent's container. Pick your project's language so Agent can run its tests. Changing it restarts the container; files stay, but installed packages outside the folder are gone." : {
+
+    },
+    "The latest day is the highest shown: %@." : {
+
+    },
+    "The latest full month is the highest shown: %@." : {
+
+    },
+    "The latest full week is the highest shown: %@." : {
 
     },
     "The Linux VM is already asleep." : {
@@ -4446,16 +6214,34 @@
     "The Linux VM is busy. Try again in a moment." : {
 
     },
+    "The list appears after the first start." : {
+
+    },
+    "The list of snapshots could not be read." : {
+
+    },
     "The local model address has characters that can't be used. Restart Noodle's engine and try again." : {
 
     },
+    "The machine stops and starts again." : {
+
+    },
     "The macOS virtual machine is running." : {
+
+    },
+    "The model answered with an error: %@" : {
+
+    },
+    "The model reads the description of every tool that is on. Turn off the ones you don’t need." : {
 
     },
     "The model sent %@ with arguments that are not JSON. It was told and can try again." : {
 
     },
     "The model sent an empty command." : {
+
+    },
+    "The model sent the request with arguments that are not JSON." : {
 
     },
     "The model sent the request without a %@." : {
@@ -4482,6 +6268,9 @@
     "The next scan downloads the database again. Saved results are kept." : {
 
     },
+    "The next task on this folder can then reach the site, also to send data to it." : {
+
+    },
     "The noodle command line tool was not found." : {
 
     },
@@ -4491,8 +6280,57 @@
     "The old folder is still there" : {
 
     },
+    "The old versions are no longer here, so nothing was changed." : {
+
+    },
+    "The one kept on %@ is deleted." : {
+
+    },
+    "The option %@ has no value." : {
+
+    },
+    "The original container isn’t running. Start or resume it in Containers, then try again." : {
+
+    },
+    "The original container no longer uses this port. Connect another database separately to keep the saved login private." : {
+
+    },
     "the other engine" : {
 
+    },
+    "The package could not be downloaded." : {
+
+    },
+    "The package took more than 5 minutes to download, so Noodle stopped it." : {
+
+    },
+    "The projects appear here once Noodle’s engine is running." : {
+
+    },
+    "The same as %@." : {
+
+    },
+    "The sample container has no password. Remove %@ and try again." : {
+
+    },
+    "The sample container has no port on this Mac. Remove %@ and try again." : {
+
+    },
+    "The sample data could not be made: %@" : {
+
+    },
+    "The sample database did not start. Its logs are in Containers, under %@." : {
+
+    },
+    "The saved tools could not be read (%@). They are still in %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The saved tools could not be read (%1$@). They are still in %2$@."
+          }
+        }
+      }
     },
     "The secure address is off: %@." : {
 
@@ -4500,10 +6338,31 @@
     "The selected model can’t hear audio. Install a speech-to-text model such as Qwen 3 ASR to transcribe it first." : {
 
     },
+    "The server did not answer within %lld seconds." : {
+
+    },
+    "The server refused the request." : {
+
+    },
+    "The server speaks a version of MCP that Noodle does not know (%@)." : {
+
+    },
+    "The server stopped." : {
+
+    },
     "The software bill of materials: every package in the image." : {
 
     },
+    "The task could not start." : {
+
+    },
+    "The tools could not be saved (%@)." : {
+
+    },
     "The URL stays the same. Anyone signed in has to sign in again." : {
+
+    },
+    "The values could not be saved in the Keychain (%@)." : {
 
     },
     "The VM for Kubernetes and privileged containers keeps access to %@ until it restarts. Restarting stops containers in it; run `noodle kubernetes start` afterwards to recreate the cluster node without the folder." : {
@@ -4515,7 +6374,22 @@
     "There are no entries to show." : {
 
     },
+    "There is no command in that text." : {
+
+    },
+    "There is no free port on this Mac." : {
+
+    },
+    "There is no public image called %@. Check the name. If it is private, sign in with docker login first." : {
+
+    },
+    "There is no server in that JSON. It needs a \"command\"." : {
+
+    },
     "There is no tool called %@. The tools are run_command, read_file, write_file and list_folder." : {
+
+    },
+    "These tools were removed." : {
 
     },
     "Think before answering" : {
@@ -4536,13 +6410,37 @@
     "This command has %lld lines. Read all of them." : {
 
     },
+    "This command has a password or key in it. It is kept as plain text with the setup. If the server can read it from an environment value, use that: Noodle keeps those in your Keychain." : {
+
+    },
     "This command is long (%lld characters)." : {
+
+    },
+    "This container has no shell" : {
+
+    },
+    "This container has no shell, so the command did not run." : {
+
+    },
+    "This container has no shell. A debug shell opens beside it, with its processes and network. Its files are in /proc/1/root, and a change there is a real change to the container." : {
 
     },
     "This cuts power to the virtual machine. Unsaved changes may be lost." : {
 
     },
+    "This database is" : {
+
+    },
     "This deletes all cluster containers and data, then creates a fresh cluster using the same ports. This cannot be undone." : {
+
+    },
+    "This deletes every version under the tag." : {
+
+    },
+    "This deletes its container, its downloaded packages and the values you saved for it. Your folders are not touched." : {
+
+    },
+    "This deletes its record and its changes. Anything you applied stays in your folder and can't be undone here any more." : {
 
     },
     "This deletes the cluster, containers, data, and isolated kubeconfig. Your ~/.kube/config is kept. This cannot be undone." : {
@@ -4557,10 +6455,19 @@
     "This frees %@." : {
 
     },
+    "This license limits how the model may be used. Read it first." : {
+
+    },
     "This Mac" : {
 
     },
     "This Mac has %@ of memory" : {
+
+    },
+    "This Mac is not on a network right now." : {
+
+    },
+    "This Mac only" : {
 
     },
     "This model needs about %@ and %@ is free. Free some space, or pick a smaller model." : {
@@ -4576,10 +6483,37 @@
     "This model needs more memory than this Mac has." : {
 
     },
+    "This name is taken." : {
+
+    },
+    "This removes the conversation from this Mac, and the changes Agent made that you have not applied. Your own folder is not touched." : {
+
+    },
     "This removes the conversation from this Mac." : {
 
     },
     "This repository needs access. Add your Hugging Face token in" : {
+
+    },
+    "This server" : {
+
+    },
+    "This server asks for the Docker socket, which would let it control every container and folder. Noodle does not give tools that." : {
+
+    },
+    "This server asks nobody for a password, so anyone who reaches it can change the data. That is fine for a test on this Mac. Turn on its login before it holds anything real." : {
+
+    },
+    "This task was started in Terminal or before Noodle was reopened, so it can't be stopped here. It ends when it is done or reaches a limit, and its changes appear here." : {
+
+    },
+    "This token sees no applications in Argo CD." : {
+
+    },
+    "This took too long and was stopped. %@ may be off: start it before you try again." : {
+
+    },
+    "This took too long and was stopped. Try again." : {
 
     },
     "This volume's repo is unknown; remove it with docker volume rm %@." : {
@@ -4600,6 +6534,15 @@
     "Tight on memory" : {
 
     },
+    "Time" : {
+
+    },
+    "Time limit reached" : {
+
+    },
+    "To Anthropic’s Claude" : {
+
+    },
     "To undo" : {
 
     },
@@ -4615,10 +6558,34 @@
     "Too big for this Mac" : {
 
     },
+    "tools" : {
+
+    },
+    "Tools" : {
+
+    },
+    "Tried to use the models and was turned away." : {
+
+    },
     "Try Again" : {
 
     },
+    "Try Again…" : {
+
+    },
+    "Try asking" : {
+
+    },
+    "Try Sample Data" : {
+
+    },
     "Try uname -a or ls /." : {
+
+    },
+    "Turn Agent off again" : {
+
+    },
+    "Turn Off and Discard" : {
 
     },
     "Turn on" : {
@@ -4639,6 +6606,9 @@
     "Uncheck to leave this file out of Apply" : {
 
     },
+    "under 1%" : {
+
+    },
     "Undid the write to %@" : {
 
     },
@@ -4652,6 +6622,9 @@
 
     },
     "Undo: %@" : {
+
+    },
+    "Undone. You staged these files since, so git still has the task's changes in them: %@" : {
 
     },
     "Uninstall could not finish. Review the result and try again." : {
@@ -4681,6 +6654,9 @@
     "Unsafe path in archive" : {
 
     },
+    "Unstable" : {
+
+    },
     "Untagged" : {
 
     },
@@ -4696,7 +6672,16 @@
     "Updates are signed by the developer and checked before they are installed. Nothing installs until you choose Restart to Update." : {
 
     },
+    "Use a login that can only read" : {
+
+    },
+    "Use Another…" : {
+
+    },
     "Use Builder" : {
+
+    },
+    "Use Codex Instead" : {
 
     },
     "Use Context" : {
@@ -4718,6 +6703,12 @@
 
     },
     "Use in Chat" : {
+
+    },
+    "Use in chats" : {
+
+    },
+    "Use lowercase letters, digits and dashes, at most 31." : {
 
     },
     "Use lowercase letters, digits and dashes." : {
@@ -4744,10 +6735,25 @@
     "Use the noodle context?" : {
 
     },
+    "Use this tool from %@?" : {
+
+    },
     "Used for image pulls and pushes. Custom takes one http:// proxy for both HTTP and HTTPS. The skip list takes hosts, domain suffixes and IPv4 ranges. Passing the proxy to containers affects new containers only, and is refused for a proxy with a password or one on loopback. Test Connection asks Docker Hub about one small image with the saved settings and downloads nothing." : {
 
     },
     "User" : {
+
+    },
+    "User name" : {
+
+    },
+    "Uses %@ by itself" : {
+
+    },
+    "Uses the %@ API key in your Keychain" : {
+
+    },
+    "Uses the Anthropic API key in your Keychain" : {
 
     },
     "Using %@ of %lld GB" : {
@@ -4761,6 +6767,12 @@
       }
     },
     "v" : {
+
+    },
+    "Value" : {
+
+    },
+    "Values from the Keychain: %@" : {
 
     },
     "Verifying download" : {
@@ -4817,13 +6829,61 @@
     "Warnings and Up" : {
 
     },
+    "week by week" : {
+
+    },
+    "Week of %@" : {
+
+    },
+    "Week of %@, not a full one" : {
+
+    },
     "Welcome to Noodle" : {
+
+    },
+    "What Agent changed in its copy of %@ is not applied yet, and is lost when Agent is off. Your own folder is not touched." : {
+
+    },
+    "What chats and Agent may do without asking, and what they may never do. Anything not listed is asked as usual." : {
+
+    },
+    "What Claude is told about your data" : {
+
+    },
+    "What it can reach" : {
+
+    },
+    "What it did" : {
+
+    },
+    "What should %@ do?" : {
+
+    },
+    "What should %@ do? For example: fix the failing test in cart.js" : {
+
+    },
+    "What the query finds shows here. Noodle only reads, so a query that would change data is refused." : {
+
+    },
+    "What went wrong" : {
 
     },
     "What you make shows up here, saved on this Mac." : {
 
     },
     "What’s on your mind?" : {
+
+    },
+    "When you ask, Anthropic’s Claude receives your question and the table details below. Previous questions and result rows stay on this Mac." : {
+
+    },
+    "where" : {
+
+    },
+    "Where it lives" : {
+
+    },
+    "Which database?" : {
 
     },
     "With Tailscale on, point your phone's camera at this code. It works away from home too. The model runs on this Mac." : {
@@ -4847,10 +6907,13 @@
     "Write %@" : {
 
     },
-    "Write this file in the copy?" : {
+    "Write files in the folder" : {
 
     },
-    "Writes in %@ won’t ask again in this chat" : {
+    "Write one plain command, such as git push." : {
+
+    },
+    "Write this file in the copy?" : {
 
     },
     "Writing %@…" : {
@@ -4866,16 +6929,43 @@
         }
       }
     },
+    "Yes" : {
+
+    },
     "You did not allow %@." : {
 
     },
+    "Your company has turned off cloud AI." : {
+
+    },
     "You’re set" : {
+
+    },
+    "Your %@ API key could not be read from the Keychain. Open New Task and enter it again." : {
+
+    },
+    "Your approvals could not be saved (%@). They hold until Noodle quits." : {
+
+    },
+    "Your approvals never allow %@." : {
+
+    },
+    "Your company manages updates to Noodle." : {
+
+    },
+    "Your data can't answer this" : {
+
+    },
+    "Your database is counting…" : {
 
     },
     "Your Docker setup stays as it is. Use Noodle with " : {
 
     },
     "Your first repo" : {
+
+    },
+    "Your folder is as it was." : {
 
     },
     "Your local model address is not available yet. Start Noodle Containers and try again." : {
@@ -4885,6 +6975,18 @@
 
     },
     "Your models. On your Mac." : {
+
+    },
+    "your question, table and column names with their notes and row counts, and a few common values such as plan names or countries." : {
+
+    },
+    "your rows or the results. Values that look personal, such as email addresses, are left out. Once connected, open Database to read exactly what Claude is told, before you ask anything." : {
+
+    },
+    "Your saved approvals could not be read, so Noodle asks about everything again. The old list is in %@." : {
+
+    },
+    "Your user name" : {
 
     }
   },

@@ -99,8 +99,9 @@ public struct RestartPolicy: Codable, Sendable, Equatable {
 
 public struct MountConfig: Codable, Sendable, Equatable {
     public struct BindOpts: Codable, Sendable, Equatable { public var Propagation: String?; public var CreateMountpoint: Bool? }
-    public struct VolumeOpts: Codable, Sendable, Equatable { public var NoCopy: Bool?; public var Labels: [String: String]?; public var Subpath: String? }
-    public struct TmpfsOpts: Codable, Sendable, Equatable { public var SizeBytes: Int64?; public var Mode: Int? }
+    public struct VolumeOpts: Codable, Sendable, Equatable { public var NoCopy: Bool?; public var Labels: [String: String]?; public var Subpath: String?; public var DriverConfig: DriverConfig? }
+    public struct DriverConfig: Codable, Sendable, Equatable { public var Name: String?; public var Options: [String: String]? }
+    public struct TmpfsOpts: Codable, Sendable, Equatable { public var SizeBytes: Int64?; public var Mode: Int?; public var Options: [[String]]? }
     public var `Type` = "volume"
     public var Source = ""
     public var Target = ""

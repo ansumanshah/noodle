@@ -82,7 +82,7 @@ import NoodleModels
             let value = Int16(sin(Double(sample / 2) / 10) * 8_000)
             return [UInt8(truncatingIfNeeded: value), UInt8(truncatingIfNeeded: value >> 8)]
         })
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("mux-\(UUID().uuidString).mp4")
+        let url = testFolder.appendingPathComponent("mux-\(UUID().uuidString).mp4")
         defer { try? FileManager.default.removeItem(at: url) }
         try await ModelCreateMux.write(ModelCreateFrames(rgb: rgb, width: width, height: height, count: count, fps: 24,
                                                          pcm: pcm, sampleRate: rate, channels: 2), to: url)
@@ -98,7 +98,7 @@ import NoodleModels
 }
 
 @MainActor @Suite struct ModelCreationsTests {
-    private func folder() -> URL { FileManager.default.temporaryDirectory.appendingPathComponent("creations-\(UUID().uuidString)") }
+    private func folder() -> URL { testFolder.appendingPathComponent("creations-\(UUID().uuidString)") }
 
     @Test func indexSurvivesReloadAndDeleteRemovesTheFile() throws {
         let dir = folder(); defer { try? FileManager.default.removeItem(at: dir) }

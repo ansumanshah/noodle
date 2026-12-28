@@ -125,7 +125,7 @@ private struct ModelChatStepCard: View {
     }
 
     private func detail(_ model: LocalModel) -> Text {
-        let size = Text(ModelLibraryPolicy.size(model.bytes))
+        let size = Text(verbatim: [ModelLibraryPolicy.size(model.bytes), model.license?.label].compactMap { $0 }.joined(separator: " · "))
         guard let fit = ModelLibraryPolicy.fit(model) else { return size }
         return Text("\(size) · \(Text(fit.label))")
     }
@@ -141,16 +141,14 @@ struct ModelChatGenerationStatus: View {
                 if store.activity == .prompt {
                     HStack(spacing: 6) {
                         ProgressView().controlSize(.mini).accessibilityHidden(true)
-                        Text(store.response.state == .cancelling ? "Cancelling response…"
-                             : store.response.state == .receiving ? "Responding…"
-                             : store.waitingForMemory ? "Waiting for memory…"
-                             : store.tools.pendingApproval != nil ? "Waiting for your OK…" : "Waiting for the model…")
+                        Text(Self.status(store.response.state, waitingForMemory: store.waitingForMemory,
+                                         asking: store.tools.pendingApproval != nil || (store.agentOn && store.agent.pending != nil)))
                     }
                 } else if store.response.state == .cancelled {
                     Label("Response cancelled", systemImage: "stop.circle")
                 } else if store.response.state == .failed {
                     Label("Response interrupted", systemImage: "exclamationmark.circle")
-                        .foregroundStyle(Color(nsColor: .systemRed))
+                        .foregroundStyle(Status.errorInk)
                 }
             }
             .font(.caption.weight(.medium)).foregroundStyle(.secondary)
@@ -162,5 +160,13 @@ struct ModelChatGenerationStatus: View {
         }
         .padding(.horizontal, 6)
         .motion(Motion.snappy, value: store.activity == .prompt)
+    }
+
+    /// A step that asks comes before "Responding": the model has often written something by then.
+    static func status(_ state: ModelPromptResponse.State, waitingForMemory: Bool, asking: Bool) -> LocalizedStringResource {
+        if state == .cancelling { return "Cancelling response…" }
+        if asking { return "Waiting for your OK…" }
+        if state == .receiving { return "Responding…" }
+        return waitingForMemory ? "Waiting for memory…" : "Waiting for the model…"
     }
 }

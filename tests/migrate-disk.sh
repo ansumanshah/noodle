@@ -29,7 +29,10 @@ for f in "$NOODLED" "$NOODLE" "$DOCKER" "$RES/e2fsck" "$RES/tune2fs"; do [ -x "$
 while pgrep -f bench/compare.py >/dev/null 2>&1; do sleep 5; done
 export NOODLE_RESOURCES=$RES
 mkdir -p "$ROOT/build"
-NOODLE_HOME=$(mktemp -d "$ROOT/build/migrate-home.XXXXXX"); export NOODLE_HOME
+HOME_ROOT=${E2E_HOME_ROOT:-/tmp}
+[ -d "$HOME_ROOT" ] && [ -w "$HOME_ROOT" ] && [ ${#HOME_ROOT} -le 40 ] || { echo "migrate-disk: E2E_HOME_ROOT=$HOME_ROOT must be a writable folder of at most 40 characters" >&2; exit 2; }
+# Without a folder the daemon would open the user's own data, so stop here.
+NOODLE_HOME=$(mktemp -d "$HOME_ROOT/noodle-mig.XXXXXX") || exit 2; export NOODLE_HOME # short: unix socket paths are limited to 104 bytes
 EVID=$ROOT/build/migrate-disk-evidence; rm -rf "$EVID"; mkdir -p "$EVID"
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/noodle-mig-work.XXXXXX"); mkdir -p "$WORK/cfg"
 export DOCKER_CONFIG=$WORK/cfg DOCKER_HOST=unix://$NOODLE_HOME/run/docker.sock DOCKER_CLI_HINTS=false

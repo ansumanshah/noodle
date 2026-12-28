@@ -69,11 +69,12 @@ final class RunnersHelper {
         // docker may exit before it reads the JIT config from its stdin; the write must fail, not kill the helper.
         signal(SIGPIPE, SIG_IGN)
         guard let lock = runnerStore.acquireLock() else { return }
-        defer { close(lock) }
+        defer { DataFolderCopy.unlock(lock) }
         sweep()
-        let signalSources = stopSignals(terminated)
+        // The helper ends its runners cleanly instead of being killed.
+        let signals = StopSignals([SIGTERM, SIGINT]) { [terminated] _ in terminated.set = true }
         // Keep the sources alive to the end: SIGTERM and SIGINT are ignored, so without them launchctl bootout needs SIGKILL.
-        defer { signalSources.forEach { $0.cancel() } }
+        defer { signals.cancel() }
         while !stopping() {
             guard tick() else { return }
             let until = RunnerClock.now() + 10
@@ -259,15 +260,4 @@ final class RunnersHelper {
 
 func runnersWatch() {
     RunnersHelper().run()
-}
-
-/// SIGTERM and SIGINT set `terminated` instead of killing the helper, so its runners end cleanly.
-private func stopSignals(_ terminated: StopFlag) -> [DispatchSourceSignal] {
-    [SIGTERM, SIGINT].map { sig in
-        signal(sig, SIG_IGN)
-        let source = DispatchSource.makeSignalSource(signal: sig, queue: .global())
-        source.setEventHandler { terminated.set = true }
-        source.resume()
-        return source
-    }
 }

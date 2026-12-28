@@ -31,6 +31,8 @@ noodle workflows check
 
 Runs [actionlint](https://github.com/rhysd/actionlint) with [shellcheck](https://github.com/koalaman/shellcheck) on every workflow file: syntax, expressions, unknown keys, `needs` and outputs that do not exist, and shell mistakes in `run:` steps. Both are downloaded from their upstream releases on first use and checked against a pinned hash.
 
+For an offline [Arbitre](https://github.com/jdx/arbitre) check, run `noodle workflows check --arbitre`. If Arbitre is missing, install it with `mise use -g arbitre` or follow the [installation guide](https://arbitre.jdx.dev/install). Noodle uses the installed executable and passes `--no-online` to disable GitHub API checks. The command reports findings without editing files or starting jobs.
+
 ## Run locally with mocks
 
 ```sh

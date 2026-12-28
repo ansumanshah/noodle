@@ -77,7 +77,7 @@ import Testing
     }
 
     @Test func workloadBindsOnlyApprovedFoldersAndNoneWhenOff() throws {
-        let root = try VMSettings.canonicalDirectory(FileManager.default.temporaryDirectory.path)
+        let root = try VMSettings.canonicalDirectory(testFolder.path)
         let approved = root + "/noodle-wl-\(UUID().uuidString)"
         try FileManager.default.createDirectory(atPath: approved + "/sub", withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(atPath: approved) }
@@ -97,7 +97,7 @@ import Testing
     }
 
     @Test func workloadBindsRefuseEscapesAndOddSpellings() throws {
-        let root = try VMSettings.canonicalDirectory(FileManager.default.temporaryDirectory.path)
+        let root = try VMSettings.canonicalDirectory(testFolder.path)
         let base = root + "/noodle-wl-\(UUID().uuidString)"
         let approved = base + "/Approved", outside = base + "/outside"
         let fm = FileManager.default

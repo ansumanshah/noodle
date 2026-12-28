@@ -8,6 +8,7 @@ extension Engine {
         var args: [String: JSONValue] = ["network": .string(n.name), "bridge": .string(n.bridgeName),
                                          "subnet": .string(n.subnet), "gateway": .string(n.gateway), "internal": .bool(n.isInternal)]
         if let sub6 = n.subnet6, let gw6 = n.gateway6 { args["subnet6"] = .string(sub6); args["gateway6"] = .string(gw6) }
+        if let mtu = try? NetworkOptions.mtu(n.options, ipv6: n.enableIPv6) { args["mtu"] = .int(Int64(mtu)) }
         try await rt.guest.call(GuestOp.netCreate, args)
         rt.nets.insert(n.id)
     }
@@ -45,6 +46,29 @@ extension Engine {
 
     // MARK: connect / disconnect
 
+    /// A running container keeps its default route until it starts again, so there a new network may not outrank it.
+    private func checkGateway(_ c: ContainerRecord, joining n: NetworkRecord) throws {
+        guard c.hasProcesses else { return try validateGateway(c.endpoints, primary: c.primaryNetwork) }
+        let present = NetworkOptions.order(c.endpoints, primary: c.primaryNetwork).filter { $0 != n.name } + [n.name]
+        try NetworkOptions.validateGateway(present.map { name in
+            (name, c.endpoints[name]?.gwPriority ?? 0, c.endpoints[name].flatMap { networks[$0.networkID] }?.isInternal ?? false)
+        })
+    }
+
+    /// Docker's rules, in its words. Docker takes a network for a stopped `container:` container and then never joins it;
+    /// here that is refused too.
+    static func checkConnect(_ c: ContainerRecord, to n: NetworkRecord) throws {
+        if c.primaryNetwork == "host" || c.primaryNetwork.hasPrefix("container:") {
+            throw EngineError.invalid("container sharing network namespace with another container or host cannot be connected to any other network")
+        }
+        if n.driver == "host" {
+            throw EngineError.invalid("cannot connect container to host network - container must be created in host network mode")
+        }
+        if n.driver == "null" || (c.hasNoNetwork && c.noneDetached != true) {
+            throw EngineError.invalid("container cannot be connected to multiple networks with one of the networks in private (none) mode")
+        }
+    }
+
     public func connectNetwork(_ netRef: String, container ref: String, endpoint: EndpointSettings? = nil) async throws {
         let nid = try networkID(netRef)
         let id = try resolveContainerID(ref)
@@ -52,15 +76,25 @@ extension Engine {
             guard let n = networks[nid] else { throw EngineError.notFound("network \(netRef) not found") }
             guard var c = containers[id] else { throw EngineError.notFound("No such container: \(ref)") }
             if c.endpoints[n.name] != nil { throw EngineError.conflict("container \(c.shortID) is already connected to network \(n.name)") }
-            if n.driver != "bridge" { throw EngineError.conflict("container cannot be connected to network of type \(n.driver)") }
+            if n.name == "none", c.noneDetached == true, c.endpoints.isEmpty {   // back to how it was created
+                c.noneDetached = nil
+                containers[id] = c
+                scheduleSave()
+                emit("network", "connect", id: n.id, attributes: ["container": id, "name": n.name, "type": n.driver])
+                return
+            }
+            try Self.checkConnect(c, to: n)
+            try NetworkOptions.validate(endpoint, network: n.name, interface: nil)
             var e = EndpointRecord(networkID: n.id, endpointID: IDs.random64(), aliases: endpoint?.Aliases ?? [])
             e.staticIP = try requestedIP(endpoint, on: n)
             e.staticIP6 = try requestedIP6(endpoint, on: n)
             e.requestedMAC = try Self.requestedMAC(endpoint?.MacAddress)
             e.links = endpoint?.Links ?? []
+            e.gwPriority = endpoint.flatMap { $0.GwPriority == 0 ? nil : $0.GwPriority }; e.driverOpts = endpoint?.DriverOpts
             c.endpoints[n.name] = e
+            try checkGateway(c, joining: n)
             containers[id] = c
-            if c.isRunningLike {
+            if c.hasProcesses {
                 do {
                     try await ensureGuestNet(n, in: runtime(for: c))
                     try await attach(containerID: id, to: n, primary: false)
@@ -90,7 +124,7 @@ extension Engine {
                 return
             }
             guard c.endpoints[n.name] != nil else { throw EngineError.conflict("container \(c.shortID) is not connected to network \(n.name)") }
-            if c.isRunningLike, await runtime(for: c).vm.isRunning {
+            if c.hasProcesses, await runtime(for: c).vm.isRunning {
                 _ = try? await runtime(for: c).guest.call(GuestOp.netDisconnect, ["network": .string(n.name), "container": .string(id)], boot: false)
             }
             releaseAddresses(network: n.id, container: id)

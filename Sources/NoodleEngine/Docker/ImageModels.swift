@@ -12,7 +12,28 @@ public struct ImageSummary: Codable, Sendable, Equatable {
     public var VirtualSize: Int64 = 0
     public var Labels: [String: String] = [:]
     public var Containers: Int = -1
+    /// One entry per platform, sent when the client asks.
+    public var Manifests: [ImageManifestSummary]?
     public init() {}
+}
+
+/// An image for one platform of a name, in Docker's shape. `ID` is the image ID, which is what containers record.
+public struct ImageManifestSummary: Codable, Sendable, Equatable {
+    public struct Platform: Codable, Sendable, Equatable { public var architecture: String; public var os: String; public var variant: String? }
+    public struct Descriptor: Codable, Sendable, Equatable { public var mediaType: String; public var digest: String; public var size: Int64; public var platform: Platform }
+    public struct Size: Codable, Sendable, Equatable { public var Content: Int64; public var Total: Int64 }
+    public struct ImageData: Codable, Sendable, Equatable {
+        public struct Size: Codable, Sendable, Equatable { public var Unpacked: Int64 }
+        public var Platform: ImageManifestSummary.Platform
+        public var Size: ImageData.Size
+        public var Containers: [String]
+    }
+    public var ID: String
+    public var Descriptor: ImageManifestSummary.Descriptor
+    public var Available = true
+    public var Size: ImageManifestSummary.Size
+    public var Kind = "image"
+    public var ImageData: ImageManifestSummary.ImageData
 }
 
 public struct ImageInspect: Codable, Sendable, Equatable {
@@ -35,6 +56,7 @@ public struct ImageInspect: Codable, Sendable, Equatable {
     public var GraphDriver = NoodleEngine.GraphDriver()
     public var RootFS = ImageInspect.RootFS()
     public var Metadata = ImageInspect.Metadata()
+    public var Manifests: [ImageManifestSummary]?
     public init() {}
 }
 

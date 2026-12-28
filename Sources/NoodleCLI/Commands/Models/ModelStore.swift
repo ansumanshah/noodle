@@ -75,7 +75,17 @@ struct ModelStore {
                                       kind: pin.kind, residentBytes: pin.residentBytes)
             }
         }
+        for (id, model) in byID where model.source == nil {
+            guard let pin = ModelCatalog.entries[id], pin.backend == model.backend else { continue }
+            byID[id]?.license = pin.terms
+        }
         return byID.values.sorted { $0.id < $1.id }
+    }
+
+    /// Said before the first byte, on stderr so progress output stays clean.
+    func printLicense(_ license: ModelLicense?) {
+        guard let license else { return }
+        err(["License: \(license.name)", license.limit, license.url?.absoluteString].compactMap { $0 }.joined(separator: "\n  "))
     }
 
     func pull(_ id: String, report: (@Sendable (LocalModelPullProgress) -> Void)? = nil) throws {
@@ -109,6 +119,7 @@ struct ModelStore {
                 let downloaded = staging.appendingPathComponent(pin.backend == .mlx ? "model.mlx" : "model.gguf")
                 if pin.backend == .mlx { try files.createDirectory(at: downloaded, withIntermediateDirectories: false) }
                 err("Downloading \(pin.name) (\(pin.bytes) bytes)")
+                printLicense(pin.terms)
                 var completed: UInt64 = 0
                 for file in pin.files {
                     let offset = completed

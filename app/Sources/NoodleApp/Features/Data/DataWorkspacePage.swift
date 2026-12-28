@@ -1,0 +1,107 @@
+import NoodleData
+import SwiftUI
+
+enum DataPane {
+    static let sideWidth: CGFloat = 300
+    static let editorHeight: CGFloat = 170
+    static let tabWidth: CGFloat = 180
+    /// Below this the right side lies over the rows, so neither is squeezed.
+    static let besideFrom: CGFloat = 720
+}
+
+/// Tables and queries in tabs, with the chosen row or a chat beside them.
+struct DataWorkspacePage: View {
+    @Bindable var store: DataStore
+    @State private var width: CGFloat = 0
+    private var workspace: DataWorkspace { store.workspace }
+
+    var body: some View {
+        Group {
+            if store.visibleSchema == nil { DataPage(store: store) } else {
+                HStack(spacing: 0) {
+                    VStack(spacing: 0) {
+                        if let problem = store.problem { ErrorBanner(message: problem) { store.problem = nil } }
+                        DataHeading(store: store).padding(.horizontal, Space.page).padding(.top, Space.s)
+                        DataTabStrip(workspace: workspace)
+                        tab.frame(maxWidth: .infinity, maxHeight: .infinity)
+                    }
+                    if workspace.side != nil, width >= DataPane.besideFrom { side.transition(.move(edge: .trailing).combined(with: .opacity)) }
+                }
+                .overlay(alignment: .trailing) {
+                    if workspace.side != nil, width < DataPane.besideFrom { side.shadow(radius: Space.s).transition(.move(edge: .trailing).combined(with: .opacity)) }
+                }
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+                .sheet(isPresented: $store.asksForKey) { DataKeySheet(store: store) }
+                .motion(Motion.standard, value: workspace.side)
+            }
+        }
+        .task { await store.open(); workspace.openFirst() }
+        .onChange(of: store.schema == nil) { workspace.openFirst() }
+    }
+
+    private var side: some View {
+        DataSidePanel(store: store, workspace: workspace).frame(width: DataPane.sideWidth).paneCard().padding([.trailing, .bottom], Space.s)
+    }
+
+    @ViewBuilder private var tab: some View {
+        if let current = workspace.current {
+            switch current.content {
+            case .table(let browser): DataTableView(store: store, browser: browser).id(current.id)
+            case .query(let console): DataQueryView(store: store, console: console).id(current.id)
+            }
+        } else {
+            EmptyState(symbol: "tablecells", title: String(localized: "Nothing open"), message: String(localized: "Pick a table on the left, or write a query."),
+                       action: (String(localized: "New Query"), false, { workspace.newQuery() }))
+        }
+    }
+}
+
+/// Open tables and queries. The one in front has the page's tone.
+struct DataTabStrip: View {
+    let workspace: DataWorkspace
+    @Environment(\.productTone) private var tone
+    @Namespace private var space
+
+    var body: some View {
+        HStack(spacing: Space.xxs) {
+            ScrollView(.horizontal) {
+                HStack(spacing: Space.xxs) { ForEach(workspace.tabs) { DataTab(tab: $0, workspace: workspace, space: space) } }
+            }
+            .scrollIndicators(.never)
+            Button("New Query", systemImage: "plus") { workspace.newQuery() }.labelStyle(.iconOnly).buttonStyle(.plain).foregroundStyle(.secondary)
+                .frame(width: Control.chipHeight, height: Control.chipHeight).contentShape(Rectangle()).hoverFill(outset: 0)
+                .keyboardShortcut("t").help("New Query (⌘T)")
+            Button("Row Details", systemImage: "sidebar.right") { workspace.side = workspace.side == nil ? .chat : nil }.labelStyle(.iconOnly).buttonStyle(.plain)
+                .foregroundStyle(workspace.side == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(tone.ink))
+                .frame(width: Control.chipHeight, height: Control.chipHeight).contentShape(Rectangle()).hoverFill(outset: 0)
+                .help(workspace.side == nil ? "Show Row and Chat" : "Hide Row and Chat")
+        }
+        .padding(.leading, Space.page - Space.s).padding(.trailing, Space.page - Space.s).padding(.vertical, Space.xs)
+        .motion(Motion.snappy, value: workspace.currentID)
+        .motion(Motion.standard, value: workspace.tabs)
+    }
+}
+
+private struct DataTab: View {
+    let tab: DataWorkspace.Tab
+    let workspace: DataWorkspace
+    let space: Namespace.ID
+    @Environment(\.productTone) private var tone
+    @State private var hovered = false
+
+    var body: some View {
+        let selected = workspace.currentID == tab.id
+        HStack(spacing: Space.xs) {
+            Image(systemName: tab.symbol).font(.subheadline).foregroundStyle(selected ? AnyShapeStyle(tone.ink) : AnyShapeStyle(.secondary)).accessibilityHidden(true)
+            Text(tab.title).font(.callout.weight(selected ? .semibold : .regular)).lineLimit(1).frame(maxWidth: DataPane.tabWidth).fixedSize()
+            Button("Close \(tab.title)", systemImage: "xmark") { workspace.close(tab.id) }.labelStyle(.iconOnly).buttonStyle(.plain).imageScale(.small)
+                .foregroundStyle(.secondary).opacity(hovered || selected ? 1 : 0).hoverFill(radius: Space.xxs, outset: 2)
+        }
+        .foregroundStyle(selected ? AnyShapeStyle(tone.ink) : AnyShapeStyle(.secondary))
+        .padding(.horizontal, Space.s).frame(height: Control.chipHeight)
+        .background { if selected { RoundedRectangle(cornerRadius: Radius.control, style: .continuous).fill(tone.soft).matchedGeometryEffect(id: "tab", in: space) } }
+        .contentShape(Rectangle()).onTapGesture { workspace.currentID = tab.id }.onHover { hovered = $0 }
+        .accessibilityElement(children: .contain).accessibilityLabel(tab.title).accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+        .accessibilityAction { workspace.currentID = tab.id }
+    }
+}

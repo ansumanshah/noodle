@@ -115,9 +115,7 @@ struct RegistrySettings: View {
             Text("Sign in below or with docker login in Terminal. Sign out removes credentials from the Docker CLI configuration used by Noodle.")
         }
         .task { await reload(listHelpers: false) }
-        .confirmationDialog("Sign out of \(selected?.name ?? "this registry")?", isPresented: Binding(
-            get: { selected != nil }, set: { if !$0 { selected = nil } }
-        ), titleVisibility: .visible, presenting: selected) { entry in
+        .confirmationDialog("Sign out of \(selected?.name ?? "this registry")?", isPresented: $selected.isPresent(), titleVisibility: .visible, presenting: selected) { entry in
             Button("Sign Out", role: .destructive) { Task { await signOut(entry) } }
             Button("Cancel", role: .cancel) { selected = nil }
         } message: { _ in

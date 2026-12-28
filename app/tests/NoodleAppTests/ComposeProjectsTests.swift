@@ -23,6 +23,16 @@ import Testing
         #expect(shop.configFiles == ["/Users/a/shop/compose.yaml", "/Users/a/shop/override.yaml"])
     }
 
+    @Test func aProjectIsGreenOnlyWhenEverythingRuns() {
+        func health(_ containers: [ContainerSummary]) -> ComposeProjectInfo.Health { ComposeProjects.group(containers)[0].health }
+        var crashed = c("2", project: "shop", state: "exited"); crashed.status = "Exited (1) 4 minutes ago"
+        var stopped = crashed; stopped.status = "Exited (0) 4 minutes ago"
+        #expect(health([c("1", project: "shop")]) == .running)
+        #expect(health([c("1", project: "shop"), crashed]) == .failing)
+        #expect(health([c("1", project: "shop"), stopped]) == .partial)
+        #expect(health([stopped]) == .partial)
+    }
+
     @Test func missingWorkingDirIsNilAndFilesAreEmpty() {
         let blog = ComposeProjects.group([c("5", project: "blog")])[0]
         #expect(blog.directory == nil && blog.configFiles.isEmpty && !blog.canRunFromFiles)

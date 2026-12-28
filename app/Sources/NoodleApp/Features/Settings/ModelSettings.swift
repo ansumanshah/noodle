@@ -13,11 +13,13 @@ struct ModelSettings: View {
     @State private var note: String?
     @State private var keepAlive = "5m"
     @State private var parallel = 0
-    @State private var network = false
-    @State private var networkURL: String?
-    @State private var networkIP: String?
-    @State private var apiKey = ""
+    @State private var network: ModelNetworkAccess
     @State private var showPhone = false
+
+    init(env: AppEnvironment) {
+        self.env = env
+        _network = State(initialValue: .shared(demo: env.demo))
+    }
 
     var body: some View {
         Form {
@@ -68,29 +70,28 @@ struct ModelSettings: View {
             }
             .disabled(env.demo || busy)
             Section {
-                Toggle("Allow other devices to use my models", isOn: $network)
-                    .accessibilityLabel("Allow other devices to use my models")
-                    .onChange(of: network) { _, value in
-                        guard value != ModelNetworkSetting.enabled(root: env.paths.root) else { return }
-                        Task { await run(["model", "network", value ? "on" : "off"], timeout: 240); await loadNetwork() }
-                    }
-                if network {
-                    copyRow("Address", networkURL ?? "Not on a network")
-                    if let networkIP { copyRow("Or by IP address", networkIP) }
-                    copyRow("Key", apiKey, secret: true)
+                Toggle("Allow other devices to use my models", isOn: Binding(get: { network.on }, set: { value in
+                    Task { await network.set(value) }
+                }))
+                .accessibilityLabel("Allow other devices to use my models")
+                if network.on {
+                    copyRow("Address", network.url?.absoluteString ?? String(localized: "Not on a network"))
+                    if let ip = network.ipURL { copyRow("Or by IP address", ip.absoluteString) }
+                    copyRow("Key", network.key, secret: true)
                     Button("Chat on Your Phone…") { showPhone = true }
-                    Button("New Key") { Task { await run(["model", "key", "--rotate"], timeout: 240); await loadNetwork() } }
+                    Button("New Key") { Task { await network.newKey() } }
                 }
+                if let problem = network.problem { Text(problem).foregroundStyle(.secondary) }
             } header: {
                 Text("Network")
             } footer: {
-                Text(network ? """
+                Text(network.on ? """
                     Other devices on your network can chat with and use the models on this Mac with this key. Their prompts run on \
                     this Mac. Turn this off or make a new key to cut access. A new key restarts a running model.
                     """
                              : "Off: only this Mac can use your models.")
             }
-            .disabled(env.demo || busy)
+            .disabled(env.demo || busy || network.busy)
             if let note { Text(note).foregroundStyle(.secondary) }
         }
         .formStyle(.grouped)
@@ -103,28 +104,15 @@ struct ModelSettings: View {
             HStack {
                 Text(secret ? String(repeating: "•", count: 12) : value).textSelection(.enabled).truncationMode(.middle).lineLimit(1)
                 Button("Copy", systemImage: "doc.on.doc") {
-                    NSPasteboard.general.clearContents()
-                    NSPasteboard.general.setString(value, forType: .string)
+                    copyToPasteboard(value, concealed: secret)
                 }
-                .labelStyle(.iconOnly).buttonStyle(.borderless).hoverFill().help("Copy")
+                .labelStyle(.iconOnly).buttonStyle(.borderless).hoverFill().help("Copy").disabled(value.isEmpty)
             }
         }
     }
 
-    private func loadNetwork() async {
-        network = ModelNetworkSetting.enabled(root: env.paths.root)
-        guard network else { return }
-        let info = await CLI.run(["model", "network", "--json"], timeout: 10)
-        if let data = info.output.data(using: .utf8),
-           let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
-            networkURL = json["url"] as? String
-            networkIP = json["ipURL"] as? String
-        }
-        apiKey = await CLI.run(["model", "key"], timeout: 10).output.trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-
     private func load() {
-        Task { await loadNetwork() }
+        Task { await network.load() }
         folder = ModelLocation.weights(root: env.paths.root).path
         custom = ModelLocation.custom(root: env.paths.root) != nil
         keepAlive = ModelKeepAliveSetting.savedText(root: env.paths.root) ?? "5m"
@@ -133,13 +121,7 @@ struct ModelSettings: View {
     }
 
     private func choose() {
-        let panel = NSOpenPanel()
-        panel.canChooseFiles = false
-        panel.canChooseDirectories = true
-        panel.canCreateDirectories = true
-        panel.allowsMultipleSelection = false
-        panel.prompt = String(localized: "Use Folder")
-        guard panel.runModal() == .OK, let url = panel.url else { return }
+        guard let url = NSOpenPanel.folder(prompt: String(localized: "Use Folder"), creating: true) else { return }
         Task { await apply([url.path]) }
     }
 

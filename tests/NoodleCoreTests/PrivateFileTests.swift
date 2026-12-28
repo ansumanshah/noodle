@@ -4,7 +4,7 @@ import Testing
 
 @Suite struct PrivateFileTests {
     @Test func writesOwnerOnlyFileInOwnerOnlyFolder() throws {
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("noodle-pf-" + UUID().uuidString)
+        let dir = testFolder.appendingPathComponent("noodle-pf-" + UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: dir) }
         let file = dir.appendingPathComponent("sub/key")
         try PrivateFile.write(Data("a".utf8), to: file)

@@ -82,7 +82,7 @@ enum SetupChecks {
         try renderStates()
     }
 
-    private static func happyPath() async throws {
+    static func happyPath() async throws {
         let (flow, backend) = flow()
         await flow.detectAll()
         try expect(flow.stage == .engine && flow.plan?.missing.count == 3, "The engine choice comes first and the plan lists all three missing tools")
@@ -99,7 +99,8 @@ enum SetupChecks {
         try expect(backend.installArgs == ["setup", "--path", "--no-use"], "Apply flags wrong: \(backend.installArgs)")
         try expect(flow.stage == .done && flow.milliseconds == 412 && flow.transcript == SetupFlow.greeting, "Must end at done with time and output: \(flow.stage) \(String(describing: flow.milliseconds)) \(flow.transcript) \(String(describing: flow.problem))")
         try expect(backend.calls == ["detect", "sizes", "install", "detect", "install", "start", "pull", "run", "compose"], "Order: \(backend.calls)")
-        try expect(flow.firstCommand == "docker run --rm alpine echo \"Hello from Noodle\"", "Wrong command: \(flow.firstCommand)")
+        try expect(flow.firstCommand == "docker --context noodle run --rm alpine echo \"Hello from Noodle\"",
+                   "Keeping the existing default requires the Noodle context: \(flow.firstCommand)")
     }
 
     private static func engineRule() async throws {
@@ -161,11 +162,17 @@ enum SetupChecks {
                    "An engine that is not running must not be offered or started")
     }
 
-    private static func nothingMissing() async throws {
-        let (flow, backend) = flow { found($0); $0.detection.pathNeeded = false }
-        await flow.detectAll()
-        try expect(flow.plan?.needsDownload == false && !flow.pathOn && !flow.downloadsNow, "Nothing to download and no PATH step")
-        await flow.install()
-        try expect(backend.installArgs == ["setup", "--use"] && !backend.calls.contains("sizes"), "Reusing tools must not pass --tools: \(backend.installArgs)")
+    static func nothingMissing() async throws {
+        for makeDefault in [false, true] {
+            let (flow, backend) = flow { found($0); $0.detection.pathNeeded = false }
+            await flow.detectAll()
+            try expect(flow.plan?.needsDownload == false && !flow.pathOn && !flow.downloadsNow, "Nothing to download and no PATH step")
+            try expect(!flow.useDefault, "Reusing tools must preserve the current engine by default")
+            if makeDefault { flow.useDefault = true }
+            await flow.install()
+            let expected = ["setup", makeDefault ? "--use" : "--no-use"]
+            try expect(backend.allInstallArgs == [expected] && !backend.calls.contains("sizes"),
+                       "Existing tools should only need the selected engine flag: \(backend.allInstallArgs)")
+        }
     }
 }

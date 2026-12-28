@@ -31,10 +31,10 @@ import Testing
     }
 
     @Test func definitionsNameTheNetworkState() {
-        let off = ChatAgentTools.definitions(internet: false)
+        let off = ChatAgentTools.definitions(ChatAgentSetup())
         #expect(off.count == 4)
         #expect("\(off)".contains("It has no network."))
-        #expect("\(ChatAgentTools.definitions(internet: true))".contains("It can reach the internet."))
+        #expect("\(ChatAgentTools.definitions(ChatAgentSetup(internet: true)))".contains("It can reach the internet."))
     }
 
     @Test(arguments: [

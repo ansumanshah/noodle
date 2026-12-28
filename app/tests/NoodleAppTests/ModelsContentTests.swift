@@ -40,7 +40,7 @@ import Testing
     }
 
     @Test func connectionsAndCreate() {
-        page(.running, "connections", shows: ["This Mac", "Compose and k3s", "Show key", "Make a request"], tab: .connections)
+        page(.running, "connections", shows: ["This Mac", "Compose and k3s", "Show key", "Make a request", "Other devices", "Chat on Your Phone…"], tab: .connections)
         page(.installed, "create", shows: ["Image", "Speech", "Create", "Steps", "FLUX.2 klein", "What you make"], tab: .create)
     }
 

@@ -69,7 +69,13 @@ extension VirtualMachineHost {
                 guard let dev = socketDevice, vm?.state == .running else {
                     cont.resume(throwing: VMError.notRunning); return
                 }
-                dev.connect(toPort: port) { result in
+                let id = UUID()
+                pendingConnects[id] = cont
+                dev.connect(toPort: port) { [self] result in   // on the VM queue, or never when the guest powers off first
+                    guard let cont = pendingConnects.removeValue(forKey: id) else {
+                        if case .success(let conn) = result { conn.close() }
+                        return
+                    }
                     switch result {
                     case .success(let conn):
                         let fd = dup(conn.fileDescriptor)

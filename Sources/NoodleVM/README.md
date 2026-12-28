@@ -7,6 +7,7 @@ One Linux VM on Virtualization.framework, with vsock, shared folders and idle sl
 - `VMController` (an actor) boots the VM on demand (`ensureRunning()`), opens vsock connections to guest listeners (`connect(port:)`), accepts guest-initiated ones (`setGuestListener(port:handler:)`), and sleeps the VM after `idleSleepSeconds` with no work (`sleepIfIdle()`, `sleepNow()`).
 - `VirtualMachineHost` builds the `VZVirtualMachineConfiguration`: direct kernel boot, initramfs, the ext4 data disk, virtiofs shares, the memory balloon and Rosetta.
 - `Ext4Formatter` creates the data disk with the bundled `mke2fs`. `GuestKernelArguments` builds the kernel command line. `StartRetry` and `VMShutdown` bound boot retries and shutdown.
+- `DiskRepair` (in NoodleCore) runs before a boot when the disk's superblock records errors or is gone, and once more when the guest powers off before it is ready.
 - `VMHooks` lets the caller observe state changes without this module depending on the engine.
 
 ## Use
@@ -20,7 +21,7 @@ try await vm.ensureRunning()
 let fd = try await vm.connect(port: NoodleWire.controlPort)   // a vsock file descriptor
 ```
 
-The resources directory (`NoodlePaths(root:resources:)` or `NOODLE_RESOURCES`) must hold `vmlinux`, `initramfs.cpio.gz` and `mke2fs` (see `scripts/stage-resources.sh`). The process needs the `com.apple.security.virtualization` entitlement.
+The resources directory (`NoodlePaths(root:resources:)` or `NOODLE_RESOURCES`) must hold `vmlinux`, `initramfs.cpio.gz`, `mke2fs`, `e2fsck` and `tune2fs` (see `scripts/stage-resources.sh`). The process needs the `com.apple.security.virtualization` entitlement.
 
 ## Numbers
 

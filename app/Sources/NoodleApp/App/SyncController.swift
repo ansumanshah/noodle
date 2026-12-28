@@ -9,7 +9,7 @@ final class SyncController {
     /// Weak: a task still running after its environment went away (tests drop one per case) stops instead of
     /// reading a freed object.
     private weak var owner: AppEnvironment?
-    private var eventTask: Task<Void, Never>?
+    private(set) var eventTask: Task<Void, Never>?
     private var debounce: Task<Void, Never>?
     private var dirty: Set<String> = []
     private var readinessRevision = 0

@@ -3,8 +3,11 @@ import NoodleCore
 
 /// The container the agent's steps run in. Tests use a fake; the app uses Noodle's engine through its Docker socket.
 protocol ChatAgentContainer: Sendable {
+    /// Whether the toolchain's image is on this Mac.
+    func has(_ toolchain: ChatAgentToolchain) async throws -> Bool
+    func download(_ toolchain: ChatAgentToolchain) async throws
     /// Creates and starts a container with `work` bound at `/work`. Returns its id.
-    func start(work: URL, internet: Bool, session: String) async throws -> String
+    func start(work: URL, setup: ChatAgentSetup, session: String) async throws -> String
     func exec(_ id: String, argv: [String], timeout: Double) async throws -> ContainerExecResult
     func remove(_ id: String) async throws
     /// Removes agent containers left by an earlier run of the app (a crash or a force quit).
@@ -13,42 +16,39 @@ protocol ChatAgentContainer: Sendable {
 
 /// The real one, on the engine's Docker API. Only the copy is mounted; never the live folder, home or the socket.
 struct DockerChatAgentContainer: ChatAgentContainer {
-    static let image = "docker.io/library/alpine:3.22@sha256:2e0b81d60597f449baa56dc25d355367869d2dca4cd57e866f1e2b52af3eb55f"
     static let label = "dev.getnoodle.chat-agent"
     let api: DockerAPI
 
     init(socket: String = NoodlePaths.resolve().socket.path) { api = DockerAPI(path: socket) }
 
     /// The create body. Public for tests: what is mounted and which network are the safety story.
-    static func createBody(work: URL, internet: Bool, session: String) -> [String: Any] {
+    static func createBody(work: URL, setup: ChatAgentSetup, session: String) -> [String: Any] {
         var labels = [label: session]
         // An empty egress policy means the guest drops every packet; `none` already has no interface, this is the second lock.
-        if !internet { labels[GuestEgressRule.label] = "" }
+        if !setup.internet { labels[GuestEgressRule.label] = "" }
         return [
-            "Image": image,
+            "Image": setup.toolchain.image,
+            "Env": setup.toolchain.environment,
             "Cmd": ["sh", "-c", "trap 'exit 0' TERM; while :; do sleep 3600; done"],
             "WorkingDir": ChatAgentTools.root,
             "Labels": labels,
             "HostConfig": [
                 "Binds": ["\(work.path):\(ChatAgentTools.root)"],
-                "NetworkMode": internet ? "bridge" : "none",
+                "NetworkMode": setup.internet ? "bridge" : "none",
                 "ReadonlyRootfs": true,
-                "Tmpfs": ["/tmp": "rw,size=256m", "/root": "rw,size=64m"],
+                // `exec`: Go runs the test programs it builds in /tmp. What is kept here counts against the memory below.
+                "Tmpfs": ["/tmp": "rw,exec,size=\(setup.memoryGiB * 512)m", "/root": "rw,size=64m"],
                 // Enough to edit files in the copy whatever owner they show; nothing else.
                 "CapDrop": ["ALL"], "CapAdd": ["CHOWN", "DAC_OVERRIDE", "FOWNER"],
                 "SecurityOpt": ["no-new-privileges"],
-                "Memory": 1 << 30, "NanoCpus": 2_000_000_000, "PidsLimit": 256,
+                "Memory": setup.bytes, "NanoCpus": 2_000_000_000, "PidsLimit": setup.toolchain == .basic ? 256 : 1024,
             ] as [String: Any],
         ]
     }
 
-    func start(work: URL, internet: Bool, session: String) async throws -> String {
-        let body = try JSONSerialization.data(withJSONObject: Self.createBody(work: work, internet: internet, session: session))
-        var created = try await api.socket.request("POST", "/containers/create", body: body, contentType: "application/json", timeout: 30)
-        if created.status == 404 {
-            try await pull()
-            created = try await api.socket.request("POST", "/containers/create", body: body, contentType: "application/json", timeout: 30)
-        }
+    func start(work: URL, setup: ChatAgentSetup, session: String) async throws -> String {
+        let body = try JSONSerialization.data(withJSONObject: Self.createBody(work: work, setup: setup, session: session))
+        let created = try await api.socket.request("POST", "/containers/create", body: body, contentType: "application/json", timeout: 30)
         guard created.status < 300, let object = try? JSONSerialization.jsonObject(with: created.body) as? [String: Any],
               let id = object["Id"] as? String else {
             throw HTTPFailure(status: created.status, message: DockerSocket.errorMessage(created.body))
@@ -57,13 +57,23 @@ struct DockerChatAgentContainer: ChatAgentContainer {
         return id
     }
 
-    private func pull() async throws {
-        let target = Self.image.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? Self.image
-        let r = try await api.socket.request("POST", "/images/create?fromImage=\(target)", timeout: 300)
-        let text = String(decoding: r.body, as: UTF8.self)
-        guard r.status < 300, !text.contains("\"error\"") else {
-            throw HTTPFailure(status: r.status, message: String(localized: "Could not download the agent image (Alpine Linux)."))
+    func has(_ toolchain: ChatAgentToolchain) async throws -> Bool {
+        try await api.socket.request("GET", "/images/\(Self.escaped(toolchain.image))/json", timeout: 15).status == 200
+    }
+
+    private static func escaped(_ image: String) -> String { image.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? image }
+
+    func download(_ toolchain: ChatAgentToolchain) async throws {
+        let r = try await api.socket.request("POST", "/images/create?fromImage=\(Self.escaped(toolchain.image))", timeout: 600)
+        if let reason = r.status < 300 ? Self.pullError(r.body) : DockerSocket.errorMessage(r.body) {
+            throw HTTPFailure(status: r.status, message: String(localized: "\(toolchain.label) could not be downloaded: \(reason)"))
         }
+    }
+
+    /// A pull answers 200 and reports a failure in its progress lines.
+    static func pullError(_ progress: Data) -> String? {
+        progress.split(separator: UInt8(ascii: "\n")).lazy
+            .compactMap { (try? JSONSerialization.jsonObject(with: Data($0)) as? [String: Any])?["error"] as? String }.first
     }
 
     /// Like `DockerAPI.exec`, but keeps the bytes as they came: no newline added per line, carriage returns kept,

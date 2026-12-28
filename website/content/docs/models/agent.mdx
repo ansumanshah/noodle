@@ -1,0 +1,44 @@
+---
+title: Let a model work in a folder
+description: Agent in Models chat runs commands and edits files in a container, on a copy of your folder.
+---
+
+Turn on **Agent** above the message box in Models chat and pick a folder. The model gets four tools: run a command, read a file, write a file and list a folder. They work in a Linux container, on a copy of the folder. Your own files change only when you press **Apply**.
+
+Use a chat model that can call tools. Larger models do better: a small one often stops halfway.
+
+## Run your project's tests
+
+The menu next to the folder name sets what the container comes with.
+
+| Tools | What is in it | First download |
+|---|---|---|
+| Basic tools | Alpine Linux with a shell | 4 MB |
+| Node.js 26 | Debian with Node.js and npm | 85 MB |
+| Python 3.15 | Debian with Python and pip | 45 MB |
+| Go 1.27 | Alpine Linux with Go | 72 MB |
+
+The same menu gives the container 1 to 4 GB of memory. Noodle refuses a size that does not fit beside the running model, or that would leave nothing for your other containers. All containers together share the memory set in **Settings > Resources**.
+
+The first use of a language downloads it. You can cancel that and keep the container you have.
+
+Changing the tools, the memory or the internet restarts the container. The files in the copy stay. Packages installed outside the folder are gone, and so is anything in `/tmp`.
+
+Things to know:
+
+- To install packages, turn on **Internet**. It is off by default.
+- The copy includes folders such as `node_modules`. Packages with parts built for macOS do not run on Linux. Ask the agent to run `npm ci` again in its copy.
+- A command may run for 60 seconds with the basic tools and 5 minutes with a language.
+- Go tests that need a C compiler do not run.
+
+## What it can reach
+
+The container has no network until you turn on **Internet**. Then it can reach the internet, and also services on this Mac and your local network. It never sees your home folder, your Keychain or Noodle's own socket. Files that look like secrets, such as `.env`, are left out of the copy unless you add them.
+
+## Approve steps
+
+Choose **Ask for every command**, **Ask for writes and network** or **Run freely in the container**. The [Tools page](/docs/models/tools) lists the answers you asked Noodle to remember.
+
+## Review, apply and undo
+
+After a reply you see each changed file. Uncheck what you don't want and press **Apply**. The clock button next to the Agent switch lists what was applied in the last 30 days, with **Undo** for each.

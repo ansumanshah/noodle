@@ -15,7 +15,8 @@ struct RootView: View {
     init(env: AppEnvironment) {
         self.env = env
         _terminal = State(initialValue: TerminalWorkspace(socketPath: env.paths.socket.path,
-                                                         docker: TerminalLaunch.docker(paths: env.paths), demo: env.demo))
+                                                         docker: TerminalLaunch.docker(paths: env.paths), demo: env.demo,
+                                                         home: env.paths.root))
     }
 
     var body: some View {
@@ -58,7 +59,7 @@ struct RootView: View {
         .sheet(isPresented: $nav.showDockerDefault) { DockerDefaultSheet(env: env) }
         .sheet(isPresented: $nav.showUninstall) { UninstallNoodleSheet(env: env) }
         .confirmationDialog(
-            nav.confirmation?.title ?? "", isPresented: Binding(get: { nav.confirmation != nil }, set: { if !$0 { nav.confirmation = nil } }),
+            nav.confirmation?.title ?? "", isPresented: $nav.confirmation.isPresent(),
             titleVisibility: .visible, presenting: nav.confirmation
         ) { c in
             Button(c.confirmLabel, role: .destructive) { Task { await c.action() } }
@@ -100,7 +101,11 @@ struct RootView: View {
         .onChange(of: nav.route) { _, _ in nav.search = "" }
         .onReceive(NotificationCenter.default.publisher(for: StarAsk.chatReplied)) { _ in env.starAsk.show() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            DataConnections.checkOpenDatabases()
             Task { await env.sync.refreshDockerTarget() }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification).receive(on: RunLoop.main)) { _ in
+            DataConnections.checkOpenDatabases()
         }
         .onChange(of: env.connection.phase) { _, phase in
             // First launch: the welcome, once, in place of the Docker assistant. It covers Models too, so any page qualifies.

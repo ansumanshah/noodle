@@ -37,11 +37,18 @@ struct ModelLibraryHuggingFaceRow: View {
         "\(reference.organization)/\(reference.repository)" + (reference.quantization.map { " (\($0))" } ?? "")
     }
 
+    /// The model's page, which states its license. The author picks it, so Noodle does not vouch for it.
+    private var page: URL? { URL(string: "https://huggingface.co/\(reference.organization)/\(reference.repository)") }
+
     var body: some View {
         HStack(spacing: ModelLibraryColumns.spacing) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Download \(name) from Hugging Face").font(.callout.weight(.medium)).lineLimit(2)
-                Text("Only GGUF repositories are supported.").font(.caption).foregroundStyle(.secondary)
+                HStack(spacing: Space.xs) {
+                    Text("Only GGUF repositories are supported.")
+                    if let page { Link("Check the license", destination: page) }
+                }
+                .font(.caption).foregroundStyle(.secondary)
                 if gated {
                     HStack(spacing: 4) {
                         Text("This repository needs access. Add your Hugging Face token in")

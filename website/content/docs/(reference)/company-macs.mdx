@@ -1,0 +1,153 @@
+---
+title: "Company Macs"
+description: "What an IT team needs to approve Noodle in device management and endpoint security, such as Jamf, Kandji, Intune or SentinelOne."
+---
+
+This page is for the people who manage Macs at a company. Approve Noodle by its signature, not by turning off protection for a folder.
+
+We have not tested Noodle with every management or security product. If yours blocks it, send us the name of the blocked program and the rule that matched.
+
+## Who signs it
+
+| What | Value |
+|---|---|
+| Developer | Ansuman Shah |
+| Apple Team ID | `BR3WT6376A` |
+| App identifier | `dev.getnoodle.Noodle` |
+| Notarized by Apple | Yes |
+| Hardened runtime | Yes, for every program in the app |
+| Entitlement | `com.apple.security.virtualization` only |
+
+Check a copy yourself:
+
+```bash
+codesign --verify --deep --strict --verbose=2 /Applications/Noodle.app && spctl -a -vv /Applications/Noodle.app
+```
+
+Noodle has no kernel extension or system extension, and installs no root service. It starts Linux virtual machines with Apple's Virtualization framework.
+
+## Allow the background item
+
+The engine is a user launch agent named `dev.getnoodle.noodled`, in `~/Library/LaunchAgents`. It runs `/Applications/Noodle.app/Contents/MacOS/noodled`. A management profile can approve it, so nobody can switch it off by mistake. Give each `PayloadUUID` a value of your own (`uuidgen`):
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>PayloadType</key><string>Configuration</string>
+  <key>PayloadVersion</key><integer>1</integer>
+  <key>PayloadIdentifier</key><string>com.example.noodle</string>
+  <key>PayloadUUID</key><string>REPLACE-WITH-UUID-1</string>
+  <key>PayloadDisplayName</key><string>Noodle background item</string>
+  <key>PayloadScope</key><string>System</string>
+  <key>PayloadContent</key>
+  <array>
+    <dict>
+      <key>PayloadType</key><string>com.apple.servicemanagement</string>
+      <key>PayloadVersion</key><integer>1</integer>
+      <key>PayloadIdentifier</key><string>com.example.noodle.background</string>
+      <key>PayloadUUID</key><string>REPLACE-WITH-UUID-2</string>
+      <key>Rules</key>
+      <array>
+        <dict>
+          <key>RuleType</key><string>TeamIdentifier</string>
+          <key>RuleValue</key><string>BR3WT6376A</string>
+          <key>Comment</key><string>Noodle</string>
+        </dict>
+      </array>
+    </dict>
+  </array>
+</dict>
+</plist>
+```
+
+## Tools it downloads
+
+Some features download open-source command line tools into `~/.noodle`. Noodle checks each download against a checksum built into the app. Most of these tools are not signed with an Apple developer identity by their makers, so a rule for Noodle's Team ID does not cover them.
+
+- `~/.noodle/tools`: `docker`, `docker-compose`, `docker-buildx`, `docker-model`, `kubectl`, `act`, `actionlint`, `shellcheck`, and `cloudflared` once someone makes a public link
+- `~/.noodle/models`: model servers, such as `llama-server`
+
+Scanning an image and running GitHub Actions on the Mac download further tools, from Anchore and GitHub.
+
+If your policy blocks unsigned programs, approve the ones you need by SHA-256. This lists the tools and model servers on a Mac now. A Noodle update can bring a newer version with another checksum.
+
+```bash
+find ~/.noodle/tools ~/.noodle/models -type f -perm +111 -exec shasum -a 256 {} +
+```
+
+To serve the Docker tools, `kubectl`, `act` and the workflow checkers from a server of your own, set `NOODLE_TOOLS_MIRROR` to its address. The files must be the original ones, because the checksums still have to match.
+
+Do not exclude the whole `~/.noodle` folder: the user can write to it, so anything placed there would be trusted too.
+
+## What a security product may notice
+
+These are normal for Noodle, and worth knowing before an alert arrives:
+
+- It starts virtual machines and keeps large disk images in `~/.noodle`.
+- It runs downloaded tools such as `docker` and `kubectl`.
+- It opens ports on the Mac for containers. A new setup keeps them on the Mac unless someone turns on "Let other devices on my network reach published ports" or runs `noodle setup --lan`. An older setup may still open them to the network: set `"publish_address": "127.0.0.1"` in `~/.noodle/vm.json` to stop that. A container can still ask for a network address of its own.
+- Containers can reach services on the Mac's own `localhost`. Set `"host_loopback": false` in the same file to stop that.
+- A public link, only when someone creates one, runs `cloudflared` and opens a tunnel to the internet.
+
+A security product on the Mac sees the virtual machine as one process. It does not see the programs inside a container.
+
+## Settings you can force
+
+Noodle reads these from the preference domain `dev.getnoodle.Noodle`. Only values forced by a profile count, so nobody can set or undo one with `defaults`. The app, the `noodle` command and the engine all follow them.
+
+| Key | Type | What it does |
+|---|---|---|
+| `DisableCloudAI` | Boolean | Noodle sends no database questions or agent tasks to Claude or OpenAI. Databases stops asking for an Anthropic key. Local filters and models on the Mac still work. |
+| `AllowedDatabases` | Array of strings | Only these hosts can be opened, also when a listed server sends Noodle on to another one. `*.example.com` covers every host under that name. `files` allows SQLite files. An empty list allows none. |
+| `DisableDatabaseCommands` | Boolean | `noodle database` and the database tools for agents stop. The app still works. |
+| `DisablePublicLinks` | Boolean | Nobody can open a public link. |
+| `KeepPortsOnThisMac` | Boolean | Container ports and local models answer on this Mac only. A container that asks for one of the Mac's network addresses does not start. |
+| `DisableUpdates` | Boolean | Noodle neither looks for updates nor installs them, and `noodle update rollback` stops too. You install new versions. |
+
+A value of the wrong type counts as the strict choice. Put this beside the first payload in the profile above:
+
+```xml
+<dict>
+  <key>PayloadType</key><string>dev.getnoodle.Noodle</string>
+  <key>PayloadVersion</key><integer>1</integer>
+  <key>PayloadIdentifier</key><string>com.example.noodle.settings</string>
+  <key>PayloadUUID</key><string>REPLACE-WITH-UUID-3</string>
+  <key>AllowedDatabases</key>
+  <array>
+    <string>127.0.0.1</string>
+    <string>*.staging.example.com</string>
+  </array>
+  <key>DisablePublicLinks</key><true/>
+  <key>KeepPortsOnThisMac</key><true/>
+</dict>
+```
+
+`noodle status` prints a `company:` line on a Mac where the profile arrived, and Settings, Privacy lists the same.
+
+What to know before you rely on them:
+
+- Ports, model servers and public links that are already open stay open until their container, model or link stops. Restart Noodle after the first install of the profile.
+- Some services answer from other servers than the one in the address. Allow those too: `*.database.windows.net` for Azure SQL, and the domain of your cluster, such as `*.ab1cd.mongodb.net`, for MongoDB Atlas. With a list, Noodle asks one allowed server of a MongoDB cluster directly and follows it to no other.
+- `127.0.0.1` in `AllowedDatabases` also allows a database reached through an SSH tunnel.
+- They bind Noodle, not the Mac. Someone who can run other programs can still use another database client, or an agent of their own.
+- We have checked these with a stand-in for a profile, not yet on a Mac under device management.
+
+## Which databases were opened
+
+Noodle keeps a line for every database it opens: the time, the kind, the host, the database's name, and whether the app, a command or an agent opened it. A server that SQL Server sends Noodle on to gets a line of its own. One that your list does not allow gets a line too. Passwords, questions, queries and rows are never in it.
+
+```bash
+noodle database history --json
+```
+
+The file is `~/.noodle/databases/opened.jsonl`, and its owner can change it. To collect a copy they cannot, read the system log: on a Mac with any of the settings above, each line also goes there.
+
+```bash
+log show --last 1d --predicate 'subsystem == "dev.getnoodle.Noodle" AND category == "databases"'
+```
+
+## Not available yet
+
+There has been no outside security review. See [Security](/docs/security) for the limits as built.

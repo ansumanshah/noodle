@@ -87,14 +87,18 @@ public struct StorageUsage: Codable, Sendable, Equatable {
     }
 
     /// Bytes a folder occupies on disk (allocated blocks, so a sparse `data.img` counts what it really holds).
+    /// `linkedOnce` counts a file with several hard links in the folder once, as `du` does. Leave it off to size a copy,
+    /// which writes each link out in full.
     /// Walks the whole tree: call it off any event loop.
-    public static func allocatedBytes(of folder: URL) -> Int64 {
-        let keys: [URLResourceKey] = [.totalFileAllocatedSizeKey, .isRegularFileKey]
+    public static func allocatedBytes(of folder: URL, linkedOnce: Bool = false) -> Int64 {
+        let keys: [URLResourceKey] = [.totalFileAllocatedSizeKey, .isRegularFileKey, .linkCountKey, .fileResourceIdentifierKey]
+        var seen = Set<NSObject>()
         if let v = try? folder.resourceValues(forKeys: Set(keys)), v.isRegularFile == true { return Int64(v.totalFileAllocatedSize ?? 0) }
         guard let walk = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: keys) else { return 0 }
         var total: Int64 = 0
         for case let url as URL in walk {
             guard let v = try? url.resourceValues(forKeys: Set(keys)), v.isRegularFile == true else { continue }
+            if linkedOnce, (v.linkCount ?? 1) > 1, let file = v.fileResourceIdentifier as? NSObject, !seen.insert(file).inserted { continue }
             total += Int64(v.totalFileAllocatedSize ?? 0)
         }
         return total

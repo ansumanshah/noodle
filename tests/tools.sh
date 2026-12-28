@@ -10,7 +10,7 @@ set -euo pipefail
 
 noodle=${NOODLE_BIN:-}
 root=$(cd "$(dirname "$0")/.." && pwd)
-work=$(mktemp -d /tmp/noodle-tools.XXXXXX)
+work=$(mktemp -d "${E2E_HOME_ROOT:-/tmp}/noodle-tools.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 export HOME=$work/home NOODLE_HOME=$work/noodle DOCKER_CONFIG=$work/dockercfg NOODLE_NO_LAUNCHCTL=1 PATH=/usr/bin:/bin
 unset DOCKER_HOST DOCKER_CONTEXT
@@ -293,7 +293,7 @@ try:
     assert b"v0.39.1" in invoke([docker, "buildx", "version"], offline)
     print("ok   finding 1: explicit --tools prefetch works offline")
     directory, env = sandbox("prefetch-cache")
-    invoke([noodle, "tools", "install", "--no-link", "docker-compose", "docker-buildx"], env)
+    invoke([noodle, "tools", "install", "--no-link", "docker-compose", "docker-buildx", "docker-model"], env)
     offline = dict(env, NOODLE_TOOLS_MIRROR="file:///does-not-exist")
     invoke([noodle, "setup", "--tools", "--no-use"], offline)
     assert b"v5.8.1" in invoke([docker, "compose", "version"], offline)
@@ -423,7 +423,7 @@ PYREVIEW
       ! grep -q downloading "$fixture/$output.out" || fail 'installer polluted plugin stdout'
     done
     [ "$(cat "$fixture/first.err" "$fixture/second.err" | grep -c ': downloading')" = 1 ] || fail 'concurrent installs downloaded twice'
-    [ "$(readlink "$DOCKER_CONFIG/cli-plugins/docker-compose")" = "$NOODLE_HOME/tools/cli-plugins/docker-compose" ] || fail 'stub was not atomically replaced'
+    [ "$(readlink "$DOCKER_CONFIG/cli-plugins/docker-compose")" = "$NOODLE_HOME/tools/compose/docker-compose" ] || fail 'stub was not atomically replaced'
     ok 'concurrent first uses install once and run the real upstream Compose'
     ok 'first-use Compose receives arguments, stdin and environment'
     DOCKER_BUILDKIT=0 "$fixture_docker" build --help >"$fixture/legacy.out" 2>"$fixture/legacy.err"

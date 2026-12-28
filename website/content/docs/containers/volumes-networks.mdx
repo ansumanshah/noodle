@@ -20,6 +20,22 @@ docker volume rm data
 docker volume prune
 ```
 
+### Volumes backed by a Mac folder or by memory
+
+Compose's `driver_opts` and `docker volume create --opt` work for two kinds of volume:
+
+```yaml
+volumes:
+  data:                      # a folder on your Mac; it must exist
+    driver_opts: { type: none, o: bind, device: "${PWD}/data" }
+  cache:                     # memory, shared by the containers that use it
+    driver_opts: { type: tmpfs, device: tmpfs, o: "size=100m" }
+```
+
+An empty folder is filled from the image on first use, unless it is mounted read-only (`:ro`) or with `nocopy`. Removing the volume never deletes the folder. A volume in memory is empty again once the last container using it stops.
+
+NFS and CIFS volumes are refused, because Noodle's Linux has no network file system client. A volume created before these options worked keeps its own data and shows a warning when a container uses it. To apply the options, copy out what you need, remove the volume and create it again.
+
 Named volumes survive `docker compose down` unless you pass `--volumes`. See [Containers and Compose](/docs/containers/#compose-projects).
 
 ## Networks

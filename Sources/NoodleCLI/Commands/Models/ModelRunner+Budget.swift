@@ -24,33 +24,50 @@ func containerMemory(reclaim: Bool = false) -> UInt64 {
 extension ModelStore {
     /// Throws with the reason when `model` cannot run beside `containerBytes`. A download needs no memory, so pull
     /// passes 0 and refuses only what is too big for this Mac; `serve` checks the containers.
-    func requireBudget(_ model: LocalModel, containerBytes: @autoclosure () -> UInt64 = containerMemory()) throws {
+    func requireBudget(_ model: LocalModel, containerBytes: @autoclosure () -> UInt64 = containerMemory(),
+                       keeping chosen: Int? = nil) throws {
         let total = ProcessInfo.processInfo.physicalMemory
         guard modelBudgetEnforced else { return }
         let held = containerBytes()
-        guard ModelMemoryBudget.fit(model, totalMemory: total, containerBytes: held) != .fits else { return }
-        throw CLIError(ModelMemoryBudget.refusal(name: model.name, need: ModelMemoryBudget.need(modelBytes: model.bytes),
-                                                 totalMemory: total, containerBytes: held,
-                                                 alternatives: list(includeCatalog: true)))
+        let model = withContextCost(model)
+        guard ModelMemoryBudget.fit(model, totalMemory: total, containerBytes: held, keeping: chosen) != .fits else { return }
+        let plan = ModelMemoryBudget.plan(model, free: ModelMemoryBudget.free(totalMemory: total, containerBytes: held), keeping: chosen)
+        throw CLIError(ModelMemoryBudget.refusal(name: model.name, need: plan.need, totalMemory: total, containerBytes: held,
+                                                 alternatives: list(includeCatalog: true).map(withContextCost)))
     }
 }
 
 extension ModelRunner {
-    /// The check before a load: the VM gives memory back first, then an MLX-runtime model may take a smaller context.
-    /// Returns that context, or nil for the normal one.
-    func budgetContext(for id: String, llama: Bool) throws -> Int? {
-        guard modelBudgetEnforced, let model = store.list(includeCatalog: false).first(where: { $0.id == id }) else { return nil }
+    /// The check before a load: the VM gives memory back first, then a model may take a smaller context, never below
+    /// `chosen`. Returns that context, or nil for the normal one.
+    func budgetContext(for id: String, llama: Bool, keeping chosen: Int? = nil) throws -> Int? {
+        guard modelBudgetEnforced,
+              let model = store.list(includeCatalog: false).first(where: { $0.id == id }).map(store.withContextCost) else { return nil }
         let total = ProcessInfo.processInfo.physicalMemory
-        if ModelMemoryBudget.fit(model, totalMemory: total, containerBytes: containerMemory()) == .fits { return nil }
-        let held = containerMemory(reclaim: true)
-        if ModelMemoryBudget.fit(model, totalMemory: total, containerBytes: held) == .fits { return nil }
-        let small = ModelMemoryBudget.smallerContextNeed(modelBytes: model.bytes)
-        if !llama, ModelMemoryBudget.fit(need: small, totalMemory: total, containerBytes: held) == .fits {
-            let context = MLXServeLaunch.contextTokens(for: model.backend, physicalMemory: total) / 2
-            err("\(model.name) is loaded with a smaller context (\(context) tokens) to fit this Mac's memory budget")
-            return context
+        func fits(beside held: UInt64) -> ModelMemoryBudget.Plan? {
+            guard ModelMemoryBudget.fit(model, totalMemory: total, containerBytes: held, keeping: chosen) == .fits else { return nil }
+            return ModelMemoryBudget.plan(model, free: ModelMemoryBudget.free(totalMemory: total, containerBytes: held), keeping: chosen)
         }
-        try store.requireBudget(model, containerBytes: held)
+        if let plan = fits(beside: containerMemory()), !plan.reduced { return nil }
+        let held = containerMemory(reclaim: true)
+        if let plan = fits(beside: held) {
+            guard plan.reduced, let window = plan.window else { return nil }
+            err("\(model.name) is loaded with a smaller context (\(window) tokens) to fit this Mac's memory budget")
+            return window
+        }
+        let small = ModelMemoryBudget.smallerContextNeed(modelBytes: model.bytes)
+        let half = MLXServeLaunch.contextTokens(for: model.backend, physicalMemory: total) / 2
+        let smallest = model.contextCost?.windows().last ?? half
+        let fitsSmaller = !llama && ModelMemoryBudget.fit(need: small, totalMemory: total, containerBytes: held) == .fits
+        if fitsSmaller, smallest >= chosen ?? 0 {
+            err("\(model.name) is loaded with a smaller context (\(smallest) tokens) to fit this Mac's memory budget")
+            return smallest
+        }
+        if let chosen, fitsSmaller || ModelMemoryBudget.fit(model, totalMemory: total, containerBytes: held) == .fits {
+            throw CLIError("\(model.name) fits only with a context smaller than the \(chosen) tokens asked for. "
+                + "Ask for less (History kept in a chat's settings, or --min-context), or stop containers.")
+        }
+        try store.requireBudget(model, containerBytes: held, keeping: chosen)
         return nil
     }
 
@@ -59,7 +76,8 @@ extension ModelRunner {
     func reclaimForPressure(_ session: Session) {
         let held = containerMemory(reclaim: true)
         guard held > 0, let model = store.list(includeCatalog: false).first(where: { $0.id == session.model }) else { return }
-        do { try store.requireBudget(model, containerBytes: held) } catch {
+        // Judged at the context it already holds, not at one it could have started with.
+        do { try store.requireBudget(model, containerBytes: held, keeping: readSession()?.contextTokens) } catch {
             // The reclaim took a while: a note for pressure that is already over would never be cleared.
             guard ModelMemoryWatchdog.pressureLevel() >= ModelMemoryWatchdog.warning else { return }
             err(error.localizedDescription)

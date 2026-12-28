@@ -75,15 +75,15 @@ struct BuildsPage: View {
                     Grid(alignment: .leading, horizontalSpacing: Space.m, verticalSpacing: Space.s) {
                         GridRow { Text("Status").foregroundStyle(.secondary); Text(record.status.capitalized) }
                         GridRow { Text("ID").foregroundStyle(.secondary); Text(record.id).font(.callout.monospaced()) }
-                        GridRow { Text("Started").foregroundStyle(.secondary); Text(record.startedAt) }
-                        GridRow { Text("Finished").foregroundStyle(.secondary); Text(record.endedAt ?? "In progress") }
+                        GridRow { Text("Started").foregroundStyle(.secondary); Text(Fmt.moment(record.startedAt)) }
+                        GridRow { Text("Finished").foregroundStyle(.secondary); Text(record.endedAt.map { Fmt.moment($0) } ?? String(localized: "In progress")) }
                         GridRow { Text("Duration").foregroundStyle(.secondary); Text("\(record.duration, format: .number.precision(.fractionLength(2))) s").monospacedDigit() }
                         GridRow { Text("Cache").foregroundStyle(.secondary); Text("\(record.cachedSteps) of \(record.totalSteps) steps cached") }
                         GridRow { Text("Context").foregroundStyle(.secondary); Text(Fmt.bytes(Int(record.contextSize))) }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .box()
-                    if let error = record.error { Text(error).foregroundStyle(Status.error) }
+                    if let error = record.error { Text(error).foregroundStyle(Status.errorInk) }
                     if !store.steps.isEmpty {
                         Text("Steps").font(.headline)
                         ForEach(store.steps) { step in
@@ -124,8 +124,8 @@ private struct BuildStatusGlyph: View {
     var body: some View {
         let lower = status.lowercased()
         let (symbol, tint): (String, Color) = lower.contains("fail") || lower.contains("error")
-            ? ("xmark.circle.fill", Status.error)
-            : lower.contains("success") || lower.contains("complete") ? ("checkmark.circle.fill", Status.running) : ("circle.dotted", .secondary)
+            ? ("xmark.circle.fill", Status.errorInk)
+            : lower.contains("success") || lower.contains("complete") ? ("checkmark.circle.fill", Status.runningInk) : ("circle.dotted", .secondary)
         Image(systemName: symbol).foregroundStyle(tint).imageScale(.medium).accessibilityHidden(true)
     }
 }

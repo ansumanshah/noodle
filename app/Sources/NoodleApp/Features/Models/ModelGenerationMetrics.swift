@@ -11,8 +11,6 @@ struct ModelGenerationMetrics: Equatable, Sendable {
     let streamedChunks: Int?
     /// The last round's prompt plus completion tokens; nil falls back to `promptTokens + outputTokens`.
     let contextTokens: Int?
-    /// Seconds the current request round took to its first word; nil falls back to `timeToFirstToken`.
-    let prefillSeconds: Double?
     /// llama-server's measured rates (`timings`); mlx-serve reports none.
     let serverPromptPerSecond: Double?
     let serverDecodePerSecond: Double?
@@ -36,7 +34,7 @@ struct ModelGenerationMetrics: Equatable, Sendable {
     }
 
     init(timeToFirstToken: Double? = nil, elapsed: Double, outputTokens: Int? = nil, cachedTokens: Int? = nil,
-         promptTokens: Int? = nil, streamedChunks: Int? = nil, contextTokens: Int? = nil, prefillSeconds: Double? = nil,
+         promptTokens: Int? = nil, streamedChunks: Int? = nil, contextTokens: Int? = nil,
          serverPromptPerSecond: Double? = nil, serverDecodePerSecond: Double? = nil,
          decodeTokens: Int? = nil, decodeSeconds: Double? = nil) {
         self.decodeTokens = decodeTokens.flatMap { $0 >= 0 ? $0 : nil }
@@ -51,7 +49,6 @@ struct ModelGenerationMetrics: Equatable, Sendable {
         self.promptTokens = promptTokens.flatMap { $0 >= 0 ? $0 : nil }
         self.streamedChunks = streamedChunks.flatMap { $0 >= 0 ? $0 : nil }
         self.contextTokens = contextTokens.flatMap { $0 >= 0 ? $0 : nil }
-        self.prefillSeconds = prefillSeconds.flatMap { $0.isFinite && $0 > 0 ? $0 : nil }
     }
 }
 
@@ -86,13 +83,13 @@ extension ModelGenerationMetrics {
         return Double(streamedChunks) / (elapsed - first)
     }
 
-    /// Prompt time the cache saved: cached tokens at this round's measured prefill rate (uncached tokens over time to first word).
+    /// Prompt time the cache saved: cached tokens at the reading rate the server measured. mlx-serve reports none, and
+    /// time to first word is no stand-in: a model reloading after an idle unload would count as reading.
     /// nil when nothing is cached, or too few tokens were read fresh for the rate to mean anything.
     var secondsSavedByCache: Double? {
         guard let cachedTokens, cachedTokens > 0, let promptTokens, promptTokens - cachedTokens >= 64,
-              let first = prefillSeconds ?? timeToFirstToken, first > 0 else { return nil }
-        let saved = Double(cachedTokens) * first / Double(promptTokens - cachedTokens)
-        return saved <= 600 ? saved : nil
+              let serverPromptPerSecond else { return nil }
+        return Double(cachedTokens) / serverPromptPerSecond
     }
 
     /// "3.1k of 32k" with a limit, "3.1k tokens" without. A power-of-two window counts in 1,024s for both numbers, so a

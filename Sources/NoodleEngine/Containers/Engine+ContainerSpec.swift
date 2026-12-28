@@ -23,7 +23,11 @@ extension Engine {
             if Self.isUnconfined(opt) { s.seccomp = "unconfined" }
             if opt == "no-new-privileges" || opt == "no-new-privileges=true" || opt == "no-new-privileges:true" { s.noNewPrivs = true }
         }
-        s.`init` = hc.Init ?? false
+        // Docker's rule: the init process is only for a container that has process 1 to itself.
+        s.`init` = (hc.Init ?? false) && !hc.PidMode.hasPrefix("container:")
+        s.groupAdd = hc.GroupAdd ?? []; s.oomScoreAdj = hc.OomScoreAdj
+        try checkPidOwner(c)  // names can change owner between create and start
+        if let owner = try pidOwner(hc) { s.pidMode = "container:" + owner }
         try applyLimits(&s, c)
         applyResources(&s, hc)
         try applyNetworkMode(&s, c, primary: primary, net: net)
@@ -86,7 +90,7 @@ extension Engine {
     private func applyNetworkMode(_ s: inout ContainerSpec, _ c: ContainerRecord, primary: EndpointRecord?, net: NetworkRecord?) throws {
         switch c.primaryNetwork {
         case "host": s.networkMode = "host"
-        case "none": s.networkMode = "none"
+        case "none" where c.hasNoNetwork: s.networkMode = "none"
         case let m where m.hasPrefix("container:"):
             let target = try resolveContainerID(String(m.dropFirst(10)))
             // Names can change owner between create and start.
@@ -118,7 +122,7 @@ extension Engine {
         s.dnsSearch = hc.DnsSearch ?? []; s.dnsOptions = hc.DnsOptions ?? []
     }
 
-    private func hostsFile(_ s: ContainerSpec, _ c: ContainerRecord, primary: EndpointRecord?, links: [(target: ContainerRecord, alias: String)]) -> [String] {
+    func hostsFile(_ s: ContainerSpec, _ c: ContainerRecord, primary: EndpointRecord?, links: [(target: ContainerRecord, alias: String)]) -> [String] {
         var hosts = ["127.0.0.1 localhost", "::1 localhost ip6-localhost ip6-loopback"]
         if let e = primary, !e.ip.isEmpty {
             hosts.append(s.domainname.isEmpty ? "\(e.ip) \(s.hostname)" : "\(e.ip) \(s.hostname).\(s.domainname) \(s.hostname)")
@@ -128,14 +132,22 @@ extension Engine {
         }
         hosts += Self.linkHosts(links)
         var sawHostGateway = false
+        // Only the main VM has the relay that answers at the models' address.
+        var needsModels = settings.hostLoopback && !c.hasNoNetwork && !Self.usesWorkload(c)
         for h in c.hostConfig.ExtraHosts ?? [] {
             guard let line = Self.hostsLine(extraHost: h) else { continue }
             if h.hasPrefix("host.docker.internal:") { sawHostGateway = true }
+            if h.hasPrefix(HostLoopback.modelsName + ":") {
+                // Docker's guide for Linux maps the name to host-gateway. That is this Mac, so it means the same address here.
+                if needsModels, h.hasSuffix(":host-gateway") { continue }
+                needsModels = false
+            }
             hosts.append(line)
         }
         // `host-gateway` is resolved by the agent to the VM's default gateway, i.e. the Mac.
         // A --network none container cannot reach it, and leaving the name out lets it start before the VM has a lease.
-        if !sawHostGateway, c.primaryNetwork != "none" { hosts.append("host-gateway host.docker.internal") }
+        if !sawHostGateway, !c.hasNoNetwork { hosts.append("host-gateway host.docker.internal") }
+        if needsModels { hosts.append("\(HostLoopback.modelsAddress) \(HostLoopback.modelsName)") }
         return hosts
     }
 }

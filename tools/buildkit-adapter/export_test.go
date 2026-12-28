@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"testing"
 
@@ -113,8 +114,9 @@ func TestExportSkipsMacBlobsAndVerifiesTheRest(t *testing.T) {
 	if err := os.WriteFile(out, nil, 0600); err != nil {
 		t.Fatal(err)
 	}
-	if err := tg.archive(out, digestOf(manifest), digestOf(config), nil); err != nil {
-		t.Fatal(err)
+	configs, err := tg.archive(out, digestOf(manifest), nil)
+	if err != nil || !slices.Equal(configs, []string{digestOf(config)}) {
+		t.Fatalf("configs %v: %v", configs, err)
 	}
 	f, _ := os.Open(out)
 	defer f.Close()
@@ -126,8 +128,8 @@ func TestExportSkipsMacBlobsAndVerifiesTheRest(t *testing.T) {
 	if !names["manifest.json"] || !names[entryName(config)] || !names[entryName(layer)] || names[entryName(base)] {
 		t.Fatalf("archive entries %v: want manifest, config and the new layer only", names)
 	}
-	if err := tg.archive(out, digestOf(manifest), digestOf(layer), nil); err == nil {
-		t.Fatal("archive accepted a config digest the manifest does not name")
+	if _, err := tg.archive(out, digestOf(layer), nil); err == nil {
+		t.Fatal("archive accepted a layer as the image manifest")
 	}
 }
 
@@ -150,7 +152,7 @@ func TestArchiveFetchesAConfigTheMacAlreadyHolds(t *testing.T) {
 		return nil, errors.New("not held")
 	}
 	tg := &exportTarget{dir: t.TempDir()}
-	if err := tg.archive(out, digestOf(manifest), digestOf(config), held); err != nil {
+	if _, err := tg.archive(out, digestOf(manifest), held); err != nil {
 		t.Fatal(err)
 	}
 	f, _ := os.Open(out)
@@ -164,7 +166,7 @@ func TestArchiveFetchesAConfigTheMacAlreadyHolds(t *testing.T) {
 		t.Fatalf("archive entries %v: want manifest and config", names)
 	}
 	wrong := func(string) ([]byte, error) { return []byte("other bytes"), nil }
-	if err := (&exportTarget{dir: t.TempDir()}).archive(out, digestOf(manifest), digestOf(config), wrong); err == nil {
+	if _, err := (&exportTarget{dir: t.TempDir()}).archive(out, digestOf(manifest), wrong); err == nil {
 		t.Fatal("archive accepted bytes that do not match the digest")
 	}
 }

@@ -4,8 +4,9 @@
 # xcstringstool merges them into the catalog and marks keys no longer used as stale.
 set -euo pipefail
 cd "$(dirname "$0")/../app"
-out=$(mktemp -d)
-trap 'rm -rf "$out"' EXIT
+# The full compile below is half a gigabyte, so it goes away also when this is stopped half way.
+[[ -n ${SYNC_FOLDER:-} ]] || exec ../scripts/with-temp-folder.sh bash -c 'SYNC_FOLDER=$TMPDIR exec ../scripts/sync-app-strings.sh'
+out=$SYNC_FOLDER
 # BUILD_CMD can wrap the build, for example "nice swift build". A separate scratch path forces a full compile.
 ${BUILD_CMD:-swift build} --scratch-path "$out/build" \
   -Xswiftc -emit-localized-strings -Xswiftc -emit-localized-strings-path -Xswiftc "$out/data" >/dev/null

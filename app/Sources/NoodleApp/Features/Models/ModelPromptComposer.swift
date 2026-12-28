@@ -4,9 +4,10 @@ import UniformTypeIdentifiers
 import NoodleModels
 
 enum ModelComposerState: CaseIterable {
-    case unavailable, ready, responding, cancelling, busy
+    /// `preparing`: Agent's container is starting. The message can be written, and sent once it is ready.
+    case unavailable, ready, responding, cancelling, busy, preparing
 
-    var isEditable: Bool { self == .ready || self == .responding }
+    var isEditable: Bool { self == .ready || self == .responding || self == .preparing }
     var canStop: Bool { self == .responding }
     var showsStop: Bool { self == .responding || self == .cancelling }
 
@@ -171,7 +172,7 @@ struct ModelPromptComposer: View {
     @ViewBuilder private var thumbnails: some View {
         if let attachProblem {
             Label(attachProblem, systemImage: "exclamationmark.triangle.fill")
-                .font(.caption).foregroundStyle(Status.warning).padding(.horizontal, Space.xxs)
+                .font(.caption).foregroundStyle(Status.warningInk).padding(.horizontal, Space.xxs)
         }
         if hasAttachments {
             HStack(spacing: Space.s) {
@@ -263,7 +264,7 @@ struct ModelPromptComposer: View {
                 Color.clear.frame(width: 0, height: 0)
             }
             .font(.caption)
-            .foregroundStyle(.tertiary)
+            .foregroundStyle(.secondary)
             .lineLimit(1)
             .layoutPriority(-1)
             Spacer(minLength: 4)

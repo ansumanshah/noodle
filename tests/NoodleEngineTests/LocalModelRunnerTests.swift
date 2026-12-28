@@ -208,6 +208,21 @@ struct LocalModelRunnerTests {
         #expect(try fixture.status().phase == .ready)
     }
 
+    @Test func aVoiceModelPulledWithoutItsVoiceSaysHowToGetIt() throws {
+        let fixture = try RunnerFixture()
+        defer { fixture.cleanUp() }
+        let reference = try LocalModelHuggingFace.Reference("hf.co/LiquidAI/LFM3-Audio-2B-GGUF:Q4_K_M")
+        let bundle = fixture.home.appendingPathComponent("models/weights/huggingface/\(reference.storageKey)")
+        try FileManager.default.createDirectory(at: bundle, withIntermediateDirectories: true)
+        let data = Data("GGUF".utf8) + Data(repeating: 0, count: 24)
+        try data.write(to: bundle.appendingPathComponent("model.gguf"))
+        let old = try LocalModelHuggingFace.Receipt(logicalID: reference.id, revision: String(repeating: "a", count: 40),
+            filename: "fixture.Q4_K_M.gguf", sha256: Digest.sha256(data), bytes: UInt64(data.count))
+        try JSONEncoder().encode(old).write(to: bundle.appendingPathComponent("receipt.json"))
+        let pull = fixture.command(["pull", reference.id])
+        #expect(pull.code != 0 && pull.output.contains("Remove it, then pull it again"))
+    }
+
     @Test func huggingFaceReceiptSupportsPullRunListAndRemoveOffline() throws {
         let fixture = try RunnerFixture()
         defer { fixture.cleanUp() }

@@ -9,7 +9,7 @@ import NoodleEngine
 struct NoodleDaemon {
     static func main() async {
         let args = CommandLine.arguments.dropFirst()
-        if args.contains("--version") { print("noodled 26.12.10"); return }
+        if args.contains("--version") { print("noodled 26.12.11"); return }
         if args.contains("--help") || args.contains("-h") {
             print("usage: noodled [--socket PATH]\nenv: NOODLE_HOME (default ~/.noodle), NOODLE_CPUS, NOODLE_MEMORY_MIB")
             return
@@ -17,6 +17,8 @@ struct NoodleDaemon {
         Self.reexecWithOneMallocMagazine()
         signal(SIGPIPE, SIG_IGN)
         let paths = NoodlePaths.resolve()
+        launchdSocket = LaunchdSocket.take()
+        if let launchdSocket, !LaunchdSocket.hasClient(launchdSocket) { exit(0) }
         do { try paths.ensureDirectories() } catch { fail("cannot create \(paths.root.path): \(error)") }
         chmod(paths.runDir.path, 0o700)
 
@@ -26,16 +28,20 @@ struct NoodleDaemon {
             fail("another noodled is already running (lock \(paths.runDir.path)/noodled.lock)")
         }
         _ = lock   // held for the life of the process
+        if let held = launchdSocket, !LaunchdSocket.isReached(from: paths.socket) { close(held); launchdSocket = nil }
 
         BackupExclusion.excludeExistingDisks(paths)
         let engine = Engine(paths: paths)
         do { try await engine.start() } catch { fail("engine start failed: \(error)") }
-        let server = DockerServer(engine: engine, socketPath: socket, guestSocketPath: paths.guestSocket.path, threads: 1)
+        let server = DockerServer(engine: engine, socketPath: socket, guestSocketPath: paths.guestSocket.path, threads: 1,
+                                  boundSocket: socket == paths.socket.path ? launchdSocket : nil)
         do { try await server.start() } catch { fail("cannot listen on \(socket): \(error)") }
         FileHandle.standardError.write(Data("noodled: listening on \(socket)\n".utf8))
+        if socket == paths.socket.path { FinderAutoMount.startIfEnabled(paths: paths) }
 
         await waitForTermination()
         FileHandle.standardError.write(Data("noodled: shutting down\n".utf8))
+        let removedApp = RemovedApp(socket: paths.socket)
         // A wedged guest must not keep the daemon, its lock and its socket alive. State is flushed before the VM stops.
         DispatchQueue.global().asyncAfter(deadline: .now() + 20) {
             FileHandle.standardError.write(Data("noodled: shutdown did not finish in 20 s, exiting\n".utf8))
@@ -44,6 +50,7 @@ struct NoodleDaemon {
         await server.stopAccepting()
         await engine.shutdown()
         await server.stop()
+        removedApp?.unload()
         exit(0)
     }
 
@@ -86,8 +93,11 @@ struct NoodleDaemon {
         }
     }
 
+    nonisolated(unsafe) static var launchdSocket: Int32?
+
     static func fail(_ message: String) -> Never {
         FileHandle.standardError.write(Data("noodled: \(message)\n".utf8))
+        if let launchdSocket { LaunchdSocket.refuse(launchdSocket, "the Noodle engine cannot start: \(message)") }
         exit(1)
     }
 }

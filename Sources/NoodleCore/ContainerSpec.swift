@@ -30,6 +30,10 @@ public struct ContainerSpec: Codable, Sendable, Equatable {
     public var cpusetMems = ""
     public var pidsLimit: Int64 = 0
     public var shmSize: Int64 = 67_108_864
+    public var groupAdd: [String] = []
+    public var oomScoreAdj = 0
+    /// Empty for processes of its own, or `container:<id>`.
+    public var pidMode = ""
     public var networkMode = "bridge"
     public var network: GuestNetwork?
     public var dns: [String] = []
@@ -49,6 +53,7 @@ public struct ContainerSpec: Codable, Sendable, Equatable {
         case cpuQuota = "cpu_quota", cpuPeriod = "cpu_period", memorySwap = "memory_swap", memoryReservation = "memory_reservation"
         case cpusetCpus = "cpuset_cpus", cpusetMems = "cpuset_mems"
         case cpuShares = "cpu_shares", pidsLimit = "pids_limit", shmSize = "shm_size"
+        case groupAdd = "group_add", oomScoreAdj = "oom_score_adj", pidMode = "pid_mode"
         case networkMode = "network_mode", network, dns
         case dnsSearch = "dns_search", dnsOptions = "dns_options", resolver, egress, hosts, mounts
     }
@@ -84,6 +89,9 @@ public struct ContainerSpec: Codable, Sendable, Equatable {
         self.cpusetCpus = try c.decodeIfPresent(String.self, forKey: .cpusetCpus) ?? self.cpusetCpus
         self.cpusetMems = try c.decodeIfPresent(String.self, forKey: .cpusetMems) ?? self.cpusetMems
         self.shmSize = try c.decodeIfPresent(Int64.self, forKey: .shmSize) ?? self.shmSize
+        self.groupAdd = try c.decodeIfPresent([String].self, forKey: .groupAdd) ?? self.groupAdd
+        self.oomScoreAdj = try c.decodeIfPresent(Int.self, forKey: .oomScoreAdj) ?? self.oomScoreAdj
+        self.pidMode = try c.decodeIfPresent(String.self, forKey: .pidMode) ?? self.pidMode
         self.networkMode = try c.decodeIfPresent(String.self, forKey: .networkMode) ?? self.networkMode
         self.dns = try c.decodeIfPresent([String].self, forKey: .dns) ?? self.dns
         self.dnsSearch = try c.decodeIfPresent([String].self, forKey: .dnsSearch) ?? self.dnsSearch
@@ -111,7 +119,8 @@ extension ContainerSpec {
             "cpu_shares": .int(cpuShares), "cpu_quota": .int(cpuQuota), "cpu_period": .int(cpuPeriod),
             "memory_swap": .int(memorySwap), "memory_reservation": .int(memoryReservation),
             "cpuset_cpus": .string(cpusetCpus), "cpuset_mems": .string(cpusetMems), "pids_limit": .int(pidsLimit),
-            "shm_size": .int(shmSize), "network_mode": .string(networkMode), "dns": .strings(dns),
+            "shm_size": .int(shmSize), "group_add": .strings(groupAdd), "oom_score_adj": .int(Int64(oomScoreAdj)),
+            "pid_mode": .string(pidMode), "network_mode": .string(networkMode), "dns": .strings(dns),
             "dns_search": .strings(dnsSearch), "dns_options": .strings(dnsOptions), "hosts": .strings(hosts),
             "mounts": try list(mounts),
         ]

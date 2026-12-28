@@ -26,8 +26,8 @@ struct LauncherSettingsSection: View {
             .disabled(!shortcut.enabled)
         } header: { Text(String(localized: "Launcher")) } footer: {
             switch conflict {
-            case .otherApp: Text("\(shortcut.display) is taken by another app. Pick another shortcut.").foregroundStyle(Status.warning)
-            case .system: Text("macOS also uses \(shortcut.display). If the launcher does not open, pick another shortcut.").foregroundStyle(Status.warning)
+            case .otherApp: Text("\(shortcut.display) is taken by another app. Pick another shortcut.").foregroundStyle(Status.warningInk)
+            case .system: Text("macOS also uses \(shortcut.display). If the launcher does not open, pick another shortcut.").foregroundStyle(Status.warningInk)
             case nil: Text(String(localized: "Opens a small question box over whatever you are doing."))
             }
         }

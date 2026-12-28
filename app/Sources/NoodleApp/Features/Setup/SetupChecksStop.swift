@@ -116,7 +116,9 @@ extension SetupChecks {
                    "An override must be explained: \(flow.overrideNote ?? "nil")")
         let (plain, _) = self.flow { found($0) }
         await plain.detectAll()
-        try expect(plain.overrideNote == nil && !plain.firstCommand.contains("--context"), "No override, no context flag")
+        plain.useDefault = true
+        try expect(plain.overrideNote == nil && plain.firstCommand == "docker run --rm alpine echo \"Hello from Noodle\"",
+                   "Selecting Noodle as default without an override should use plain docker")
     }
 
     /// The terminal alternative carries the flags that work on this Mac, and the first page says what changes.

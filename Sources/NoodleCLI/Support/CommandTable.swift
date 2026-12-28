@@ -40,7 +40,7 @@ enum CommandTable {
     /// One line for an unknown command, so a typo costs a sentence instead of the whole help.
     static func unknownCommand(_ name: String) -> String {
         let hint = closest(to: name).map { " Did you mean `noodle \($0)`?" }
-            ?? " Use docker --context noodle for container, image, build and Compose commands."
+            ?? " Use docker --context noodle for builds, Compose and other Docker commands."
         return "unknown command '\(name)'.\(hint) Run `noodle help` for the list."
     }
 
@@ -80,8 +80,10 @@ enum CommandTable {
         lines += ["",
                   "Run `noodle <command> help` for the flags of each command, or `noodle help --json` for a machine-readable list.",
                   "Exit codes: 0 ok, 1 failed, 2 usage error or a confirmation needed with no terminal and no --yes, 3 engine not running.", "",
-                  "Use Docker for containers, images, builds and Compose. If another engine is your default, run `noodle setup --use` once:",
-                  "  docker run -d -p 8080:80 nginx",
+                  "Containers and images work with `noodle container` and `noodle image`:",
+                  "  noodle container run nginx --port 8080:80",
+                  "Docker is for builds and Compose, and works for everything else too. If another engine is your default,",
+                  "run `noodle setup --use` once:",
                   "  docker build -t example .",
                   "  docker compose up -d"]
         return lines.joined(separator: "\n")
@@ -92,7 +94,9 @@ enum CommandTable {
         let single = hasSubcommands(group) ? nil : entries(group).first
         var lines = ["noodle \(group): \(summary)", "", "Usage: noodle " + (single?.synopsis ?? "\(group) <command>")]
         for c in entries(group) {
-            lines.append(row(c.synopsis, c.summary + (c.prompts ? " (asks first; --yes skips)" : "")))
+            // Beside subcommands, `debug <container>` would read as `noodle debug debug <container>`.
+            let left = single == nil && c.sub == nil && !c.args.isEmpty ? String(c.synopsis.dropFirst(group.count + 1)) : c.synopsis
+            lines.append(row(left, c.summary + (c.prompts ? " (asks first; --yes skips)" : "")))
         }
         let notes = commandGroups.first { $0.name == group }?.notes ?? []
         if !notes.isEmpty { lines += [""] + notes }

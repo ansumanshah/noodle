@@ -2,6 +2,7 @@ import Foundation
 import SwiftUI
 import Testing
 @testable import NoodleApp
+import NoodleCore
 import NoodleModels
 
 @Suite struct ModelUsageTests {
@@ -60,6 +61,31 @@ import NoodleModels
         #expect(ModelUsage.gpu(cpuMoELayers: 4, expertLayers: 0) == nil)
     }
 
+    @Test func cacheSaysWhatWasReusedAndStaysAwayWhenTheServerIsSilent() {
+        let llama = ModelGenerationMetrics(timeToFirstToken: 1, elapsed: 5, cachedTokens: 2_600, promptTokens: 3_100, serverPromptPerSecond: 500)
+        let hit = ModelUsage.cache(llama, diskBytes: nil)
+        #expect(hit?.reused?.value == "2.6k of 3.1k reused" && hit?.saved == "Saved about 5.2 s" && hit?.disk == nil)
+        #expect(abs((hit?.reused?.fraction ?? 0) - 0.839) < 0.001)
+        // mlx-serve measures no reading speed, so no time is claimed.
+        let mlx = ModelUsage.cache(ModelGenerationMetrics(timeToFirstToken: 8, elapsed: 9, cachedTokens: 4_000, promptTokens: 3_100), diskBytes: 3 << 29)
+        #expect(mlx?.reused?.fraction == 1 && mlx?.reused?.value == "3.1k of 3.1k reused")
+        #expect(mlx?.saved == nil && mlx?.disk == "1.5 GB on disk for all models")
+        #expect(ModelUsage.cache(ModelGenerationMetrics(elapsed: 5, cachedTokens: 0, promptTokens: 900), diskBytes: nil)
+                == .init(reused: .init(value: "Nothing reused", fraction: 0)))
+        #expect(ModelUsage.cache(ModelGenerationMetrics(elapsed: 5, promptTokens: 900), diskBytes: 0) == nil)
+        #expect(ModelUsage.cache(nil, diskBytes: 3 << 29) == .init(disk: "1.5 GB on disk for all models"))
+    }
+
+    /// The runtime's folder starts with a dot, so the walk must not skip hidden folders.
+    @Test func cacheSizeCountsTheRuntimesHiddenFolder() throws {
+        let models = testFolder.appendingPathComponent("noodle-cache-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: models) }
+        let folder = MLXServeLaunch.cacheDirectory(in: models).appendingPathComponent("model/e1")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data(repeating: 1, count: 100_000).write(to: folder.appendingPathComponent("c0.safetensors"))
+        #expect(StorageUsage.allocatedBytes(of: MLXServeLaunch.cacheDirectory(in: models)) >= 100_000)
+    }
+
     @Test func memoryTurnsAmberThenRedOnTheWatchdogsRule() {
         var m = ModelUsage.Memory(total: 16 << 30, model: 4 << 30, vm: 2 << 30, pressure: 1, swapGrowth: 0)
         #expect(m.level == .normal && m.share(m.model) == 0.25 && m.text == "4 GB model · 2 GB VM")
@@ -80,9 +106,10 @@ extension RenderTests {
         /// The panel from the demo store and demo Mac figures, Context, Speed, GPU and Memory. PNG in `app/.build/render/`.
         @Test func usagePanelShowsEveryRow() async {
             let store = ModelsPageStore(demo: true, demoState: .running)
-            store.generationMetrics = ModelGenerationMetrics(timeToFirstToken: 1.2, elapsed: 8.2, outputTokens: 217, promptTokens: 18_000,
+            store.generationMetrics = ModelGenerationMetrics(timeToFirstToken: 1.2, elapsed: 8.2, outputTokens: 217, cachedTokens: 15_000, promptTokens: 18_000,
                                                              contextTokens: 18_217, serverPromptPerSecond: 210, serverDecodePerSecond: 31)
-            let usage = ModelUsage.make(store: store, sample: .demo, agents: [.claudeCode])
+            let usage = ModelUsage.make(store: store, sample: .demo, agents: [.claudeCode], cacheBytes: 3 << 29)
+            #expect(usage.cache?.reused != nil && usage.cache?.saved != nil && usage.cache?.disk != nil)
             #expect(usage.context != nil && usage.speed != nil && usage.gpu != nil && usage.memory != nil)
             let view = ModelUsagePanel(usage: usage, freeMemory: { "" }).buttonStyle(.neutralAction)
             let r = await RenderHarness.render(view, name: "models-usage-panel", size: CGSize(width: 260, height: 240),

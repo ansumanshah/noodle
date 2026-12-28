@@ -7,7 +7,7 @@ test {
     _ = @import("attach_input.zig").Input;
 }
 
-pub const version = "26.12.10";
+pub const version = "26.12.11";
 pub const base = "/var/lib/noodle";
 
 /// True in the workload VM (kernel command line `noodle.role=workload`).
@@ -396,12 +396,6 @@ test "volume names may be longer than IDs" {
     const v256: [256]u8 = @splat('v');
     try std.testing.expect(validVolumeName(&v255) and !validVolumeName(&v256));
     try std.testing.expect(!validVolumeName("a/b") and !validVolumeName(".."));
-}
-
-pub fn makedev(major: u32, minor: u32) u64 {
-    const ma: u64 = major;
-    const mi: u64 = minor;
-    return ((ma & 0xfffff000) << 32) | ((ma & 0xfff) << 8) | ((mi & 0xffffff00) << 12) | (mi & 0xff);
 }
 
 pub fn parseU64(s: []const u8) ?u64 {

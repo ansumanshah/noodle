@@ -55,6 +55,19 @@ public struct HostConfig: Codable, Sendable, Equatable {
     public var PidsLimit: Int64?
     public var Init: Bool?
     public var Ulimits: [Ulimit]?
+    public var DeviceCgroupRules: [String]?
+    public var BlkioWeightDevice: [JSONValue]?
+    public var BlkioDeviceReadBps: [JSONValue]?
+    public var BlkioDeviceWriteBps: [JSONValue]?
+    public var BlkioDeviceReadIOps: [JSONValue]?
+    public var BlkioDeviceWriteIOps: [JSONValue]?
+    public var CpuRealtimePeriod: Int64 = 0
+    public var CpuRealtimeRuntime: Int64 = 0
+    public var MaskedPaths: [String]?
+    public var ReadonlyPaths: [String]?
+    public var Annotations: [String: String]?
+    public var CpuCount: Int64 = 0
+    public var CpuPercent: Int64 = 0
 
     public init() {}
     public init(from d: Decoder) throws {
@@ -77,5 +90,11 @@ public struct HostConfig: Codable, Sendable, Equatable {
         MemoryReservation = c.get(.MemoryReservation, 0); MemorySwap = c.get(.MemorySwap, 0)
         MemorySwappiness = c.opt(.MemorySwappiness); OomKillDisable = c.opt(.OomKillDisable); PidsLimit = c.opt(.PidsLimit)
         Init = c.opt(.Init); Ulimits = c.opt(.Ulimits)
+        DeviceCgroupRules = c.opt(.DeviceCgroupRules); BlkioWeightDevice = c.opt(.BlkioWeightDevice)
+        BlkioDeviceReadBps = c.opt(.BlkioDeviceReadBps); BlkioDeviceWriteBps = c.opt(.BlkioDeviceWriteBps)
+        BlkioDeviceReadIOps = c.opt(.BlkioDeviceReadIOps); BlkioDeviceWriteIOps = c.opt(.BlkioDeviceWriteIOps)
+        CpuRealtimePeriod = c.get(.CpuRealtimePeriod, 0); CpuRealtimeRuntime = c.get(.CpuRealtimeRuntime, 0)
+        MaskedPaths = c.opt(.MaskedPaths); ReadonlyPaths = c.opt(.ReadonlyPaths)
+        Annotations = c.opt(.Annotations); CpuCount = c.get(.CpuCount, 0); CpuPercent = c.get(.CpuPercent, 0)
     }
 }

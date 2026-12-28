@@ -1,13 +1,17 @@
 import AppKit
+import NoodleCore
 import SwiftUI
 import NoodleModels
 
 struct ModelConnections: View {
     let store: ModelsPageStore
+    var windowVisible = true
     @State private var example = ModelRequestExample.curl
     @State private var shownKey: String?
     @State private var copiedKey = false
     @State private var copiedExample = false
+    /// Containers cannot reach the server at this Mac's own address; the engine gives them one that only runs models.
+    @State private var containerURL: URL?
 
     private var baseURL: URL? { store.status.namedBaseURL ?? store.status.baseURL }
     private var ready: Bool { store.status.phase == .ready }
@@ -42,12 +46,24 @@ struct ModelConnections: View {
                     }
                     .cardSurface()
                 }
+                ModelProjectsCard(demo: store.demo, visible: windowVisible)
+                ModelNetworkCard(store: store)
             }
             .frame(maxWidth: 850, alignment: .leading)
             .padding(Space.page)
             .frame(maxWidth: .infinity, alignment: .topLeading)
         }
         .pageSummary(String(localized: "Use Noodle from other apps"))
+        .motion(Motion.standard, value: containerURL)
+        .task(id: [ready, windowVisible]) {
+            guard ready, windowVisible else { return }
+            let service: any DockerService = store.demo ? DemoDocker(mode: .normal) : DockerAPI(path: NoodlePaths.resolve().socket.path)
+            // The engine may still be starting. Ends with the first answer.
+            repeat {
+                if let url = (try? await service.modelConnection()).flatMap({ URL(string: $0.host + "/v1") }) { containerURL = url; return }
+                try? await Task.sleep(for: .seconds(3), tolerance: .seconds(1))
+            } while !Task.isCancelled
+        }
         .onChange(of: store.status.model) { shownKey = nil; copiedKey = false; copiedExample = false }
         .onChange(of: store.status.phase) { shownKey = nil; copiedKey = false; copiedExample = false }
     }
@@ -61,13 +77,18 @@ struct ModelConnections: View {
                     ModelStatusDot(color: Status.running)
                     Text("Ready").font(.caption.weight(.medium))
                 }
-                .foregroundStyle(Status.running)
+                .foregroundStyle(Status.runningInk)
                 .padding(.horizontal, Space.s).padding(.vertical, Space.xxs)
                 .background(Status.running.opacity(0.12), in: Capsule())
             }
             ModelEndpointAddress(title: String(localized: "This Mac"), url: baseURL)
             if let workload = store.status.workloadBaseURL {
                 ModelEndpointAddress(title: String(localized: "Compose and k3s"), url: workload)
+            }
+            if let containerURL {
+                ModelEndpointAddress(title: String(localized: "Inside containers"), url: containerURL)
+                Text("Copy it for an app in a container. Its key is part of the address, so any API key works there.")
+                    .font(.caption).foregroundStyle(.secondary)
             }
             Divider()
             Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 20, verticalSpacing: 12) {
@@ -105,7 +126,7 @@ struct ModelConnections: View {
                 }
             }
             Text("Paste the address and key into the other app’s settings.")
-                .font(.caption).foregroundStyle(.tertiary)
+                .font(.caption).foregroundStyle(.secondary)
         }
         .cardSurface()
     }

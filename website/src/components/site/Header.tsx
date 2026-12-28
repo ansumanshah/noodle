@@ -16,6 +16,7 @@ const links = [
 const devLinks = [
   { label: 'Containers', href: '/containers/' },
   { label: 'Runners', href: '/runners/' },
+  { label: 'Skills', href: '/skills/' },
   { label: 'Benchmarks', href: '/benchmarks/resources/' },
 ];
 const allHrefs = [...links, ...devLinks].map((l) => l.href);

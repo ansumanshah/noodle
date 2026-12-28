@@ -35,7 +35,7 @@ noodle logs linux -n 100
 noodle diagnostics -o diag.tar.gz
 ```
 
-Container, image, build and Compose commands go to the standard `docker` CLI. If another engine is your default context, run `noodle setup --use` once. An unknown `noodle` command prints the usage on stderr and exits 2. See the [CLI reference](/docs/cli/) for every command.
+`noodle container` and `noodle image` [run a test container without Docker](/docs/containers/#without-docker); builds, Compose and everything else go to the standard `docker` CLI. If another engine is your default context, run `noodle setup --use` once. An unknown `noodle` command prints the usage on stderr and exits 2. See the [CLI reference](/docs/cli/) for every command.
 
 ### Discover commands
 

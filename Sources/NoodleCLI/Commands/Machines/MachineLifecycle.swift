@@ -7,11 +7,27 @@ private func tail(_ url: URL) -> String {
 }
 
 func machineStart(name: String) {
-    let (dir, cfg) = loadMachine(name)
-    if helperPID(dir) != nil { out("\(name) is already running"); return }
-    let seed = dir.appendingPathComponent("seed.tar")
-    let seeded = FileManager.default.fileExists(atPath: seed.path)
-    if !cfg.ready && !seeded { die("machine \(name) was not set up completely. Delete it and create it again.") }
+    let (dir, saved) = loadMachine(name)
+    var cfg = saved
+    if cfg.setup == .needsIdentity {
+        holdFirstStart(dir)
+        cfg = loadMachine(name).cfg   // the first start waited for may have finished it
+    }
+    waitForMachineCommand(dir)
+    let seeded = FileManager.default.fileExists(atPath: dir.appendingPathComponent("seed.tar").path)
+    switch machineStartStep(cfg.setup, seeded: seeded, running: helperPID(dir) != nil) {
+    case .alreadyRunning: out("\(name) is already running"); return
+    case .refuse: die("machine \(name) was not set up completely. Delete it and create it again.")
+    case .boot: bootMachine(dir, cfg, systemd: cfg.setup == .complete && cfg.systemd == true)
+    case .giveIdentity(let stopFirst):
+        if stopFirst { _ = powerOff(dir, seconds: 15) }
+        giveIdentity(dir, &cfg)
+    }
+    out("Started \(name)")
+}
+
+/// Starts the helper and waits until the guest answers.
+func bootMachine(_ dir: URL, _ cfg: MachineConfig, systemd: Bool) {
     let selfDir = selfDirectory()
     let helper = [selfDir + "/noodle-machine", URL(fileURLWithPath: selfDir).deletingLastPathComponent().appendingPathComponent("MacOS/noodle-machine").path]
         .first { FileManager.default.isExecutableFile(atPath: $0) } ?! die("noodle-machine not found next to noodle")
@@ -27,8 +43,8 @@ func machineStart(name: String) {
     var argv = [helper, "run", "--dir", dir.path, "--kernel", kernel, "--initramfs", initramfs, "--cpus", String(cfg.cpus), "--memory", String(cfg.memoryMiB),
                 "--user", cfg.user, "--uid", String(cfg.uid), "--host", cfg.name]
     if let share = cfg.share { argv += ["--share", share] }
-    if !cfg.ready { argv.append("--seed") }
-    if cfg.ready && cfg.systemd == true { argv.append("--systemd") }
+    if cfg.setup == .incomplete { argv.append("--seed") }
+    if systemd { argv.append("--systemd") }
     let log = dir.appendingPathComponent("helper.log")
     var actions: posix_spawn_file_actions_t?
     posix_spawn_file_actions_init(&actions)
@@ -52,23 +68,23 @@ func machineStart(name: String) {
         return runMachineSession(socket: sock(dir), request: probe, forwardInput: false) == 0
     }, seconds: 120)
     if exited || !ready || helperPID(dir) == nil {
-        die("machine \(name) did not start. \(tail(log))\n\(tail(dir.appendingPathComponent("console.log")))")
+        die("machine \(cfg.name) did not start. \(tail(log))\n\(tail(dir.appendingPathComponent("console.log")))")
     }
-    out("Started \(name)")
 }
+
+/// systemd stops its units first, which may take its own 90 second limit.
+func shutdownSeconds(_ cfg: MachineConfig) -> Double { cfg.setup == .complete && cfg.systemd == true ? 90 : 15 }
 
 func machineStop(name: String) {
     let (dir, cfg) = loadMachine(name)
-    guard let pid = helperPID(dir) else { out("\(name) is already stopped"); return }
-    var request = MachineRequest(); request.poweroff = true
-    _ = runMachineSession(socket: sock(dir), request: request, forwardInput: false)
-    if !waitFor({ helperPID(dir) == nil }, seconds: cfg.ready && cfg.systemd == true ? 90 : 15) {
-        kill(pid, SIGTERM)   // the guest did not power off; the helper stops the VM hard
-        if !waitFor({ helperPID(dir) == nil }, seconds: 10) { kill(pid, SIGKILL) }
-        if cfg.ready && cfg.systemd == true { die("machine \(name) did not shut down cleanly; forced the VM to stop. See console.log and the VM process log (helper.log) in \(dir.path).") }
+    waitForMachineCommand(dir)
+    if helperPID(dir) == nil { out("\(name) is already stopped"); return }
+    if !powerOff(dir, seconds: shutdownSeconds(cfg)), cfg.setup == .complete && cfg.systemd == true {
+        die("machine \(name) did not shut down cleanly; forced the VM to stop. See console.log and the VM process log (helper.log) in \(dir.path).")
     }
     out("Stopped \(name)")
 }
+
 func machineDelete(_ args: [String]) {
     let names = args.filter { !yesFlags.contains($0) }
     guard names.count == 1, let name = names.first, !name.hasPrefix("-"),
@@ -76,13 +92,13 @@ func machineDelete(_ args: [String]) {
         die("usage: noodle machine delete NAME [--yes]", code: 2)
     }
     let (dir, _) = loadMachine(name)
-    if !hasYes(args) {
-        guard isatty(0) != 0 else { usageDie("deleting \(name) removes its disk and everything in its home. Pass --yes to confirm.") }
-        FileHandle.standardError.write(Data("Delete machine \(name) and all its data? [y/N] ".utf8))
-        guard readLine()?.lowercased().hasPrefix("y") == true else { die("not deleted", code: 1) }
-    }
+    let count = MachineSnapshots(machine: dir).list().count
+    let snapshots = count == 0 ? "" : count == 1 ? ", its snapshot" : ", its \(count) snapshots"
+    confirmMachine(args, without: "deleting \(name) removes its disk\(snapshots) and everything in its home.",
+                   question: "Delete machine \(name)\(snapshots) and all its data?", declined: "not deleted")
+    waitForMachineCommand(dir)
     if helperPID(dir) != nil { machineStop(name: name) }
-    do { try FileManager.default.removeItem(at: dir) } catch { die("cannot remove \(dir.path): \(error)") }
+    do { try holdingMachineOff(dir) { try FileManager.default.removeItem(at: dir) } } catch { die("cannot remove \(dir.path): \(error)") }
     if ((try? FileManager.default.contentsOfDirectory(atPath: machinesRoot.path)) ?? []).isEmpty { try? FileManager.default.removeItem(at: machinesRoot) }
     out("Deleted \(name)")
 }

@@ -5,7 +5,7 @@ import Testing
 
 @Suite struct SetupPullInvocationTests {
     private func script(_ body: String) throws -> URL {
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("pull-\(UUID()).sh")
+        let url = testFolder.appendingPathComponent("pull-\(UUID()).sh")
         try ("#!/bin/sh\n" + body).write(to: url, atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: url.path)
         return url
@@ -13,7 +13,7 @@ import Testing
 
     @Test(arguments: [false, true]) func ignoringTermCannotHoldCancellation(timeout: Bool) async throws {
         // A watchdog lets the regression fail in bounded time even with the old runner; its marker says it had to step in.
-        let marker = FileManager.default.temporaryDirectory.appendingPathComponent("pull-watchdog-\(UUID())")
+        let marker = testFolder.appendingPathComponent("pull-watchdog-\(UUID())")
         let url = try script("trap '' TERM\n(sleep 20; touch '\(marker.path)'; kill -KILL $$) >/dev/null 2>&1 &\necho ready\nwhile :; do sleep 1; done\n")
         defer { try? FileManager.default.removeItem(at: url); try? FileManager.default.removeItem(at: marker) }
         let ready = AsyncStream<Void>.makeStream()
@@ -35,7 +35,7 @@ import Testing
 
     @Test func descendantHoldingOutputCannotHoldCompletion() async throws {
         // The descendant keeps stdout open and leaves a marker if it lives long enough to finish.
-        let marker = FileManager.default.temporaryDirectory.appendingPathComponent("pull-descendant-\(UUID())")
+        let marker = testFolder.appendingPathComponent("pull-descendant-\(UUID())")
         let url = try script("trap '' TERM\n(sleep 20; touch '\(marker.path)') &\necho $!\necho final-line\nexit 7\n")
         defer { try? FileManager.default.removeItem(at: url); try? FileManager.default.removeItem(at: marker) }
         let result = await CLI.stream(executable: url.path, [], environment: ProcessInfo.processInfo.environment,

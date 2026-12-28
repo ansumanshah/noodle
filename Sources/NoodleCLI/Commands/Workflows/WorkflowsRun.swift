@@ -2,17 +2,26 @@ import Foundation
 import NoodleCore
 import NoodleRunners
 
-/// actionlint, with shellcheck for `run:` blocks, both fetched on first use. Its own output and exit status.
+/// Run the selected linter from the repo root so it finds its configuration and owns the exit status.
 func workflowsCheck(_ o: WorkflowArgs) {
     let found = workflowFiles(o.positional.first)
     guard !found.files.isEmpty else { die("no workflow files in \(o.positional.first ?? FileManager.default.currentDirectoryPath)", code: 2) }
-    let lint = workflowTool("actionlint"), shell = workflowTool("shellcheck")
-    // From the repo root, so actionlint finds the repo's own .github/actionlint.yaml.
-    FileManager.default.changeCurrentDirectoryPath(found.root.path)
-    var argv = ([lint, "-shellcheck", shell] + found.files.map { relativePath($0, to: found.root) }).map { strdup($0) }
+    let lint: String, flags: [String]
+    if o.flags.contains("--arbitre") {
+        guard let installed = which("arbitre") else {
+            die("Arbitre is missing. Install it with `mise use -g arbitre` and retry.", code: 127)
+        }
+        lint = URL(fileURLWithPath: installed).standardizedFileURL.path
+        flags = ["--no-online", "--"]
+    } else {
+        lint = workflowTool("actionlint")
+        flags = ["-shellcheck", workflowTool("shellcheck")]
+    }
+    guard FileManager.default.changeCurrentDirectoryPath(found.root.path) else { die("cannot open \(found.root.path)") }
+    var argv = ([lint] + flags + found.files.map { relativePath($0, to: found.root) }).map { strdup($0) }
     argv.append(nil)
     execv(lint, &argv)
-    die("cannot run actionlint: \(String(cString: strerror(errno)))", code: 126)
+    die("cannot run \((lint as NSString).lastPathComponent): \(String(cString: strerror(errno)))", code: 126)
 }
 
 /// Writes `.noodle/mocks/<workflow>.yml` and sample event payloads. `.noodle/` ignores itself, so nothing reaches git.
@@ -135,14 +144,8 @@ private func runForwardingSignals(_ executable: String, _ arguments: [String], i
     process.arguments = arguments
     process.environment = engineDockerEnvironment.filter { ["PATH", "HOME", "TMPDIR"].contains($0.key) || $0.key.hasPrefix("DOCKER_") }
     process.currentDirectoryURL = folder
-    let sources = [SIGINT, SIGTERM, SIGHUP].map { number in
-        signal(number, SIG_IGN)
-        let source = DispatchSource.makeSignalSource(signal: number, queue: .global())
-        source.setEventHandler { if process.isRunning { kill(process.processIdentifier, number) } }
-        source.resume()
-        return source
-    }
-    defer { sources.forEach { $0.cancel() } }
+    let signals = StopSignals { if process.isRunning { kill(process.processIdentifier, $0) } }
+    defer { signals.cancel() }
     do { try process.run() } catch { die("cannot run act: \(error.localizedDescription)", code: 126) }
     process.waitUntilExit()
     return process.terminationStatus

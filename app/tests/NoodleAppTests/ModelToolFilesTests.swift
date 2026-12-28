@@ -7,7 +7,7 @@ import NoodleModels
 @Suite struct ModelToolFilesTests {
     /// A shared folder with one file, a sibling folder outside it, and a link that points out.
     private static func fixture() throws -> (folder: String, outside: String) {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("noodle-tools-\(UUID().uuidString)").path
+        let root = testFolder.appendingPathComponent("noodle-tools-\(UUID().uuidString)").path
         let folder = root + "/Notes", outside = root + "/Secret"
         for path in [folder + "/Sub", outside] { try FileManager.default.createDirectory(atPath: path, withIntermediateDirectories: true) }
         try "hello".write(toFile: folder + "/a.txt", atomically: true, encoding: .utf8)

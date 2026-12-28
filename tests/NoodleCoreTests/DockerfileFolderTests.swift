@@ -5,8 +5,7 @@ import Testing
 /// Reading only regular files within the size cap, and writing fixes onto the real file without losing its settings.
 @Suite struct DockerfileFolderTests {
     private func folder() throws -> URL {
-        let url = FileManager.default.temporaryDirectory.appending(path: "dockerfile-folder-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        let url = try scratchDir("dockerfile-folder")
         return url
     }
 

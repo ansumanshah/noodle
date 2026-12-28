@@ -9,13 +9,12 @@ import Testing
     }
 
     @Test(arguments: [SIGINT, SIGTERM]) func cancellationReapsDownload(signal: Int32) async throws {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("noodle-tool-cancel-" + UUID().uuidString)
-        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let root = try scratchDir("tool-cancel")
         defer { try? FileManager.default.removeItem(at: root) }
         let ready = root.appendingPathComponent("ready")
         let child = ToolDownloadProcess()
         let task = Task.detached {
-            try child.run(executable: "/bin/sh", arguments: ["-c", "echo $$ > \"$1\"; exec /bin/sleep 30", "fixture", ready.path])
+            try child.run(executable: "/bin/sh", arguments: ["-c", "echo $$ > \"$1.new\" && mv \"$1.new\" \"$1\"; exec /bin/sleep 30", "fixture", ready.path])
         }
         defer { child.cancel(SIGKILL) }
         try await waitUntil { FileManager.default.fileExists(atPath: ready.path) }

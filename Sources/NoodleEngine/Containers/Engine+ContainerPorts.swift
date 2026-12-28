@@ -32,7 +32,7 @@ extension Engine {
                 let hostPort = Int(b.HostPort.split(separator: "-").first.map(String.init) ?? "") ?? 0
                 func publish(_ port: Int) throws -> [PortListener] {
                     try PortListener.publish(
-                        .init(proto: proto, hostIP: settings.publishIP(b.HostIp), hostPort: port, containerPort: cport),
+                        .init(proto: proto, hostIP: publishIP(b.HostIp, for: c), hostPort: port, containerPort: cport),
                         endpoint: endpoint, opener: opener) { created.append($0) }
                 }
                 let bound: [PortListener]
@@ -42,7 +42,7 @@ extension Engine {
                     && movesTakenPorts(c) {
                     // HostConfig keeps the asked port and NetworkSettings shows the real one, as for any random port.
                     bound = try publish(0)
-                }
+                } catch { throw explainingHostBinding(error, requested: b.HostIp, for: c) }
                 for l in bound { c.ports[key, default: []].append(PortBinding(HostIp: l.hostIP, HostPort: String(l.hostPort))) }
             }
         } catch {

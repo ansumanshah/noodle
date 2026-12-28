@@ -6,7 +6,7 @@ import NoodleCore
 
 @Suite struct ArchiveTempSafetyTests {
     @Test func truncatedGzipLeavesNoLoadOrImportTempFiles() async throws {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let root = testFolder.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
         let paths = NoodlePaths(root: root)
         let engine = Engine(paths: paths)

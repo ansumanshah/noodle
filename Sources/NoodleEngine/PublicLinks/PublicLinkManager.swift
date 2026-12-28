@@ -78,7 +78,7 @@ final class PublicLinkManager: @unchecked Sendable {
         entries[id]?.directory = directory
         let process = Process(), control = Pipe(), output = Pipe()
         // A small CLI supervisor watches stdin EOF. The kernel closes the writer even if noodled crashes.
-        guard let cli = Engine.linkSupervisorURL() else {
+        guard let cli = Engine.commandLineURL() else {
             try? FileManager.default.removeItem(at: directory)
             throw EngineError.unavailable("noodle must be installed beside noodled to supervise public links")
         }

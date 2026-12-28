@@ -28,6 +28,13 @@ func k8sJSONStatus() {
             }
         } else { podsError = result.out.isEmpty ? "Could not load pods." : result.out }
     }
+    // Absent when Argo CD is not installed, so the page shows nothing about it.
+    var argo: [String: Any] = [:]
+    if ready {
+        do {
+            if let apps = try KubernetesArgo.apps() { argo["argo"] = try JSONSerialization.jsonObject(with: JSONEncoder().encode(apps)) }
+        } catch { argo = ["argo": [Any](), "argoError": error.localizedDescription] }
+    }
     let snapshot: [String: Any] = [
         "schemaVersion": 1,
         "daemonRunning": daemonRunning, "exists": info.exists, "running": info.running, "ready": ready,
@@ -38,7 +45,7 @@ func k8sJSONStatus() {
         "hasKubeconfig": FileManager.default.fileExists(atPath: K8s.kubeconfig(paths).path),
         "pods": pods, "podsError": podsError,
     ]
-    out(jsonLine(snapshot))
+    out(jsonLine(snapshot.merging(argo) { $1 }))
 }
 
 func k8sStatus() {
@@ -59,5 +66,6 @@ func k8sStatus() {
     out("  localhost   LoadBalancer ports published automatically (TCP and UDP)")
     if !info.ports.isEmpty { out("  NodePort    extra TCP ports \(info.ports)") }
     k8sLoadBalancerStatus()
+    for (tag, problem) in KubernetesImageRecord.load().problems.sorted(by: { $0.key < $1.key }) { out("  image       \(tag) \(problem.text)") }
     exit(ready ? 0 : 3)
 }

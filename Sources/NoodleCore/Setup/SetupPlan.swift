@@ -87,11 +87,6 @@ public struct SetupPlan: Sendable, Equatable {
     }
 
     public var needsDownload: Bool { !missing.isEmpty }
-    /// Nil when any size is unknown: the sheet then says so instead of guessing.
-    public var downloadBytes: Int64? {
-        let known = missing.compactMap { sizes[$0] }
-        return known.count == missing.count ? known.reduce(0, +) : nil
-    }
     public func size(of name: String) -> Int64? { sizes[name] }
 
     /// The exact arguments for `noodle`, built only from existing flags.

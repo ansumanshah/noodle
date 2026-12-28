@@ -23,6 +23,8 @@ import NoodleCore
             scheduleAutomaticCheck()
         }
     }
+    /// A company that installs updates itself.
+    var isManaged: Bool { CompanySettings.current.areUpdatesOff }
     private var settings: UpdateSettings
     @ObservationIgnored private let paths: NoodlePaths
     @ObservationIgnored private var timer: Timer?
@@ -59,7 +61,7 @@ import NoodleCore
     private func scheduleAutomaticCheck() {
         timer?.invalidate()
         timer = nil
-        guard launched, config != nil, automaticTask == nil,
+        guard launched, config != nil, !isManaged, automaticTask == nil,
               let next = UpdatePolicy.nextCheck(automatic: settings.automatic, lastCheck: settings.lastCheck, now: Date()) else { return }
         let timer = Timer(fire: next, interval: 0, repeats: false) { [weak self] _ in
             Task { @MainActor [weak self] in self?.runAutomaticCheck() }
@@ -70,7 +72,7 @@ import NoodleCore
     }
 
     private func runAutomaticCheck() {
-        guard settings.automatic, automaticTask == nil else { return }
+        guard settings.automatic, !isManaged, automaticTask == nil else { return }
         automaticTask = Task { @MainActor [weak self] in
             guard let self else { return }
             await self.check()
@@ -84,7 +86,7 @@ import NoodleCore
     /// The main window opened: run the automatic check now if it is due. Same interval as the timer,
     /// no extra timer, and nothing runs while the window is closed.
     func windowOpened() {
-        guard launched, config != nil, status != .checking else { return }
+        guard launched, config != nil, !isManaged, status != .checking else { return }
         if case .downloading = status { return }
         if case .ready = status { return }
         if status == .installing { return }

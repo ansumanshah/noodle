@@ -17,6 +17,14 @@ t_build_buildx_can_start_from_an_image_that_exists_only_locally() {
   eq "$(d run --rm e2e/loc-bx:1)" local-base
 }
 
+# Frontends before 1.6 pin FROM to the digest the Mac answered, under the tag's own name.
+t_build_works_with_an_older_dockerfile_syntax_line() {
+  local c; c=$(mkctx)
+  printf '# syntax=docker/dockerfile:1.2\nFROM %s\nRUN echo older-syntax > /f\nCMD ["cat","/f"]\n' "$IMG" >"$c/Dockerfile"
+  d buildx build --load -q -t e2e/old-syntax:1 "$c" >/dev/null
+  eq "$(d run --rm e2e/old-syntax:1)" older-syntax
+}
+
 t_build_classic_can_start_from_an_image_that_exists_only_locally() {
   mklocalbase e2e/localonly:1
   local c; c=$(mkctx)

@@ -28,8 +28,7 @@ final class FakeDefaultApp: DefaultAppSetting {
 @MainActor
 @Suite struct DockerfileOpeningTests {
     private func folder() throws -> URL {
-        let url = FileManager.default.temporaryDirectory.appending(path: "dockerfile-open-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        let url = try scratchDir("dockerfile-open")
         try Data("FROM alpine:3.20\n".utf8).write(to: url.appending(path: "Dockerfile"))
         return url
     }

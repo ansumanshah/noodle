@@ -65,13 +65,6 @@ extension SetupPlan {
             || line.contains("{") && !line.contains("${") || line.contains("<<") || line.hasPrefix("(")
     }
 
-    /// True when Noodle's marked block is present and its PATH line would run.
-    public static func hasPathBlock(_ text: String) -> Bool {
-        guard let start = text.range(of: pathBlockStart),
-              let end = text.range(of: pathBlockEnd, range: start.upperBound..<text.endIndex) else { return false }
-        return putsOnPath(String(text[start.upperBound..<end.lowerBound]))
-    }
-
     /// Whether `text` loads `file` (`. ~/.profile`, `source ~/.bashrc`, `[ -f x ] && . x`). Mentioning it is not enough.
     static func sources(_ file: String, in text: String) -> Bool {
         for line in codeLines(text) {

@@ -6,10 +6,11 @@ struct ModelAgentSetupTests {
     private let url = URL(string: "http://127.0.0.1:11345/v1")!
 
     @Test func writesOnlyItsOwnPrivateFileAndRemoveDeletesIt() throws {
-        let home = FileManager.default.temporaryDirectory.appendingPathComponent("agent-setup-\(UUID())")
+        let home = testFolder.appendingPathComponent("agent-setup-\(UUID())")
         defer { try? FileManager.default.removeItem(at: home) }
         let own = home.appendingPathComponent(".claude/settings.json")
         try FileManager.default.createDirectory(at: own.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try FileManager.default.setAttributes([.posixPermissions: 0o750], ofItemAtPath: own.deletingLastPathComponent().path)
         try Data(#"{"model":"opus"}"#.utf8).write(to: own)
 
         for agent in ModelAgentSetup.allCases where agent != .continueDev {
@@ -30,7 +31,7 @@ struct ModelAgentSetupTests {
         try ModelAgentSetup.claudeCode.remove(home: home, environment: [:])
         #expect(try String(contentsOf: foreign, encoding: .utf8) == "{}")
         // The agent's own folder keeps its permissions, and its settings are untouched.
-        #expect(try FileManager.default.attributesOfItem(atPath: own.deletingLastPathComponent().path)[.posixPermissions] as? Int != 0o700)
+        #expect(try FileManager.default.attributesOfItem(atPath: own.deletingLastPathComponent().path)[.posixPermissions] as? Int == 0o750)
         #expect(try String(contentsOf: own, encoding: .utf8) == #"{"model":"opus"}"#)
     }
 
@@ -46,7 +47,7 @@ struct ModelAgentSetupTests {
     }
 
     @Test func continueBacksUpYourConfigAndUndoRestoresIt() throws {
-        let home = FileManager.default.temporaryDirectory.appendingPathComponent("agent-setup-\(UUID())")
+        let home = testFolder.appendingPathComponent("agent-setup-\(UUID())")
         defer { try? FileManager.default.removeItem(at: home) }
         let agent = ModelAgentSetup.continueDev
         let file = agent.file(home: home, environment: [:])
@@ -72,7 +73,7 @@ struct ModelAgentSetupTests {
 
     /// A backup left by a failed Set Up would make every retry refuse the user's own config.
     @Test func aFailedSetUpLeavesNoBackupSoARetryWorks() throws {
-        let home = FileManager.default.temporaryDirectory.appendingPathComponent("agent-setup-\(UUID())")
+        let home = testFolder.appendingPathComponent("agent-setup-\(UUID())")
         defer { try? FileManager.default.removeItem(at: home) }
         let agent = ModelAgentSetup.continueDev
         let file = agent.file(home: home, environment: [:])

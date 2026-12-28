@@ -22,7 +22,7 @@ struct ModelCreateView: View {
                         if let problem = create.problem {
                             ErrorCard(title: String(localized: "Couldn’t make this"), detail: problem, dismiss: create.dismissProblem)
                         }
-                        if let progress = create.progress { ModelCreateProgress(progress: progress, kind: create.kind) }
+                        if let progress = create.progress { ModelCreateProgress(progress: progress) }
                         ModelCreationsGrid(creations: create.creations)
                     }
                     .padding(Space.page)
@@ -154,7 +154,6 @@ struct ModelCreateControls: View {
 
 struct ModelCreateProgress: View {
     let progress: ModelCreateStore.Progress
-    let kind: ModelCreateKind
 
     var body: some View {
         HStack(alignment: .top, spacing: Space.m) {

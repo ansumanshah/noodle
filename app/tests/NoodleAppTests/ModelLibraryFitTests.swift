@@ -29,6 +29,20 @@ import NoodleModels
         return Dictionary(uniqueKeysWithValues: s.tiers.map { ($0.tier, $0.models.map(\.id)) })
     }
 
+    @Test func aKnownContextCacheCountsAndASmallerContextIsTight() {
+        var model = LocalModel(id: "small", name: "Small", bytes: 396_705_472, installed: true, downloadable: false)
+        #expect(abs((ModelLibraryPolicy.libraryFit(model, totalMemory: 16 << 30)?.neededGB ?? 0) - 0.96) < 0.01)
+        model.contextCost = ModelContextCost(bytesPerToken: 60_928, window: 32768)
+        let fit = ModelLibraryPolicy.libraryFit(model, totalMemory: 16 << 30)
+        #expect(abs((fit?.neededGB ?? 0) - 2.89) < 0.01 && fit?.tier == .well)
+        #expect(ModelLibraryPolicy.fit(model, totalMemory: 16 << 30) == .good)
+        // 11 GB to give: the full context needs 13.1 GB, half of it 6.6 GB.
+        model.contextCost = ModelContextCost(bytesPerToken: 372_000, window: 32768)
+        #expect(ModelLibraryPolicy.libraryFit(model, totalMemory: 16 << 30)?.tier == .tight)
+        #expect(ModelLibraryPolicy.fit(model, totalMemory: 16 << 30) == .tight)
+        #expect(ModelLibraryPolicy.budgetLabel(model, totalMemory: 16 << 30, containerBytes: 0) == nil)
+    }
+
     @Test func tiersAt8GB() {
         let t = tiers(8)
         #expect(t[.well] == ["qwen3-0.6b-mlx"])

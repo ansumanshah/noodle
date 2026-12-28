@@ -19,11 +19,67 @@ extension Engine {
         return s
     }
 
-    public func listImages(all: Bool = false, filters: Filters = Filters()) async -> [ImageSummary] {
+    func manifestSummary(_ img: LocalImage) -> ImageManifestSummary {
+        let platform = ImageManifestSummary.Platform(architecture: img.architecture, os: img.os, variant: img.variant)
+        let content = img.layers.reduce(Int64(0)) { $0 + $1.size }
+        let digest = img.manifestDigest ?? img.id
+        return ImageManifestSummary(
+            ID: img.id,
+            Descriptor: .init(mediaType: MediaType.ociManifest, digest: digest, size: imageStore.blobs.size(digest) ?? 0, platform: platform),
+            Size: .init(Content: content, Total: content + img.size),
+            ImageData: .init(Platform: platform, Size: .init(Unpacked: img.size),
+                             Containers: containers.values.filter { $0.imageID == img.id }.map(\.id).sorted()))
+    }
+
+    private func imageFilter(_ filters: Filters) -> ImageListFilter {
         var f = ImageListFilter()
         f.references = filters["reference"]; f.dangling = filters.bool("dangling"); f.labels = filters["label"]
         f.before = filters["before"].first; f.since = filters["since"].first
-        return await imageStore.list(all: all, filter: f).map { summary($0) }
+        return f
+    }
+
+    /// A tag several platforms share is one line, as in Docker: the image a plain name stands for, with the size of all of
+    /// them. Tags of one image that hold different platforms are lines of their own. `all` lists every image on its own.
+    public func listImages(all: Bool = false, manifests: Bool = false, filters: Filters = Filters()) async -> [ImageSummary] {
+        let f = imageFilter(filters)
+        let found = await imageStore.list(all: all, filter: f)
+        // Asked for by name, an image is listed under the names that match, not under its others.
+        func line(_ img: LocalImage) -> ImageSummary {
+            var s = summary(img)
+            guard !f.references.isEmpty else { return s }
+            s.RepoTags = img.repoTags.filter(f.matchesReference)
+            let repositories = Set(s.RepoTags.map(ImageListFilter.repository))
+            s.RepoDigests = img.repoDigests.filter { repositories.contains(ImageListFilter.repository($0)) }
+            return s
+        }
+        guard !all else { return found.map { img in
+            var s = line(img)
+            if manifests { s.Manifests = [manifestSummary(img)] }
+            return s
+        } }
+        let ids = Set(found.map(\.id))
+        // The image a line stands for -> its lines: the tags that hold the same platforms.
+        var shown: [String: [(tags: [String], every: [LocalImage])]] = [:]
+        var seen = Set<String>()
+        for tag in found.flatMap({ line($0).RepoTags }) where seen.insert(tag).inserted {
+            let holders = await imageStore.named(tag).filter { ids.contains($0.id) }
+            guard let first = holders.first else { continue }
+            if let same = shown[first.id]?.firstIndex(where: { $0.every.map(\.id) == holders.map(\.id) }) {
+                shown[first.id]?[same].tags.append(tag)
+            } else { shown[first.id, default: []].append(([tag], holders)) }
+        }
+        return found.flatMap { img -> [ImageSummary] in
+            guard let lines = shown[img.id] else { return img.repoTags.isEmpty ? [line(img)] : [] }
+            return lines.map { tags, every in
+                var s = line(img)
+                s.RepoTags = s.RepoTags.filter(tags.contains)
+                if manifests { s.Manifests = every.map { manifestSummary($0) } }
+                guard every.count > 1 else { return s }
+                s.Size = every.reduce(0) { $0 + $1.size }; s.VirtualSize = s.Size
+                s.Containers = every.reduce(0) { n, image in n + containers.values.filter { $0.imageID == image.id }.count }
+                return s
+            }
+        }
     }
 
     func containerConfig(from c: ImageConfig.RuntimeConfig?) -> ContainerConfig {
@@ -41,9 +97,8 @@ extension Engine {
         return cfg
     }
 
-    public func inspectImage(_ name: String) async throws -> ImageInspect {
-        let img: LocalImage
-        do { img = try await imageStore.resolve(name) } catch { throw mapImageError(error, name) }
+    public func inspectImage(_ name: String, platform: String? = nil, manifests: Bool = false) async throws -> ImageInspect {
+        let img = try await localImage(name, platform: platform)
         var i = ImageInspect()
         i.Id = img.id; i.RepoTags = img.repoTags; i.RepoDigests = img.repoDigests; i.Parent = img.parent; i.Comment = img.comment
         i.Created = img.config.created ?? ISO8601.string(img.created); i.Author = img.config.author ?? ""
@@ -51,12 +106,16 @@ extension Engine {
         i.Architecture = img.architecture; i.Variant = img.variant; i.Os = img.os
         i.Size = img.size; i.VirtualSize = img.size
         i.RootFS.Layers = img.layers.map(\.diffID)
+        // Compose looks here for the platform a service names, and pulls again when it finds none.
+        let every = manifests ? await imageStore.named(name) : []
+        if every.count > 1 { i.Manifests = every.map { manifestSummary($0) } }
         return i
     }
 
-    public func imageHistory(_ name: String) async throws -> [ImageHistoryEntry] {
+    public func imageHistory(_ name: String, platform: String? = nil) async throws -> [ImageHistoryEntry] {
+        let img = try await localImage(name, platform: platform)
         do {
-            return try await imageStore.history(name).map {
+            return try await imageStore.history(img.id).map {
                 ImageHistoryEntry(Id: $0.id, Created: Int64($0.created.timeIntervalSince1970), CreatedBy: $0.createdBy,
                                   Tags: $0.tags, Size: $0.size, Comment: $0.comment)
             }

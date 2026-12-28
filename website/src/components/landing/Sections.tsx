@@ -150,6 +150,7 @@ export function Benefits() {
 // ---------------------------------------------------------------------------------------------
 const devLinks = [
   { id: 'containers', title: 'Containers', text: 'Your docker, Compose and Buildx commands in one small Linux VM that sleeps when idle.', href: '/containers/' },
+  { id: 'models', title: 'Ask your database', text: 'Connect Postgres, MySQL or MongoDB, ask in plain words and see what each number counted. Uses your Anthropic key.', href: '/data/' },
   { id: 'runners', title: 'CI runners', text: 'GitHub Actions jobs run on your Mac, each in a fresh runner removed when it ends.', href: '/runners/' },
   { id: 'containers', title: 'Benchmarks', text: 'Every number with raw data, the slow results too.', href: '/benchmarks/resources/' },
 ] as const;
@@ -160,7 +161,7 @@ export function DevelopersBand() {
       <Reveal className="rounded-card border border-line bg-surface p-6 md:p-8">
         <p className="eyebrow">For developers</p>
         <h2 id="dev-title" className="display mt-2 text-[clamp(1.4rem,2.6vw,1.8rem)]">Containers and CI runners live in the same app.</h2>
-        <ul className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-3">
+        <ul className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-3 md:grid-cols-2">
           {devLinks.map((d) => (
             <li key={d.href} className={`tone-${d.id} min-w-0`}>
               <Link href={d.href} className="spring hover-lift block h-full rounded-panel border border-line bg-raised p-4">

@@ -16,11 +16,11 @@ rules=$(cat <<'EOF'
 ^(docs|website|bench|packaging|\.github)/                         none
 ^[^/]+\.md$|^\.(swiftlint\.yml|gitleaks\.toml|gitignore)$|^hk\.pkl$  none
 ^app/                                                             none
-^tests/(NoodleCoreTests|NoodleEngineTests)/                       none
-^tests/(machines|setup|wake|memory|update|tools|runners|models|cli-status|names|names-host|models-imports|source-preview|recovery)\.sh$  none
+^tests/(NoodleCoreTests|NoodleEngineTests|NoodleDataTests)/                       none
+^tests/(machines|setup|first-command-start|wake|memory|update|tools|runners|models|cli-status|names|names-host|models-imports|source-preview|app-shards|release-gate|recovery)\.sh$  none
 ^scripts/(release|release-gate|ci-changes|e2e-select|gen-notice|gen-cli-docs\.py|preview-source|check-doc-refs|test-app-shards|capture-site-shots|make-app|clean-test-homes)(\.sh)?$  none
 ^Sources/Noodle(Machine|RunnerVM)/|^guest/src/machine                        none
-^Sources/NoodleCLI/Commands/(Update|Bench)/|^Sources/NoodleCore/Update/  none
+^Sources/NoodleCLI/Commands/Update/|^Sources/NoodleCLI/Commands/Debug/Bench|^Sources/NoodleCore/Update/  none
 ^Sources/NoodleEngine/HostShares/|^Sources/NoodleCore/HostShare|^guest/src/fspoke\.zig  mounts-and-volumes
 ^Sources/NoodleEngine/Volumes/|^guest/src/(volume|mount_path)\.zig  mounts-and-volumes
 ^Sources/NoodleEngine/Finder/|^Sources/NoodleAPI/Routes\+Finder|^guest/src/finder\.zig  finder-read-only-webdav
@@ -29,12 +29,14 @@ rules=$(cat <<'EOF'
 ^guest/src/(bpf|devcg)\.zig                                       exec security-and-limits
 ^guest/src/meminfo\.zig                                           memory-reclaim
 ^Sources/(NoodleModels|NoodleEngine/Models)/|^Sources/NoodleAPI/(ModelRunner|Routes\+ModelRunner)|^Sources/NoodleCLI/Commands/Models/  model-workloads model-runner ai-apps
-^Sources/NoodleEngine/Build/|^Sources/NoodleAPI/Routes\+Build|^guest/src/(buildkit|build_cache)\.zig|^tools/buildkit-adapter/  build build-bases
+^Sources/NoodleEngine/Build/|^Sources/NoodleAPI/Routes\+Build|^guest/src/(buildkit|build_cache)\.zig|^tools/buildkit-adapter/  build build-bases platforms
 ^Sources/NoodleImages/|^guest/src/(layers|tar|tarfs)\.zig  all
-^Sources/NoodleEngine/Images/|^Sources/NoodleAPI/Routes\+Images|^guest/src/tarindex\.zig  images registry build-bases import-from-another-engine search-resume
+^Sources/NoodleEngine/Images/|^Sources/NoodleAPI/Routes\+Images|^guest/src/tarindex\.zig  images platforms registry build-bases import-from-another-engine search-resume
 ^Sources/NoodleEngine/Networking/|^guest/src/(net|netns|netlink)\.zig  all
 ^Sources/NoodleAPI/Routes\+Networks|^guest/src/(dnsmsg|dnsredir|resolver|hostlo|relay_mux)\.zig  networking network-compatibility host-access connections conn-stability proxy
 ^Sources/NoodleCore/Proxy/                                        proxy
+^Sources/NoodleCLI/Commands/Try/  try-a-project
+^Sources/NoodleAgent/|^Sources/NoodleCLI/Commands/Agent/|^tools/agent-sandbox/|^tests/e2e/agent-sandbox/  agent agent-in-a-terminal
 ^Sources/NoodleCLI/Commands/Stacks/|^Sources/NoodleCore/GitCheckout  worktree-stacks compose
 ^Sources/NoodleEngine/Names/|^Sources/NoodleCLI/Commands/Names/|^guest/src/sshagent\.zig  local-names-and-ssh-agent host-development-processes-and-shared-names
 ^Sources/NoodleEngine/PublicLinks/|^Sources/NoodleAPI/Routes\+Links|^Sources/NoodleCLI/Commands/Links/  public-links
@@ -69,6 +71,8 @@ if [[ ${1:-} == --check ]]; then
   [ -z "$bad" ] || { echo "e2e-select: unknown areas in rules: $bad" >&2; exit 1; }
   expect() { local got; got=$(printf '%s\n' "${@:2}" | select_for | tr '\n' ' '); [[ $got == "$1" ]] || { echo "e2e-select: ${*:2} gave '$got', want '$1'" >&2; exit 1; }; }
   expect "none " docs/ci.md ""  app/Sources/NoodleApp/App/Relaunch.swift
+  expect "none " tests/NoodleDataTests/ReadOnlyTests.swift tests/app-shards.sh tests/release-gate.sh
+  expect "all " tests/NoodleDataTests/ReadOnlyTests.swift guest/src/main.zig
   expect "all " docs/architecture/protocol.md
   expect "all " Sources/NoodleEngine/Guest/GuestClient.swift
   expect "all " some/new/path

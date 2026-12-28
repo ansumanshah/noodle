@@ -6,7 +6,7 @@ import NoodleModels
 
 @MainActor @Suite struct ModelAssistantTests {
     private func home() -> URL {
-        FileManager.default.temporaryDirectory.appendingPathComponent("noodle-assistants-\(UUID().uuidString)")
+        testFolder.appendingPathComponent("noodle-assistants-\(UUID().uuidString)")
     }
 
     @Test func assistantsRoundTripThroughDisk() throws {

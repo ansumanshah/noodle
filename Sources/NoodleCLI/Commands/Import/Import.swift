@@ -54,18 +54,11 @@ private func parse(_ args: [String]) throws -> Options {
     return o
 }
 
-private func resolveSource(_ s: String, dockerConfig: String, env: [String: String], cancellation: ImportCancellation) throws -> String {
+func resolveSource(_ s: String, dockerConfig: String, env: [String: String], cancellation: ImportCancellation) throws -> String {
     if s.hasPrefix("unix://") || s.hasPrefix("/") { return try ImportNaming.socketPath(host: s) }
     if s == "default" { return try ImportNaming.socketPath(host: env["DOCKER_HOST"] ?? "unix:///var/run/docker.sock") }
-    let meta = URL(fileURLWithPath: dockerConfig).appendingPathComponent("contexts/meta")
-    var names: [String] = []
-    for dir in (try? FileManager.default.contentsOfDirectory(atPath: meta.path)) ?? [] {
-        if let data = try? Data(contentsOf: meta.appendingPathComponent(dir).appendingPathComponent("meta.json")),
-           let c = ImportNaming.contextHost(metaJSON: data) {
-            if c.name == s { return try ImportNaming.socketPath(host: c.host) }
-            names.append(c.name)
-        }
-    }
+    let contexts = ImportNaming.contexts(dockerConfig: dockerConfig)
+    if let context = contexts.first(where: { $0.name == s }) { return try ImportNaming.socketPath(host: context.host) }
     if s == "podman" {
         guard let path = podmanSocket(env: env, cancellation: cancellation) else {
             throw ImportError.fatal("no Podman machine socket found. Start it with `podman machine start`, or pass unix:///path/to/podman.sock.")
@@ -73,7 +66,7 @@ private func resolveSource(_ s: String, dockerConfig: String, env: [String: Stri
         return path
     }
     // Naming `podman` as a source is always valid, so the hint lists it without probing for a machine.
-    let known = names.sorted() + ["default", "podman"]
+    let known = contexts.map(\.name).sorted() + ["default", "podman"]
     throw ImportError.fatal("no Docker context named \(s) under \(dockerConfig)/contexts/meta. Sources: \(known.joined(separator: ", ")). Or pass unix:///path/to/docker.sock.")
 }
 
@@ -105,18 +98,6 @@ private final class ImportTally {
             results.append(["kind": kind, "name": name, "status": "failed", "detail": "\(error)"])
         }
     }
-}
-
-/// Turns SIGINT, SIGTERM and SIGHUP into a cancellation. The returned closure puts the old handlers back.
-private func cancelOnSignals(_ cancellation: ImportCancellation) -> () -> Void {
-    let signals = [SIGINT, SIGTERM, SIGHUP].map { number in
-        let previous = signal(number, SIG_IGN)
-        let source = DispatchSource.makeSignalSource(signal: number, queue: .global())
-        source.setEventHandler { cancellation.cancel() }
-        source.resume()
-        return (number, previous, source)
-    }
-    return { for (number, previous, source) in signals { source.cancel(); signal(number, previous) } }
 }
 
 private func printImportInventory(images: [ImageInfo], volumes: [JSON], stopped: [JSON], total: Int) {
@@ -159,8 +140,8 @@ private func copyEverything(_ o: Options, inventory: ImportInventory, ctx: Impor
 
 func runImport(_ args: [String], destSocket: String, dockerConfig: String, tmpRoot: URL, env: [String: String]) -> Int32 {
     let cancellation = ImportCancellation()
-    let restoreSignals = cancelOnSignals(cancellation)
-    defer { restoreSignals() }
+    let signals = StopSignals { _ in cancellation.cancel() }
+    defer { signals.restore() }
     do {
         let o = try parse(args)
         let sourcePath = try resolveSource(o.source, dockerConfig: dockerConfig, env: env, cancellation: cancellation)

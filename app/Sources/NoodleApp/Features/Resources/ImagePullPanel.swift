@@ -76,7 +76,7 @@ struct ImagePullPanel: View {
             if running {
                 HStack { ProgressView().controlSize(.small); Text(latest.isEmpty ? "Pulling image…" : latest).lineLimit(2) }
             }
-            if let error { Text(error).foregroundStyle(Status.error).textSelection(.enabled).frame(maxHeight: 120) }
+            if let error { Text(error).foregroundStyle(Status.errorInk).textSelection(.enabled).frame(maxHeight: 120) }
         }
     }
 
@@ -121,7 +121,7 @@ struct ImagePullPanel: View {
             }
             let result = await CLI.stream(executable: docker, ["pull", "--", image],
                                           environment: SetupProbe.dockerEnvironment(socket: paths.socket.path),
-                                          timeout: 600) { line in
+                                          timeout: 6 * 3600) { line in
                 Task { @MainActor in if running { latest = line } }
             }
             guard !Task.isCancelled else { return }
@@ -130,8 +130,7 @@ struct ImagePullPanel: View {
                 do { try await env.images.refresh() } catch { env.images.actionError = error.localizedDescription }
                 if !Task.isCancelled { close() }
             } else {
-                let message = result.output.trimmingCharacters(in: .whitespacesAndNewlines)
-                error = message.isEmpty ? "Pull failed (\(result.code))." : String(message.suffix(4096))
+                error = DockerFailure.pull(result.output, code: result.code, image: image)
             }
         }
     }
@@ -150,7 +149,7 @@ private struct ImageSearchResults: View {
         } else if let error {
             // The raw error stays in the tooltip for bug reports.
             Text("Couldn’t search Docker Hub. Check your internet connection and search again, or type the image name below.")
-                .foregroundStyle(Status.error).help(error)
+                .foregroundStyle(Status.errorInk).help(error)
         } else if searched && results.isEmpty {
             Text("No images found.").foregroundStyle(.secondary)
         } else if !results.isEmpty {

@@ -96,7 +96,7 @@ struct WelcomeModelColumn: View {
         if let progress = source.progress, progress.totalBytes > 0 {
             return Text("\(progress.receivedBytes.formatted(.byteCount(style: .file))) of \(progress.totalBytes.formatted(.byteCount(style: .file)))")
         }
-        return Text("\(model.name) · \(ModelLibraryPolicy.size(model.bytes))")
+        return Text(verbatim: [model.name, ModelLibraryPolicy.size(model.bytes), model.license?.label].compactMap { $0 }.joined(separator: " · "))
     }
 
     private func progressView(_ progress: LocalModelPullProgress) -> some View {

@@ -33,7 +33,7 @@ private final class FailingEmbedder: ModelFolderEmbedding, @unchecked Sendable {
 
 @Suite struct ModelFolderSafetyTests {
     private func folder(_ files: [String: String]) throws -> URL {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("noodle-folder-safety.\(UUID())")
+        let root = testFolder.appendingPathComponent("noodle-folder-safety.\(UUID())")
         for (path, text) in files {
             let url = root.appendingPathComponent(path)
             try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -84,7 +84,7 @@ private final class FailingEmbedder: ModelFolderEmbedding, @unchecked Sendable {
     @Test func theIndexListsItsFilesWithoutLoadingVectors() throws {
         var index = ModelFolderIndex(model: "m")
         try index.append(.init(path: "a.md", size: 1, modified: 0, chunkCount: 1), chunks: [.init(file: "a.md", page: nil, line: 1, text: "a")], vectors: [[1]])
-        let home = FileManager.default.temporaryDirectory.appendingPathComponent("noodle-index-paths.\(UUID())")
+        let home = testFolder.appendingPathComponent("noodle-index-paths.\(UUID())")
         defer { try? FileManager.default.removeItem(at: home) }
         let id = UUID()
         try index.write(id, home: home)

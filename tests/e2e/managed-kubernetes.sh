@@ -247,6 +247,48 @@ EOF
   trap - EXIT
 }
 
+# A name no registry has: only a copy from this Mac can start the pod. The page is a file in the image.
+k8s_build_page() { # <tag> <text>
+  local dir=$K8S_STATE/page; mkdir -p "$dir"
+  printf 'FROM %s\nRUN echo "%s" >/page\nCMD ["sh","-c","trap exit TERM; sleep 3600 & wait"]\n' "$IMG" "$2" >"$dir/Dockerfile"
+  d build -q -t "$1" "$dir" >/dev/null
+}
+k8s_page() { kc exec deploy/local-page -- cat /page 2>/dev/null; }
+t_kubernetes_runs_an_image_built_on_this_mac() {
+  k8s_prepare
+  k8s_ready
+  trap 'kc delete deploy local-page --ignore-not-found >/dev/null 2>&1; d rmi -f e2e-local/page:dev e2e-local/late:dev e2e-local/base:dev >/dev/null 2>&1 || true' EXIT
+  k8s_build_page e2e-local/page:dev one
+  local first; first=$(d image inspect -f '{{.Id}}' e2e-local/page:dev)
+  kc create deployment local-page --image=e2e-local/page:dev >/dev/null
+  kc patch deployment local-page --type=json -p '[{"op":"add","path":"/spec/template/spec/containers/0/imagePullPolicy","value":"IfNotPresent"}]' >/dev/null
+  kc rollout status deployment/local-page --timeout=180s
+  eq "$(k8s_page)" one
+  # the same tag, built again
+  k8s_build_page e2e-local/page:dev two
+  wait_for 60 sh -c "$DOCKER exec noodle-k3s crictl inspecti docker.io/e2e-local/page:dev | grep -q \"\$($DOCKER image inspect -f '{{index .RootFS.Layers 1}}' e2e-local/page:dev)\""
+  kc rollout restart deployment/local-page >/dev/null
+  kc rollout status deployment/local-page --timeout=180s
+  wait_for 30 sh -c "[ \"\$(HOME=$K8S_HOME KUBECONFIG=$NOODLE_HOME/kubernetes/kubeconfig $KUBECTL exec deploy/local-page -- cat /page 2>/dev/null)\" = two ]"
+  # built while the cluster was off, and asked for later
+  nk stop >/dev/null
+  k8s_build_page e2e-local/late:dev three
+  k8s_build_page e2e-local/page:dev four
+  nk start --timeout 600 >/dev/null
+  k8s_ready
+  kc set image deployment/local-page page=e2e-local/late:dev >/dev/null
+  kc rollout status deployment/local-page --timeout=300s
+  eq "$(k8s_page)" three
+  # a tag copied before is brought up to date at the start, without a pod asking
+  wait_for 60 sh -c "$DOCKER exec noodle-k3s crictl images --no-trunc -q | grep -q $(d image inspect -f '{{.Id}}' e2e-local/page:dev)"
+  # tagging an image copies the new name only
+  d tag "$IMG" e2e-local/base:dev
+  wait_for 60 sh -c "$DOCKER exec noodle-k3s crictl inspecti -q docker.io/e2e-local/base:dev >/dev/null"
+  fails d exec noodle-k3s crictl inspecti -q "docker.io/library/$IMG"
+  lacks "$(nk status)" 'could not be copied'
+  lacks "$(d exec noodle-k3s crictl images --no-trunc -q)" "$first"    # replaced builds do not pile up in the cluster
+}
+
 t_kubernetes_port_forward_works() {
   k8s_prepare
   k8s_apply_web

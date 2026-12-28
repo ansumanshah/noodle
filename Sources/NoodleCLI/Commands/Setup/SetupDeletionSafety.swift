@@ -1,4 +1,5 @@
 import Foundation
+import NoodleCore
 
 private let dataFolderMarker = ".noodle-data"
 private let dataFolderIdentity = "dev.getnoodle.data.v1\n"
@@ -43,7 +44,7 @@ func setupLockStoppedMachines() throws -> [Int32] {
         }
         return locks
     } catch {
-        for fd in locks { close(fd) }
+        for fd in locks { DataFolderCopy.unlock(fd) }
         throw error
     }
 }

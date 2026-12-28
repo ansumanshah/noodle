@@ -21,7 +21,7 @@ private final class RegistryProtocol: URLProtocol, @unchecked Sendable {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [RegistryProtocol.self]
         return RegistryClient(config: DockerConfig(configDir: URL(fileURLWithPath: "/nonexistent"), environment: [:]),
-                              tempDirectory: FileManager.default.temporaryDirectory, sessionConfiguration: configuration)
+                              tempDirectory: testFolder, sessionConfiguration: configuration)
     }
 
     @Test func testHubCacheMustBeOnThisMac() {
@@ -57,7 +57,7 @@ private final class RegistryProtocol: URLProtocol, @unchecked Sendable {
     }
 
     @Test func credentialRedirectsStayOnOrigin() throws {
-        let transport = Transport(tempDirectory: FileManager.default.temporaryDirectory)
+        let transport = Transport(tempDirectory: testFolder)
         let session = URLSession(configuration: .ephemeral)
         defer { session.invalidateAndCancel() }
         let origin = URL(string: "https://registry.example/token")!
@@ -85,7 +85,7 @@ private final class RegistryProtocol: URLProtocol, @unchecked Sendable {
         #expect(redirected(URLRequest(url: origin), to: "https://cdn.example/blob") != nil)
         #expect(redirected(URLRequest(url: origin), to: "http://cdn.example/blob") == nil)
 
-        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let file = testFolder.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: file) }
         try Data("private image".utf8).write(to: file)
         var upload = URLRequest(url: origin)
@@ -161,7 +161,7 @@ private final class RegistryProtocol: URLProtocol, @unchecked Sendable {
     }
 
     @Test func invalidDigestNeverResolvesToAPath() throws {
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("digest-\(UUID())")
+        let dir = testFolder.appendingPathComponent("digest-\(UUID())")
         defer { try? FileManager.default.removeItem(at: dir) }
         let store = BlobStore(paths: NoodlePaths(root: dir))
         for bad in ["sha256:../../x", "../../etc/passwd", "sha256:" + String(repeating: "g", count: 64)] {

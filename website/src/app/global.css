@@ -720,3 +720,9 @@ body {
 .dark .shot-float {
   filter: drop-shadow(0 18px 28px rgb(0 0 0 / 0.6));
 }
+
+/* The page with all four apps: Noodle's heading font, and its header's height. */
+.apps-page {
+  --apps-display: var(--font-display);
+  --apps-top: 64px;
+}

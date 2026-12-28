@@ -55,6 +55,8 @@ public actor VMController {
     var bootGate: (@Sendable () async -> Void)?
     func setBootGate(_ gate: @escaping @Sendable () async -> Void) { bootGate = gate }
     private var machineStarted = false
+    /// This disk could not be repaired but may still mount: checking it again at every wake would only cost time.
+    private var gaveUpRepairing = false
 
     public var readiness: (state: VMState, vmRunning: Bool) {
         (state, machineStarted)
@@ -114,6 +116,8 @@ public actor VMController {
             await waitUntilStopped()
             try await ensureRunning()
         case .stopped:
+            // The guest can power off during a start that is still going (it may be repairing the disk): join that start.
+            if let t = startTask { try await t.value; return }
             // Set before any suspension so concurrent callers see .starting and share this task.
             transition(.starting)
             let task = Task { try await self.coldBoot() }
@@ -137,29 +141,25 @@ public actor VMController {
             try paths.ensureDirectories()
             let boot = VMBootConfiguration(paths: paths, settings: settings, role: role)
             try FileManager.default.createDirectory(at: boot.dataDisk.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try Self.prepareDataDisk(boot.dataDisk, sizeBytes: UInt64(settings.diskGiB) << 30)
-            bootEpoch += 1
-            let epoch = bootEpoch
-            let machine = VirtualMachineHost(configuration: boot) { [weak self] error in
-                Task { await self?.vmStopped(epoch: epoch, error: error) }
+            var checkedDisk = false, repairFailure: Error?
+            if !gaveUpRepairing, DiskRepair.isDamaged(boot.dataDisk) {
+                checkedDisk = true
+                // Linux may still mount a disk with recorded errors, so a failed repair does not stop the start.
+                do { _ = try await Self.repairDataDisk(boot.dataDisk) } catch {
+                    repairFailure = error
+                    gaveUpRepairing = true
+                    Self.note("could not repair the Linux disk: \(error)")
+                }
             }
-            host = machine
-            for (port, handler) in guestListeners { machine.setGuestListener(port: port, handler: handler) }
-            let tPrepared = ContinuousClock.now
-            try await machine.start()
-            let tStarted = ContinuousClock.now
-            machineStarted = host === machine
-            log.info("VM started, waiting for NoodleGuest")
-            await machine.waitForAnnounce(timeout: .milliseconds(100))
-            let tAnnounced = ContinuousClock.now
-            // Wait for the agent: the control port starts accepting once /init finished.
-            try await waitForAgent(machine)
-            log.debug("boot stages ms: prepare \((tPrepared - t0).totalMilliseconds) start \((tStarted - tPrepared).totalMilliseconds) announce \((tAnnounced - tStarted).totalMilliseconds) agent \((ContinuousClock.now - tAnnounced).totalMilliseconds)")
-            transition(.running)
-            let d = ContinuousClock.now - t0
-            lastBootDuration = d
-            bootCount += 1
-            log.info("VM cold boot \(d.totalMilliseconds) ms (agent ready)")
+            try Self.prepareDataDisk(boot.dataDisk, sizeBytes: UInt64(settings.diskGiB) << 30)
+            do { try await bootGuest(boot, since: t0) } catch let stopped as GuestStoppedEarly {
+                // Most often a disk Linux cannot mount. Check it once, and start again only if that changed something.
+                if let repairFailure { throw repairFailure }
+                guard !checkedDisk, try await Self.repairDataDisk(boot.dataDisk) else { throw stopped }
+                transition(.starting)
+                try await bootGuest(boot, since: t0)
+            }
+            DiskRepair.removeOriginalsAfterStart(of: boot.dataDisk)
             await hooks.didBoot()
             armTimer()
         } catch {
@@ -172,12 +172,49 @@ public actor VMController {
         }
     }
 
+    /// The guest powered off before its agent was ready.
+    private struct GuestStoppedEarly: Error, CustomStringConvertible {
+        let log: String
+        var description: String {
+            "VM start failed: Linux stopped before it was ready, and checking its disk did not help. Run `noodle debug boot-console`, start again, then see \(log)"
+        }
+    }
+
+    /// One boot: start the machine and wait until its agent answers.
+    private func bootGuest(_ boot: VMBootConfiguration, since t0: ContinuousClock.Instant) async throws {
+        bootEpoch += 1
+        let epoch = bootEpoch
+        let machine = VirtualMachineHost(configuration: boot) { [weak self] error in
+            Task { await self?.vmStopped(epoch: epoch, error: error) }
+        }
+        host = machine
+        for (port, handler) in guestListeners { machine.setGuestListener(port: port, handler: handler) }
+        let tPrepared = ContinuousClock.now
+        try await machine.start()
+        let tStarted = ContinuousClock.now
+        machineStarted = host === machine
+        log.info("VM started, waiting for NoodleGuest")
+        await machine.waitForAnnounce(timeout: .milliseconds(100))
+        let tAnnounced = ContinuousClock.now
+        // Wait for the agent: the control port starts accepting once /init finished.
+        try await waitForAgent(machine)
+        log.debug("boot stages ms: prepare \((tPrepared - t0).totalMilliseconds) start \((tStarted - tPrepared).totalMilliseconds) announce \((tAnnounced - tStarted).totalMilliseconds) agent \((ContinuousClock.now - tAnnounced).totalMilliseconds)")
+        transition(.running)
+        let d = ContinuousClock.now - t0
+        lastBootDuration = d
+        bootCount += 1
+        log.info("VM cold boot \(d.totalMilliseconds) ms (agent ready)")
+    }
+
     private func waitForAgent(_ machine: VirtualMachineHost) async throws {
         let deadline = ContinuousClock.now + .seconds(45)
         // The agent announces itself on the ready port, so this returns as soon as its listeners exist. The periodic
         // retry only matters when that connection never arrives.
         var lastError: Error = VMError.notRunning
         while ContinuousClock.now < deadline {
+            guard host === machine else {
+                throw GuestStoppedEarly(log: role == .main ? paths.vmLog.path : paths.workloadVMLog.path)
+            }
             do {
                 let fd = try await machine.connect(port: NoodleWire.controlPort)
                 close(fd)

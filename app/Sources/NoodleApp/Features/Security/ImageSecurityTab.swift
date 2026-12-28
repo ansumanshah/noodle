@@ -132,7 +132,7 @@ struct ImageSecurityTab: View {
                             Text(match.vulnerability.id).font(.callout.monospaced()).textSelection(.enabled)
                             Spacer()
                             Text(match.vulnerability.severity).font(.caption.weight(.semibold))
-                                .foregroundStyle(ScanReport.rank(match.vulnerability.severity) < 2 ? Status.error : .secondary)
+                                .foregroundStyle(ScanReport.rank(match.vulnerability.severity) < 2 ? Status.errorInk : .secondary)
                         }
                         Text("\(match.artifact.name) \(match.artifact.version ?? "")").font(.callout)
                         Text(fixes.isEmpty ? "No fix listed" : "Fixed in \(fixes.joined(separator: ", "))")

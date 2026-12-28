@@ -137,7 +137,7 @@ import NoodleModels
     }
 
     private func makeSession(footprintBeforeLoad: UInt64?) throws -> (URL, ModelStore, ModelRunner.Session) {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("noodle-unload-test-\(UUID().uuidString)")
+        let root = testFolder.appendingPathComponent("noodle-unload-test-\(UUID().uuidString)")
         let modelsDir = root.appendingPathComponent("models", isDirectory: true)
         try FileManager.default.createDirectory(at: modelsDir, withIntermediateDirectories: true)
         try Data().write(to: modelsDir.appendingPathComponent("direct-connection"))

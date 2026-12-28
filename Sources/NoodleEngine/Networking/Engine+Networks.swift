@@ -62,9 +62,10 @@ extension Engine {
             throw EngineError.conflict("network with name \(req.Name) already exists")
         }
         guard ["bridge", "", "default"].contains(req.Driver) else {
-            throw EngineError.invalid("plugin \"\(req.Driver)\" not found (only the bridge driver is supported)")
+            throw EngineError.invalid("plugin \"\(req.Driver)\" not found: only the bridge driver is supported. Remove the driver; containers then get an ordinary network inside the Linux VM, and published ports are reachable on your Mac")
         }
         guard req.EnableIPv4 != false || req.EnableIPv6 else { throw EngineError.invalid("IPv4 or IPv6 must be enabled") }
+        try NetworkOptions.validate(req)
         let pool = try resolvePool(req)
         let pool6 = try resolvePool6(req)
         let id = IDs.random64()

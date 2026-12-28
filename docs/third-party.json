@@ -46,6 +46,182 @@
       "ships": "app"
     },
     {
+      "id": "mysql-nio",
+      "version": "1.10.0",
+      "license": "MIT",
+      "source": "https://github.com/vapor/mysql-nio",
+      "use": "Linked host dependency",
+      "pin": {
+        "kind": "swift"
+      },
+      "ships": "app"
+    },
+    {
+      "id": "postgres-nio",
+      "version": "1.33.3",
+      "license": "MIT",
+      "source": "https://github.com/vapor/postgres-nio",
+      "use": "Linked host dependency",
+      "pin": {
+        "kind": "swift"
+      },
+      "ships": "app"
+    },
+    {
+      "id": "swift-asn1",
+      "version": "1.8.1",
+      "license": "Apache-2.0",
+      "source": "https://github.com/apple/swift-asn1",
+      "use": "Linked host dependency",
+      "pin": {
+        "kind": "swift"
+      },
+      "ships": "app"
+    },
+    {
+      "id": "swift-algorithms",
+      "version": "1.2.1",
+      "license": "Apache-2.0",
+      "source": "https://github.com/apple/swift-algorithms",
+      "use": "Linked host dependency",
+      "pin": {
+        "kind": "swift"
+      },
+      "ships": "app"
+    },
+    {
+      "id": "swift-numerics",
+      "version": "1.1.1",
+      "license": "Apache-2.0",
+      "source": "https://github.com/apple/swift-numerics",
+      "use": "Linked host dependency",
+      "pin": {
+        "kind": "swift"
+      },
+      "ships": "app"
+    },
+    {
+      "id": "swift-async-algorithms",
+      "version": "1.1.7",
+      "license": "Apache-2.0",
+      "source": "https://github.com/apple/swift-async-algorithms",
+      "use": "Linked host dependency",
+      "pin": {
+        "kind": "swift"
+      },
+      "ships": "app"
+    },
+    {
+      "id": "swift-crypto",
+      "version": "5.4.0",
+      "license": "Apache-2.0; BoringSSL (Apache-2.0, ISC, OpenSSL)",
+      "source": "https://github.com/apple/swift-crypto",
+      "use": "Linked host dependency; includes BoringSSL",
+      "pin": {
+        "kind": "swift"
+      },
+      "ships": "app"
+    },
+    {
+      "id": "swift-log",
+      "version": "1.18.0",
+      "license": "Apache-2.0",
+      "source": "https://github.com/apple/swift-log",
+      "use": "Linked host dependency",
+      "pin": {
+        "kind": "swift"
+      },
+      "ships": "app"
+    },
+    {
+      "id": "swift-metrics",
+      "version": "2.13.1",
+      "license": "Apache-2.0",
+      "source": "https://github.com/apple/swift-metrics",
+      "use": "Linked host dependency",
+      "pin": {
+        "kind": "swift"
+      },
+      "ships": "app"
+    },
+    {
+      "id": "swift-nio-ssl",
+      "version": "2.39.1",
+      "license": "Apache-2.0; BoringSSL (Apache-2.0, ISC, OpenSSL)",
+      "source": "https://github.com/apple/swift-nio-ssl",
+      "use": "Linked host dependency; includes BoringSSL",
+      "pin": {
+        "kind": "swift"
+      },
+      "ships": "app"
+    },
+    {
+      "id": "swift-nio-transport-services",
+      "version": "1.28.1",
+      "license": "Apache-2.0",
+      "source": "https://github.com/apple/swift-nio-transport-services",
+      "use": "Linked host dependency",
+      "pin": {
+        "kind": "swift"
+      },
+      "ships": "app"
+    },
+    {
+      "id": "swift-service-lifecycle",
+      "version": "2.13.0",
+      "license": "Apache-2.0",
+      "source": "https://github.com/swift-server/swift-service-lifecycle",
+      "use": "Linked host dependency",
+      "pin": {
+        "kind": "swift"
+      },
+      "ships": "app"
+    },
+    {
+      "id": "bson",
+      "version": "8.2.2",
+      "license": "MIT",
+      "source": "https://github.com/orlandos-nl/BSON",
+      "use": "Linked host dependency",
+      "pin": {
+        "kind": "swift"
+      },
+      "ships": "app"
+    },
+    {
+      "id": "dnsclient",
+      "version": "2.7.0",
+      "license": "MIT",
+      "source": "https://github.com/orlandos-nl/DNSClient",
+      "use": "Linked host dependency",
+      "pin": {
+        "kind": "swift"
+      },
+      "ships": "app"
+    },
+    {
+      "id": "mongokitten",
+      "version": "7.17.0",
+      "license": "MIT",
+      "source": "https://github.com/orlandos-nl/MongoKitten",
+      "use": "Linked host dependency",
+      "pin": {
+        "kind": "swift"
+      },
+      "ships": "app"
+    },
+    {
+      "id": "swift-distributed-tracing",
+      "version": "1.8.0",
+      "license": "Apache-2.0",
+      "source": "https://github.com/apple/swift-distributed-tracing",
+      "use": "Linked host dependency",
+      "pin": {
+        "kind": "swift"
+      },
+      "ships": "app"
+    },
+    {
       "id": "linux",
       "version": "6.18.70",
       "license": "GPL-2.0-only",
@@ -663,6 +839,18 @@
       "ships": "adapter"
     },
     {
+      "id": "golang.org/x/crypto",
+      "version": "v0.61.0",
+      "license": "BSD-3-Clause",
+      "source": "https://go.googlesource.com/crypto",
+      "use": "On-demand BuildKit adapter dependency",
+      "pin": {
+        "kind": "go"
+      },
+      "licenseVerification": "Confirmed 2026-12-25 against LICENSE in the module at v0.61.0; sha256 911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad.",
+      "ships": "adapter"
+    },
+    {
       "id": "golang.org/x/text",
       "version": "v0.45.0",
       "license": "BSD-3-Clause",
@@ -1092,6 +1280,20 @@
         "path": "Sources/NoodleCLI/Commands/Models/ModelCatalog+Media.swift",
         "pattern": "huggingface\\.co/mlx\\-community/Inkling\\-2\\-Mini\\-oQ4e\\-mtp/resolve/([a-f0-9]{40})/"
       },
+      "ships": "download"
+    },
+    {
+      "id": "hf.co/LiquidAI/LFM3-Audio-2B-GGUF:Q4_K_M",
+      "version": "16545e15b5d3a32fb419bc7a35a5874eff7ff830",
+      "license": "LicenseRef-LFM-Open-1.0",
+      "source": "https://huggingface.co/LiquidAI/LFM3-Audio-2B-GGUF",
+      "use": "On-demand voice model through llama.cpp: hears, speaks and calls tools",
+      "pin": {
+        "kind": "regex",
+        "path": "Sources/NoodleCLI/Commands/Models/ModelCatalog+Large.swift",
+        "pattern": "huggingface\\.co/LiquidAI/LFM3\\-Audio\\-2B\\-GGUF/resolve/([a-f0-9]{40})/"
+      },
+      "note": "Not open source. LFM Open License v1.0: commercial use only for entities under 10 million USD yearly revenue. LICENSE is in the model repository.",
       "ships": "download"
     },
     {

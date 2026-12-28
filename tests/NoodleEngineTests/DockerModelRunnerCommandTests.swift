@@ -55,8 +55,7 @@ struct DockerModelRunnerCommandTests {
     }
 
     private func commandFixture(_ script: String) throws -> (home: URL, binary: URL) {
-        let home = FileManager.default.temporaryDirectory.appendingPathComponent("noodle-dmr-command-" + UUID().uuidString)
-        try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
+        let home = try scratchDir("dmr-command")
         let binary = home.appendingPathComponent("noodle")
         try Data((script + "\n").utf8).write(to: binary)
         try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: binary.path)

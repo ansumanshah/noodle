@@ -33,6 +33,86 @@ Licence: Apache-2.0
 Source: https://github.com/apple/swift-system
 Use: Linked host dependency
 
+mysql-nio 1.10.0
+Licence: MIT
+Source: https://github.com/vapor/mysql-nio
+Use: Linked host dependency
+
+postgres-nio 1.33.3
+Licence: MIT
+Source: https://github.com/vapor/postgres-nio
+Use: Linked host dependency
+
+swift-asn1 1.8.1
+Licence: Apache-2.0
+Source: https://github.com/apple/swift-asn1
+Use: Linked host dependency
+
+swift-algorithms 1.2.1
+Licence: Apache-2.0
+Source: https://github.com/apple/swift-algorithms
+Use: Linked host dependency
+
+swift-numerics 1.1.1
+Licence: Apache-2.0
+Source: https://github.com/apple/swift-numerics
+Use: Linked host dependency
+
+swift-async-algorithms 1.1.7
+Licence: Apache-2.0
+Source: https://github.com/apple/swift-async-algorithms
+Use: Linked host dependency
+
+swift-crypto 5.4.0
+Licence: Apache-2.0; BoringSSL (Apache-2.0, ISC, OpenSSL)
+Source: https://github.com/apple/swift-crypto
+Use: Linked host dependency; includes BoringSSL
+
+swift-log 1.18.0
+Licence: Apache-2.0
+Source: https://github.com/apple/swift-log
+Use: Linked host dependency
+
+swift-metrics 2.13.1
+Licence: Apache-2.0
+Source: https://github.com/apple/swift-metrics
+Use: Linked host dependency
+
+swift-nio-ssl 2.39.1
+Licence: Apache-2.0; BoringSSL (Apache-2.0, ISC, OpenSSL)
+Source: https://github.com/apple/swift-nio-ssl
+Use: Linked host dependency; includes BoringSSL
+
+swift-nio-transport-services 1.28.1
+Licence: Apache-2.0
+Source: https://github.com/apple/swift-nio-transport-services
+Use: Linked host dependency
+
+swift-service-lifecycle 2.13.0
+Licence: Apache-2.0
+Source: https://github.com/swift-server/swift-service-lifecycle
+Use: Linked host dependency
+
+bson 8.2.2
+Licence: MIT
+Source: https://github.com/orlandos-nl/BSON
+Use: Linked host dependency
+
+dnsclient 2.7.0
+Licence: MIT
+Source: https://github.com/orlandos-nl/DNSClient
+Use: Linked host dependency
+
+mongokitten 7.17.0
+Licence: MIT
+Source: https://github.com/orlandos-nl/MongoKitten
+Use: Linked host dependency
+
+swift-distributed-tracing 1.8.0
+Licence: Apache-2.0
+Source: https://github.com/apple/swift-distributed-tracing
+Use: Linked host dependency
+
 linux 6.18.70
 Licence: GPL-2.0-only
 Source: https://www.kernel.org/
@@ -84,6 +164,13 @@ Copyright (c) 2026 David Dalcu.
 Tini 0.19.0 (https://github.com/krallin/tini), MIT.
 Bundled in the guest initramfs as docker-init.
 Copyright (c) 2015 Thomas Orozco <thomas@orozco.fr>
+
+Database clients (MIT), used only by the Noodle application for Data:
+PostgresNIO (https://github.com/vapor/postgres-nio), Copyright (c) 2019 Tanner Nelson
+MySQLNIO (https://github.com/vapor/mysql-nio), Copyright (c) 2023 Qutheory, LLC
+MongoKitten (https://github.com/orlandos-nl/MongoKitten), Copyright (c) 2016-2023 Joannis Orlandos & Robbert Brandsma
+BSON (https://github.com/orlandos-nl/BSON), Copyright (c) 2016-2023 Robbert Brandsma & Joannis Orlandos
+DNSClient (https://github.com/orlandos-nl/DNSClient), Copyright (c) 2021 Joannis Orlandos <joannis@orlandos.nl>
 
 Terminal colour palettes in the Noodle application come from
 iTerm2-Color-Schemes (https://github.com/mbadolato/iTerm2-Color-Schemes),
@@ -390,6 +477,11 @@ Licence: Apache-2.0
 Source: https://go.opentelemetry.io/otel/trace
 Use: On-demand BuildKit adapter dependency
 
+golang.org/x/crypto v0.61.0
+Licence: BSD-3-Clause
+Source: https://go.googlesource.com/crypto
+Use: On-demand BuildKit adapter dependency
+
 golang.org/x/text v0.45.0
 Licence: BSD-3-Clause
 Source: https://go.googlesource.com/text
@@ -572,6 +664,12 @@ inkling2-mini 3eea042751cd296b7266628a8342c1749242e1fe
 Licence: Apache-2.0
 Source: https://huggingface.co/mlx-community/Inkling-2-Mini-oQ4e-mtp
 Use: On-demand chat model with image input, for Macs with 32 GB or more
+
+hf.co/LiquidAI/LFM3-Audio-2B-GGUF:Q4_K_M 16545e15b5d3a32fb419bc7a35a5874eff7ff830
+Licence: LicenseRef-LFM-Open-1.0
+Source: https://huggingface.co/LiquidAI/LFM3-Audio-2B-GGUF
+Use: On-demand voice model through llama.cpp: hears, speaks and calls tools
+Note: Not open source. LFM Open License v1.0: commercial use only for entities under 10 million USD yearly revenue. LICENSE is in the model repository.
 
 ltx-2.5-video e8f8c97cd6e4ff9c997e0d382c027ad9b61776bb
 Licence: LicenseRef-LTX-2-Community

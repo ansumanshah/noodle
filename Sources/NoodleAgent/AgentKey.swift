@@ -15,6 +15,11 @@ public struct AgentAPIKey: Sendable, CustomStringConvertible, CustomDebugStringC
         value = Array(trimmed.utf8)
     }
 
+    /// Whether this is plainly another company's key. Sent to the wrong one, it would be known there.
+    public func isForeign(to agent: AgentProgram) -> Bool {
+        (agent == .codex ? ["sk-ant-"] : ["sk-proj-", "sk-svcacct-"]).contains { value.starts(with: Array($0.utf8)) }
+    }
+
     /// One line for the proxy's stdin.
     public var stdinLine: Data { Data(value + [0x0A]) }
 
@@ -32,12 +37,13 @@ public struct AgentKeySource: Sendable, CustomStringConvertible {
     private let inline: String?
 
     public init(command: [String]) { self.command = command; inline = nil }
-    private init(environmentKey: String) { command = []; inline = environmentKey }
+    private init(environmentKey: String, variable: String = environmentKeyName) { command = []; inline = environmentKey; self.variable = variable }
+    private var variable = environmentKeyName
 
     public static let defaultKeyName = "ANTHROPIC_CREDITS_KEY"
     public static let environmentKeyName = "ANTHROPIC_API_KEY"
 
-    public var description: String { inline != nil ? "$\(Self.environmentKeyName)" : (command.first.map { URL(fileURLWithPath: $0).lastPathComponent } ?? "none") }
+    public var description: String { inline != nil ? "$\(variable)" : (command.first.map { URL(fileURLWithPath: $0).lastPathComponent } ?? "none") }
 
     /// `NOODLE_AGENT_KEY_COMMAND` (split on spaces, no shell), then `ANTHROPIC_API_KEY`, then fnox resolved to an
     /// absolute path, since GUI-launched processes get a bare PATH.
@@ -48,6 +54,13 @@ public struct AgentKeySource: Sendable, CustomStringConvertible {
         if let key = environment[environmentKeyName], !key.isEmpty { return AgentKeySource(environmentKey: key) }
         guard let fnox = findExecutable("fnox", environment: environment, home: home) else { return nil }
         return AgentKeySource(command: [fnox, "get", defaultKeyName])
+    }
+
+    /// Codex takes `OPENAI_API_KEY` and nothing else. The key command and fnox's name are for an Anthropic key, which
+    /// would otherwise go to OpenAI.
+    public static func resolve(for agent: AgentProgram, environment: [String: String], home: String) -> AgentKeySource? {
+        guard agent == .codex else { return resolve(environment: environment, home: home) }
+        return environment[agent.keyVariable].flatMap { $0.isEmpty ? nil : AgentKeySource(environmentKey: $0, variable: agent.keyVariable) }
     }
 
     public func fetch(environment: [String: String] = ProcessInfo.processInfo.environment) throws -> AgentAPIKey {

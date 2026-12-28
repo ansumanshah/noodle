@@ -4,7 +4,7 @@
 
 # `noodle logs` and `noodle diagnostics` read files only, so they run against a made-up home with known content.
 diag_home() { # sets DH; fills daemon and vm logs with a secret, a home path and 300 numbered lines
-  DH=$(mktemp -d /tmp/noodle-diag.XXXXXX)
+  DH=$(mktemp -d "${E2E_HOME_ROOT:-/tmp}/noodle-diag.XXXXXX")
   local i
   { for i in $(seq 1 300); do echo "line $i ok"; done
     echo "pull https://deploy:hunter2-pw@registry.example/v2/ failed"

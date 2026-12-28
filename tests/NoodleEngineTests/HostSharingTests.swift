@@ -4,7 +4,7 @@ import Testing
 
 @Suite struct HostSharingTests {
     @Test func volumeNoCopyOptionsReachGuest() async throws {
-        let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let base = testFolder.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: base) }
         let engine = Engine(paths: NoodlePaths(root: base))
         let data = Data(#"{"Binds":["named:/one:nocopy"],"Mounts":[{"Type":"volume","Source":"other","Target":"/two","VolumeOptions":{"NoCopy":true}}]}"#.utf8)
@@ -15,7 +15,7 @@ import Testing
     }
 
     @Test func directoryBindsResolveAliasesAndRejectFiles() async throws {
-        let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let base = testFolder.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: base) }
         let dir = base.appendingPathComponent("directory")
         let alias = base.appendingPathComponent("alias")
@@ -38,7 +38,7 @@ import Testing
     }
 
     @Test func fileBindsRequireCurrentCanonicalApproval() async throws {
-        let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let base = testFolder.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: base) }
         let allowed = base.appendingPathComponent("allowed")
         let outside = base.appendingPathComponent("allowed-sibling")

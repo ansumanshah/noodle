@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Capture the website's product screens from the app's demo mode, headless: no window is fronted or activated.
-# Usage: just app && scripts/capture-site-shots.sh [name...]   (names: containers models runners overview)
+# Usage: just app && scripts/capture-site-shots.sh [name...]   (names: containers models data stores runners overview)
 # The window is 1160x656 pt: the narrowest size where the toolbar keeps its full labels on every page.
 # Writes website/public/media/<name>-{light,dark}.webp, cleaned up by scripts/frame-shot.sh (window only, transparent). Look at every frame before committing.
 set -euo pipefail
@@ -30,6 +30,8 @@ args_for() {
   case $1 in
     containers) echo "--demo --demo-healthy --open-container=shop-api-1" ;;
     models) echo "--demo --demo-healthy --open-route=chat --demo-models=running" ;;
+    data) echo "--demo --demo-healthy --open-route=data" ;;
+    stores) echo "--demo --demo-healthy --open-container=minio" ;;
     runners) echo "--demo --demo-healthy --open-route=runners" ;;
     overview) echo "--demo --demo-healthy --open-route=overview" ;;
     *) echo "unknown shot: $1" >&2; exit 2 ;;
@@ -58,5 +60,5 @@ capture() { # name mode
   echo "$out/$name-$mode.webp (frame $best, $bestdiff pixels changed)"
 }
 
-names=("$@"); [[ ${#names[@]} -gt 0 ]] || names=(containers models runners)
+names=("$@"); [[ ${#names[@]} -gt 0 ]] || names=(containers models data stores runners)
 for n in "${names[@]}"; do for m in light dark; do capture "$n" "$m"; done; done

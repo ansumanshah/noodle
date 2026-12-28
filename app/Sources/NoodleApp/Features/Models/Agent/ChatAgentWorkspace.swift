@@ -12,6 +12,10 @@ struct ChatAgentChange: Identifiable, Equatable, Sendable {
     var runsCode = false
     /// Fingerprint of the copy's file when it was listed. Apply refuses any other content.
     var content: String?
+    /// Content the review cannot show, because it is binary, larger than 1 MB or a link.
+    var unseen: Unseen?
+    /// `old`: the file it replaces, with its size, whatever the new one is. `new`: only the agent's version.
+    enum Unseen: Equatable, Sendable { case old(bytes: Int64), new }
     var id: String { path }
 
     static func runsCode(_ path: String) -> Bool {
@@ -34,6 +38,14 @@ struct ChatAgentWorkspace: Sendable {
 
     /// Secret-looking files the copy leaves out unless the person includes them; the bar says how many.
     var secretsLeftOut: [String] = []
+    /// Where Apply puts a file the agent deleted. The review cannot see into `skipped` folders, so a "deleted" file may
+    /// have been moved into one and be the only copy: it goes to the Trash, never away for good. Tests replace this.
+    var trash: @Sendable (URL) throws -> Void = ChatAgentWorkspace.moveToTrash
+    static let moveToTrash: @Sendable (URL) throws -> Void = { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) }
+    /// Where Apply keeps both versions of each file, so it can be undone.
+    var undo: ChatAgentUndoStore
+    /// The Applies this copy made. After one is undone the review compares with the folder as it is then.
+    var records: Set<UUID> = []
     /// Folders the review and Apply never look at; Apply never writes into them.
     static let skipped: Set<String> = [".git", "node_modules", ".venv", "venv", "__pycache__", ".build", "target", ".DS_Store"]
     static let maximumFiles = 20_000
@@ -41,7 +53,8 @@ struct ChatAgentWorkspace: Sendable {
 
     /// Clones `source` into `<root>/<session>/work` (APFS clone, so near free) and fingerprints it. Refuses folders
     /// that would copy Noodle's own data (`protected`) or too much, before copying anything.
-    static func prepare(source: URL, root: URL, session: String, protected: [URL] = [], includeSecrets: Bool = false) throws -> ChatAgentWorkspace {
+    static func prepare(source: URL, root: URL, session: String, undo: ChatAgentUndoStore, protected: [URL] = [],
+                        includeSecrets: Bool = false) throws -> ChatAgentWorkspace {
         let source = source.standardizedFileURL.resolvingSymlinksInPath()
         try ChatAgentFolderCheck.refuse(source, protected: protected + [root])
         let plan = try ChatAgentFolderCheck.plan(source, includeSecrets: includeSecrets)
@@ -52,7 +65,7 @@ struct ChatAgentWorkspace: Sendable {
         for folder in plan.folders { try fm.createDirectory(at: work.appendingPathComponent(folder), withIntermediateDirectories: true) }
         // copyItem keeps links as links and clones on APFS; skipped dependency folders are cloned whole.
         for item in plan.items { try fm.copyItem(at: source.appendingPathComponent(item), to: work.appendingPathComponent(item)) }
-        var workspace = ChatAgentWorkspace(source: source, work: work, baseline: try manifest(work))
+        var workspace = ChatAgentWorkspace(source: source, work: work, baseline: try manifest(work), undo: undo)
         workspace.secretsLeftOut = plan.secrets
         return workspace
     }
@@ -97,9 +110,10 @@ struct ChatAgentWorkspace: Sendable {
         let paths = Set(now.keys).union(baseline.keys)
         return paths.sorted().compactMap { path in
             switch (baseline[path], now[path]) {
-            case (nil, _?): ChatAgentChange(path: path, kind: .added, runsCode: runsCode(path), content: now[path])
+            case (nil, _?): ChatAgentChange(path: path, kind: .added, runsCode: runsCode(path), content: now[path], unseen: unseen(path, old: false))
             case (_?, nil): ChatAgentChange(path: path, kind: .deleted)
-            case let (old?, new?) where old != new: ChatAgentChange(path: path, kind: .modified, runsCode: runsCode(path), content: now[path])
+            case let (old?, new?) where old != new:
+                ChatAgentChange(path: path, kind: .modified, runsCode: runsCode(path), content: now[path], unseen: unseen(path, old: true))
             default: nil
             }
         }
@@ -113,16 +127,30 @@ struct ChatAgentWorkspace: Sendable {
         return ChatAgentChange.runsCode(path) || (executable(work.appendingPathComponent(path)) && !executable(source.appendingPathComponent(path)))
     }
 
+    /// What the review cannot show of a change. Said in its row, because the lines of a small new file say nothing about
+    /// the picture or database it replaces.
+    private func unseen(_ path: String, old: Bool) -> ChatAgentChange.Unseen? {
+        let live = source.appendingPathComponent(path)
+        if old, Self.text(live) == nil {
+            let size = (try? FileManager.default.attributesOfItem(atPath: live.path))?[.size] as? NSNumber
+            return .old(bytes: size?.int64Value ?? 0)
+        }
+        return Self.text(work.appendingPathComponent(path)) == nil ? .new : nil
+    }
+
+    /// The text of a regular file the review can show, at most 1 MB of UTF-8; nil for anything else.
+    private static func text(_ url: URL) -> String? {
+        guard let attributes = try? FileManager.default.attributesOfItem(atPath: url.path), attributes[.type] as? FileAttributeType == .typeRegular,
+              let size = attributes[.size] as? NSNumber, size.intValue <= ModelToolFiles.maximumFileBytes,
+              let data = try? Data(contentsOf: url) else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+
     /// The changed lines for the review, from the live folder's file to the copy's, with invisible characters written out.
     func diff(_ change: ChatAgentChange) -> String {
-        func text(_ url: URL) -> String? {
-            guard (try? Self.fingerprint(url.path)).flatMap({ $0 }).map({ !$0.hasPrefix("link:") }) == true,
-                  let data = try? Data(contentsOf: url), data.count <= ModelToolFiles.maximumFileBytes else { return nil }
-            return String(data: data, encoding: .utf8)
-        }
-        let old = text(source.appendingPathComponent(change.path))
-        if change.kind == .deleted { return String(localized: "Deleted") }
-        guard let new = text(work.appendingPathComponent(change.path)) else {
+        let old = Self.text(source.appendingPathComponent(change.path))
+        if change.kind == .deleted { return String(localized: "No longer here in the copy: deleted, renamed, or moved into a folder the review skips, such as node_modules. Apply moves your file to the Trash.") }
+        guard let new = Self.text(work.appendingPathComponent(change.path)) else {
             return String(localized: "Binary or large file, so its content is not shown here. Uncheck it if you do not trust it.")
         }
         let lines = ChatAgentPolicy.visibleLines(ModelToolFiles.diff(old: old, new: new))

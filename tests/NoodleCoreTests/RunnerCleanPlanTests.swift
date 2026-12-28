@@ -6,7 +6,7 @@ private let now = Date(timeIntervalSince1970: 2_000_000_000)
 private func daysAgo(_ n: Double) -> Date { now.addingTimeInterval(-n * 86_400) }
 
 private func fixture() throws -> URL {
-    let root = FileManager.default.temporaryDirectory.appendingPathComponent("runner-clean-\(UUID().uuidString)", isDirectory: true)
+    let root = testFolder.appendingPathComponent("runner-clean-\(UUID().uuidString)", isDirectory: true)
     try FileManager.default.createDirectory(at: root.appendingPathComponent("work/a"), withIntermediateDirectories: true)
     return root
 }
@@ -109,7 +109,7 @@ private func plan(_ root: URL, _ items: [RunnerCleanItem], busy: Set<String> = [
     }
 
     @Test func workFolderBusyResolvesSymlinks() throws {
-        let dir = URL(fileURLWithPath: "/tmp").appendingPathComponent("runner-clean-\(UUID().uuidString)/job1")
+        let dir = testFolder.appendingPathComponent("runner-clean-\(UUID().uuidString)/job1")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: dir.deletingLastPathComponent()) }
         let lsofPath = "/private" + dir.path + "/_work"  // lsof prints the resolved /private/tmp
@@ -133,7 +133,7 @@ private func plan(_ root: URL, _ items: [RunnerCleanItem], busy: Set<String> = [
     }
 
     @Test func symlinkedWorkFolderDoesNotReachItsTarget() throws {
-        let root = URL(fileURLWithPath: "/tmp").appendingPathComponent("runner-sweep-\(UUID().uuidString)")
+        let root = testFolder.appendingPathComponent("runner-sweep-\(UUID().uuidString)")
         let work = root.appendingPathComponent("work"), elsewhere = root.appendingPathComponent("elsewhere")
         try FileManager.default.createDirectory(at: work.appendingPathComponent("noodle-macos-a"), withIntermediateDirectories: true)
         try FileManager.default.createDirectory(at: elsewhere, withIntermediateDirectories: true)

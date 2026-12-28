@@ -26,7 +26,40 @@ For Claude Code, Noodle prints `claude mcp add --scope user noodle -- <path to n
 | `read_file` | reads a text file up to 1 MB, or returns a png, jpg, gif or webp image up to 5 MB as image content |
 | `search_folder` | finds lines containing some text, case-insensitive |
 
-All four only read. The server has no tool that writes files. Each call has a time limit (20 s for web pages, 10 s for search, 5 s for the others); a call over its limit returns an error to the agent instead of hanging.
+All four only read. The server has no tool that writes files on your Mac. Each call has a time limit (20 s for web pages, 10 s for search, 5 s for the others); a call over its limit returns an error to the agent instead of hanging.
+
+<span id="containers"></span>
+
+## Containers, if you turn them on
+
+```sh
+noodle mcp install --client cursor --containers   # or start the server as `noodle mcp --containers`
+```
+
+This adds `container_list`, `container_run`, `container_exec`, `container_logs` and `container_remove`, so an agent can start a test Redis or Postgres, load data and remove it. They are off otherwise. Installing again without `--containers` turns them off.
+
+- Ports are published on 127.0.0.1 only. The tools cannot mount your folders, run privileged, use the host network or add capabilities.
+- `container_exec` and `container_remove` work only on containers these tools made.
+- `container_list` and `container_logs` see all containers, so another container's logs can reach the agent. Environment values are never listed.
+- `container_exec` stops waiting after 60 s (at most 600); the command may keep running. Long output keeps its last 64 KB.
+
+<span id="databases"></span>
+
+## Databases, if you turn them on
+
+```sh
+noodle mcp install --client cursor --databases   # add --containers too if you want both
+```
+
+This adds `database_list`, `database_tables` and `database_query`. An agent can then look into the databases that run in Noodle: Postgres, MySQL, MariaDB, ClickHouse, MongoDB, Elasticsearch, OpenSearch, Redis, S3 and RabbitMQ. It never sees an address or a password.
+
+- They only read. A statement that would change something is refused.
+- They see every database running in a Noodle container with a published port, and the rows they read reach the agent. Leave them off if one of those holds real people's data.
+- Connections saved in the app are out of reach.
+- Each opening is recorded, with the time and the database. `noodle database history` shows it.
+- A query stops after 20 s and returns at most 1,000 rows.
+
+The same works in a terminal: `noodle database list`, `noodle database tables shop-db`, `noodle database query shop-db "select count(*) from users"`.
 
 ## Which folders it can read
 

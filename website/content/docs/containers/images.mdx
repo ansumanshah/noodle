@@ -1,6 +1,6 @@
 ---
 title: "Images and builds"
-description: "Build local arm64 images, inspect build history, scan images and see which tools download on first use."
+description: "Build images for ARM and Intel, inspect build history, scan images and see which tools download on first use."
 ---
 
 Local image builds, build history, vulnerability scans, and a list of every file Noodle fetches after install, with what triggers it.
@@ -15,7 +15,7 @@ docker compose build
 docker buildx build --load -t local/demo .
 ```
 
-The first native build pulls `moby/buildkit` v0.35.0 (linux/arm64, pinned by digest, so the pull is checked) and starts it inside the VM. It stops after the last client disconnects. The image size was not measured. Builds produce local arm64 images. `DOCKER_BUILDKIT=0` selects the classic build API instead.
+The first native build pulls `moby/buildkit` v0.35.2 (linux/arm64, pinned by digest, so the pull is checked) and starts it inside the VM. It stops after the last client disconnects. The image size was not measured. `DOCKER_BUILDKIT=0` selects the classic build API instead, which builds for arm64 only.
 
 BuildKit support (Noodle's build adapter) ships inside the app, with its
 licences, and runs in place from `Noodle.app/Contents/Helpers`. If a build has
@@ -24,6 +24,25 @@ are checked before it is unpacked under `~/.noodle/tools` (or
 `$NOODLE_HOME/tools`), and again before reuse.
 
 **Checked:** these end-to-end cases passed: `build-buildkit-default`, `build-native-gateway-secret`, `build-native-parallel-sessions`, `build-worker-cache-reuse`, `build-native-cancel-retry`, `buildx-load`, `compose-local-build`.
+
+<span id="platforms"></span>
+
+## Build for Intel and ARM
+
+```sh
+docker build --platform linux/amd64,linux/arm64 -t registry.example.com/me/app:1 .
+docker run --rm --platform linux/amd64 registry.example.com/me/app:1
+docker push registry.example.com/me/app:1
+```
+
+Both versions stay on your Mac under one tag, and the push puts both in the registry under that tag, so every computer pulls its own. Add `--push` to the build to do it in one step. Intel build steps run through Rosetta.
+
+- Without `--platform`, a name means the ARM version when there is one. `docker run`, `docker push`, `docker save` and `docker image inspect` take `--platform` to pick the other.
+- `docker images` shows one line for the tag, with the size of both. `docker images -a` lists each version.
+- `docker tag` and `docker rmi` with a name act on both versions. `docker rmi --platform linux/amd64 NAME` removes one.
+- `docker save` writes one version at a time.
+- Leave out `--load`: Buildx refuses it with several platforms, and Noodle loads both anyway. Compose services that list several `platforms` are refused for the same reason.
+- `--sbom` and `--provenance` are refused when the image is loaded or pushed, because Noodle has nowhere to keep those records. Use `noodle sbom`, or write them to a file with `--output type=oci,dest=image.tar`.
 
 <span id="history"></span>
 
@@ -89,7 +108,7 @@ These downloads happen on demand. Noodle checks pinned executables and images ag
 | Docker Buildx 0.39.1 (`github.com/docker/buildx`) | first `docker buildx` or `docker build` | 65,238,528 bytes |
 | Docker Model CLI 1.2.10 (Docker's registry) | first `docker model` | not measured |
 | kubectl 1.37.4 (`dl.k8s.io`) | setup, when no `kubectl` is on your PATH | not measured |
-| BuildKit v0.35.0 image | first native build | not measured |
+| BuildKit v0.35.2 image | first native build | not measured |
 | Grype 0.124.0, Syft 1.58.0 | first `scan` or `sbom` | not measured |
 | Vulnerability database | first `scan` | about 3.2 GB on disk |
 | k3s image v1.37.4+k3s1 | `noodle kubernetes start` | not measured |

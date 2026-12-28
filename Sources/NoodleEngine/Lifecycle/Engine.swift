@@ -15,9 +15,13 @@ public actor Engine {
     nonisolated let workload: GuestRuntime
     public nonisolated let imageStore: ImageStore
     nonisolated let hostEvents: HostFileEvents
+    /// Set in `start()`: its sink needs the engine.
+    var folderReturns: HostFolderReturns?
+    /// Container id -> attempts left, see `restoreMounts`.
+    var restoringMounts: [String: Int] = [:]
     let log = Logger(subsystem: "app.noodle", category: "engine")
     let hub = EventHub()
-    nonisolated static let serverVersion = "26.12.10"
+    nonisolated static let serverVersion = "26.12.11"
     nonisolated static let apiVersion = "1.51"
     nonisolated static let minAPIVersion = "1.24"
 
@@ -26,6 +30,14 @@ public actor Engine {
     /// The main VM's Mac loopback relay; nil when `host_loopback` is off.
     var hostLoopbackRelay: HostLoopbackRelay?
     var modelBridgeObserver: (@Sendable (Bool) async -> Void)?
+    /// Opens the Model Runner API for containers; set by the API server.
+    var modelRunnerOpener: (@Sendable () async -> Void)?
+    /// The key in the address Compose `models:` gives out. Nil until the Model Runner API opened.
+    var modelRunnerKey: String?
+    /// What the person decided per project (ADR 0043), read from disk on first use.
+    var modelProjectRules: [ModelProject: Bool]?
+    /// Projects that were refused since the engine started, newest last.
+    var modelProjectsAsking: [ModelProject] = []
     var containers: [String: ContainerRecord] = [:]
     /// Image removals in flight. A container created meanwhile could reference an image the store is deleting.
     var imageRemovals = 0
@@ -39,6 +51,7 @@ public actor Engine {
     var lastImagePruneCheck: Date?
     /// When the trim owed after a removal runs; nil when none is owed (ADR 0026).
     var trimDue: ContinuousClock.Instant?
+    var trimMayBoot = false
     var networks: [String: NetworkRecord] = [:]
     var ipams: [String: IPAM] = [:]
     var ipams6: [String: IPAM6] = [:]

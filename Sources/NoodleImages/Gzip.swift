@@ -53,7 +53,7 @@ public enum Gzip {
 
         var finished = false
         while !finished {
-            let chunk = try inH.read(upToCount: 1 << 18) ?? Data()
+            let chunk = try inH.nextPiece(1 << 18) ?? Data()
             let isLast = chunk.isEmpty
             inHash.update(chunk); inSize += Int64(chunk.count)
             chunk.withUnsafeBytes { crc.update($0) }
@@ -98,7 +98,7 @@ public enum Gzip {
 
         var hash = SHA256Stream()
         var total: Int64 = 0, members = 0, inMember = false
-        while var chunk = try inH.read(upToCount: 1 << 18), !chunk.isEmpty {
+        while var chunk = try inH.nextPiece(1 << 18) {
             try chunk.withUnsafeMutableBytes { (raw: UnsafeMutableRawBufferPointer) in
                 strm.next_in = raw.bindMemory(to: UInt8.self).baseAddress
                 strm.avail_in = uInt(raw.count)

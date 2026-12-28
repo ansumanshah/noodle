@@ -11,9 +11,14 @@ public struct GuestMount: Codable, Sendable, Equatable {
     public var noCopy: Bool?
     /// Volume mounts only: the folder inside the volume to mount instead of the whole volume. Nil mounts the volume.
     public var subpath: String?
-    enum CodingKeys: String, CodingKey { case kind, source, target, readOnly = "read_only", tmpfsSize = "tmpfs_size", noCopy = "no_copy", subpath }
-    public init(kind: String, source: String = "", target: String, readOnly: Bool = false, tmpfsSize: Int64 = 0, noCopy: Bool = false, subpath: String? = nil) {
-        self.kind = kind; self.source = source; self.target = target; self.readOnly = readOnly; self.tmpfsSize = tmpfsSize; self.noCopy = noCopy; self.subpath = subpath
+    /// Mount options such as `noexec,size=1048576`: all of a tmpfs mount's, and the flags of a volume kept in memory.
+    public var options: String?
+    /// Fill an empty source from the image's folder at `target`, writing straight into it.
+    public var seed: Bool?
+    enum CodingKeys: String, CodingKey { case kind, source, target, readOnly = "read_only", tmpfsSize = "tmpfs_size", noCopy = "no_copy", subpath, options, seed }
+    public init(kind: String, source: String = "", target: String, readOnly: Bool = false, tmpfsSize: Int64 = 0, noCopy: Bool = false, subpath: String? = nil,
+                options: String? = nil) {
+        self.kind = kind; self.source = source; self.target = target; self.readOnly = readOnly; self.tmpfsSize = tmpfsSize; self.noCopy = noCopy; self.subpath = subpath; self.options = options
     }
 }
 
@@ -60,6 +65,10 @@ public struct GuestEgressRule: Codable, Sendable, Equatable {
 
     public static let label = "dev.getnoodle.egress"
     public static let maxRules = 32
+    /// Whoever joins has rights of its own there: NET_ADMIN removes the policy and NET_RAW goes around it.
+    public static func joinRefusal(_ name: String) -> String {
+        "\(name) has an egress policy (\(label)), so no other container can join its network or its processes"
+    }
 
     /// Parses the label value: comma-separated `a.b.c.d[/prefix][:port]`. Empty means no egress at all.
     public static func parse(label value: String) -> [GuestEgressRule]? {

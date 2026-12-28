@@ -22,18 +22,30 @@ extension Engine {
         }
     }
 
-    public func createVolume(_ req: VolumeCreateRequest) throws -> Volume {
+    public func createVolume(_ req: VolumeCreateRequest, relayed: Bool = false) throws -> Volume {
         let name = req.Name.flatMap { $0.isEmpty ? nil : $0 } ?? IDs.random64()
         try checkVolumeAvailable(name)
         if let existing = volumes[name] { return volumeResource(existing) }
-        try Self.validateVolumeName(name)
         if let d = req.Driver, !d.isEmpty, d != "local" { throw EngineError.invalid("volume driver \(d) not found") }
-        let v = VolumeRecord(name: name, created: Date(), labels: req.Labels ?? [:], options: req.DriverOpts ?? [:],
-                             driver: "local", anonymous: req.Name == nil)
-        volumes[name] = v
+        let v = try newVolume(name, options: req.DriverOpts ?? [:], labels: req.Labels ?? [:], anonymous: req.Name == nil, relayed: relayed)
+        addVolumeRecord(v)
         scheduleSave()
-        emit("volume", "create", id: name, attributes: ["driver": "local"])
         return volumeResource(v)
+    }
+
+    /// A checked record that is not listed yet, so a request refused later leaves no volume behind.
+    func newVolume(_ name: String, options: [String: String], labels: [String: String], anonymous: Bool, relayed: Bool) throws -> VolumeRecord {
+        try Self.validateVolumeName(name)
+        if relayed, let refusal = relayRefusal(GuestMount(kind: "volume", source: name, target: "/")) { throw EngineError.invalid(refusal) }
+        if case .folder(let device, _) = try LocalVolumeMount.parse(options), relayed,
+           let refusal = relayRefusal(GuestMount(kind: "bind", source: try sharedHostPath(device), target: "/")) { throw EngineError.invalid(refusal) }
+        return VolumeRecord(name: name, created: Date(), labels: labels, options: options, driver: "local", anonymous: anonymous,
+                            optionsApply: true, fromRelay: relayed ? true : nil)
+    }
+
+    func addVolumeRecord(_ v: VolumeRecord) {
+        volumes[v.name] = v
+        emit("volume", "create", id: v.name, attributes: ["driver": v.driver])
     }
 
     public func listVolumes(filters: Filters = Filters()) -> [Volume] {
@@ -132,6 +144,15 @@ extension Engine {
         try await withLock("volume:\(name)") {
             try await removePendingGuestVolume(name, rt)
             try await rt.guest.call(GuestOp.volumeCreate, ["name": .string(name)])
+        }
+    }
+
+    /// Volumes an older Noodle made while it ignored driver options. They hold their own data, so they stay as they are.
+    func ignoredVolumeOptionWarnings(_ c: ContainerRecord) -> [String] {
+        Set(c.mounts.compactMap(\.Name)).sorted().compactMap { name in
+            guard let v = volumes[name], v.optionsApply != true, v.options["device"]?.isEmpty == false else { return nil }
+            return "Volume \(name) was made by an older Noodle that ignored its driver options, so it keeps its own data and does not use "
+                + "\(v.options["device"] ?? ""). To apply the options, copy out what you need, then remove the volume and create it again."
         }
     }
 }

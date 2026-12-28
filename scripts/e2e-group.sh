@@ -6,7 +6,10 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 groups=tests/e2e-groups.txt
-rows() { grep -vE '^\s*(#|$)' "$groups"; }
+# The scheduler limits concurrent groups. A single group must fit its budget too.
+rows() {
+  awk -v cap="${GATE_VMS:-0}" 'NF && $1 !~ /^#/ { if (cap > 0 && $2 > cap) $2 = cap; print }' "$groups"
+}
 case "${1:-}" in
   --list) rows | awk '{print $1, $2}'; exit 0 ;;
   --check)

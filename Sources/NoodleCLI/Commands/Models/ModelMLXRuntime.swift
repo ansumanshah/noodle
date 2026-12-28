@@ -43,7 +43,9 @@ enum ModelMLXRuntime {
         let memory = ProcessInfo.processInfo.physicalMemory
         let model = try store.path(for: session.model)
         let experts = LlamaServer.expertBytes(ofGGUF: model)
-        let weights = LlamaServer.gpuBytes(ofGGUF: model)
+        let projector = LlamaServer.projector(beside: model)
+        let projectorBytes = projector.flatMap { try? $0.resourceValues(forKeys: [.fileSizeKey]).fileSize } ?? 0
+        let weights = LlamaServer.gpuBytes(ofGGUF: model) + UInt64(projectorBytes)
         // A dense GGUF sent here for its cache has no experts, so the Mac size that gates the big models does not apply.
         guard let layers = LlamaServer.cpuMoELayers(physicalMemory: memory, availableMemory: ModelMemoryWatchdog.availableMemory(),
                                                     pressure: ModelMemoryWatchdog.pressureLevel(),
@@ -57,11 +59,12 @@ enum ModelMLXRuntime {
                                      idleSeconds: try ModelPinSetting.idleEvictSeconds(
                                         session.keepAlive ?? .default,
                                         pinned: ModelPinSetting.isPinned(session.model, root: store.directory.deletingLastPathComponent())),
-                                     multiTokenPrediction: LlamaServer.multiTokenPrediction(physicalMemory: memory, architecture: LlamaServer.architecture(ofGGUF: model)),
+                                     multiTokenPrediction: projector == nil && LlamaServer.multiTokenPrediction(physicalMemory: memory, architecture: LlamaServer.architecture(ofGGUF: model)),
                                      network: ModelNetworkSetting.enabled(root: store.directory.deletingLastPathComponent()),
                                      physicalMemory: memory, architecture: LlamaServer.architecture(ofGGUF: model),
                                      parallel: ModelParallelSetting.saved(root: store.directory.deletingLastPathComponent()),
-                                     kvBytesPerToken: LlamaServer.kvBytesPerToken(ofGGUF: model)),
+                                     kvBytesPerToken: LlamaServer.kvBytesPerToken(ofGGUF: model),
+                                     contextTokens: session.contextTokens, projector: projector),
                 experts.count, weights)
     }
 

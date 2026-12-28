@@ -100,7 +100,7 @@ rp_check() { # label: always and unless-stopped run; the stopped one and `no` st
   eq "$(insp e2e-rp-no '{{.State.Running}}')" false
 }
 t_restart_policies_survive_daemon_restart_and_vm_kill() {
-  RP_HOME=$(mktemp -d /tmp/noodle-rp.XXXXXX); RP_PID=''
+  RP_HOME=$(mktemp -d "${E2E_HOME_ROOT:-/tmp}/noodle-rp.XXXXXX"); RP_PID=''
   trap '[ -z "$RP_PID" ] || { kill -TERM "$RP_PID" 2>/dev/null; wait "$RP_PID" 2>/dev/null; }; rm -rf "$RP_HOME"' EXIT
   mkdir -p "$RP_HOME/boot"
   cp "$RES/vmlinux" "$RES/initramfs.cpio.gz" "$RP_HOME/boot/"

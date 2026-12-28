@@ -6,7 +6,7 @@ import Testing
 /// The `machine_*` tools against a fake guest helper on a unix socket: the same line protocol `noodle-computer` speaks.
 @Suite struct MCPMachineToolsTests {
     /// Short, because unix socket paths stop at 104 bytes.
-    private let home = URL(fileURLWithPath: "/tmp/nm-\(UUID().uuidString.prefix(8))", isDirectory: true)
+    private let home = testFolder.appendingPathComponent("nm-\(UUID().uuidString.prefix(8))", isDirectory: true)
 
     /// Serves one connection per call: records the request line and answers with `answer`.
     private final class FakeHelper: @unchecked Sendable {

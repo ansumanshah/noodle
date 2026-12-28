@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # release-gate.sh step selection, VM skip and exit status, with every step stubbed: no build, no VM.
 set -euo pipefail
+# The real gate runs this fixture through test-unit. Only the fixture sets its gate options.
+unset GATE_FRESH GATE_PERF GATE_SELECT GATE_PATHS GATE_DRY GATE_VM_POOL GATE_VMS STEPS E2E_SELECT
 root=$(cd "$(dirname "$0")/.." && pwd)
 work=$(mktemp -d "${TMPDIR:-/tmp}/noodle-release-gate.XXXXXX")
 trap 'rm -rf "$work"' EXIT
@@ -54,4 +56,40 @@ STEPS=unit run 0 && grep -q '== unit exit 0' "$work/out" || fail "a new untracke
 ok "a new untracked file counts as a change"
 STEPS=vm STUB_FAIL=daemon run 1 && ! grep -q '== vm-e2e-kube start' "$work/out" || fail "VM steps are skipped after vm-build fails"
 ok "VM steps are skipped after vm-build fails"
+# Each check below must invalidate a previous pass, even if nothing else changed.
+mkdir -p "$tree/Sources/NoodleAgent"
+STEPS=app run 0 || fail "initial app pass"
+echo changed >"$tree/Sources/NoodleAgent/Agent.swift"
+STEPS=app run 0 && grep -q '== app exit 0' "$work/out" || fail "agent changes must rerun app tests"
+ok "agent changes rerun app tests"
+
+STEPS=unit run 0 || fail "initial unit pass"
+GATE_FRESH=1 STEPS=unit STUB_FAIL=test-unit run 1 || fail "a fresh failure is reported"
+STEPS=unit run 0 && grep -q '== unit exit 0' "$work/out" || fail "a fresh failure must invalidate the old pass"
+ok "a fresh failure invalidates the old pass"
+
+printf '#!/bin/sh\necho area\n' >"$tree/scripts/e2e-select.sh"
+chmod +x "$tree/scripts/e2e-select.sh"
+GATE_SELECT=1 GATE_PATHS=sample STEPS=vm-e2e-kube run 0 || fail "selected E2E run"
+STEPS=vm-e2e-kube run 0 && grep -q '== vm-e2e-kube exit 0' "$work/out" || fail "a subset must not count as the full E2E group"
+ok "a partial E2E pass cannot satisfy a full run"
+# A large group must respect the scheduler's cap in the plan and in the command.
+mkdir -p "$tree/tests"
+cp "$root/scripts/e2e-group.sh" "$tree/scripts/e2e-group.sh"
+echo "sample 4 18400 networking" >"$tree/tests/e2e-groups.txt"
+printf '#!/bin/sh\necho /tmp\n' >"$stub/swift"
+printf '#!/bin/sh\necho "$E2E_JOBS"\n' >"$tree/tests/e2e.sh"
+chmod +x "$stub/swift" "$tree/tests/e2e.sh"
+[[ $(GATE_VMS=2 "$tree/scripts/e2e-group.sh" --list) == "sample 2" ]] || fail "group cost exceeds VM budget"
+[[ $(GATE_VMS=2 PATH="$stub:$PATH" "$tree/scripts/e2e-group.sh" sample) == 2 ]] || fail "group launches too many VMs"
+[[ $("$tree/scripts/e2e-group.sh" --list) == "sample 4" ]] || fail "default group size changed"
+ok "the VM budget caps both advertised and launched workers"
+
+# Stop the model fixture before it can install anything.
+mkdir "$work/vault"
+printf '#!/bin/sh\necho "$NOODLE_HOME" > "$PROBE"\nexit 1\n' >"$stub/noodle"
+chmod +x "$stub/noodle"
+PROBE="$work/location" E2E_HOME_ROOT="$work/vault" NOODLE_BIN="$stub/noodle" bash "$root/tests/models.sh" >/dev/null 2>&1 && fail "model test ignored a CLI failure"
+[[ $(cat "$work/location") == "$work/vault/"* ]] || fail "model fixture ignored E2E_HOME_ROOT"
+ok "the model test honors the selected volume"
 echo "release-gate: $pass passed"

@@ -108,7 +108,7 @@ import Testing
     }
 
     @Test func occupiedBrokenComposePluginShowsProbeErrorAndRepairPath() async throws {
-        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("compose-occupied-\(UUID())")
+        let directory = testFolder.appendingPathComponent("compose-occupied-\(UUID())")
         try FileManager.default.createDirectory(at: directory.appendingPathComponent("cli-plugins"), withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: directory) }
         let plugin = directory.appendingPathComponent("cli-plugins/docker-compose")

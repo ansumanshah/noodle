@@ -87,6 +87,23 @@ func TestConvertedBaseStaysLocalWhenFrontendPinsIt(t *testing.T) {
 	}
 }
 
+// Frontends before 1.6 (`# syntax=docker/dockerfile:1.4`) pin the name in the Dockerfile to the digest they were given.
+func TestConvertedBaseStaysLocalWhenAnOlderFrontendPinsTheTag(t *testing.T) {
+	const digest = "sha256:fea5b91588ca539ff8a89d7d5df6c6d65d6ab7bd89145ba57f32c302cf02ffbe"
+	resolver := &baseResolver{digests: map[string]string{"docker.io/library/alpine:3.22": digest}}
+	a := &adapter{docker: &http.Client{Transport: resolver}}
+	st := &sessionState{}
+
+	first := decide(t, a, st, "docker-image://docker.io/library/alpine:3.22")
+	second := decide(t, a, st, "docker-image://docker.io/library/alpine:3.22@"+digest)
+	if second.Action != policypb.PolicyAction_CONVERT || second.Update.Identifier != first.Update.Identifier {
+		t.Fatalf("pinned decision: %v", second)
+	}
+	if len(resolver.asked) != 1 {
+		t.Fatalf("the Mac was asked %v", resolver.asked)
+	}
+}
+
 // Naming the private repository buys nothing: a digest this session did not resolve is an ordinary reference.
 func TestUnresolvedBaseRepositoryIsAnOrdinaryReference(t *testing.T) {
 	const digest = "sha256:1111111111111111111111111111111111111111111111111111111111111111"

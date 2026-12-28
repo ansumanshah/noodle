@@ -9,9 +9,12 @@ func selfDirectory() -> String {
 }
 
 func noodledPath() -> String {
-    let sibling = selfDirectory() + "/noodled"
-    if FileManager.default.isExecutableFile(atPath: sibling) { return sibling }
-    let bundled = URL(fileURLWithPath: selfDirectory()).deletingLastPathComponent().appendingPathComponent("MacOS/noodled").path
-    if FileManager.default.isExecutableFile(atPath: bundled) { return bundled }
-    return which("noodled") ?? sibling
+    let places = noodledPlaces(beside: selfDirectory(), home: NSHomeDirectory())
+    return places.first(where: FileManager.default.isExecutableFile) ?? which("noodled") ?? places[0]
+}
+
+/// Beside this command, in the app this command is part of, then in the installed app: a copy of `noodle` elsewhere on the PATH has no engine next to it.
+func noodledPlaces(beside folder: String, home: String) -> [String] {
+    let bundled = URL(fileURLWithPath: folder).deletingLastPathComponent().appendingPathComponent("MacOS/noodled").path
+    return [folder + "/noodled", bundled] + ["/Applications", home + "/Applications"].map { $0 + "/Noodle.app/Contents/MacOS/noodled" }
 }

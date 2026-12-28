@@ -11,6 +11,9 @@ protocol DockerService: Sendable {
     func localNames() async throws -> LocalNameTable
     /// Where containers reach the local model (`host.docker.internal` plus a private key), from the engine.
     func modelConnection() async throws -> ModelRunnerConnection
+    /// Compose projects that may use the models from their containers, or tried to.
+    func modelProjects() async throws -> [ModelProjectAccess]
+    func setModelProject(_ project: ModelProjectAccess, allowed: Bool) async throws
     func inspect(_ id: String) async throws -> ContainerDetails
     func imageHistory(_ id: String) async throws -> [ImageHistory]
     func images() async throws -> [ImageSummary]
@@ -48,6 +51,8 @@ extension DockerService {
     func vmStatus() async throws -> VMReadiness? { nil }
     func localNames() async throws -> LocalNameTable { LocalNameTable() }
     func modelConnection() async throws -> ModelRunnerConnection { throw HTTPFailure(status: 404, message: "No model address") }
+    func modelProjects() async throws -> [ModelProjectAccess] { [] }
+    func setModelProject(_ project: ModelProjectAccess, allowed: Bool) async throws { throw HTTPFailure(status: 404, message: "No projects") }
     func imageHistory(_ id: String) async throws -> [ImageHistory] { [] }
     func searchImages(_ term: String) async throws -> [ImageSearchResult] { [] }
     func statsSnapshot(_ id: String) async throws -> StatsSample? { nil }

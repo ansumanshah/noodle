@@ -1,0 +1,38 @@
+# Codex in a Noodle agent sandbox. run-codex.sh adds the note about the sandbox and puts this in the new, empty home.
+# The key in OPENAI_API_KEY is a placeholder: the gateway swaps in the real one.
+model_provider = "noodle"
+web_search = "disabled"
+check_for_update_on_startup = false
+# Above 272,000 tokens a request costs double.
+model_context_window = 272000
+model_auto_compact_token_limit = 230000
+
+[model_providers.noodle]
+name = "Noodle"
+base_url = "http://proxy:8080/v1"
+env_key = "OPENAI_API_KEY"
+wire_api = "responses"
+supports_websockets = false
+
+[analytics]
+enabled = false
+[feedback]
+enabled = false
+[otel]
+exporter = "none"
+metrics_exporter = "none"
+[history]
+persistence = "none"
+[agents]
+enabled = false
+
+[features]
+apps = false
+plugins = false
+remote_plugin = false
+goals = false
+memories = false
+image_generation = false
+browser_use = false
+computer_use = false
+hooks = false

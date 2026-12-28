@@ -143,9 +143,15 @@ pub const Extractor = struct {
             e.uid = 0;
             e.gid = 0;
         }
-        if (e.kind == .char or e.kind == .block) return error.Unsafe;
         var cb: [1024]u8 = undefined;
         const clean = tar.cleanPath(e.name, &cb) orelse return error.Unsafe;
+        if (e.kind == .char or e.kind == .block) {
+            // Some images carry /dev/null and its like. Every container gets a /dev of its own, so a layer's are left out.
+            if (self.overlay and std.mem.startsWith(u8, clean, "dev/")) return;
+            last_errno = sys.E.PERM;
+            last_what = "a device file outside /dev";
+            return error.Unsafe;
+        }
         if (clean.len == 0) return; // "./" root entry
         const slash = std.mem.lastIndexOfScalar(u8, clean, '/');
         const dir = if (slash) |s| clean[0..s] else "";
@@ -560,6 +566,16 @@ test "archive metadata stays on the extracted inode after a symlink swap" {
         try std.testing.expectEqual(@as(isize, 0), sys.fstatat(root, "original", &st, 0));
         try std.testing.expectEqual(@as(u32, sys.S.IFREG), st.mode & sys.S.IFMT);
     }
+    // A layer's own /dev is left out, not made; an archive copied into a container may not bring one.
+    for ([_][]const u8{ "dev/null", "./dev/null" }) |node| {
+        ex.overlay = true;
+        try ex.apply(.{ .name = node, .kind = .char, .devmajor = 1, .devminor = 3 }, &reader);
+        try std.testing.expectEqual(-@as(isize, sys.E.NOENT), sys.fstatat(root, "dev/null", &st, sys.AT_SYMLINK_NOFOLLOW));
+        ex.overlay = false;
+        try std.testing.expectError(error.Unsafe, ex.apply(.{ .name = node, .kind = .char, .devmajor = 1, .devminor = 3 }, &reader));
+    }
+    ex.overlay = true;
+    try std.testing.expectError(error.Unsafe, ex.apply(.{ .name = "dev/../etc/null", .kind = .char, .devmajor = 1, .devminor = 3 }, &reader));
 }
 
 test "a tree deeper than the limit is an error, not a silent skip" {

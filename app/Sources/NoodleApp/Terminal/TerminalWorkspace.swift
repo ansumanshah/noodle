@@ -10,6 +10,8 @@ struct TerminalLaunch: Equatable {
     let managedDocker: String?
     /// Set for container shells. Closing the tab kills the local docker client, which does not end the shell inside.
     var guestCleanup: GuestCleanup?
+    /// `noodle` in the pane has something to remove when it closes, so it is asked to end instead of being killed.
+    var endsItself = false
 
     /// Every pane records a different guest PID, including panes cloned from this launch.
     func forNewPane() -> Self {
@@ -155,8 +157,11 @@ final class TerminalWorkspace {
     /// The last docker found; reused only while it is still executable.
     private var knownDocker: URL?
     let demo: Bool
+    /// Noodle's folder, for a pane that runs `noodle` itself.
+    let home: URL?
 
-    init(socketPath: String, docker: @autoclosure @escaping @Sendable () -> URL, demo: Bool) {
+    init(socketPath: String, docker: @autoclosure @escaping @Sendable () -> URL, demo: Bool, home: URL? = nil) {
+        self.home = home
         self.socketPath = socketPath
         self.docker = docker
         self.demo = demo
@@ -181,6 +186,13 @@ final class TerminalWorkspace {
             self.knownDocker = found
             begin(found)
         }
+    }
+
+    func open(_ launch: TerminalLaunch, title: String) {
+        let tab = TerminalTab(title: title, launch: launch, demo: demo)
+        tabs.append(tab)
+        selectedTab = tab.id
+        isOpen = true
     }
 
     func toggle() {

@@ -4,6 +4,7 @@ extension UpdateInstaller {
     /// Read-only checks run before stopping the engine and again by the installer after it stops.
     @discardableResult
     public static func preflightInstall(target: URL, paths: NoodlePaths) throws -> UpdateState {
+        guard !CompanySettings.current.areUpdatesOff else { throw CompanyRefusal.updates }
         guard let state = UpdateStore.load(paths), state.phase == .staged,
               FileManager.default.fileExists(atPath: state.stagedApp) else { throw UpdateError.noStagedUpdate }
         guard let current = build(of: target) else { throw UpdateError.badBundle("cannot read the installed build") }

@@ -91,6 +91,8 @@ t_bind_mount_inotify_fires_on_an_atomic_rename_host_edit() {
 }
 t_bind_mount_inotify_fires_for_folders_under_tmp() {                          # /tmp is a symlink to /private/tmp
   local b; b=$(mktemp -d /tmp/noodle-e2e-watch.XXXXXX); chmod 777 "$b"; echo v1 >"$b/app.js"
+  # shellcheck disable=SC2064  # b is a local that is gone when the EXIT trap runs
+  trap "rm -rf '$b'" EXIT
   ino_start e2e-ino8 "$b"
   ino_clear e2e-ino8
   echo v2 >"$b/app.js"
@@ -710,4 +712,222 @@ t_volume_subpath_refuses_paths_outside_the_volume() {
   done
   # the daemon refuses an escaping path outright, before any container exists
   has "$(d create $m,volume-subpath=../x "$IMG" 2>&1 || true)" "invalid subpath"
+}
+
+# What the container has in $2 (default the marker file under /m), or "gone" when it cannot be read.
+moved_bind_sees() { d exec "$1" sh -c "cat ${2:-/m/sub/f} 2>/dev/null || echo gone"; }
+moved_binds_show() { # text: every container of the case below has it
+  [ "$(moved_bind_sees e2e-moved-rw)" = "$1" ] && [ "$(moved_bind_sees e2e-moved-ro)" = "$1" ] && [ "$(moved_bind_sees e2e-moved-file /f)" = "$1" ]
+}
+# Binding another folder sends a new share list, which used to cut the moved folder off for good.
+t_running_container_sees_a_bind_folder_again_after_it_is_moved_away_and_back() {
+  local top a b round c; top=$(mkbind); b=$(mkbind); a=$top/project/src
+  mkdir -p "$a/sub"; echo mine >"$a/sub/f"
+  sleeper e2e-moved-rw -v "$a:/m" -w /m
+  sleeper e2e-moved-ro -v "$a:/m:ro"
+  "${NOODLE_CLI:-$ROOT/.build/release/noodle}" share add "$top" >/dev/null    # a file bind shares the folder around it
+  sleeper e2e-moved-file -v "$a/sub/f:/f"
+  d run -d --name e2e-moved-cwd -v "$a:/m" -w /m/sub "$IMG" sh -c 'while :; do cat f; sleep 0.2; done' >/dev/null
+  moved_binds_show mine
+  for round in folder parent replaced; do
+    echo "round: $round"
+    case $round in
+      parent) mv "$top/project" "$top/away" ;;                          # a folder above it moves
+      *) mv "$a" "$top/away" ;;
+    esac
+    if [ "$round" = replaced ]; then
+      mkdir -p "$a/sub"; echo other >"$a/sub/f"
+      eq "$(d run --rm -v "$a:/m" "$IMG" cat /m/sub/f)" other           # a new container gets the folder that is there now
+      eq "$(d run --rm -v "$top/away:/m" "$IMG" cat /m/sub/f)" "back parent"   # and the moved one at its new path
+    fi
+    d run --rm -v "$b:/x" "$IMG" true
+    for c in "e2e-moved-rw" "e2e-moved-ro" "e2e-moved-file /f"; do
+      case $(moved_bind_sees $c) in gone|mine|"back "*) ;; *) echo "$c got another folder"; return 1 ;; esac
+    done
+    case $round in
+      parent) mv "$top/away" "$top/project" ;;
+      *) rm -rf "$a"; mv "$top/away" "$a" ;;
+    esac
+    echo "back $round" >"$a/sub/f"
+    wait_until 2 moved_binds_show "back $round"
+  done
+  d exec e2e-moved-rw sh -c 'echo made >made'; eq "$(cat "$a/made")" made         # writable, from the working directory
+  fails d exec e2e-moved-ro sh -c 'echo x >/m/made'
+  eq "$(cat "$a/made")" made
+  sleep 0.5; eq "$(d logs --tail 1 e2e-moved-cwd 2>&1)" "back replaced"           # a process working inside it carries on
+  d run --rm -v "$b:/x" "$IMG" true                                               # later binds do not cut it off
+  moved_binds_show "back replaced"
+  d restart -t 0 e2e-moved-rw >/dev/null
+  moved_binds_show "back replaced"
+}
+# Deleted is not moved: the folder made at its path later is another folder, and the container must not get it.
+t_running_container_never_gets_a_new_folder_made_where_its_deleted_one_was() {
+  local a b; a=$(mkbind); b=$(mkbind); mkdir "$a/sub"; echo mine >"$a/sub/f"
+  sleeper e2e-replaced -v "$a:/m"
+  eq "$(moved_bind_sees e2e-replaced)" mine
+  rm -rf "$a"; mkdir -p "$a/sub"; echo other >"$a/sub/f"
+  eq "$(d run --rm -v "$a:/m" "$IMG" cat /m/sub/f)" other
+  d run --rm -v "$b:/x" "$IMG" true
+  eq "$(moved_bind_sees e2e-replaced)" gone
+}
+# Linux drops a mount once a lookup in the folder around it fails; the Mac's own folder must not show through afterwards.
+moved_inner_mounts() { d exec "$1" sh -c 'cat /app/src/f; cat /app/deps/f; cat /app/deps/sub/f; cat /app/conf/f; stat -f -c %T /app/tmp' 2>/dev/null | tr '\n' ' '; }
+moved_inner_mounts_are_back() { [ "$(moved_inner_mounts "$1")" = "$2" ]; }
+t_mounts_inside_a_bind_folder_are_back_after_it_is_moved_away_and_back() {
+  local top a b round c want="src volume inner conf tmpfs "; top=$(mkbind); a=$top/app; b=$(mkbind)
+  mkdir -p "$a/src" "$a/deps" "$a/conf" "$a/tmp"; echo src >"$a/src/f"; echo mac >"$a/deps/f"; echo conf >"$b/f"
+  d run --rm -v e2e-inner:/v -v e2e-inner2:/w "$IMG" sh -c 'mkdir /v/sub; echo volume >/v/f; echo inner >/w/f'
+  sleeper e2e-inner-rw -v "$a:/app" -v e2e-inner:/app/deps -v e2e-inner2:/app/deps/sub -v "$b:/app/conf:ro" --tmpfs /app/tmp
+  sleeper e2e-inner-ro -v "$a:/app:ro" -v e2e-inner:/app/deps:ro -v e2e-inner2:/app/deps/sub -v "$b:/app/conf:ro" --tmpfs /app/tmp
+  for c in rw ro; do eq "$(moved_inner_mounts e2e-inner-$c)" "$want"; done
+  for round in seen quick; do
+    echo "round: $round"
+    mv "$a" "$top/away"
+    if [ "$round" = seen ]; then
+      for c in rw ro; do wait_until 5 fails d exec e2e-inner-$c cat /app/deps/f; done   # the lookup that drops the mount
+      d run --rm -v "$b:/x" "$IMG" true
+    fi
+    mv "$top/away" "$a"
+    for c in rw ro; do wait_until 2 moved_inner_mounts_are_back e2e-inner-$c "$want"; done
+  done
+  d exec e2e-inner-rw sh -c 'echo more >/app/deps/more'; fails test -e "$a/deps/more"           # into the volume, not the Mac's folder
+  fails d exec e2e-inner-ro touch /app/deps/x                                                  # modes are kept
+  fails d exec e2e-inner-rw touch /app/conf/x
+  eq "$(d exec e2e-inner-rw grep -c ' /app/' /proc/self/mountinfo)" 4                          # once each
+}
+# While its mount is gone the container can swap the mount point for a link: the volume must not land where it points,
+# and the mounts beside it still come back.
+t_restored_mount_does_not_follow_a_link_out_of_the_bind_folder() {
+  local top a; top=$(mkbind); a=$top/app; mkdir -p "$a/deps" "$a/other"
+  d run --rm -v e2e-link:/v -v e2e-link2:/w "$IMG" sh -c 'echo volume >/v/f; echo other >/w/f'
+  sleeper e2e-link -v "$a:/app" -v e2e-link:/app/deps -v e2e-link2:/app/other
+  mv "$a" "$top/away"
+  wait_until 5 fails d exec e2e-link cat /app/deps/f; fails d exec e2e-link cat /app/other/f
+  rmdir "$top/away/deps"; ln -s /etc "$top/away/deps"
+  mv "$top/away" "$a"
+  wait_until 3 d exec e2e-link cat /app/other/f
+  sleep 1.5                                                             # past the last attempt
+  d exec e2e-link test -e /etc/passwd
+  fails d exec e2e-link test -e /etc/f
+}
+# The same disk plugged back in has the same path, device number and inodes, but its old share only answers with errors.
+t_folder_on_a_disk_that_was_unplugged_and_plugged_back_in_can_be_bound() {
+  local dir m; dir=$(mkbind); m=$dir/disk
+  [ "$(stat -f %d "$dir")" = "$(stat -f %d "$HOME")" ] || skip "macOS refuses to attach a disk image in a folder on an external disk. To run it: E2E_BASE_DIR=\$HOME/noodle-disk-check tests/e2e.sh folder-on-a-disk"
+  mkdir "$m"
+  hdiutil create -size 40m -fs APFS -volname e2e-disk "$dir/disk.dmg" >/dev/null 2>&1
+  trap "hdiutil detach '$m' -force >/dev/null 2>&1 || true" EXIT
+  hdiutil attach "$dir/disk.dmg" -nobrowse -mountpoint "$m" >/dev/null 2>&1 || { echo "macOS did not attach the disk image at $m"; return 1; }
+  mkdir "$m/p"; echo disk >"$m/p/f"
+  sleeper e2e-disk -v "$m/p:/m"
+  eq "$(d exec e2e-disk cat /m/f)" disk
+  hdiutil detach "$m" -force >/dev/null 2>&1
+  hdiutil attach "$dir/disk.dmg" -nobrowse -mountpoint "$m" >/dev/null 2>&1
+  eq "$(d run --rm -v "$m/p:/m" "$IMG" cat /m/f)" disk
+  d restart -t 0 e2e-disk >/dev/null
+  eq "$(d exec e2e-disk cat /m/f)" disk
+}
+t_volume_with_a_bind_device_is_that_mac_folder() {
+  local b; b=$(mkbind); mkdir "$b/data" "$b/other"; echo mac >"$b/data/f"
+  d volume create --opt type=none --opt o=bind --opt "device=$b/data" e2e-dev >/dev/null
+  eq "$(d run --rm -v e2e-dev:/m "$IMG" sh -c 'cat /m/f; echo linux >/m/g')" mac
+  eq "$(cat "$b/data/g")" linux
+  fails d run --rm -v e2e-dev:/m:ro "$IMG" touch /m/x
+  sleeper e2e-dev-c -v e2e-dev:/m
+  echo later >"$b/data/late"; eq "$(d exec e2e-dev-c cat /m/late)" later
+  eq "$(d inspect -f '{{range .Mounts}}{{.Type}} {{.Name}}{{end}}' e2e-dev-c)" "volume e2e-dev"
+  fails d volume rm e2e-dev
+  d rm -f e2e-dev-c >/dev/null; d volume rm e2e-dev >/dev/null
+  eq "$(cat "$b/data/f")" mac                                           # removing the volume never deletes the Mac's files
+  eq "$(d run --rm --mount "type=volume,src=e2e-dev2,dst=/m,volume-driver=local,volume-opt=type=none,volume-opt=o=bind,volume-opt=device=$b/data" "$IMG" cat /m/f)" mac
+}
+t_volume_with_an_empty_bind_device_is_filled_from_the_image() {
+  local b; b=$(mkbind); mkdir "$b/etc"
+  d volume create --opt type=none --opt o=bind --opt "device=$b/etc" e2e-fill >/dev/null
+  d run --rm -v e2e-fill:/etc/apk "$IMG" true
+  [ -s "$b/etc/repositories" ] || { ls -la "$b/etc"; return 1; }
+  echo mine >"$b/etc/repositories"
+  eq "$(d run --rm -v e2e-fill:/etc/apk "$IMG" cat /etc/apk/repositories)" mine
+}
+t_volume_copy_that_fails_leaves_the_mac_folder_empty() {
+  local b why; b=$(mkbind); mkdir "$b/v" "$b/ctx"
+  printf 'FROM %s\nRUN mkdir /two && echo 1 >/two/Same && echo 2 >/two/same\n' "$IMG" >"$b/ctx/Dockerfile"
+  d build -q -t e2e-two-cases "$b/ctx" >/dev/null
+  d volume create --opt type=none --opt o=bind --opt "device=$b/v" e2e-two >/dev/null
+  # The Mac's disk does not tell the two names apart. The second start must fail as the first did, not run with half the files.
+  why=$(d run --rm -v e2e-two:/two e2e-two-cases true 2>&1) && return 1
+  has "$why" "copy the image"
+  eq "$(ls -A "$b/v")" ""
+  fails d run --rm -v e2e-two:/two e2e-two-cases true
+  d run --rm -v e2e-two:/two:nocopy e2e-two-cases true
+}
+t_volumes_from_read_only_works_with_an_empty_mac_folder() {
+  local b; b=$(mkbind); mkdir "$b/etc"
+  d volume create --opt type=none --opt o=bind --opt "device=$b/etc" e2e-vfro >/dev/null
+  d create --name e2e-vfro-c -v e2e-vfro:/etc/apk "$IMG" true >/dev/null
+  d run --rm --volumes-from e2e-vfro-c:ro "$IMG" true
+  eq "$(ls -A "$b/etc")" ""
+}
+t_cp_reaches_mac_folders_of_a_container_that_is_not_running() {
+  local b; b=$(mkbind); mkdir "$b/vol" "$b/bind"; echo in >"$b/f"; echo mac >"$b/bind/g"
+  d volume create --opt type=none --opt o=bind --opt "device=$b/vol" e2e-cpd >/dev/null
+  d create --name e2e-cpd-c -v e2e-cpd:/v -v "$b/bind:/b" "$IMG" cat /v/f >/dev/null
+  d cp "$b/f" e2e-cpd-c:/v/f
+  eq "$(cat "$b/vol/f")" in
+  eq "$(d cp e2e-cpd-c:/b/g - | tar -xOf -)" mac
+  eq "$(d start -a e2e-cpd-c)" in
+  echo again >"$b/f"; d cp "$b/f" e2e-cpd-c:/v/f2                           # stopped after a run
+  eq "$(cat "$b/vol/f2")" again
+}
+t_volume_options_that_cannot_be_applied_are_refused() {
+  local why b; b=$(mkbind)
+  why=$(d volume create --opt type=nfs --opt o=addr=10.0.0.1,rw --opt device=:/x e2e-nfs 2>&1) && return 1
+  has "$why" "network file system"
+  fails d volume inspect e2e-nfs
+  d volume create --opt type=none --opt o=bind --opt "device=$b/missing" e2e-missing >/dev/null
+  why=$(d run --rm -v e2e-missing:/m "$IMG" true 2>&1) && return 1
+  has "$why" "no such file or directory"
+}
+t_volume_in_memory_is_shared_and_empty_again_after_the_last_container() {
+  local round
+  d volume create --opt type=tmpfs --opt device=tmpfs --opt o=size=5m,mode=1770,uid=1000 e2e-mem >/dev/null
+  for round in 1 2; do
+    sleeper e2e-mem-a -v e2e-mem:/m; sleeper e2e-mem-b -v e2e-mem:/m
+    eq "$(d exec e2e-mem-a sh -c 'ls -A /m')" ""
+    d exec e2e-mem-a sh -c 'echo shared >/m/f'
+    eq "$(d exec e2e-mem-b cat /m/f)" shared
+    eq "$(d exec e2e-mem-b sh -c 'stat -f -c %T /m; stat -c "%a %u" /m; df -k /m | tail -1 | tr -s " " | cut -d" " -f2' | tr '\n' ' ')" "tmpfs 1770 1000 5120 "
+    d rm -f e2e-mem-a >/dev/null
+    eq "$(d exec e2e-mem-b cat /m/f)" shared
+    d rm -f e2e-mem-b >/dev/null
+  done
+  eq "$(d run --rm -v e2e-mem:/etc/apk "$IMG" sh -c 'test -s /etc/apk/repositories && echo filled')" filled
+  d volume rm e2e-mem >/dev/null
+}
+t_compose_volume_with_driver_opts_uses_the_mac_folder() {
+  local b; b=$(mkbind); mkdir "$b/data"; echo compose >"$b/data/f"
+  cat >"$b/compose.yaml" <<Y
+name: e2e-drvopts
+services:
+  app:
+    image: $IMG
+    command: cat /data/f
+    volumes: ["data:/data"]
+volumes:
+  data:
+    driver: local
+    driver_opts: { type: none, o: bind, device: "\${PWD}/data" }
+Y
+  [ -x "$ROOT/build/tools/cli-plugins/docker-compose" ] || { echo "compose plugin required (scripts/fetch-tools.sh)"; return 1; }
+  local dc=(timeout -k 5 40 env "PWD=$b" "$DOCKER" compose -f "$b/compose.yaml")
+  has "$("${dc[@]}" run --rm app 2>&1)" compose
+  "${dc[@]}" down -v >/dev/null 2>&1
+  eq "$(cat "$b/data/f")" compose
+}
+t_tmpfs_mount_options_match_docker() {
+  eq "$(d run --rm --tmpfs /t "$IMG" sh -c 'cp /bin/busybox /t/true; /t/true 2>/dev/null && echo ran || echo refused')" refused
+  eq "$(d run --rm --tmpfs /t:exec,size=2m,mode=1770,uid=1000 "$IMG" sh -c 'cp /bin/busybox /t/stat; /t/stat -c "%a %u" /t; df -k /t | tail -1 | tr -s " " | cut -d" " -f2' | tr '\n' ' ')" "1770 1000 2048 "
+  eq "$(d run --rm --mount type=tmpfs,dst=/t,tmpfs-mode=0700 "$IMG" stat -c %a /t)" 700
+  fails d run --rm --mount type=tmpfs,dst=/t,readonly "$IMG" touch /t/x
+  fails d run --rm --tmpfs /t:wat "$IMG" true
 }

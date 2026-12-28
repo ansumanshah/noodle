@@ -50,6 +50,10 @@ public struct ExecInspect: Codable, Sendable, Equatable {
 public struct ContainerUpdateRequest: Codable, Sendable, Equatable {
     public var Memory: Int64?
     public var MemorySwap: Int64?
+    public var MemoryReservation: Int64?
+    public var BlkioWeight: Int?
+    public var CpuRealtimePeriod: Int64?
+    public var CpuRealtimeRuntime: Int64?
     public var NanoCpus: Int64?
     public var CpuShares: Int64?
     public var CpuQuota: Int64?

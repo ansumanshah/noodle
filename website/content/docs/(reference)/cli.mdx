@@ -3,7 +3,7 @@ title: "CLI"
 description: "Find Noodle commands for setup, diagnostics, Docker commands, logs and runtime status."
 ---
 
-`noodle` manages the runtime, models and runners. Docker commands go to the real `docker` CLI. Run `noodle help` for the groups, `noodle <group> help` for one group, or `noodle help --json` for the whole table as JSON. A group with no subcommand prints its help and exits 0, the same as `noodle <group> help`. `noodle names`, `proxy` and `link` run their own bare form instead. Each command here is generated from that table.
+`noodle` manages the runtime, models and runners. Builds, Compose and most Docker commands go to the real `docker` CLI; `noodle container` and `noodle image` cover running a test container without it. Run `noodle help` for the groups, `noodle <group> help` for one group, or `noodle help --json` for the whole table as JSON. A group with no subcommand prints its help and exits 0, the same as `noodle <group> help`. `noodle names`, `proxy` and `link` run their own bare form instead. Each command here is generated from that table.
 
 {/* cli-commands:start */}
 | Command | What it does |
@@ -31,13 +31,14 @@ description: "Find Noodle commands for setup, diagnostics, Docker commands, logs
 | `noodle kubernetes delete [--yes]` | delete the cluster (asks first; `--yes` skips) |
 | `noodle kubernetes kubeconfig` | print the kubeconfig path |
 | `noodle kubernetes use-context [--remove] [--kubeconfig PATH]` | select the cluster in kubectl |
+| `noodle kubernetes argo list\|sync <app> [--json]` | Argo CD's applications; sync deploys what Git says now (`--json`) |
 | `noodle kubernetes shared-folders [on\|off]` | share approved folders with the cluster |
 | `noodle model catalog [--json]` | models you can pull (`--json`) |
 | `noodle model list [--json]` | installed models (`--json`) |
 | `noodle model pull <id> [--progress-json]` | download a model |
 | `noodle model import <file.gguf\|mlx-folder> <id>` | add a local model file or folder |
 | `noodle model run <id> [prompt] [--keep-alive DURATION]` | chat with a model; reads the prompt from stdin when none is given |
-| `noodle model serve <id> [--port PORT] [--workloads IPV4] [--keep-alive DURATION]` | serve a model over HTTP |
+| `noodle model serve <id> [--port PORT] [--workloads IPV4] [--keep-alive DURATION] [--min-context TOKENS]` | serve a model over HTTP |
 | `noodle memory budget [--json]` | memory left for models beside running containers (`--json`) |
 | `noodle memory reclaim [--idle] [--json]` | unload an idle model and sleep the idle VM (`--json`) |
 | `noodle disk autoprune [DAYS\|off]` | remove images no container has used for DAYS days; `off` stops it, no argument shows the setting |
@@ -71,8 +72,8 @@ description: "Find Noodle commands for setup, diagnostics, Docker commands, logs
 | `noodle share list` | approved folders |
 | `noodle share add <absolute-folder>` | approve a folder |
 | `noodle share remove <absolute-folder> [--restart]` | revoke a folder |
-| `noodle mcp` | serve MCP over stdio (started by the agent) |
-| `noodle mcp install --client claude-code\|codex\|cursor [--remove]` | add Noodle to an agent's MCP servers |
+| `noodle mcp [--machines] [--containers] [--databases]` | serve MCP over stdio (started by the agent) |
+| `noodle mcp install --client claude-code\|codex\|cursor [--containers] [--databases] [--remove]` | add Noodle to an agent's MCP servers |
 | `noodle mcp folders list\|add\|rm <absolute-folder>` | folders agents may read |
 | `noodle runners add [owner/repo] [--macos] [--allow-public]` | add a repository |
 | `noodle runners remove <owner/repo>` | remove a repository |
@@ -91,7 +92,7 @@ description: "Find Noodle commands for setup, diagnostics, Docker commands, logs
 | `noodle runners clean [--dry-run] [--older-than DAYS] [--json]` | free disk Runners used (`--json`) |
 | `noodle runners toolchains [--json]` | build tools a macOS job sees (`--json`) |
 | `noodle workflows suggest [path] [--json] [--apply ID] [--all] [--write]` | suggested edits to workflow files (`--json`) |
-| `noodle workflows check [path]` | find mistakes in workflow files |
+| `noodle workflows check [path] [--arbitre]` | find mistakes in workflow files |
 | `noodle workflows mock init <workflow> [--force]` | write fake secrets and stand-in steps |
 | `noodle workflows run <workflow> [--job NAME] [--event NAME\|FILE] [--mocks FILE]` | run a workflow in Noodle containers with mocks |
 | `noodle proxy [--json]` | show the proxy settings (JSON) (`--json`) |
@@ -100,12 +101,15 @@ description: "Find Noodle commands for setup, diagnostics, Docker commands, logs
 | `noodle diagnostics [--list] [-o FILE] [--output FILE] [--json]` | write a scrubbed archive (`--json`) |
 | `noodle migrate-disk [--dry-run]` | back up and convert an old data disk |
 | `noodle import <source> [--list] [--images] [--volumes] [--containers] [--all] [--only a,b] [--on-conflict skip\|overwrite\|rename] [--retries N] [--dry-run] [--json]` | copy from another engine (`--json`) |
-| `noodle agent build` | build the sandbox image |
-| `noodle agent run <folder> --task TEXT [--task-file FILE] [--budget USD] [--timeout DUR] [--model ID] [--effort LEVEL] [--cpus N] [--memory SIZE] [--allow-host NAME] [--no-registries] [--no-project-settings] [--keep] [--allow-large-budget] [--json]` | run a task on a copy of a folder (`--json`) |
+| `noodle try [folder] [-f FILE] [--file FILE] [--from SOURCE] [--timeout SECONDS] [--yes] [--json]` | try a Compose project (`--json`) |
+| `noodle agent build [--codex]` | build the sandbox image, for Claude Code or for Codex |
+| `noodle agent run <folder> --task TEXT [--interactive] [--task-file FILE] [--local MODEL] [--budget USD] [--timeout DUR] [--model ID] [--effort LEVEL] [--cpus N] [--memory SIZE] [--allow-host NAME] [--no-registries] [--no-project-settings] [--keep] [--allow-large-budget] [--json]` | run a task on a copy of a folder, or work there with Claude Code (`--json`) |
+| `noodle agent allow [SITE] [--project FOLDER] [--remove]` | allow one site for every run on a project, or list what is allowed |
 | `noodle agent list [--json]` | list runs (`--json`) |
 | `noodle agent show <id>` | a run's record |
 | `noodle agent diff <id>` | a run's patch |
 | `noodle agent apply <id> [--allow-risky]` | apply a run's patch to its folder (staged, not committed) |
+| `noodle agent undo <id>` | take an applied run's changes out of its folder again |
 | `noodle agent rm <id>` | delete a run's record |
 | `noodle pod create [--name NAME] [--publish SPEC] [-p SPEC] [--label KEY=VALUE] [-l KEY=VALUE] [--share net] [--json]` | create a pod (`--json`) |
 | `noodle pod ps [--json]` | list pods (`--json`) |
@@ -116,6 +120,13 @@ description: "Find Noodle commands for setup, diagnostics, Docker commands, logs
 | `noodle pod rm <pod> [-f] [--force] [--json]` | remove a pod (`--json`) |
 | `noodle pod logs <pod> [--json]` | pod logs (`--json`) |
 | `noodle pod top <pod> [--json]` | pod processes (`--json`) |
+| `noodle container run <image> [--name N] [--port [HOST_PORT:]CONTAINER_PORT] [--env K=V] [--memory MB] [--wait SECONDS] [--json] [COMMAND...]` | start a container and wait until it is ready (`--json`) |
+| `noodle container list [--all] [--json]` | running containers; --all for every one (`--json`) |
+| `noodle container logs <name> [--tail N]` | a container's output |
+| `noodle container exec <name> [--env K=V] <command...>` | run a command in a running container |
+| `noodle container start <name>` | start a stopped container |
+| `noodle container stop <name>` | stop a container |
+| `noodle container rm <name> [--yes]` | remove a container; a running one needs a yes (asks first; `--yes` skips) |
 | `noodle container edit <name> [--env K=V] [--unset-env K] [--publish SPEC] [--unpublish SPEC] [--restart] [--dry-run]` | change env, ports or restart |
 | `noodle container ports <name> [--json]` | published ports (`--json`) |
 | `noodle machine create <name> [--distro ubuntu\|alpine] [--image REF] [--cpus N] [--memory SIZE] [--disk GiB] [--share PATH] [--systemd]` | create a machine |
@@ -126,10 +137,20 @@ description: "Find Noodle commands for setup, diagnostics, Docker commands, logs
 | `noodle machine shell [name] [-- command...]` | open a shell or run one command |
 | `noodle machine delete <name> [--yes]` | delete a machine (asks first; `--yes` skips) |
 | `noodle machine status <name> [--json]` | machine state (`--json`) |
+| `noodle machine snapshot <name> [snapshot] [--delete SNAPSHOT] [--yes]` | save the disk under a name, or delete a snapshot (asks first; `--yes` skips) |
+| `noodle machine snapshots <name> [--json]` | list snapshots and the space only they hold (`--json`) |
+| `noodle machine restore <name> <snapshot> [--yes]` | put a snapshot's disk back (asks first; `--yes` skips) |
+| `noodle machine clone <name> <new> [--snapshot SNAPSHOT] [--yes]` | copy a machine or one of its snapshots (asks first; `--yes` skips) |
 | `noodle builds list [--json]` | build history (`--json`) |
 | `noodle builds inspect <id>` | one build (JSON) |
 | `noodle builds logs <id>` | build logs |
 | `noodle builds rm <id>\|--all` | remove a build record |
+| `noodle database list [--json]` | databases running in Noodle (`--json`) |
+| `noodle database tables <name> [--database DB] [--json]` | tables, columns and links of a database (`--json`) |
+| `noodle database query <name> <sql> [--database DB] [--limit N] [--json]` | run one SELECT (`--json`) |
+| `noodle database history [--limit N] [--json]` | databases opened on this Mac, by the app, a command or an agent (`--json`) |
+| `noodle image list [--json]` | images on this Mac (`--json`) |
+| `noodle image rm <image>` | remove an image |
 | `noodle image layers <image> [--json]` | image layers (`--json`) |
 | `noodle scan [image] [--json] [--fail-on SEVERITY] [--history] [--clear-cache]` | scan an image for vulnerabilities; the image is optional with --history and not allowed with --clear-cache (`--json`) |
 | `noodle sbom <image> [--output FILE]` | CycloneDX bill of materials (JSON) |
@@ -139,9 +160,11 @@ description: "Find Noodle commands for setup, diagnostics, Docker commands, logs
 | `noodle link auth <id> [--auth VALUE] [--password] [--password-stdin] [--off] [--json]` | turn a live link's password on, off or to a new one; the URL stays (`--json`) |
 | `noodle finder mount [mountpoint\|--serve-only]` | mount the read-only view |
 | `noodle finder unmount` | unmount the view |
+| `noodle finder show [on\|off]` | keep Noodle in Finder's Locations, now and at every engine start |
 | `noodle finder status` | mount state (JSON) |
 | `noodle dockerfile check <file\|folder> [--json]` | list suggestions for a Dockerfile (`--json`) |
 | `noodle open <file\|folder>` | open a Dockerfile, or the one in a folder, in the app |
+| `noodle debug <container>` | open a shell in a running container |
 | `noodle debug boot-console [--disable]` | print the captured boot console |
 | `noodle debug run <rootfs-dir\|stored-image> <command> [args...]` | one throwaway VM |
 | `noodle debug bench [--run [IMAGE]]` | latency of the API, optionally of `docker run` |
@@ -152,6 +175,7 @@ description: "Find Noodle commands for setup, diagnostics, Docker commands, logs
 ## Notes on commands
 
 - **setup**: sets up clients, the Docker context and the LaunchAgent. It selects the Noodle context when no other engine is running; `--use` forces it and `--no-use` never does. `--tools` prefetches plugins.
+- **start** and **stop**: you rarely need `start`, since the first `docker` command starts the engine. `stop` lasts until the next one.
 - **uninstall**: removes Noodle-owned setup items. Data is kept unless you pass `--delete-data`.
 - **status**: `noodle status --startup` reports Docker API, VM and guest readiness. See [Status for scripts](#status).
 - **tools**: manages the pinned Docker clients and BuildKit.
@@ -163,8 +187,8 @@ description: "Find Noodle commands for setup, diagnostics, Docker commands, logs
 - **machine**: see [Machines and raw VMs](/docs/containers/machines/).
 - **pod**: add members with `docker run`, see [noodle pod](/docs/containers/#pod).
 - **runners**: see [Runners](/docs/runners/). `doctor` checks that this Mac is ready, see [Check this Mac](/docs/runners/doctor/). `clean` frees disk tier by tier and never asks; it exits 1 if a deletion failed.
-- **image**, **container**: `noodle image layers` and `noodle container edit|ports` are the only subcommands. Use `docker image` and `docker container` for the rest.
-- **logs**: `--raw` disables secret redaction. For a container's logs use `docker logs NAME`.
+- **image**, **container**: see [containers without docker](/docs/containers/#without-docker). Use `docker image` and `docker container` for anything they lack.
+- **logs**: `--raw` disables secret redaction. For a container's logs use `noodle container logs NAME`.
 - **scan**: `--history [IMAGE]` shows scan history and `--clear-cache` clears it.
 
 Set VM CPUs and memory in the app, or in `~/.noodle/vm.json` with `cpus` and `memory_mib`. `NOODLE_HOME` changes that directory; `NOODLE_CPUS` and `NOODLE_MEMORY_MIB` override the file. Set `"host_loopback": false` in the same file to disable the relay at the next daemon start. Set `"publish_address": "127.0.0.1"` there to keep ports published without an address (`-p 8080:80`) off your network; `-p 0.0.0.0:8080:80` still opens one.
@@ -214,7 +238,7 @@ A few exit codes come from outside Noodle. A command that runs `docker`, `kubect
 
 ## JSON output
 
-Without `--json`, output is for a person, on the same streams as always. With `--json`, stdout is one JSON document and progress, status chatter and failure messages go to stderr. These commands print a document with `schemaVersion: 1`: `version`, `status`, `status --startup`, `doctor`, `tools status`, `update check`, `update status`, `machine status NAME`, `kubernetes start` and `status`, `runners list`, `status`, `repos`, `check`, `cache`, `doctor`, `clean` and `toolchains`, `diagnostics` and `import`. `machine list`, `model list`, `status`, `endpoint`, `catalog` and `network`, `builds list`, `container ports`, `image layers`, `scan`, `proxy`, `names`, `link` and `pod` take `--json` too but keep the shape they had before, which may be a bare array or a shape the app reads, so they have no `schemaVersion`. An error with `--json` is still a non-zero exit with a message on stderr; there is no JSON error envelope.
+Without `--json`, output is for a person, on the same streams as always. With `--json`, stdout is one JSON document and progress, status chatter and failure messages go to stderr. These commands print a document with `schemaVersion: 1`: `version`, `status`, `status --startup`, `doctor`, `tools status`, `update check`, `update status`, `machine status NAME`, `machine snapshots NAME`, `kubernetes start` and `status`, `runners list`, `status`, `repos`, `check`, `cache`, `doctor`, `clean` and `toolchains`, `diagnostics` and `import`. `machine list`, `model list`, `status`, `endpoint`, `catalog` and `network`, `builds list`, `container ports`, `image layers`, `scan`, `proxy`, `names`, `link` and `pod` take `--json` too but keep the shape they had before, which may be a bare array or a shape the app reads, so they have no `schemaVersion`. An error with `--json` is still a non-zero exit with a message on stderr; there is no JSON error envelope.
 
 `noodle model run` reads prompts from piped standard input and answers on stdout, so it works in a pipe; it never prompts for a confirmation.
 

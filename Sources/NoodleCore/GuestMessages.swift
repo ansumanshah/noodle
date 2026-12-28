@@ -90,7 +90,7 @@ public enum GuestOp {
     public static let netCreate = "net_create", netRemove = "net_remove", netConnect = "net_connect", netDisconnect = "net_disconnect"
     public static let dnsSet = "dns_set", volumeCreate = "volume_create", volumeRemove = "volume_remove", volumeSize = "volume_size"
     public static let fsPoke = "fs_poke", balloonHint = "balloon_hint", setTime = "set_time", shutdown = "shutdown"
-    public static let vmUsage = "vm_usage", trim = "trim"
+    public static let vmUsage = "vm_usage", trim = "trim", mountsRestore = "mounts_restore"
 }
 
 /// Names of stream ops (on `NoodleWire.streamPort`).

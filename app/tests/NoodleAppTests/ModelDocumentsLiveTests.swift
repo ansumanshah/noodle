@@ -11,7 +11,7 @@ import Testing
     func documentsEditAndSearchWithARealModel() async throws {
         let path = try #require(ProcessInfo.processInfo.environment["NOODLE_LIVE_ENDPOINT"])
         let endpoint = try JSONDecoder().decode(LocalModelEndpoint.self, from: Data(contentsOf: URL(fileURLWithPath: path)))
-        let home = FileManager.default.temporaryDirectory.appendingPathComponent("noodle-live-docs.\(UUID())")
+        let home = testFolder.appendingPathComponent("noodle-live-docs.\(UUID())")
         defer { try? FileManager.default.removeItem(at: home) }
         let history = ModelChatHistory(home: home)
 

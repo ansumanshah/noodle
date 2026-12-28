@@ -4,6 +4,13 @@ import NoodleRunners
 struct DetailRouter: View {
     let env: AppEnvironment
     var sidebarHidden = false
+    private var dataStore: DataStore {
+        let store = DataConnections.shared(demo: env.demo).current
+        store.showContainer = { env.nav.open(.container($0)) }
+        store.showsAnswer = { env.nav.open(.route(.data)) }
+        return store
+    }
+
     var body: some View {
         Group {
             switch env.nav.route {
@@ -20,6 +27,13 @@ struct DetailRouter: View {
             case .runnerRepos: RunnerReposPage(env: env)
             case .runnerJobs: RunnerJobsPage(env: env)
             case .runnerCaches: RunnerCachesPage(env: env)
+            case .githubRuns: GitHubRunsPage(store: .shared(demo: env.demo), search: env.nav.search, windowVisible: env.demo || env.sync.windowVisible)
+            case .argo: ArgoPage(store: .shared(demo: env.demo), search: env.nav.search, windowVisible: env.demo || env.sync.windowVisible)
+            case .jenkins: JenkinsPage(store: .shared(demo: env.demo), search: env.nav.search, windowVisible: env.demo || env.sync.windowVisible)
+            case .tools: ToolServersPage(store: .shared(demo: env.demo))
+            case .data: DataPage(store: dataStore).id(dataStore.id)
+            case .tables: DataWorkspacePage(store: dataStore).id(dataStore.id)
+            case .tasks: TasksPage(store: .shared(demo: env.demo), windowVisible: env.demo || env.sync.windowVisible)
             case .chat, .create, .library, .connections:
                 ModelsPage(demo: env.demo, section: env.nav.route, windowVisible: env.sync.windowVisible,
                            open: { env.nav.open(.route($0)) })

@@ -43,7 +43,7 @@ import NoodleCore
 
     // macOS may report the folder's own creation after `add`, as a poke of the folder: assert on "/f", never on "no poke".
     private func tempDir() throws -> String {
-        let dir = NSTemporaryDirectory() + "hfe-" + UUID().uuidString
+        let dir = testFolder.path + "/hfe-" + UUID().uuidString
         try FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
         return dir
     }

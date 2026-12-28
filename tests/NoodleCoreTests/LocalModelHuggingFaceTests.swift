@@ -231,4 +231,20 @@ import Testing
         #expect(throws: LocalModelHuggingFace.Failure.self) { try resolve([file("MTP/model.Q8_0.gguf"), file("engram/model.Q8_0.gguf")]) }
         #expect(try resolve([file("MTP/model.Q8_0.gguf"), file("model.Q8_0.gguf", bytes: 500)]).filename == "model.Q8_0.gguf")
     }
+
+    @Test func aProjectorIsInstalledBesideTheWeightsAndSurvivesTheReceipt() throws {
+        let hash = "sha256:" + String(repeating: "a", count: 64)
+        func receipt(_ projector: String?) throws -> LocalModelHuggingFace.Receipt {
+            try .init(logicalID: "hf.co/a/voice-GGUF:Q4_K_M", revision: String(repeating: "b", count: 40), filename: "voice-Q4_K_M.gguf",
+                      sha256: hash, bytes: 100, projector: projector.map { .init(filename: $0, sha256: hash, bytes: 50) })
+        }
+        let voice = try receipt("mmproj-voice-Q8_0.gguf")
+        #expect(voice.storedNames == ["model.gguf", "mmproj.gguf"] && voice.totalBytes == 150)
+        #expect(voice.files.map(\.filename) == ["voice-Q4_K_M.gguf", "mmproj-voice-Q8_0.gguf"])
+        #expect(try JSONDecoder().decode(LocalModelHuggingFace.Receipt.self, from: JSONEncoder().encode(voice)) == voice)
+        #expect(try receipt(nil).storedNames == ["model.gguf"])
+        for bad in ["voice-Q8_0.gguf", "../mmproj.gguf", "mmproj.bin"] {
+            #expect(throws: LocalModelHuggingFace.Failure.self) { try receipt(bad) }
+        }
+    }
 }

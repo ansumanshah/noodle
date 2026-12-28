@@ -3,11 +3,12 @@ import Testing
 
 @MainActor @Suite struct RouteShortcutTests {
     @Test func modesOwnTheRoutesAndTheirCommandKeys() {
-        #expect(Route.Mode.allCases.map(\.shortcutKey) == ["1", "2", "3"])
-        #expect(Route.Mode.models.routes == [.chat, .create, .library, .connections])
+        #expect(Route.Mode.allCases.map(\.shortcutKey) == ["1", "2", "3", "4"])
+        #expect(Route.Mode.databases.routes == [.data, .tables] && Route.data.title == "Ask")
+        #expect(Route.Mode.models.routes == [.chat, .create, .library, .tools, .tasks, .connections])
         #expect(Route.Mode.containers.routes == [.overview, .containers, .compose, .images, .volumes, .networks, .builds, .machines, .kubernetes])
-        #expect(Route.Mode.runners.routes == [.runners, .runnerRepos, .runnerJobs, .runnerCaches])
-        #expect(Route.Mode.runners.routes.map(\.title) == ["Overview", "Repos", "Jobs", "Caches"])
+        #expect(Route.Mode.runners.routes == [.runners, .runnerRepos, .runnerJobs, .runnerCaches, .githubRuns, .jenkins, .argo])
+        #expect(Route.Mode.runners.routes.map(\.title) == ["Overview", "Repos", "Jobs", "Caches", "GitHub Runs", "Jenkins", "Argo CD"])
         #expect(Route.allCases == Route.Mode.allCases.flatMap(\.routes))
         #expect(Route.Mode.allCases.allSatisfy { $0.home.mode == $0 })
         #expect(NavigationModel().route == .chat)
@@ -53,8 +54,9 @@ import Testing
         }
         #expect(seen == ids)
         #expect(SidebarView.row(after: "overview", in: ids, down: false) == "overview")
-        #expect(SidebarView.rowIDs(mode: .models, projects: ["shop"]) == ["chat", "create", "library", "connections"])
-        #expect(SidebarView.rowIDs(mode: .runners, projects: ["shop"]) == ["runners", "runner-repos", "runner-jobs", "runner-caches"])
+        #expect(SidebarView.rowIDs(mode: .databases, projects: [], databases: ["database:1", "table:1:users"]) == ["data", "database:1", "table:1:users"])
+        #expect(SidebarView.rowIDs(mode: .models, projects: ["shop"]) == ["chat", "create", "library", "tools", "tasks", "connections"])
+        #expect(SidebarView.rowIDs(mode: .runners, projects: ["shop"]) == ["runners", "runner-repos", "runner-jobs", "runner-caches", "github-runs", "jenkins", "argo"])
         #expect(Destination(arguments: ["Noodle", "--open-route=runner-jobs"]) == .route(.runnerJobs))
     }
 

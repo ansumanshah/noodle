@@ -51,6 +51,8 @@ The model endpoint listens on this Mac only. `noodle model network on`, or the N
 
 ## Disks and crashes
 
+If the data disk is damaged, Noodle repairs a copy at the next start and uses it only when it checks clean. The original is kept until that start succeeds, or until you delete it when data may have been lost; `noodle doctor` shows where it is.
+
 New data disks are journaled ext4, formatted by upstream `mke2fs` 1.47.4. Noodle refuses an older disk without a journal and leaves it unchanged. After a hard kill of the daemon during a busy write, a synced canary on a named volume survived and the next container ran. We have not tested a power cut. Writes a program had not synced can be lost.
 
 <span id="site-counts"></span>

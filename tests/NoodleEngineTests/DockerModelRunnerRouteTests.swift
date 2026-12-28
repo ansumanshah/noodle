@@ -39,7 +39,7 @@ struct DockerModelRunnerRouteTests {
     @Test(arguments: ["", "/exp/vDD4.40"])
     func managementContract(prefix: String) async throws {
         let cli = ModelRunnerCLIStub()
-        let home = FileManager.default.temporaryDirectory.appendingPathComponent("noodle-dmr-routes-" + UUID().uuidString)
+        let home = testFolder.appendingPathComponent("noodle-dmr-routes-" + UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: home) }
         let runner = DockerModelRunner(home: home, command: { try await cli.run($0) }, snapshot: { await cli.snapshot() })
         let harness = ModelRunnerRouteHarness(home: home, runner: runner)
@@ -79,6 +79,16 @@ struct DockerModelRunnerRouteTests {
         #expect(progress["mode"] as? String == "pull")
         #expect(progress["layer"] is [String: Any])
         #expect(await cli.wasCalled(["pull", fixtureModel]))
+        // A license with limits must be read first, and this route can only speak once the download is over.
+        do {
+            try await runner.pull("limited-video")
+            Issue.record("a model with a limited license was downloaded unseen")
+        } catch let error as DockerModelRunnerError {
+            #expect("\(error)".contains("https://example.com/LICENSE.md") && "\(error)".contains("noodle model pull limited-video"))
+        }
+        #expect(await !cli.wasCalled(["pull", "limited-video"]))
+        try await runner.pull("open-text")
+        #expect(await cli.wasCalled(["pull", "open-text"]))
         #expect(try await harness.call(.POST, prefix + "/models/create", body: #"{"from":"-flag"}"#).status == 400)
         // A signed-in plugin sends its Docker Hub token; the pull still runs anonymously.
         #expect(try await harness.call(.POST, prefix + "/models/create", body: #"{"from":"\#(fixtureModel)","bearer-token":"private"}"#).status == 200)
@@ -95,8 +105,12 @@ struct DockerModelRunnerRouteTests {
         #expect(active["model_name"] as? String == fixtureModel)
         #expect(active["mode"] as? String == "completion")
         #expect(try await harness.call(.POST, prefix + "/engines/missing/_configure", body: configure).status == 404)
-        #expect(try await harness.call(.POST, prefix + "/engines/_configure", body: #"{"model":"hf.co/example/text-GGUF:Q4_K_M","context-size":8192}"#).status == 501)
+        #expect(try await harness.call(.POST, prefix + "/engines/_configure", body: #"{"model":"hf.co/example/text-GGUF:Q4_K_M","context-size":8192}"#).status == 202)
+        let tooLarge = try await harness.call(.POST, prefix + "/engines/_configure", body: #"{"model":"hf.co/example/text-GGUF:Q4_K_M","context-size":1000000}"#)
+        #expect(tooLarge.status == 409 && String(decoding: tooLarge.body, as: UTF8.self).contains("or less in the Compose file"))
         #expect(try await harness.call(.POST, prefix + "/engines/_configure", body: configure.replacingOccurrences(of: "[]", with: #"["--shell"]"#)).status == 501)
+        // As Docker's samples send them.
+        #expect(try await harness.call(.POST, prefix + "/engines/llama.cpp/_configure", body: configure.replacingOccurrences(of: "[]", with: #"["--no-prefill-assistant"]"#)).status == 202)
         #expect(try await harness.call(.POST, prefix + "/engines/_configure", body: #"{"model":"fixture","unknown":true}"#).status == 501)
         #expect(try await harness.call(.POST, prefix + "/engines/_configure", body: "{}").status == 400)
         #expect(try await harness.call(.POST, prefix + "/engines/unload", body: "{}").status == 200)
@@ -119,7 +133,7 @@ struct DockerModelRunnerRouteTests {
 
     @Test func inferenceLeaseKeepsTheKeyPrivateAndBlocksLifecycleChanges() async throws {
         let cli = ModelRunnerCLIStub()
-        let home = FileManager.default.temporaryDirectory.appendingPathComponent("noodle-dmr-lease-" + UUID().uuidString)
+        let home = testFolder.appendingPathComponent("noodle-dmr-lease-" + UUID().uuidString)
         let runner = DockerModelRunner(home: home, command: { try await cli.run($0) }, snapshot: { await cli.snapshot() })
         let input = Data(#"{"model":"hf.co/example/text-GGUF:q4_k_m","messages":[{"role":"user","content":"hi"}],"stream":true}"#.utf8)
         let inference = try await runner.beginInference(input, backend: "mlx")
@@ -136,11 +150,59 @@ struct DockerModelRunnerRouteTests {
         #expect(try await runner.unload(all: false, backend: "mlx", models: [fixtureModel]) == 1)
     }
 
+    /// A Claude Code session asks for a title, a warm-up and the answer at the same moment.
+    @Test func requestsThatArriveTogetherAreAllAnswered() async throws {
+        let cli = ModelRunnerCLIStub()
+        let home = testFolder.appendingPathComponent("noodle-dmr-together-" + UUID().uuidString)
+        let runner = DockerModelRunner(home: home, command: { await Task.yield(); return try await cli.run($0) }, snapshot: { await cli.snapshot() })
+        let input = Data(#"{"model":"hf.co/example/text-GGUF:q4_k_m"}"#.utf8)
+        try await withThrowingTaskGroup(of: Void.self) { group in
+            for _ in 0..<5 { group.addTask { _ = try await runner.beginInference(input, backend: "mlx") } }
+            try await group.waitForAll()
+        }
+        for _ in 0..<5 { await runner.endInference() }
+        #expect(try await runner.unload(all: true, backend: "", models: []) == 1)
+    }
+
+    @Test func aRequestDuringADownloadIsRefusedAtOnce() async throws {
+        let cli = ModelRunnerCLIStub()
+        let (started, start) = AsyncStream.makeStream(of: Void.self), (finished, finish) = AsyncStream.makeStream(of: Void.self)
+        let home = testFolder.appendingPathComponent("noodle-dmr-download-" + UUID().uuidString)
+        let runner = DockerModelRunner(home: home, command: { arguments in
+            if arguments.first == "pull" { start.yield(); for await _ in finished { break } }
+            return try await cli.run(arguments)
+        }, snapshot: { await cli.snapshot() })
+        let download = Task { try await runner.pull("hf.co/example/text-GGUF:Q4_K_M") }
+        for await _ in started { break }
+        do {
+            _ = try await runner.beginInference(Data(#"{"model":"hf.co/example/text-GGUF:q4_k_m"}"#.utf8), backend: "")
+            Issue.record("Answered during a download")
+        } catch let error as DockerModelRunnerError { #expect(error.status == 409) }
+        finish.yield()
+        try await download.value
+    }
+
+    /// llama.cpp runs one model per process: loading the second model would end the first answer halfway.
+    @Test func anotherModelLoadsOnlyAfterTheAnswerInProgress() async throws {
+        let second = "hf.co/example/other-GGUF:Q4_K_M"
+        let cli = ModelRunnerCLIStub(additional: [second])
+        let home = testFolder.appendingPathComponent("noodle-dmr-second-" + UUID().uuidString)
+        let runner = DockerModelRunner(home: home, command: { try await cli.run($0) }, snapshot: { await cli.snapshot() })
+        _ = try await runner.beginInference(Data(#"{"model":"hf.co/example/text-GGUF:q4_k_m"}"#.utf8), backend: "")
+        let other = Task { try await runner.beginInference(Data(#"{"model":"hf.co/example/other-GGUF:q4_k_m"}"#.utf8), backend: "") }
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(await !cli.wasCalled(["serve", second]))
+        await runner.endInference()
+        _ = try await other.value
+        #expect(await cli.wasCalled(["serve", second]))
+        await runner.endInference()
+    }
+
     @Test(arguments: ["https://127.0.0.1:11345/v1", "http://192.168.64.1:11345/v1", "http://127.0.0.1:11345/admin",
                       "http://127.0.0.1:11345/v1?key=x", "http://user@127.0.0.1:11345/v1", "http://127.0.0.1:11345/v1#fragment"])
     func rejectsAnEndpointOutsideThePrivateRunnerContract(url: String) async throws {
         let cli = ModelRunnerCLIStub(endpoint: try #require(URL(string: url)))
-        let home = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let home = testFolder.appendingPathComponent(UUID().uuidString)
         let runner = DockerModelRunner(home: home, command: { try await cli.run($0) }, snapshot: { await cli.snapshot() })
         do {
             _ = try await runner.beginInference(Data(#"{"model":"hf.co/example/text-GGUF:Q4_K_M"}"#.utf8), backend: "")
@@ -166,7 +228,7 @@ struct DockerModelRunnerRouteTests {
     }
 
     @Test func sharedOCITagsPreserveWeightsAndForceDeletionStopsTheRunner() async throws {
-        let home = FileManager.default.temporaryDirectory.appendingPathComponent("noodle-dmr-alias-" + UUID().uuidString)
+        let home = testFolder.appendingPathComponent("noodle-dmr-alias-" + UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: home) }
         let directory = home.appendingPathComponent("models")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -193,7 +255,7 @@ struct DockerModelRunnerRouteTests {
 
     @Test func oneEngineReportsAndUnloadsMultipleModels() async throws {
         let cli = ModelRunnerCLIStub(additional: ["second"])
-        let home = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let home = testFolder.appendingPathComponent(UUID().uuidString)
         let runner = DockerModelRunner(home: home, command: { try await cli.run($0) }, snapshot: { await cli.snapshot() })
         async let first: Void = runner.configure(fixtureModel)
         async let second: Void = runner.configure("second")
@@ -230,12 +292,18 @@ actor ModelRunnerCLIStub {
             let name = served ?? id
             let model = name.hasPrefix("hf.co/") ? String(name.dropFirst(6)) : name
             return try JSONEncoder().encode(LocalModelEndpoint(model: model, baseURL: endpoint, apiKey: "fixture-private-key", backend: .llamaCPP))
+        case ["catalog", "--json"]:
+            var limited = LocalModel(id: "limited-video", name: "Limited", bytes: 24, installed: false, downloadable: true)
+            limited.license = ModelLicense(id: "LicenseRef-LTX-2-Community", url: URL(string: "https://example.com/LICENSE.md"))
+            var open = LocalModel(id: "open-text", name: "Open", bytes: 24, installed: false, downloadable: true)
+            open.license = ModelLicense(id: "Apache-2.0", url: nil)
+            return try JSONEncoder().encode([limited, open])
         case ["logs"]: return Data("engine log\n".utf8)
         case ["stop"]:
             if let served { activeModels.remove(served) }
             served = activeModels.min()
             return Data()
-        case let args where args.count == 2 && args[0] == "serve": served = args[1]; activeModels.insert(args[1]); return Data()
+        case let args where args[0] == "serve" && (args.count == 2 || args[2] == "--min-context"): served = args[1]; activeModels.insert(args[1]); return Data()
         case let args where args.count == 2 && args[0] == "rm": installed = false; return Data()
         case let args where args.count == 2 && args[0] == "pull": installed = true; return Data()
         default: throw DockerModelRunnerError(500, "Unexpected fixture command")

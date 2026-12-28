@@ -57,7 +57,7 @@ private let gb = RunnerHealth.gigabyte
     }
 
     @Test func freeBytesWalksUpToAFolderThatExists() {
-        let missing = NSTemporaryDirectory() + "noodle-missing-\(UUID().uuidString)/a/b"
+        let missing = testFolder.path + "/noodle-missing-\(UUID().uuidString)/a/b"
         let free = RunnerHealth.freeBytes(near: missing)
         #expect((free ?? 0) > 0)
         #expect(RunnerHealth.freeBytes(near: missing) != nil)

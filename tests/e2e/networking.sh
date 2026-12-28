@@ -120,9 +120,9 @@ t_network_internal_network_blocks_outbound_traffic() {
 t_network_internal_network_never_takes_the_default_route() {
   d network create --internal e2e-n12 >/dev/null
   local gw; gw=$(d network inspect -f '{{(index .IPAM.Config 0).Gateway}}' bridge)
-  # Connected before start: the internal network takes eth0.
-  d create --name e2e-route-before "$IMG" sleep 600 >/dev/null
-  d network connect e2e-n12 e2e-route-before
+  # Connected before start: the internal network is the container's own, so it takes eth0.
+  d create --name e2e-route-before --network e2e-n12 "$IMG" sleep 600 >/dev/null
+  d network connect bridge e2e-route-before
   d start e2e-route-before >/dev/null
   has "$(d exec e2e-route-before ip route)" "default via $gw "
   # Started on the internal network only, then connected to bridge.
@@ -249,4 +249,55 @@ t_network_disconnect_none_leaves_the_container_running_with_no_network() {
   is_running e2e-dn
   fails d network disconnect none e2e-dn
   fails d network disconnect none e2e-no-such-container
+}
+
+t_network_a_container_that_left_none_keeps_the_network_it_joined() {
+  d network create e2e-ln >/dev/null
+  sleeper e2e-lnb --network e2e-ln
+  sleeper e2e-lna --network none
+  has "$(d network connect e2e-ln e2e-lna 2>&1)" "private (none) mode"
+  d network disconnect none e2e-lna >/dev/null
+  d network connect e2e-ln e2e-lna
+  local round; for round in "" restart; do
+    [ -z "$round" ] || d "$round" -t 0 e2e-lna >/dev/null
+    has "$(d exec e2e-lna ip -4 addr show eth0)" "$(ip_on e2e-lna e2e-ln)/"
+    has "$(d exec e2e-lna ip route)" "default via"
+    d exec e2e-lna ping -c1 -W3 e2e-lnb >/dev/null
+  done
+  d network disconnect e2e-ln e2e-lna; d restart -t 0 e2e-lna >/dev/null
+  eq "$(d exec e2e-lna ls /sys/class/net)" lo
+}
+
+t_network_a_container_in_a_shared_namespace_joins_no_other() {
+  d network create e2e-sh >/dev/null
+  sleeper e2e-sho; sleeper e2e-shj --network container:e2e-sho; sleeper e2e-shh --network host
+  local round c; for round in running stopped; do
+    for c in e2e-shj e2e-shh; do has "$(d network connect e2e-sh "$c" 2>&1)" "sharing network namespace"; done
+    d stop -t 0 e2e-shj e2e-shh >/dev/null
+  done
+  has "$(d network connect host e2e-sho 2>&1)" "must be created in host network mode"
+  has "$(d network connect none e2e-sho 2>&1)" "private (none) mode"
+}
+
+t_network_removing_a_stopped_container_keeps_the_names_of_the_one_with_its_address() {
+  d network create e2e-ra --subnet 10.77.41.0/24 >/dev/null
+  sleeper e2e-rask --network e2e-ra
+  sleeper e2e-raold --network e2e-ra --ip 10.77.41.9; d stop -t 0 e2e-raold >/dev/null
+  sleeper e2e-ranew --network e2e-ra --ip 10.77.41.9 --network-alias web
+  d rm e2e-raold >/dev/null
+  local name; for name in e2e-ranew web; do has "$(d exec e2e-rask nslookup "$name")" 10.77.41.9; done
+  fails d exec e2e-rask ping -c1 -W1 e2e-raold
+}
+
+t_network_connected_between_two_automatic_restarts_is_there_after_the_next() {
+  d network create e2e-br >/dev/null
+  # Fails until it has a second network: each wait is longer, so there is time to connect one.
+  d run -d --name e2e-brc --restart always "$IMG" sh -c 'ls /sys/class/net | grep -q eth1 || exit 1; exec sleep 600' >/dev/null
+  local i; for i in $(seq 100); do
+    [ "$(insp e2e-brc '{{.State.Status}} {{ge .RestartCount 5}}')" = "restarting true" ] && break; sleep 0.1
+  done
+  eq "$(insp e2e-brc '{{.State.Status}}')" restarting
+  d network connect e2e-br e2e-brc
+  for i in $(seq 150); do is_running e2e-brc && d exec e2e-brc ip -4 addr show eth1 >/dev/null 2>&1 && break; sleep 0.1; done
+  has "$(d exec e2e-brc ip -4 addr show eth1)" "$(ip_on e2e-brc e2e-br)/"
 }

@@ -37,7 +37,7 @@ struct KubernetesPods: View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Pods · All namespaces").font(.headline)
             if !error.isEmpty {
-                Label(error, systemImage: "exclamationmark.triangle.fill").foregroundStyle(Status.warning).textSelection(.enabled)
+                Label(error, systemImage: "exclamationmark.triangle.fill").foregroundStyle(Status.warningInk).textSelection(.enabled)
             } else if pods.isEmpty && filtered {
                 Text("No pods match.").foregroundStyle(.secondary)
             } else if pods.isEmpty {

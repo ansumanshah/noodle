@@ -1,4 +1,5 @@
 import Foundation
+import NoodleCore
 import Observation
 
 struct KubernetesSnapshot: Decodable, Equatable, Sendable {
@@ -14,6 +15,9 @@ struct KubernetesSnapshot: Decodable, Equatable, Sendable {
     var hasKubeconfig: Bool
     var pods: [KubernetesPod]
     var podsError: String
+    /// Argo CD's applications; nil when it is not installed in the cluster.
+    var argo: [ArgoApp]?
+    var argoError: String?
 
     var state: String {
         if !daemonRunning { return "Engine stopped" }
@@ -51,6 +55,8 @@ final class KubernetesStore {
     private(set) var snapshot: KubernetesSnapshot?
     private(set) var action: Action?
     private(set) var refreshing = false
+    /// The application Argo CD was asked to sync, until it says so itself.
+    private(set) var syncing: ArgoApp.ID?
     private(set) var statusError: String?
     var message: String?
     private let demo: Bool
@@ -82,6 +88,20 @@ final class KubernetesStore {
         } catch {
             statusError = "Could not read Kubernetes status. Check that the app and noodle CLI are the same version."
         }
+    }
+
+    func sync(_ app: ArgoApp) async {
+        guard syncing == nil, action == nil else { return }
+        syncing = app.id
+        message = nil
+        if demo { try? await Task.sleep(for: .seconds(1)) } else {
+            let result = await CLI.run(["kubernetes", "argo", "sync", app.id], timeout: 60)
+            if result.code != 0 { message = result.output.trimmingCharacters(in: .whitespacesAndNewlines) }
+            // One already on its way still shows how it was before.
+            while refreshing { try? await Task.sleep(for: .milliseconds(100)) }
+            await refresh()
+        }
+        syncing = nil
     }
 
     func perform(_ requested: Action) async {

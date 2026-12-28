@@ -1,3 +1,5 @@
+import Foundation
+
 /// Local, mutable fixtures used by the Machines page in --demo mode. No CLI or VM is started.
 enum DemoLinuxMachines {
     static let items: [LinuxMachine] = [
@@ -10,5 +12,13 @@ enum DemoLinuxMachines {
     static let info: [String: LinuxMachineInfo] = [
         "dev": LinuxMachineInfo(address: "192.168.64.12", sharedFolder: "/Users/demo/Code", diskUsed: "8.2 GiB"),
         "alpine-test": LinuxMachineInfo(address: nil, sharedFolder: nil, diskUsed: "412 MiB"),
+    ]
+
+    static let snapshots: [String: [LinuxMachineSnapshot]] = [
+        "dev": [
+            LinuxMachineSnapshot(name: LinuxMachineSnapshot.beforeRestore, date: .now.addingTimeInterval(-5_400), ownBytes: 734_003_200),
+            LinuxMachineSnapshot(name: "before-upgrade", date: .now.addingTimeInterval(-90_000), ownBytes: 188_743_680),
+            LinuxMachineSnapshot(name: "clean", date: .now.addingTimeInterval(-900_000), ownBytes: 12_582_912),
+        ],
     ]
 }

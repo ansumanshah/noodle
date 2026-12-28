@@ -55,12 +55,12 @@ extension Handlers {
         t.get("plugins") { _, w in try await w.json([String]()) }
         t.post("build") { req, w in try await build(req, w) }
         t.post("noodle/buildkit/import") { req, w in
-            struct Output: Decodable { let File: String; let Digest: String; let Tags: [String]? }
+            struct Output: Decodable { let File: String; let Digests: [String]; let Tags: [String]? }
             guard let token = req.headers.first(name: "X-Noodle-Build-Token"), token.count == 36 else {
                 throw APIError(status: 403, message: "missing build capability")
             }
             let output = try await req.decode(Output.self, limit: 64 << 10, invalid: "invalid worker output")
-            let id = try await engine.importNativeImage(token: token, file: output.File, digest: output.Digest, tags: output.Tags ?? [])
+            let id = try await engine.importNativeImage(token: token, file: output.File, digests: output.Digests, tags: output.Tags ?? [])
             try await w.json(["ID": id])
         }
         t.post("noodle/buildkit/history") { req, w in try await nativeBuildHistory(req, w) }

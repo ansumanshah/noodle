@@ -125,3 +125,9 @@ python3 bench/publish_site.py "$final_results" --out website/public/data/benchma
 `--publish` only sets the JSON flag. It does not deploy the site. Any later invocation without that flag sets it back to false. The site shows only rows with a Noodle value and a measured comparison value. Keep the raw summaries with the report.
 
 `bench/compare.py` and `bench/devloop.py` remain for the deeper daemon-only and 18,000-file edit-loop runs.
+
+## Mac folders
+
+`bench/mac-folders.sh [label]` times a container working in a Mac folder (create, look again, read again, `git status`) and checks that it never sees an old version of a file the Mac just changed. It starts its own engine in a throwaway folder on the internal disk and prints one JSON line. It refuses on a busy Mac. Run it for the engine as it is and for a changed one (`RES=<resources folder>`), and compare: any `stale_*` above 0 rules a change out, however fast it is.
+
+`bench/mac-folders-hold.sh build`, then `run`, answers whether longer-lived file details could save enough time to be worth building. Its test kernel never ships.

@@ -64,8 +64,12 @@ import Testing
     }
 
     @Test func aLiveProxyTurnsThePasswordOnAndOffWithoutANewPort() async throws {
-        let upstream = try OneLineServer()
-        let proxy = try PublicLinkProxy(gate: nil, upstreamPort: upstream.port)
+        let upstream = try LoopbackServer { client in
+            var buffer = [UInt8](repeating: 0, count: 4096)
+            _ = recv(client, &buffer, buffer.count, 0)
+            LoopbackServer.send("HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok", to: client)
+        }
+        let proxy = try PublicLinkProxy(gate: nil, upstreamPort: Int(upstream.port))
         try await Task.detached { try proxy.start() }.value
         defer { proxy.stop(); upstream.stop() }
         #expect(try await fetch(proxy.port).hasPrefix("HTTP/1.1 200"))
@@ -98,33 +102,4 @@ import Testing
             return String(decoding: out, as: UTF8.self)
         }.value
     }
-}
-
-/// Answers every connection with one 200 response, on a background thread.
-private final class OneLineServer: @unchecked Sendable {
-    let fd: Int32
-    let port: Int
-    init() throws {
-        let fd = socket(AF_INET, SOCK_STREAM, 0)
-        var addr = sockaddr_in(sin_len: UInt8(MemoryLayout<sockaddr_in>.size), sin_family: sa_family_t(AF_INET), sin_port: 0,
-                               sin_addr: in_addr(s_addr: UInt32(0x7f000001).bigEndian), sin_zero: (0, 0, 0, 0, 0, 0, 0, 0))
-        var len = socklen_t(MemoryLayout<sockaddr_in>.size)
-        _ = withUnsafeMutablePointer(to: &addr) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(fd, $0, len) } }
-        _ = withUnsafeMutablePointer(to: &addr) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { getsockname(fd, $0, &len) } }
-        guard listen(fd, 16) == 0 else { close(fd); throw POSIXError(.EADDRINUSE) }
-        self.fd = fd
-        port = Int(UInt16(bigEndian: addr.sin_port))
-        Thread.detachNewThread {
-            while true {
-                let c = accept(fd, nil, nil)
-                if c < 0 { return }
-                var buffer = [UInt8](repeating: 0, count: 4096)
-                _ = recv(c, &buffer, buffer.count, 0)
-                let reply = "HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok"
-                _ = reply.withCString { send(c, $0, strlen($0), 0) }
-                close(c)
-            }
-        }
-    }
-    func stop() { shutdown(fd, SHUT_RDWR); close(fd) }
 }

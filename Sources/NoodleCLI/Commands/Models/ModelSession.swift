@@ -28,6 +28,10 @@ extension ModelRunner {
         var memoryUnloadedLog: Double?
         /// What the current launch decided, for status: context window, and on llama.cpp the expert layers on the CPU.
         var contextTokens: Int?
+        /// The model's normal context, set when this launch was given a smaller one because memory was short.
+        var fullContextTokens: Int?
+        /// The context a person asked to keep: never stepped below.
+        var chosenContext: Int?
         var budgetNote: String?
         var cpuMoELayers: Int?
         var expertLayers: Int?
@@ -59,7 +63,7 @@ extension ModelRunner {
                              backend: resolvedBackend, namedBaseURL: namedBaseURL,
                              restarts: restarts, lastCrash: lastCrash, pinned: pinned, memoryNote: memoryNote,
                              contextTokens: contextTokens, cpuMoELayers: cpuMoELayers, expertLayers: expertLayers,
-                             residentBytes: residentBytes, load: load)
+                             residentBytes: residentBytes, load: load, fullContextTokens: fullContextTokens)
         }
     }
 

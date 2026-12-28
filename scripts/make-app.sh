@@ -82,6 +82,8 @@ cp -c "$app_bin/NoodleApp" "$app/Contents/MacOS/Noodle"
 cp -c "$engine_bin/noodled" "$app/Contents/MacOS/noodled"
 cp -c "$engine_bin/noodle-machine" "$app/Contents/MacOS/noodle-machine"
 cp -c "$engine_bin/noodle-runner-vm" "$app/Contents/MacOS/noodle-runner-vm"
+# `noodle database` runs the app under this name (ADR 0049).
+ln -s Noodle "$app/Contents/MacOS/noodle-database"
 cp -c "$engine_bin/noodle" "$app/Contents/Helpers/noodle"
 cp -c "$root/build/resources/BuildKitAdapter-Licenses.txt" "$app/Contents/Resources/"
 if [[ ${NOODLE_BUILDKIT_ADAPTER:-bundle} == bundle ]]; then
@@ -117,6 +119,9 @@ fi
 cp "$root/NOTICE" "$app/Contents/Resources/NOTICE"
 cp "$root/app/Sources/NoodleApp/Resources/apps.json" "$app/Contents/Resources/apps.json"
 cp "$root/LICENSE" "$app/Contents/Resources/LICENSE"
+# `noodle agent build` builds the coding sandbox from these.
+mkdir -p "$app/Contents/Resources/agent-sandbox"
+cp -R "$root"/tools/agent-sandbox/{Dockerfile,package.json,package-lock.json,proxy.mjs,openai.mjs,run-claude.sh,sandbox-note.md,codex} "$app/Contents/Resources/agent-sandbox/"
 cp "$root/build/resources/NOTICE" "$app/Contents/Resources/e2fsprogs-NOTICE"
 cp "$root/app/Resources/Info.plist" "$app/Contents/Info.plist"
 cp "$root/app/Resources/AppIcon.icns" "$app/Contents/Resources/AppIcon.icns"

@@ -29,7 +29,7 @@ struct GroupHeader: View {
                 HStack(spacing: ActionSlots.gap) {
                     // Restart and delete wait for the pointer; start and stop show whenever they apply, at the edge.
                     Group {
-                        Button("Restart Project \(project)", systemImage: "arrow.clockwise") {
+                        Button("Restart Project \(project)", systemImage: "arrow.trianglehead.2.clockwise") {
                             Task { await env.containers.perform(.restart, project: project) }
                         }
                         .help("Restart project \(project)").frame(width: ActionSlots.icon)
@@ -44,14 +44,14 @@ struct GroupHeader: View {
                         Button("Start Project \(project)", systemImage: "play.fill") {
                             Task { await env.containers.perform(.start, project: project) }
                         }
-                        .foregroundStyle(Status.running)
+                        .foregroundStyle(Status.runningInk)
                         .help("Start project \(project)").frame(width: ActionSlots.icon)
                     }
                     if group.runningCount > 0 {
                         Button("Stop Project \(project)", systemImage: "stop.fill") {
                             Task { await env.containers.perform(.stop, project: project) }
                         }
-                        .foregroundStyle(Status.stopped)
+                        .foregroundStyle(Status.stoppedInk)
                         .help("Stop project \(project)").frame(width: ActionSlots.icon)
                     }
                 }
@@ -77,7 +77,7 @@ struct GroupHeader: View {
     @ViewBuilder private func projectActions(_ project: String) -> some View {
         Button("Start Project", systemImage: "play.fill") { Task { await env.containers.perform(.start, project: project) } }
         Button("Stop Project", systemImage: "stop.fill") { Task { await env.containers.perform(.stop, project: project) } }
-        Button("Restart Project", systemImage: "arrow.clockwise") { Task { await env.containers.perform(.restart, project: project) } }
+        Button("Restart Project", systemImage: "arrow.trianglehead.2.clockwise") { Task { await env.containers.perform(.restart, project: project) } }
         Divider()
         Button("Delete Project…", systemImage: "trash", role: .destructive) { ContainerActions.confirmRemoveProject(env: env, project: project) }
     }

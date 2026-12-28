@@ -166,9 +166,8 @@ private struct ToolInstaller {
     func replaceStub(_ lazyLink: URL?) {
         guard let lazyLink, let name = names?.first, !LazyToolPlugin.retainsStub(name),
               LazyToolPlugin.ownsStub(lazyLink, name: name, paths: paths, receipt: setupReceipt()) else { return }
-        let target = plugins.appendingPathComponent(name)
         do {
-            try LazyToolPlugin.replaceOwned(lazyLink, with: target, receipt: setupReceipt(), record: setupRecord)
+            try LazyToolPlugin.replaceOwned(lazyLink, with: ComposeErrors.linkTarget(name, paths: paths), receipt: setupReceipt(), record: setupRecord)
         } catch { bail("cannot replace \(name) stub: \(error.localizedDescription)") }
     }
 
@@ -215,6 +214,17 @@ func toolsRefreshStale() {
             try installPluginStubs(cli: cli, only: [])
         } catch { die("cannot refresh owned plugin stubs: \(error.localizedDescription)") }
     }
+    // Links made before Compose had its script, and the script after the data folder moved.
+    let compose = Tools.pluginDirectory(paths).appendingPathComponent("docker-compose").path
+    for key in receipt.keys where key.hasPrefix("link:") {
+        let link = URL(fileURLWithPath: String(key.dropFirst(5)))
+        let target = try? FileManager.default.destinationOfSymbolicLink(atPath: link.path)
+        guard target == compose || target == ComposeErrors.file(paths).path, LazyToolPlugin.owns(link, receipt: receipt) else { continue }
+        do {
+            let script = try ComposeErrors.linkTarget("docker-compose", paths: paths)
+            if target != script.path { try LazyToolPlugin.replaceOwned(link, with: script, receipt: setupReceipt(), record: setupRecord) }
+        } catch { err("warning: cannot refresh the docker-compose link: \(error.localizedDescription)") }
+    }
     let stale = staleManagedTools()
     guard !stale.isEmpty else { return }
     note("refreshing managed tools: \(stale.sorted().joined(separator: ", "))")
@@ -233,7 +243,7 @@ func linkPlugins(only: Set<String>? = nil) {
         let target = Tools.pluginDirectory(paths).appendingPathComponent(name)
         if LazyToolPlugin.ownsStub(link, name: name, paths: paths, receipt: setupReceipt()), fm.isExecutableFile(atPath: target.path) {
             do {
-                try LazyToolPlugin.replaceOwned(link, with: target, receipt: setupReceipt(), record: setupRecord)
+                try LazyToolPlugin.replaceOwned(link, with: ComposeErrors.linkTarget(name, paths: paths), receipt: setupReceipt(), record: setupRecord)
             } catch { err("warning: cannot replace \(name) stub: \(error.localizedDescription)") }
         }
     }
@@ -245,7 +255,7 @@ func linkPlugins(only: Set<String>? = nil) {
             if LazyToolPlugin.retainsStub(name) {
                 let cli = try setupTerminal(docker: nil, addPath: false)
                 target = try writePluginStub(name, cli: cli).path
-            } else { target = Tools.pluginDirectory(paths).appendingPathComponent(name).path }
+            } else { target = try ComposeErrors.linkTarget(name, paths: paths).path }
             try fm.createSymbolicLink(atPath: link.path, withDestinationPath: target)
             do {
                 try setupRecordLink(link, target: target)

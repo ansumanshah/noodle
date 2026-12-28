@@ -14,8 +14,6 @@ final class ModelFolderStore {
         /// Cancelled; what was indexed so far is searched and kept for next time.
         case stopped(ModelFolderIndexer.Summary)
         case failed(String)
-
-        var isIndexing: Bool { if case .indexing = self { true } else { false } }
     }
 
     @ObservationIgnored let home: URL?

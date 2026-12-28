@@ -1,6 +1,10 @@
 # ADR 0010: Coding agents in disposable containers
 
-Status: accepted. Left out of 26.11.1; enabled in the CLI in 26.12.8, after the proxy review ([verification/agent-proxy-review.md](../verification/agent-proxy-review.md)) and with egress enforced in the guest. Claude Code is the only agent (see "Other agents").
+Status: accepted. Left out of 26.11.1; enabled in the CLI in 26.12.8, after the proxy review ([verification/agent-proxy-review.md](../verification/agent-proxy-review.md)) and with egress enforced in the guest. Claude Code was the only agent until [ADR 0045](0045-codex-in-tasks.md) added Codex.
+
+## The Tasks page (2026-12-25)
+
+The app runs `noodle agent … --json` as a child process instead of linking the orchestrator, so the copy, the limits and the teardown have one implementation, and a task goes on when the app quits. Stop sends SIGINT and never kills, because the command has containers to remove. The app reads the same run records, so tasks started in Terminal are listed too, but can't be stopped from the page. Unlike the command, the page stores the API key: in the login Keychain, handed to the command in its environment. If it can't be read the task does not start, so another key is never spent instead.
 
 ## Context
 
@@ -21,7 +25,7 @@ The slice targets A and B, which share one flow: hand over a folder, a task and 
 
 **Out:** `~/.noodle/agent-runs/<id>/` with `changes.patch` (binary-safe git diff), `events.ndjson` (Claude Code's stream-json plus the proxy's egress and spend lines) and `meta.json` (status, gateway-metered spend, Claude Code's own cost estimate, changed files, blocked egress, summary). Structured test results are not parsed in v1. They are in the log and summary.
 
-**Review and apply:** `noodle agent diff <id>`, then `noodle agent apply <id>` (`git apply --check`, then `git apply --3way`). Apply never commits, and in a git repository `--3way` leaves the change staged. `noodle agent list`, `show` and `rm` manage records.
+**Review and apply:** `noodle agent diff <id>`, then `noodle agent apply <id>` (`git apply --check`, then `git apply`, with `--index` when the index matches the folder). Apply never commits and never leaves conflict markers: if the files changed since, it refuses. `noodle agent undo <id>` puts back copies that `apply` keeps in the run's folder, merges around later edits elsewhere in a file, and refuses when the same places changed. It does not reverse the patch: git looks for matching text anywhere in a file, so in a file with repeated blocks it could rewrite the person's own lines. `noodle agent list`, `show` and `rm` manage records.
 
 What must never happen:
 
@@ -62,7 +66,7 @@ Headless Claude Code runs in the container, driven by a Swift orchestrator on th
 
 ### Image
 
-`noodle-agent-sandbox:<cli version>`, built locally by `noodle agent build` from `tools/agent-sandbox/`:
+`noodle-agent-sandbox:<cli version>-<sandbox revision>`, built locally by `noodle agent build` from `tools/agent-sandbox/`:
 
 - `node:22-bookworm-slim` (glibc, so the CLI's non-musl `linux-arm64` binary is used), plus `git`, `ca-certificates`, `ripgrep`, `bash` and `curl`.
 - Claude Code installed by `npm ci` from a committed lockfile at build time on the user's machine. Nothing Anthropic-licensed is in the Noodle source tree or a release artifact.
@@ -151,16 +155,30 @@ The host runs git on the copy before and after the run. Its `.git` is mounted re
 - The CLI ignores SIGPIPE and turns SIGINT, SIGTERM and SIGHUP into a cancel that runs the normal teardown, also checked between setup steps. Because runs hold an exclusive lock, any container or network still labelled `dev.getnoodle.agent-run` when a run starts belongs to a dead run and is removed first.
 - After the agent exits or is killed, the host snapshots a second tree and writes `changes.patch` (`git diff --binary <base> <after>`), so partial work from a killed run still comes back. Then it removes the agent and proxy containers and the network, terminates both CLI processes and deletes the copy and its private indexes (`--keep` keeps the copy).
 
+## Interactive sessions (2026-12-25)
+
+`noodle agent run <folder> --interactive` gives a person Claude Code's own screen in the same sandbox: same copy, networks, egress rules, hardening, image, teardown, patch and `apply`. `--task` becomes the optional first message. The orchestrator adds `docker run -it` on the caller's terminal and leaves out `-p`, stream-json and `--max-budget-usd`, which work only in headless runs.
+
+- **Budget.** Two layers instead of three: the gateway cap and the host watchdog on the gateway's meter lines. The default stays $1. The default time limit is 4 hours, the maximum. At either limit the session closes and the patch is still collected.
+- **The key without the `apiKeySource` check.** There is no stream to read it from, and nothing depends on it: the check guards billing, not the key. The real key exists only in the proxy container's memory, and the gateway drops whatever credential the client sends and adds that key. So Claude Code cannot leak a key it never has, and a model call cannot be billed to a login.
+- **No Pro or Max login.** No credential is mounted, and Claude variables are removed from docker's environment. `/login` and `/logout` are turned off, the sign-in sites are not on the allow list, and a session refuses to start when `claude.ai`, `claude.com` or a name under them was added to it.
+- **First-run questions.** The home folder is new each time, and Claude Code 2.1.353 opens a setup that needs `api.anthropic.com` and exits without it. `run-claude.sh` writes the answers (setup done, placeholder key accepted, `/work` trusted, permission bypass accepted) before starting it.
+- **Terminal.** Foundation's `Process` puts a child in a new process group, where reading the terminal stops it, so docker is started with `posix_spawn` in the caller's group and inherits only the terminal. Ctrl-C belongs to Claude Code. SIGTERM and SIGHUP cancel the run as before. The host saves the terminal modes and restores them after a kill. Docker's detach keys move from Ctrl-P Ctrl-Q, which would swallow Ctrl-P. Typing them ends the session as cancelled, although docker exits 0: the host asks whether the container still runs.
+- **Ctrl-Z.** Claude Code 2.1.353 stops itself with it, and a `keybindings.json` that unbinds the key changes nothing. As process 1 it could not be stopped and the screen stayed stuck. `run-claude.sh` runs it as a job of a small shell that brings it back at once.
+- **After a crash.** The host's time limit dies with `noodle`, so `timeout` in the container ends the session 30 seconds after that limit. The next run removes the containers and network a killed run left. That run's folder copy stays until `noodle agent rm`, and its patch is not collected.
+- **Proxy events** go to `events.ndjson`, not to the screen. Spend, changed files and blocked sites are printed after the session. The conversation is not recorded.
+- **Cost of this mode:** the container's output reaches the terminal unfiltered, as with any `docker run -it`. Hostile code in the sandbox can send it control sequences, such as setting the title or, where the terminal allows it, the clipboard. A task run strips these.
+
 ## Consequences
 
 - Isolation rests on three engine features (`--internal`, container limits, the per-container egress policy), each covered by `tests/e2e/agent.sh`, and on a roughly 400-line proxy of our own, reviewed in [verification/agent-proxy-review.md](../verification/agent-proxy-review.md).
-- `api.anthropic.com` is the only model endpoint. Bedrock, Vertex or a local model would need gateway routes.
+- `api.anthropic.com` is the only model endpoint. Bedrock or Vertex would need gateway routes. A model on this Mac is the one exception (see "Local models").
 - The agent can read everything in the copied folder and send it to Anthropic, which is inherent to a hosted model. Read-only registries can still leak a little through what is fetched (download counts), and any `--allow-host` name is a way out. `--no-registries` closes the registries.
 - `.git` is read-only, so the agent cannot commit or rewrite history. Its work comes back as one patch.
 - Prices in the gateway table go stale. A model missing from it is refused, not metered at zero.
 - The slice is CLI-first, and the app could reuse the agent code later by extracting it from the CLI target again.
 - Pinned addresses are resolved once per run. A host whose addresses change during a long run fails closed until the next run.
-- Acceptance: `tests/e2e/agent.sh` runs the real CLI, engine, guest and proxy with a scripted fake `claude` and a fake model API, and checks the live folder, read-only `.git`, the key, egress from both containers, the budget stop, `diff` and `apply`. Unit tests cover config limits, plan mounts and networks, key handling, workspace copy and patch, stream-json parsing, orchestrator teardown, and budget, timeout and key-source kills against a fake docker. Tests under `tools/agent-sandbox` cover the allow list, key replacement, metering and budget refusal. A manual run against the real API must stay under its budget, show the gateway denying a blocked host, and produce a patch that applies cleanly.
+- Acceptance: `tests/e2e/agent.sh` and, for interactive sessions, `tests/e2e/agent-in-a-terminal.sh` run the real CLI, engine, guest and proxy with a scripted fake `claude` and a fake model API, and checks the live folder, read-only `.git`, the key, egress from both containers, the budget stop, `diff` and `apply`. Unit tests cover config limits, plan mounts and networks, key handling, workspace copy and patch, stream-json parsing, orchestrator teardown, and budget, timeout and key-source kills against a fake docker. Tests under `tools/agent-sandbox` cover the allow list, key replacement, metering and budget refusal. A manual run against the real API must stay under its budget, show the gateway denying a blocked host, and produce a patch that applies cleanly.
 
 ## Alternatives considered
 
@@ -171,6 +189,26 @@ The host runs git on the copy before and after the run. Its `.git` is mounted re
 5. **DNS filtering.** Rejected: bypassable with literal IPs.
 6. **nftables rules in the guest, instead of the proxy.** Taken as a second layer, not a replacement: the guest filters addresses and ports, the proxy filters names and TLS server names and meters model calls.
 
+## Local models
+
+`noodle agent run --local MODEL` and the Tasks page run the same Claude Code on a model of this Mac (2026-12-25). It came before Codex because it needs no key, costs nothing and sends no code to a model provider. The registries and any allowed site are still ways out, as in every run.
+
+- The proxy forwards to Noodle's Docker Model Runner facade, not to the model server: the facade runs models and nothing else. Its address holds a 64-digit secret, given to the proxy over stdin like an API key. `host.docker.internal` is the only pinned address, on that port only.
+- The gateway puts the local model's name in every request, caps a reply at 8,192 tokens and counts no cost. Claude Code is told the window the model was loaded with, and a model with less than 16,384 tokens is refused before anything starts. The default time limit is one hour.
+- Claude Code gets six tools (Bash, Read, Edit, Write, Glob, Grep) and a short system prompt. Its first request is then 4,006 tokens, of the 32,768 most local models hold on a 16 GB Mac.
+
+Checked on a 16 GB M4 with Qwen 3.5 4B, one run each, a small Node project, with tests the model never saw:
+
+| Task | Time | Turns | Hidden tests |
+| --- | --- | --- | --- |
+| Fix two bugs | 62 s | 5 | pass |
+| Add a function with tests | 217 s | 15 | fail: `{ other: 0 }` for an empty list instead of `{}` |
+| Split a file, add a command and its test | 102 s | 13 | pass; left its test's temporary file in the patch |
+
+A fourth task, reading eight files of about 5,000 tokens each, failed after 23 seconds: the model opened them all in one step, and Claude Code cannot shorten a single step. Since then the model is told to take one step at a time, one file read is capped at a quarter of the window, command output is capped too, and the run says that the task was too large. That change has not been tried on a real model.
+
+So the app offers it for small, clear tasks and says so. From the proxy container only the model route opened; the model server, SSH and another web server on the Mac did not. From the agent container none of the four opened.
+
 ## Other agents
 
-Codex and other CLIs are not supported. Each needs its own gateway route (`/v1/responses` for Codex), a price table, body rules for its server-side tools and a stream parser, which is more than a flag. The image, egress policy, workspace and review flow would be reused unchanged.
+Codex runs with OpenAI's models since 2026-12-26 ([ADR 0045](0045-codex-in-tasks.md)). Another CLI needs the same: its own gateway route, a price table, body rules for its server-side tools and a stream parser. The image base, egress policy, workspace and review flow are reused unchanged.

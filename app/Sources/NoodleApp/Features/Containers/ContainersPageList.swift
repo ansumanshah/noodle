@@ -13,7 +13,7 @@ struct ContainerListView: View {
         let query = nav.search.trimmingCharacters(in: .whitespaces)
         let projectGroups = env.containers.groups.filter { nav.selectedProject == nil || $0.project == nav.selectedProject }
         let groups = filtered(projectGroups, query: query)
-        let imageSizes = Dictionary(env.images.items.map { ($0.id, $0.size) }, uniquingKeysWith: { first, _ in first })
+        let imageSizes = ImageSummary.sizes(env.images.items)
         VStack(spacing: 0) {
             if groups.isEmpty && !query.isEmpty {
                 EmptyState.search(query)

@@ -4,11 +4,9 @@ package main
 
 import (
 	"bufio"
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
-	"io"
 	"net"
 	"net/http"
 	"os"
@@ -20,6 +18,7 @@ import (
 	"time"
 
 	control "github.com/moby/buildkit/api/services/control"
+	"github.com/moby/buildkit/session/auth"
 	"github.com/moby/buildkit/session/grpchijack"
 	"github.com/moby/buildkit/session/secrets"
 	"github.com/siderolabs/grpc-proxy/proxy"
@@ -129,49 +128,12 @@ func (a *adapter) solve(s grpc.ServerStream) (result error) {
 		req.ExporterDeprecated = ""
 		req.ExporterAttrsDeprecated = nil
 	}
-	var output string
-	var export *exportTarget
-	var tags []string
-	for _, e := range req.Exporters {
-		if e.Type != "moby" {
-			continue
-		}
-		push, err := strconv.ParseBool(e.Attrs["push"])
-		if e.Attrs["push"] != "" && err != nil {
-			return status.Error(codes.InvalidArgument, "invalid image push option")
-		}
-		if output != "" || push {
-			return status.Error(codes.Unimplemented, "multiple image loads and push through the native image exporter are unsupported")
-		}
-		f, err := os.CreateTemp(a.tmp, "image-*.tar")
-		if err != nil {
-			return err
-		}
-		defer os.Remove(f.Name())
-		if err := f.Close(); err != nil {
-			return err
-		}
-		output = f.Name()
-		if name := e.Attrs["name"]; name != "" {
-			tags = strings.Split(name, ",")
-		}
-		dir, err := os.MkdirTemp(a.tmp, "export-")
-		if err != nil {
-			return err
-		}
-		defer os.RemoveAll(dir)
-		export = &exportTarget{dir: dir}
-		if _, busy := a.exports.LoadOrStore(req.Session, export); busy {
-			return status.Error(codes.ResourceExhausted, "image exporter is already active in this session")
-		}
-		defer a.exports.Delete(req.Session)
-		// Content-store export: BuildKit skips blobs the Mac already holds instead of re-sending base layers.
-		e.Type = "docker"
-		if e.Attrs == nil {
-			e.Attrs = map[string]string{}
-		}
-		e.Attrs["tar"] = "false"
-		delete(e.Attrs, "prefer-image-digest")
+	load, err := a.prepareLoad(&req)
+	if err != nil {
+		return err
+	}
+	if load != nil {
+		defer load.close()
 	}
 	// The Mac resolves base images for this solve unless the client brought its own source policy session.
 	if session != nil && req.SourcePolicySession == "" {
@@ -184,42 +146,9 @@ func (a *adapter) solve(s grpc.ServerStream) (result error) {
 	if err != nil {
 		return err
 	}
-	if output != "" {
-		digest := resp.ExporterResponse["containerimage.config.digest"]
-		// Manifests and configs are small; the cap keeps a wrong digest from pulling a layer into memory.
-		fetch := func(d string) ([]byte, error) {
-			data, size, err := a.blob(s.Context(), d, 0, 4<<20)
-			if err == nil && size != int64(len(data)) {
-				err = status.Error(codes.FailedPrecondition, "blob "+d+" is too large for an image manifest or config")
-			}
-			return data, err
-		}
-		if err := export.archive(output, resp.ExporterResponse["containerimage.digest"], digest, fetch); err != nil {
+	if load != nil {
+		if err := a.finishLoad(s.Context(), load, session, resp.ExporterResponse); err != nil {
 			return err
-		}
-		payload, err := json.Marshal(struct {
-			File, Digest string
-			Tags         []string
-		}{filepath.Base(output), digest, tags})
-		if err != nil {
-			return err
-		}
-		request, err := http.NewRequestWithContext(s.Context(), "POST", "http://noodle/noodle/buildkit/import", bytes.NewReader(payload))
-		if err != nil {
-			return err
-		}
-		request.Header.Set("X-Noodle-Build-Token", a.token)
-		response, err := a.docker.Do(request)
-		if err != nil {
-			return err
-		}
-		defer response.Body.Close()
-		if response.StatusCode != http.StatusOK {
-			return status.Errorf(codes.Internal, "Noodle image import returned HTTP %d", response.StatusCode)
-		}
-		var loaded struct{ ID string }
-		if err = json.NewDecoder(io.LimitReader(response.Body, 1024)).Decode(&loaded); err != nil || digest == "" || loaded.ID != digest {
-			return status.Error(codes.FailedPrecondition, "loaded image digest mismatch")
 		}
 	}
 	result = finish(nil)
@@ -236,19 +165,6 @@ func (a *adapter) control(_ any, s grpc.ServerStream) error {
 		return status.Error(codes.Unimplemented, "Docker sessions use the session upgrade")
 	case control.Control_Solve_FullMethodName:
 		return a.solve(s)
-	case control.Control_ListWorkers_FullMethodName:
-		var req control.ListWorkersRequest
-		if err := s.RecvMsg(&req); err != nil {
-			return err
-		}
-		res, err := a.api.ListWorkers(outgoing(s.Context()), &req)
-		if err != nil {
-			return err
-		}
-		for _, w := range res.Record {
-			delete(w.Labels, "org.mobyproject.buildkit.worker.snapshotter")
-		}
-		return s.SendMsg(res)
 	}
 	return forward(a.upstream)(nil, s)
 }
@@ -302,6 +218,7 @@ func (a *adapter) session(ctx context.Context, c net.Conn, headers map[string][]
 	}
 	defer cli.Close()
 	cli.Connect()
+	state.attach(cli)
 	headers["x-docker-expose-session-grpc-method"] = append(headers["x-docker-expose-session-grpc-method"], policyMethod, contentInfo, contentRead, contentWrite)
 	up, err := grpchijack.Dialer(a.api)(ctx, "h2c", headers)
 	if err != nil {
@@ -322,6 +239,20 @@ func (a *adapter) session(ctx context.Context, c net.Conn, headers map[string][]
 				return err
 			}
 			if err := state.secrets.remember(string(response.Data)); err != nil {
+				return err
+			}
+			return s.SendMsg(response)
+		case method == auth.Auth_Credentials_FullMethodName:
+			// BuildKit signs in itself only for what noodled does not do for it, such as a cache kept in a registry.
+			var request auth.CredentialsRequest
+			if err := s.RecvMsg(&request); err != nil {
+				return err
+			}
+			response, err := auth.NewAuthClient(cli).Credentials(outgoing(s.Context()), &request)
+			if err != nil {
+				return err
+			}
+			if err := state.secrets.remember(response.Secret); err != nil {
 				return err
 			}
 			return s.SendMsg(response)

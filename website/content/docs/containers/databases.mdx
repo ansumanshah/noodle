@@ -1,0 +1,84 @@
+---
+title: Databases, Redis and S3
+description: Run Postgres, Redis, MinIO and other stores in Noodle, with a Compose file you can copy.
+---
+
+Databases, caches and file stores run from their own images. This Compose file has three common ones:
+
+```yaml
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_PASSWORD: local-only
+    ports: ["127.0.0.1:5432:5432"]
+    volumes: ["db:/var/lib/postgresql/data"]
+  cache:
+    image: redis:8-alpine
+    ports: ["127.0.0.1:6379:6379"]
+  files:
+    image: cgr.dev/chainguard/minio
+    command: server /data --console-address :9001
+    environment:
+      MINIO_ROOT_USER: local
+      MINIO_ROOT_PASSWORD: local-only
+    ports: ["127.0.0.1:9000:9000", "127.0.0.1:9001:9001"]
+    volumes: ["files:/data"]
+volumes:
+  db:
+  files:
+```
+
+```sh
+docker compose up -d
+```
+
+`127.0.0.1` in front of a port keeps it to this Mac. The passwords are for local use only.
+
+| Service | From your Mac | From another container |
+| --- | --- | --- |
+| Postgres | `postgres://postgres:local-only@localhost:5432/postgres` | `db:5432` |
+| Redis | `redis://localhost:6379` | `cache:6379` |
+| S3 | `http://localhost:9000`, console on `http://localhost:9001` | `http://files:9000` |
+
+Your data is in the volumes, so `docker compose down` keeps it. `docker compose down -v` deletes it.
+
+## Use the S3 store
+
+Any S3 client works with an endpoint address:
+
+```sh
+docker run --rm --network container:$(docker compose ps -q files) \
+  -e AWS_ACCESS_KEY_ID=local -e AWS_SECRET_ACCESS_KEY=local-only -e AWS_DEFAULT_REGION=us-east-1 \
+  amazon/aws-cli --endpoint-url http://localhost:9000 s3 mb s3://uploads
+```
+
+The `minio/minio` image is no longer on Docker Hub, so this file uses Chainguard's build of MinIO. `rustfs/rustfs` is another S3-compatible store that runs in Noodle.
+
+## Ask Postgres questions
+
+The **Databases** section lists running database containers that publish their port, each with a **Connect** button. See [Ask your data](/docs/models/data/).
+
+## Others that run
+
+Each of these was started on Noodle and answered a request:
+
+- **Databases:** MySQL, MariaDB, MongoDB, ClickHouse, DynamoDB Local, pgvector
+- **Caches:** Valkey, Memcached
+- **Search:** OpenSearch, Qdrant, Meilisearch, and Elasticsearch 8 with the setting below
+- **Messages:** RabbitMQ, NATS, and the MQTT brokers EMQX and Mosquitto
+
+## Elasticsearch
+
+Elasticsearch 8 starts with its machine learning turned off:
+
+```sh
+docker run -d --name search -p 127.0.0.1:9200:9200 \
+  -e discovery.type=single-node -e xpack.security.enabled=false -e xpack.ml.enabled=false \
+  -e ES_JAVA_OPTS="-Xms512m -Xmx512m" \
+  docker.elastic.co/elasticsearch/elasticsearch:8.19.3
+```
+
+`xpack.security.enabled=false` removes the password, so keep the `127.0.0.1` in front of the port.
+
+Elasticsearch 9 does not start. It needs Linux core dumps, which Noodle leaves out because code in a container could use them to break out. OpenSearch 3 runs.

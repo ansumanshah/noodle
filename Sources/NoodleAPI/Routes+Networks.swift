@@ -39,7 +39,7 @@ extension Handlers {
         }
         t.post("volumes/create") { req, w in
             let b = try await req.json(VolumeCreateRequest.self) ?? VolumeCreateRequest()
-            try await w.json(try await engine.createVolume(b), status: .created)
+            try await w.json(try await engine.createVolume(b, relayed: req.relayed), status: .created)
         }
         t.post("volumes/prune") { req, w in
             let f = try Self.filters(req, allowed: FilterKeys.volumePrune)

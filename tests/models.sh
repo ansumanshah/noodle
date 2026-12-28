@@ -3,7 +3,7 @@
 set -euo pipefail
 
 [[ -x ${NOODLE_BIN:-} ]] || { echo 'Set NOODLE_BIN to the built noodle executable.' >&2; exit 2; }
-root=$(mktemp -d "/tmp/noodle-models.XXXXXX")
+root=$(mktemp -d "${E2E_HOME_ROOT:-/tmp}/noodle-models.XXXXXX")
 export NOODLE_HOME="$root/home"
 server=
 sleep_pid=

@@ -3,7 +3,7 @@ import SwiftUI
 struct RunTab: View {
     let env: AppEnvironment
     let container: ContainerSummary
-    @State private var model = RunModel()
+    @State var model = RunModel()
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -24,10 +24,11 @@ struct RunTab: View {
                 }
                 .padding(.horizontal, Space.m).controlSurface()
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(container.isRunning ? "One-off commands run without a terminal. For an interactive shell:" : "Start the container to run commands.")
-                        .font(.callout).foregroundStyle(.secondary)
-                    Button("Open Shell", systemImage: "terminal") { ContainerActions.openInTerminal(env: env, id: container.id) }
-                        .buttonStyle(.neutralAction).disabled(!container.isRunning)
+                    Text(hint).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    Button(noShell ? "Open Debug Shell" : "Open Shell", systemImage: "terminal") {
+                        ContainerActions.openInTerminal(env: env, id: container.id, debugShell: noShell)
+                    }
+                    .buttonStyle(.neutralAction).disabled(!container.isRunning)
                 }
             }
             .padding(Space.panel)
@@ -45,6 +46,16 @@ struct RunTab: View {
         }
         .onAppear { focused = container.isRunning }
         .motion(Motion.standard, value: model.runs.count)
+        .motion(Motion.standard, value: noShell)
+    }
+
+    private var noShell: Bool { model.withoutShell == container.id }
+
+    private var hint: LocalizedStringKey {
+        if !container.isRunning { return "Start the container to run commands." }
+        return noShell
+            ? "This container has no shell. A debug shell opens beside it, with its processes and network. Its files are in /proc/1/root, and a change there is a real change to the container."
+            : "One-off commands run without a terminal. For an interactive shell:"
     }
 }
 
@@ -58,11 +69,11 @@ struct RunResult: View {
                 if run.running {
                     ProgressView().controlSize(.regular)
                 } else if let code = run.exitCode, code != 0 {
-                    Text("exit \(code)").font(.callout).foregroundStyle(Status.error)
-                } else if run.failed == nil, run.exitCode == 0 { Image(systemName: "checkmark.circle.fill").foregroundStyle(Status.running) }
+                    Text("exit \(code)").font(.callout).foregroundStyle(Status.errorInk)
+                } else if run.failed == nil, run.exitCode == 0 { Image(systemName: "checkmark.circle.fill").foregroundStyle(Status.runningInk) }
             }
             if let f = run.failed {
-                Text(f).font(.callout).foregroundStyle(Status.error)
+                Text(f).font(.callout).foregroundStyle(Status.errorInk)
             } else if !run.output.isEmpty {
                 Text(run.output.trimmingCharacters(in: .newlines)).font(.callout.monospaced())
                     .textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)

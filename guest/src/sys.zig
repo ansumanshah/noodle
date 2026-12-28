@@ -7,11 +7,8 @@ const SYS = linux.SYS;
 pub const E = struct {
     pub const PERM = 1;
     pub const NOENT = 2;
-    pub const SRCH = 3;
     pub const INTR = 4;
     pub const IO = 5;
-    pub const NXIO = 6;
-    pub const CHILD = 10;
     pub const AGAIN = 11;
     pub const INPROGRESS = 115;
     pub const NOMEM = 12;
@@ -21,15 +18,12 @@ pub const E = struct {
     pub const NOTDIR = 20;
     pub const ISDIR = 21;
     pub const INVAL = 22;
-    pub const NOSPC = 28;
     pub const NAMETOOLONG = 36;
     pub const PIPE = 32;
-    pub const RANGE = 34;
     pub const NOSYS = 38;
     pub const NOTEMPTY = 39;
     pub const NODATA = 61;
     pub const OPNOTSUPP = 95;
-    pub const AFNOSUPPORT = 97;
     pub const ADDRNOTAVAIL = 99;
 };
 
@@ -86,8 +80,6 @@ pub const MS = struct {
     pub const MOVE = 8192;
     pub const REC = 16384;
     pub const PRIVATE = 1 << 18;
-    pub const SLAVE = 1 << 19;
-    pub const SHARED = 1 << 20;
     pub const LAZYTIME = 1 << 25;
 };
 
@@ -96,10 +88,8 @@ pub const CLONE = struct {
     pub const NEWCGROUP = 0x02000000;
     pub const NEWUTS = 0x04000000;
     pub const NEWIPC = 0x08000000;
-    pub const NEWUSER = 0x10000000;
     pub const NEWPID = 0x20000000;
     pub const NEWNET = 0x40000000;
-    pub const INTO_CGROUP: u64 = 0x200000000;
 };
 
 pub const SIG = struct {
@@ -255,6 +245,9 @@ pub fn fchownat(dirfd: isize, path: [*:0]const u8, uid: u32, gid: u32, flags: us
 pub fn chmodPath(path: [*:0]const u8, mode: usize) isize {
     return sc(.fchmodat2, u(AT_FDCWD), p(path), mode, 0, 0, 0);
 }
+pub fn fchmodat(dirfd: isize, path: [*:0]const u8, mode: usize) isize {
+    return sc(.fchmodat2, u(dirfd), p(path), mode, 0, 0, 0);
+}
 pub fn chmodFd(fd: isize, mode: usize) isize {
     return sc(.fchmodat2, u(fd), p(""), mode, AT_EMPTY_PATH | AT_SYMLINK_NOFOLLOW, 0, 0);
 }
@@ -381,7 +374,6 @@ pub const SOL_SOCKET = 1;
 pub const SO_REUSEADDR = 2;
 pub const SO_BROADCAST = 6;
 pub const SO_BINDTODEVICE = 25;
-pub const SO_RCVTIMEO = 20;
 pub fn socket(dom: usize, ty: usize, proto: usize) isize {
     return sc(.socket, dom, ty | SOCK_CLOEXEC, proto, 0, 0, 0);
 }
@@ -593,8 +585,6 @@ pub const SockaddrNl = extern struct {
 pub const EpollEvent = extern struct { events: u32, data: u64 }; // aarch64: 16 bytes (only x86-64 packs it)
 pub const EPOLLIN = 1;
 pub const EPOLLOUT = 4;
-pub const EPOLLERR = 8;
-pub const EPOLLHUP = 16;
 pub fn epoll_create() isize {
     return sc(.epoll_create1, O.CLOEXEC, 0, 0, 0, 0, 0);
 }
@@ -679,7 +669,6 @@ pub fn prctl(opt: usize, a: usize, b: usize, c: usize, d: usize) isize {
 pub const PR_SET_NO_NEW_PRIVS = 38;
 pub const PR_CAPBSET_DROP = 24;
 pub const PR_CAPBSET_READ = 23;
-pub const PR_SET_SECCOMP = 22;
 pub const PR_SET_KEEPCAPS = 8;
 pub const PR_SET_PDEATHSIG = 1;
 pub fn capset(hdr: *const [2]u32, data: *const [6]u32) isize {

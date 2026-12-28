@@ -7,67 +7,88 @@ public final class AgentOrchestrator: @unchecked Sendable {
     public let config: AgentRunConfig
     public let docker: DockerCLI
     public let store: AgentRunStore
-    public let keySource: AgentKeySource
+    /// Nil only for a run on a local model.
+    public let keySource: AgentKeySource?
     public let git: String
+    /// The command that loads a local model.
+    let noodle: String
     /// How long to wait for the proxy's ready line.
     public var proxyReadyTimeout: TimeInterval = 30
     /// Resolves a host to the IPv4 addresses the proxy may dial. Tests replace it.
     public var resolveHost: @Sendable (String) -> [String] = AgentPins.resolve
 
-    private let lock = NSLock()
-    private var meta: AgentRunMeta?
-    private var proxyReady = false
-    private var stopReason: AgentRunStatus?
-    private var eventsHandle: FileHandle?
+    let lock = NSLock()
+    var meta: AgentRunMeta?
+    var proxyReady = false
+    var stopReason: AgentRunStatus?
+    var eventsHandle: FileHandle?
+    var lastMessage: String?
 
-    public init(config: AgentRunConfig, docker: DockerCLI, store: AgentRunStore, keySource: AgentKeySource, git: String = "/usr/bin/git") {
+    public init(config: AgentRunConfig, docker: DockerCLI, store: AgentRunStore, keySource: AgentKeySource?, git: String = "/usr/bin/git", noodle: String = "") {
         self.config = config
         self.docker = docker
         self.store = store
         self.keySource = keySource
         self.git = git
+        self.noodle = noodle
     }
 
     /// Asks a running orchestrator to stop (Ctrl-C). Safe from any thread.
-    public func cancel() { lock.withLock { if stopReason == nil { stopReason = .cancelled } } }
+    public func cancel() {
+        lock.withLock {
+            // Claude Code ends on a second Ctrl-C. One more, once it is gone, does not make a finished session a cancelled one.
+            if config.interactive, meta?.agentExitCode == 0 { return }
+            if stopReason == nil { stopReason = .cancelled }
+        }
+    }
 
     /// Waits for the agent, stopping it on a timeout or a cancel, and records its exit code.
-    private func watch(_ agentProcess: StreamingProcess, plan: AgentSandboxPlan, started: Date, _ emit: @Sendable (AgentEvent) -> Void) {
+    private func watch(_ agentProcess: any AgentProcess, plan: AgentSandboxPlan, started: Date, _ emit: @Sendable (AgentEvent) -> Void) {
         while agentProcess.isRunning {
             if lock.withLock({ stopReason }) == nil, Date().timeIntervalSince(started) > TimeInterval(config.timeoutSeconds) {
                 lock.withLock { stopReason = .timedOut }
             }
             if let reason = lock.withLock({ stopReason }) {
-                emit(.status("stopping agent: \(reason.rawValue)"))
+                // An open session owns the screen, so it hears why only after it closed.
+                if !config.interactive { emit(.status("stopping agent: \(reason.rawValue)")) }
                 docker.run(plan.killAgent)
                 agentProcess.terminate()
                 break
             }
             Thread.sleep(forTimeInterval: 0.2)
         }
+        if config.interactive { closeSession(agentProcess, plan: plan) }
         let code = agentProcess.wait()
-        lock.withLock { meta?.agentExitCode = code }
+        let reason = lock.withLock { () -> AgentRunStatus? in meta?.agentExitCode = code; return stopReason }
+        guard config.interactive, let reason else { return }
+        switch reason {
+        case .budgetExceeded: emit(.status("the session was closed: its budget is used up"))
+        case .timedOut: emit(.status("the session was closed: its time limit was reached"))
+        default: emit(.status("the session was stopped"))
+        }
     }
 
     public func run(onEvent: @escaping @Sendable (AgentEvent) -> Void) throws -> AgentRunMeta {
+        guard config.local || !CompanySettings.current.isCloudAIOff else { throw CompanyRefusal.cloudAI }
         let source = try config.validate()
         let runLock = try store.lock()
         defer { runLock.release() }
 
         guard docker.run(["image", "inspect", "--format", "{{.Id}}", config.image]).code == 0 else {
-            throw AgentError.docker("image \(config.image) is missing; run `noodle agent build` first")
+            throw AgentError.docker("image \(config.image) is missing; run `noodle agent build\(config.agent == .codex ? " --codex" : "")` first")
         }
-        let key = try keySource.fetch()
-        let pins = try resolvePins()
+        // First, or an agent left by a killed run keeps the local model busy.
         reapLeftovers()
+        let (key, pins, reachable) = try modelAccess(onEvent)
 
         let id = AgentRunStore.newID()
         try store.create(id)
         let workspace = AgentWorkspace(source: source, work: store.workDir(id), scratch: store.scratchDir(id), git: git)
-        let plan = AgentSandboxPlan(runID: id, config: config, workDir: workspace.work, inputDir: store.inputDir(id), pins: pins)
-        var m = AgentRunMeta(id: id, folder: source.path, task: config.task, model: config.model, budgetUSD: config.budgetUSD,
+        let plan = AgentSandboxPlan(runID: id, config: reachable, workDir: workspace.work, inputDir: store.inputDir(id), pins: pins)
+        var m = AgentRunMeta(id: id, folder: source.path, task: config.recordedTask, model: config.model, budgetUSD: config.budgetUSD,
                              timeoutSeconds: config.timeoutSeconds, cpus: config.cpus, memoryMiB: config.memoryMiB,
                              allowHosts: config.allowHosts, image: config.image, status: .running, startedAt: Date())
+        m.local = config.local ? true : nil
         try store.save(m)
         lock.withLock { meta = m }
         FileManager.default.createFile(atPath: store.eventsFile(id).path, contents: nil)
@@ -76,9 +97,9 @@ public final class AgentOrchestrator: @unchecked Sendable {
 
         let emit: @Sendable (AgentEvent) -> Void = onEvent
         emit(.status("run \(id): copying \(source.path)"))
-        if config.upstream != AgentSandbox.modelUpstream { emit(.status("model calls go to \(config.upstream), not \(AgentSandbox.modelUpstream)")) }
+        if config.local { emit(.status("the model runs on this Mac; nothing goes to Anthropic")) } else if config.upstream != config.agent.upstream { emit(.status("model calls go to \(config.upstream), not \(config.agent.upstream)")) }
         var proxy: StreamingProcess?
-        var agent: StreamingProcess?
+        var agent: (any AgentProcess)?
         var base: String?
         var failure: Error?
 
@@ -97,8 +118,12 @@ public final class AgentOrchestrator: @unchecked Sendable {
             try checkCancelled()
             let proxyIP = try proxyAddress(plan)
 
-            emit(.status("starting agent: \(config.model), budget $\(config.budgetUSD), timeout \(config.timeoutSeconds)s"))
-            let agentProcess = try docker.spawn(plan.runAgent(proxyIP: proxyIP)) { [weak self] line in self?.handle(line, from: .agent, emit) }
+            emit(.status("starting agent: \(config.model), \(config.local ? "free" : "budget $\(config.budgetUSD)"), stops after \(config.timeoutSeconds >= 60 ? "\(config.timeoutSeconds / 60) min" : "\(config.timeoutSeconds) s")"))
+            if config.interactive { emit(.status("leave with /exit; your folder stays as it is until you apply")) }
+            let command = plan.runAgent(proxyIP: proxyIP)
+            let agentProcess: any AgentProcess = try config.interactive
+                ? docker.attach(command)
+                : docker.spawn(command) { [weak self] line in self?.handle(line, from: .agent, emit) }
             agent = agentProcess
             watch(agentProcess, plan: plan, started: Date(), emit)
         } catch {
@@ -135,41 +160,9 @@ public final class AgentOrchestrator: @unchecked Sendable {
         }
         if let failure, m.note == nil { m.note = failure.localizedDescription }
         try store.save(m)
-        emit(.status("run \(id) \(m.status.rawValue): \(m.filesChanged.count) files changed, gateway spend $\(String(format: "%.4f", m.gatewaySpentUSD))"))
+        emit(.status("run \(id) \(m.status.rawValue): \(m.filesChanged.count) files changed\(config.local ? "" : ", gateway spend $" + String(format: "%.4f", m.gatewaySpentUSD))"))
         if let failure, m.status == .failed { throw failure }
         return m
-    }
-
-    /// Pins every host the proxy may dial. The model upstream must resolve; an allowed host that does not is left out
-    /// (the proxy refuses it). The guest policy holds at most 32 addresses.
-    private func resolvePins() throws -> [String: [String]] {
-        var pins: [String: [String]] = [:]
-        let upstream = URL(string: config.upstream)?.host
-        for host in AgentPins.hosts(for: config) {
-            let ips = resolveHost(host)
-            if ips.isEmpty, host == upstream { throw AgentError.docker("cannot resolve \(host)") }
-            if !ips.isEmpty { pins[host] = ips }
-        }
-        guard pins.values.reduce(0, { $0 + $1.count }) <= GuestEgressRule.maxRules else {
-            throw AgentError.invalid("too many allowed hosts: the sandbox pins at most \(GuestEgressRule.maxRules) addresses")
-        }
-        return pins
-    }
-
-    /// The proxy's IPv4 address on the internal network: the agent's only egress rule targets it. Also proves the
-    /// guest enforces `dev.getnoodle.egress`: an older engine would ignore the label and leave the proxy unfiltered.
-    private func proxyAddress(_ plan: AgentSandboxPlan) throws -> String {
-        let r = docker.run(plan.inspectProxyIP)
-        let parts = r.out.split(separator: " ").map(String.init)
-        guard r.code == 0, parts.count == 2, let rules = GuestEgressRule.parse(label: parts.joined(separator: ",")),
-              rules.count == 2, rules.allSatisfy({ $0.port == 0 && $0.prefix == 32 }) else {
-            throw AgentError.docker("cannot read the proxy's address: \(r.out)")
-        }
-        let probe = docker.run(plan.probeEgress(gateway: parts[1])).out
-        guard probe == "EPERM" || probe == "timeout" else {
-            throw AgentError.docker("this engine does not enforce the sandbox's egress policy (probe: \(probe)); update Noodle")
-        }
-        return parts[0]
     }
 
     private func check(_ r: (code: Int32, out: String), _ what: String) throws {
@@ -200,49 +193,5 @@ public final class AgentOrchestrator: @unchecked Sendable {
             Thread.sleep(forTimeInterval: 0.05)
         }
         throw AgentError.docker("the proxy container was not ready after \(Int(proxyReadyTimeout))s")
-    }
-
-    /// The CLI must authenticate with the (placeholder) API key the gateway swaps out. Any other
-    /// source would mean an OAuth login or a subscription is being billed instead.
-    public static let expectedKeySource = "ANTHROPIC_API_KEY"
-
-    /// Each docker process is one stream. The agent can print anything, including lines that look
-    /// like proxy events, so only the proxy's own stream may produce proxy events.
-    private func handle(_ line: String, from source: AgentEventSource, _ emit: @Sendable (AgentEvent) -> Void) {
-        let events = AgentEvent.parse(line, from: source)
-        lock.withLock {
-            if let h = eventsHandle { try? h.write(contentsOf: Data((line + "\n").utf8)) }
-        }
-        for event in events {
-            record(event)
-            emit(event)
-        }
-    }
-
-    private func record(_ event: AgentEvent) {
-        lock.withLock {
-            switch event {
-            case .proxyReady: proxyReady = true
-            case .meter(_, _, let spent):
-                let previous = meta?.gatewaySpentUSD ?? 0
-                meta?.gatewaySpentUSD = max(previous, spent)
-                if spent >= config.budgetUSD, stopReason == nil { stopReason = .budgetExceeded }
-            case .budgetExhausted(let spent):
-                let previous = meta?.gatewaySpentUSD ?? 0
-                meta?.gatewaySpentUSD = max(previous, spent)
-                if stopReason == nil { stopReason = .budgetExceeded }
-            case .egressDenied(let t):
-                if meta?.blockedEgress.contains(t) == false { meta?.blockedEgress.append(t) }
-            case .agentStart(_, let source) where source != Self.expectedKeySource:
-                meta?.note = "Claude Code reported apiKeySource \(source.isEmpty ? "none" : source), expected \(Self.expectedKeySource); stopped"
-                if stopReason == nil { stopReason = .failed }
-            case .result(let subtype, _, let cost, _, let summary):
-                meta?.cliCostUSD = cost
-                meta?.summary = summary
-                if subtype == "error_max_budget_usd", stopReason == nil { stopReason = .budgetExceeded }
-                if cost >= config.budgetUSD, stopReason == nil { stopReason = .budgetExceeded }
-            default: break
-            }
-        }
     }
 }

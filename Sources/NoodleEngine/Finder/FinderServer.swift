@@ -1,8 +1,7 @@
 import Foundation
 import NoodleCore
 import Security
-
-private typealias MountTable = [statfs]
+import os
 
 /// Lifetime belongs to the private API route table. Construction starts no tasks or sockets.
 public actor FinderServer {
@@ -96,23 +95,19 @@ public actor FinderServer {
 
     private func finished(_ id: UUID) { connections[id] = nil }
 
-    /// Read the cached mount table, never stat a potentially unresponsive WebDAV path.
-    private static func mounted(_ session: Session) -> Bool {
-        guard let path = session.mountpoint else { return false }
-        let count = getfsstat(nil, 0, MNT_NOWAIT)
-        guard count > 0, count <= 4096 else { return false }
-        let capacity = Int(count)
-        let mounts = MountTable(unsafeUninitializedCapacity: capacity) { buffer, initialized in
-            let actual = getfsstat(buffer.baseAddress, Int32(capacity * MemoryLayout.size(ofValue: statfs())), MNT_NOWAIT)
-            initialized = actual > 0 ? min(Int(actual), capacity) : 0
+    private static func mounted(_ session: Session) -> Bool { session.mountpoint.map(WebDAVMounts.contains) ?? false }
+
+    /// The engine is stopping and its files with it, so Noodle's own read-only mount goes even when a window is open on it.
+    /// Left behind, it would hang whatever looks at it. Waits a few seconds at most: the disk still has to be shut down.
+    public func unmountForShutdown() async {
+        await FinderAutoMount.waitForMount(atMost: .seconds(3))
+        guard let session, let mountpoint = session.mountpoint, Self.mounted(session) else { return }
+        await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
+            let waiting = OSAllocatedUnfairLock<CheckedContinuation<Void, Never>?>(initialState: done)
+            let finish: @Sendable () -> Void = { waiting.withLock { let c = $0; $0 = nil; return c }?.resume() }
+            DispatchQueue.global().async { _ = Darwin.unmount(mountpoint, MNT_FORCE); finish() }
+            DispatchQueue.global().asyncAfter(deadline: .now() + 3, execute: finish)
         }
-        guard !mounts.isEmpty else { return false }
-        for var mount in mounts {
-            let name = withUnsafeBytes(of: &mount.f_fstypename) { raw in String(decoding: raw.prefix { $0 != 0 }, as: UTF8.self) }
-            let target = withUnsafeBytes(of: &mount.f_mntonname) { raw in String(decoding: raw.prefix { $0 != 0 }, as: UTF8.self) }
-            if name == "webdav", target == path { return true }
-        }
-        return false
     }
 }
 

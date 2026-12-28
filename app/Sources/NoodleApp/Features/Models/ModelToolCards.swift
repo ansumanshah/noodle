@@ -44,7 +44,7 @@ enum ModelToolCardText {
 
     private static func symbol(_ call: ModelToolCall) -> (String, NSColor) {
         switch call.state {
-        case .failed: ("exclamationmark.triangle", .systemRed)
+        case .failed: ("exclamationmark.triangle", NSColor(Status.errorInk))
         case .denied: ("hand.raised", .secondaryLabelColor)
         case .undone: ("arrow.uturn.backward", .secondaryLabelColor)
         case .running, .done:
@@ -125,23 +125,18 @@ struct ModelToolApprovalCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Space.s) {
             HStack(spacing: Space.s) {
-                Image(systemName: "square.and.pencil").foregroundStyle(WorkspaceStyle.models.base).accessibilityHidden(true)
-                Text(approval.creates ? "Create this file?" : "Change this file?").font(.callout.weight(.semibold))
+                Image(systemName: approval.server == nil ? "square.and.pencil" : "wrench.and.screwdriver")
+                    .foregroundStyle(WorkspaceStyle.models.base).accessibilityHidden(true)
+                Text(title).font(.callout.weight(.semibold))
             }
             Text(approval.path).font(.caption.monospaced()).foregroundStyle(.secondary)
                 .lineLimit(2).truncationMode(.middle).textSelection(.enabled)
-            ScrollView {
-                Text(approval.diff).font(.caption.monospaced()).frame(maxWidth: .infinity, alignment: .leading)
-                    .textSelection(.enabled).padding(Space.s)
-            }
             // Short diffs take their own height; long ones scroll inside a capped box.
-            .frame(maxHeight: 140)
-            .fixedSize(horizontal: false, vertical: true)
-            .background(.quaternary.opacity(0.5), in: .rect(cornerRadius: Radius.control, style: .continuous))
+            MonospacedBox(text: Text(approval.diff), maxHeight: 140)
             HStack(spacing: Control.gap) {
                 Button("Allow Once") { decide(.once) }.buttonStyle(.neutralAction)
-                Button("Always for This Folder") { decide(.always) }.buttonStyle(.neutralAction)
-                    .help("Writes in \((approval.folder as NSString).lastPathComponent) won’t ask again in this chat")
+                Button(approval.server == nil ? "Always for This Folder" : "Always Allow This Tool") { decide(.always) }.buttonStyle(.neutralAction)
+                    .help(alwaysHelp)
                 Spacer(minLength: 0)
                 Button("Deny") { decide(.deny) }.buttonStyle(.plain).foregroundStyle(.secondary)
                     .frame(height: Control.height).contentShape(Rectangle())
@@ -149,7 +144,19 @@ struct ModelToolApprovalCard: View {
         }
         .cardSurface()
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(approval.creates ? "Create \(approval.path)?" : "Change \(approval.path)?")
+        .accessibilityLabel("\(title) \(approval.path)")
+    }
+
+    private var title: String {
+        if let server = approval.server { return String(localized: "Use this tool from \(server)?") }
+        return approval.creates ? String(localized: "Create this file?") : String(localized: "Change this file?")
+    }
+
+    private var alwaysHelp: String {
+        let folder = (approval.folder as NSString).lastPathComponent
+        if approval.server == nil { return String(localized: "Chats won’t ask again before writing in \(folder). Tools lists what you allowed.") }
+        return folder.isEmpty ? String(localized: "It won’t ask again in chats without a folder. Tools lists what you allowed.")
+            : String(localized: "It won’t ask again when working on \(folder). Tools lists what you allowed.")
     }
 }
 

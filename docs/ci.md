@@ -3,14 +3,23 @@
 `.github/workflows/ci.yml` checks the engine and app on every push to `main` and every pull request.
 `website.yml` builds the site when `website/` changes.
 
+## Local feedback
+
+Run `build-queue just test-data` for database drivers, policy, imports and app screens with fixtures.
+When editing one side, run `build-queue just test-data-core` for the library or
+`build-queue just test-data-app` for the app, including database renders. Each builds before testing.
+Use `build-queue just test-app` for the complete app run. Each group reports when it finishes, and
+the command waits for all groups before returning. Only a full run covers unrelated screens.
+For a source export or release note change, start with `build-queue just ci-release-checks`.
+
 ## Jobs
 
 | Job | Recipe | Runs on | Runs when | Time |
 |---|---|---|---|---|
 | Release checks | `just ci-release-checks` | hosted | always, first | seconds |
 | Engine: build and tests | `just ci-engine` | hosted | engine, guest, scripts or manifests changed | minutes (`--no-parallel` on the hosted three cores) |
-| App: tests | `just ci-app` | hosted | app, engine sources or manifests changed, and the render job will not run | minutes; every app test except the render suites |
-| App: rendered pages | `just ci-app-render` | Noodle runner | app, engine sources or manifests changed | under a minute; the render suites and every other app test (six test processes, `scripts/test-app-shards.sh`) |
+| App: tests | `just ci-app` | hosted | app, its test runner, engine sources or manifests changed, and the render job will not run | minutes; every app test except the render suites |
+| App: rendered pages | `just ci-app-render` | Noodle runner | app, its test runner, engine sources or manifests changed | varies with load, the render suites and every other app test (six test processes, `scripts/test-app-shards.sh`) |
 | Engine: VM end to end | `just ci-e2e <base>` | Noodle runner | `scripts/e2e-select.sh` picks any e2e area | one area: minutes; everything: about 25 minutes |
 
 Release checks verify the third-party notices, scan the source export for secrets with gitleaks and check the

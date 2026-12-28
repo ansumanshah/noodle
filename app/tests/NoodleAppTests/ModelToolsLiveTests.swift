@@ -10,7 +10,7 @@ import Testing
     func readsAFileThroughTheToolLoop() async throws {
         let path = try #require(ProcessInfo.processInfo.environment["NOODLE_LIVE_ENDPOINT"])
         let endpoint = try JSONDecoder().decode(LocalModelEndpoint.self, from: Data(contentsOf: URL(fileURLWithPath: path)))
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("noodle-live-tools.\(UUID())")
+        let folder = testFolder.appendingPathComponent("noodle-live-tools.\(UUID())")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         try "The launch code word is PAPAYA.".write(to: folder.appendingPathComponent("notes.txt"), atomically: true, encoding: .utf8)

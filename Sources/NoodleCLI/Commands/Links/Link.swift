@@ -1,5 +1,6 @@
 import Foundation
 import NoodleCore
+import Synchronization
 
 let linkUsage = "usage: noodle link CONTAINER[:PORT] [--yes] [--allow-privileged] [--auth PASSCODE|USER:PASS|- | --password | --password-stdin] [--json]" +
     " | link list [--json] | link stop ID|--all | link auth ID (--auth VALUE | --password | --password-stdin | --off) [--json]"
@@ -140,12 +141,10 @@ private func linkSupervise(binary: String, target: String, directory: String, sh
     do { try child.run() } catch { die("cannot launch cloudflared: \(error.localizedDescription)") }
     // The daemon records this PID: if this supervisor dies alone, it kills the helper itself.
     print("noodle-link-helper-pid=\(child.processIdentifier)"); fflush(stdout)
-    let once = NSLock()
-    var tearingDown = false
-    func teardown() {
-        once.lock()
-        if tearingDown { once.unlock(); return }
-        tearingDown = true; once.unlock()
+    let tearingDown = Mutex(false)
+    @Sendable func teardown() {
+        let already = tearingDown.withLock { value in defer { value = true }; return value }
+        if already { return }
         child.terminationHandler = nil
         if child.isRunning {
             child.terminate()
@@ -156,15 +155,9 @@ private func linkSupervise(binary: String, target: String, directory: String, sh
         exit(0)
     }
     // SIGTERM, SIGINT and SIGHUP reap the helper too; only SIGKILL cannot be handled, and the daemon covers that case.
-    var sources: [DispatchSourceSignal] = []
-    for sig in [SIGTERM, SIGINT, SIGHUP] {
-        signal(sig, SIG_IGN)
-        let source = DispatchSource.makeSignalSource(signal: sig, queue: .global())
-        source.setEventHandler { teardown() }
-        source.resume(); sources.append(source)
-    }
+    let signals = StopSignals { _ in teardown() }
     _ = FileHandle.standardInput.readDataToEndOfFile()
     teardown()
-    withExtendedLifetime(sources) {}
+    withExtendedLifetime(signals) {}
     exit(0)
 }

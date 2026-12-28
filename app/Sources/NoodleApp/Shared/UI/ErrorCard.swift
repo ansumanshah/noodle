@@ -11,10 +11,10 @@ struct ErrorCard: View {
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: "exclamationmark.circle")
-                .font(.title3.weight(.medium)).foregroundStyle(Status.error)
+                .font(.title3.weight(.medium)).foregroundStyle(Status.errorInk)
                 .padding(.top, 1).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 6) {
-                Text(title).font(.callout.weight(.semibold)).foregroundStyle(Status.error)
+                Text(title).font(.callout.weight(.semibold)).foregroundStyle(Status.errorInk)
                 Text(detail).font(.callout).foregroundStyle(.secondary)
                     .textSelection(.enabled).lineLimit(4)
                     .fixedSize(horizontal: false, vertical: true)

@@ -2,20 +2,6 @@ import Foundation
 
 // MARK: - Parsing helpers
 
-struct LineSplitter {
-    private var buf = Data()
-    mutating func feed(_ d: Data) -> [Data] {
-        buf.append(d)
-        var out: [Data] = []
-        while let i = buf.firstIndex(of: 10) {
-            let line = buf[buf.startIndex..<i]
-            if !line.isEmpty { out.append(Data(line)) }
-            buf.removeSubrange(buf.startIndex...i)
-        }
-        return out
-    }
-}
-
 enum LogLevel: Int, CaseIterable, Identifiable, Sendable, Comparable {
     case debug, info, warn, error
     var id: Int { rawValue }

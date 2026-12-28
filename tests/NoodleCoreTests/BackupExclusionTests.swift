@@ -4,7 +4,7 @@ import NoodleCore
 
 @Suite struct BackupExclusionTests {
     @Test func existingMachineAndDataDisksAreExcludedFromBackup() throws {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("noodle-backup-\(UUID().uuidString)")
+        let root = testFolder.appendingPathComponent("noodle-backup-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: root) }
         let disks = ["data.img", "machines/dev/disk.img"].map { root.appendingPathComponent($0) }
         for disk in disks {

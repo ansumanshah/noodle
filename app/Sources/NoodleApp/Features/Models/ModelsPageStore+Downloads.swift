@@ -24,7 +24,9 @@ extension ModelsPageStore {
         let watch = loadWatch(command)
         defer { watch?.cancel(); polledLoad = nil }
         do {
-            let result = await runCommand(["model"] + command.arguments, command.timeout)
+            var arguments = ["model"] + command.arguments
+            if case .start(let id) = command { arguments += chosenContextArguments(for: id) }
+            let result = await runCommand(arguments, command.timeout)
             watch?.cancel()
             polledLoad = nil
             try Task.checkCancellation()

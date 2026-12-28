@@ -13,7 +13,7 @@ extension ModelsPageStore {
         if let agentTools = agentToolRunner() { return (settings, agentTools.0, agentTools.1) }
         guard settings.usesTools, let conversationID = chat.current?.id else { return (settings, [], nil) }
         let folders = chat.current?.folders ?? []
-        return (settings, ModelTools.definitions(folders: folders), { [self] request in
+        return (settings, ModelTools.definitions(folders: folders) + (tools.servers?.definitions ?? []), { [self] request in
             let current = chat.conversations.first { $0.id == conversationID }
             let context = ModelToolSession.Context(
                 folders: current?.folders ?? [], alwaysWrite: current?.alwaysWriteFolders ?? [],
@@ -42,11 +42,7 @@ extension ModelsPageStore {
 
     /// Picks a folder to share with the model's file tools.
     func chooseFolder() {
-        let panel = NSOpenPanel()
-        panel.canChooseFiles = false
-        panel.canChooseDirectories = true
-        panel.prompt = String(localized: "Add Folder")
-        if panel.runModal() == .OK, let url = panel.url { addFolder(url) }
+        if let url = NSOpenPanel.folder(prompt: String(localized: "Add Folder")) { addFolder(url) }
     }
 
     func removeFolder(_ path: String) {

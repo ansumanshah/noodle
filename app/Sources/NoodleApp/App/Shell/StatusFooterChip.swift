@@ -63,7 +63,9 @@ extension FooterChip {
         case .model: return [text, state].compactMap { $0 }.joined(separator: " ")
         // Count chips: the badge is the count, the words are lowercase and follow it ("7 containers running").
         case .linuxVM:
-            guard let n = badge else { return String(localized: "containers") + " " + state }
+            guard let n = badge else {
+                return running ? String(localized: "no containers running") : String(localized: "containers") + " " + state
+            }
             return n == 1 ? String(localized: "container running") : String(localized: "containers running")
         case .machines:
             guard let n = badge else { return state }
@@ -122,7 +124,7 @@ struct FooterChipPopover: View {
         case .model: ModelServerStatusCard(env: env)
         case .linuxVM:
             LinuxVMStatusCard(connection: env.connection, env: env) { close(); env.nav.showDockerDefault = true }
-        case .macVM: MacVMStatusCard(store: env.macMachine, env: env)
+        case .macVM: MacVMStatusCard(store: env.macMachine)
         case .machines: LinuxMachineStatusCard(env: env)
         case .kubernetes: KubernetesStatusCard(env: env)
         case .runners: RunnersStatusCard(env: env)

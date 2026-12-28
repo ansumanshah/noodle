@@ -1,4 +1,5 @@
 import Foundation
+import NoodleCore
 
 // The CLI's one blocking HTTP client over a unix socket: the engine, other engines during import, and probes.
 // Streams bodies to a sink or from a file so multi-gigabyte images never sit in memory.
@@ -21,7 +22,6 @@ enum RequestBody { case none, data(Data), file(URL) }
 
 struct HTTPReply {
     var status: Int
-    var headers: [String: String]
     var body: Data
 }
 
@@ -68,7 +68,7 @@ final class DockerHTTP {
             let h = try FileHandle(forReadingFrom: url)
             defer { try? h.close() }
             var left = length
-            while left > 0, let chunk = try h.read(upToCount: min(left, 1 << 20)), !chunk.isEmpty {
+            while left > 0, let chunk = try h.nextPiece(min(left, 1 << 20)) {
                 left -= chunk.count
                 if left == 0, let cancellation {
                     // Let the engine acknowledge the final chunk before rollback can race its commit.
@@ -82,6 +82,9 @@ final class DockerHTTP {
     }
 
     private func connect() throws {
+        guard !SleepingEngine.wouldStart(socket: socketPath, agent: plistURL) else {
+            throw ImportError.engineDown("the Noodle engine is not running")
+        }
         fd = socket(AF_UNIX, SOCK_STREAM, 0)
         guard fd >= 0 else { throw ImportError.fatal("socket() failed") }
         try cancellation?.attach(fd)
@@ -182,7 +185,7 @@ final class DockerHTTP {
                 headers[line[..<c].lowercased()] = line[line.index(after: c)...].trimmingCharacters(in: .whitespaces)
             }
         }
-        var reply = HTTPReply(status: code, headers: headers, body: Data())
+        var reply = HTTPReply(status: code, body: Data())
         let streaming = sink != nil && (200..<300).contains(code)
         var delivered = 0
         let deliver: (Data) throws -> Void = { d in

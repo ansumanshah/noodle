@@ -25,7 +25,7 @@ struct DataFolderSection: View {
         } footer: {
             Text("Images, containers, volumes and models live here. Move it to a local disk with more room, such as an external drive.")
         }
-        .confirmationDialog("Move Noodle's data?", isPresented: Binding(get: { chosen != nil }, set: { if !$0 { chosen = nil } }),
+        .confirmationDialog("Move Noodle's data?", isPresented: $chosen.isPresent(),
                             titleVisibility: .visible, presenting: chosen) { url in
             Button("Move") { Task { await move(to: url) } }
         } message: { url in
@@ -34,14 +34,8 @@ struct DataFolderSection: View {
     }
 
     private func choose() {
-        let panel = NSOpenPanel()
-        panel.canChooseFiles = false
-        panel.canChooseDirectories = true
-        panel.canCreateDirectories = true
-        panel.allowsMultipleSelection = false
-        panel.prompt = String(localized: "Choose")
-        panel.message = String(localized: "Choose a new or empty folder for Noodle's data.")
-        guard panel.runModal() == .OK, let url = panel.url else { return }
+        guard let url = NSOpenPanel.folder(prompt: String(localized: "Choose"), message: String(localized: "Choose a new or empty folder for Noodle's data."),
+                                           creating: true) else { return }
         chosen = url
     }
 

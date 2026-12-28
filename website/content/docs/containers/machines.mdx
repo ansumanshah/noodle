@@ -24,11 +24,35 @@ noodle machine delete dev --yes
 | `list [--json]`, `status NAME` | State, resources, and the helper's resident memory. |
 | `start`, `stop`, `restart NAME` | A stopped machine has no host process. |
 | `shell [NAME] [-- CMD…]` | A login shell, or one command, as your own Mac user name and uid with passwordless sudo. Starts the machine if it is stopped. The exit code is the command's. |
-| `delete NAME [--yes]` | Removes the machine and its disk. |
+| `delete NAME [--yes]` | Removes the machine, its disk and its snapshots. |
+| `snapshot NAME [SNAPSHOT] [--yes]` | Saves the disk. Without a name: `snapshot-1`, `snapshot-2` and so on. |
+| `snapshot NAME --delete SNAPSHOT [--yes]` | Deletes a snapshot. The machine keeps running. |
+| `snapshots NAME [--json]` | Name, date, and the space only that snapshot holds, which is what deleting it frees. |
+| `restore NAME SNAPSHOT [--yes]` | Puts a snapshot's disk back. The disk it replaces is kept as `before-restore`. |
+| `clone NAME NEW [--snapshot SNAPSHOT] [--yes]` | A second machine with the same disk. |
 
 - Distros are Ubuntu 24.04 and Alpine 3.22, pinned by digest. `--image REF` takes any image and is your choice; Noodle does not pin it.
 - No Mac folder is visible unless you pass `--share PATH`. That one folder appears at `/mnt/share`.
 - Each machine is its own VM with its own kernel, so a machine does not share a kernel with your containers.
+
+<span id="snapshots"></span>
+
+### Snapshots and clones
+
+```sh
+noodle machine snapshot dev before-upgrade
+noodle machine restore dev before-upgrade
+noodle machine restore dev before-restore   # take the restore back
+noodle machine clone dev test
+```
+
+- A snapshot is an APFS clone of the machine's disk. It takes almost no space at first and grows as the machine changes. It needs the Noodle home on an APFS disk.
+- Only the disk is saved. CPUs, memory and the shared folder stay as they are, and files in the shared folder are not part of a snapshot.
+- The machine has to be off for a moment. A running machine is stopped and started again after you confirm, or with `--yes`. A stopped one stays stopped. `clone --snapshot` does not stop anything.
+- Each restore replaces the earlier `before-restore`, so Noodle asks before it deletes that disk. Without a terminal, pass `--yes`. Restoring `before-restore` itself swaps the two disks and deletes nothing.
+- A clone gets its own name and hostname. Its first start also gives it its own machine-id and new OpenSSH host keys, so that start takes longer. If it is cut short, the next `start` or `shell` does it again. An older version of Noodle lists a new clone as incomplete and does not start it. Other secrets on the disk, such as your own SSH keys and tokens, are the same in both machines.
+- A clone has no snapshots, and keeps the shared folder: both machines then write to the same Mac folder. Start a clone once before you take a snapshot of it.
+
 
 <span id="systemd"></span>
 

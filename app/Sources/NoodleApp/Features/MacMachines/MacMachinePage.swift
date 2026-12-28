@@ -125,23 +125,19 @@ private struct MacMachineSnapshots: View {
                 }
             }
         }
-        .confirmationDialog("Restore “\(restoring?.name ?? "")”?", isPresented: presented($restoring), titleVisibility: .visible,
+        .confirmationDialog("Restore “\(restoring?.name ?? "")”?", isPresented: $restoring.isPresent(), titleVisibility: .visible,
                             presenting: restoring) { snapshot in
             Button("Restore", role: .destructive) { Task { await store.restore(snapshot) } }
         } message: { _ in
             Text("Everything changed since this snapshot is lost.")
         }
-        .confirmationDialog("Delete “\(deleting?.name ?? "")”?", isPresented: presented($deleting), titleVisibility: .visible,
+        .confirmationDialog("Delete “\(deleting?.name ?? "")”?", isPresented: $deleting.isPresent(), titleVisibility: .visible,
                             presenting: deleting) { snapshot in
             Button("Delete", role: .destructive) { Task { await store.deleteSnapshot(snapshot.id) } }
         }
     }
 
     private var busy: Bool { demo || store.operation != nil }
-
-    private func presented(_ value: Binding<MacMachineSnapshot?>) -> Binding<Bool> {
-        Binding { value.wrappedValue != nil } set: { if !$0 { value.wrappedValue = nil } }
-    }
 }
 
 private struct MacMachineSnapshotRow: View {
@@ -287,7 +283,7 @@ private struct MacMachineControls: View {
     var body: some View {
         HStack(spacing: 12) {
             Label(store.statusText, systemImage: "circle.fill")
-                .foregroundStyle(store.isRunning ? Status.running : Color.secondary)
+                .foregroundStyle(store.isRunning ? Status.runningInk : Color.secondary)
                 .help(store.shutdownRequested ? "Confirm the shutdown inside macOS if prompted." : "The macOS virtual machine is running.")
             if showsUsage {
                 Text("CPU \(store.usage?.cpuText ?? "—")")
@@ -312,7 +308,7 @@ private struct MacMachineControls: View {
                 .help("Save macOS to disk and power it off. The next start picks up where you were.")
                 .disabled(store.operation != nil || store.shutdownRequested)
             Button(store.shutdownRequested ? "Retry Shutdown" : "Shut Down", systemImage: "stop.fill") { store.requestShutdown() }
-                .foregroundStyle(Status.stopped)
+                .foregroundStyle(Status.stoppedInk)
                 .disabled(store.operation != nil)
         }
         .padding(.horizontal, Space.panel).padding(.vertical, Space.s)

@@ -1,6 +1,5 @@
 import Foundation
 import Observation
-import AppKit
 
 struct LinuxMachine: Decodable, Identifiable, Equatable, Sendable {
     let name: String
@@ -24,12 +23,16 @@ final class LinuxMachinesStore {
     /// "Stopping" and similar, by machine name, while a command runs.
     private(set) var pending: [String: String] = [:]
     private(set) var info: [String: LinuxMachineInfo] = [:]
+    /// By machine name; none until they were read once.
+    var snapshots: [String: [LinuxMachineSnapshot]] = [:]
+    /// Why the last read failed, by machine name.
+    var snapshotsProblem: [String: String] = [:]
     var error: String?
     @ObservationIgnored private var refreshing = false
     @ObservationIgnored private var configured = false
-    @ObservationIgnored private var demo = false
+    @ObservationIgnored private(set) var demo = false
     @ObservationIgnored private var generation = 0
-    private let run: @MainActor ([String], TimeInterval) async -> CLI.Result
+    let run: @MainActor ([String], TimeInterval) async -> CLI.Result
 
     init(run: @escaping @MainActor ([String], TimeInterval) async -> CLI.Result = { await CLI.run($0, timeout: $1) }) {
         self.run = run
@@ -106,6 +109,43 @@ final class LinuxMachinesStore {
         await refresh()
     }
 
+    /// One command that can change a machine, with every other action waiting for it. `unless` can refuse just before it, with
+    /// the reason. `sample` stands in for the command in demo mode.
+    func change(_ machine: LinuxMachine, _ label: String, _ args: [String], stopsIt: Bool = true,
+                unless: @escaping @MainActor () async -> String? = { nil }, sample: () -> Void) async -> Bool {
+        guard !busy else { return false }
+        generation += 1
+        busy = true
+        error = nil
+        var failure: String?
+        Motion.animate { pending[machine.name] = label }
+        if demo {
+            try? await Task.sleep(for: .milliseconds(350))
+            sample()
+        } else {
+            // A task of its own: leaving the page must not stop a command halfway, which would leave the machine off.
+            failure = await Task { [run] in
+                if let refusal = await unless() { return refusal }
+                let result = await run(["machine"] + args + ["--yes"], 600)
+                return result.code == 0 ? nil : LinuxMachineSnapshot.reason(result, machine: machine.name, stopsIt: stopsIt)
+            }.value
+        }
+        Motion.animate { pending[machine.name] = nil }
+        error = failure
+        busy = false
+        await refresh()
+        await loadSnapshots(of: machine)
+        await loadInfo(for: machine)
+        return failure == nil
+    }
+
+    /// Demo mode's copy of a machine.
+    func addSample(_ machine: LinuxMachine) {
+        items.append(machine)
+        items.sort { $0.name < $1.name }
+        listRevision += 1
+    }
+
     struct Size {
         var cpus: Int
         var memoryMiB: Int
@@ -147,33 +187,5 @@ final class LinuxMachinesStore {
         do {
             try TerminalLauncher.open(machine: machine.name)
         } catch { self.error = error.localizedDescription }
-    }
-}
-
-extension TerminalLauncher {
-    /// Matches the container shell path: an executable .command document opened by Terminal.
-    @MainActor static func open(machine: String) throws {
-        guard let executable = CLI.locate() else {
-            throw NSError(domain: "Noodle", code: 127, userInfo: [NSLocalizedDescriptionKey: "The noodle command line tool was not found."])
-        }
-        func quote(_ value: String) -> String { "'" + value.replacingOccurrences(of: "'", with: "'\\''") + "'" }
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("noodle-machine-\(UUID().uuidString).command")
-        let script = """
-        #!/bin/zsh
-        /bin/rm -f -- "$0"
-        export NOODLE_HOME=\(quote(AppEnvironment.shared.paths.root.path))
-        clear
-        exec \(quote(executable.path)) machine shell \(quote(machine))
-        """
-        do {
-            try script.write(to: url, atomically: true, encoding: .utf8)
-            try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: url.path)
-            guard NSWorkspace.shared.open(url) else {
-                throw NSError(domain: "Noodle", code: 1, userInfo: [NSLocalizedDescriptionKey: "Could not open Terminal."])
-            }
-        } catch {
-            try? FileManager.default.removeItem(at: url)
-            throw error
-        }
     }
 }

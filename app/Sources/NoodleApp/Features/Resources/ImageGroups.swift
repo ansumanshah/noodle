@@ -50,11 +50,11 @@ enum ImageGrouping {
         let byRepository = Dictionary(grouping: tagged) { repository($0.id) }
         let top = byRepository.map { repo, members -> ImageRow in
             guard members.count > 1 else { return members[0] }
-            let images = Dictionary(members.compactMap(\.image).map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a }).values
+            let versions = ImageSummary.versions(members.compactMap(\.image)).values
             let children = members.sorted { ($0.created, $1.title) > ($1.created, $0.title) }
                 .map { ImageRow(id: $0.id, title: $0.title, size: $0.size, created: $0.created, usedBy: $0.usedBy, image: $0.image, nested: true) }
-            return ImageRow(id: groupPrefix + repo, title: repo, size: images.reduce(0) { $0 + $1.size },
-                            created: images.map(\.created).max() ?? 0, usedBy: images.reduce(0) { $0 + $1.containers },
+            return ImageRow(id: groupPrefix + repo, title: repo, size: versions.reduce(0) { $0 + $1.size },
+                            created: members.map(\.created).max() ?? 0, usedBy: versions.reduce(0) { $0 + $1.containers },
                             image: nil, tags: children)
         }
         return top.sorted { $0.title < $1.title } + untagged

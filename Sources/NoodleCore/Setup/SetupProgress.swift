@@ -2,15 +2,6 @@ import Foundation
 
 /// Progress and readouts for the setup sheet, derived from what is on disk or what a tool printed.
 public enum SetupProgress {
-    /// Fraction of the planned downloads present in the work folder, never 1 before the install ends.
-    /// `files` maps a download file name to its current size; `expected` maps it to its final size.
-    public static func downloadFraction(files: [String: Int64], expected: [String: Int64]) -> Double {
-        let total = expected.values.reduce(0, +)
-        guard total > 0 else { return 0 }
-        let have = expected.reduce(Int64(0)) { $0 + min(files[$1.key] ?? 0, $1.value) }
-        return min(0.99, Double(have) / Double(total))
-    }
-
     /// "412 ms" under a second, "1.3 s" under ten, then whole seconds.
     public static func duration(milliseconds: Int) -> String {
         if milliseconds < 1000 { return "\(milliseconds) ms" }

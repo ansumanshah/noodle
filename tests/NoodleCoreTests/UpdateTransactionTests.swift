@@ -4,7 +4,7 @@ import Testing
 
 @Suite struct UpdateTransactionTests {
     private struct Fixture {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("update-transaction-\(UUID())")
+        let root = testFolder.appendingPathComponent("update-transaction-\(UUID())")
         var paths: NoodlePaths { NoodlePaths(root: root.appendingPathComponent("home")) }
         var target: URL { root.appendingPathComponent("Applications/Noodle.app") }
         var staged: URL { root.appendingPathComponent("staged/Noodle.app") }

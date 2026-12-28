@@ -5,7 +5,7 @@ import NoodleRunners
 import Testing
 
 @Suite struct RunnerVMTests {
-    let root = FileManager.default.temporaryDirectory.appendingPathComponent("runner-vm-\(UUID().uuidString)", isDirectory: true)
+    let root = testFolder.appendingPathComponent("runner-vm-\(UUID().uuidString)", isDirectory: true)
 
     private func base() throws -> URL {
         let base = root.appendingPathComponent("Base.noodlemac", isDirectory: true)
@@ -42,8 +42,8 @@ import Testing
             return try RunnerVM.clone(base: base, to: to)
         }
         let lock = try cloneRetrying(live)
-        defer { close(lock) }
-        close(try cloneRetrying(dead))
+        defer { DataFolderCopy.unlock(lock) }
+        DataFolderCopy.unlock(try cloneRetrying(dead))
         try Data("changed".utf8).write(to: live.appendingPathComponent("Disk.img"))
         #expect(try String(contentsOf: base.appendingPathComponent("Disk.img"), encoding: .utf8) == "disk")
         #expect(!FileManager.default.fileExists(atPath: live.appendingPathComponent("Machine.json").path))
@@ -57,7 +57,7 @@ import Testing
         let base = try base()
         let held = try #require(RunnerVM.lock(base))
         #expect(throws: RunnerVMError.inUse(base.path)) { try RunnerVM.check(base: base) }
-        close(held)
+        DataFolderCopy.unlock(held)
         try Data().write(to: base.appendingPathComponent("SavedState.vzvmsave"))
         #expect(throws: RunnerVMError.suspended(base.path)) { try RunnerVM.check(base: base) }
         #expect(throws: RunnerVMError.missing(root.path)) { try RunnerVM.check(base: root) }

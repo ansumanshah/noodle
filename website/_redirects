@@ -29,3 +29,5 @@
 /docs/security.html /docs/security/ 301
 /docs/benchmarks.html /docs/benchmarks/ 301
 /licenses.html /licenses/ 301
+/benchmarks /benchmarks/resources/ 301
+/benchmarks/ /benchmarks/resources/ 301

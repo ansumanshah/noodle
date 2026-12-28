@@ -9,7 +9,7 @@ struct RowActionButton: View {
     var body: some View {
         Button(running ? "Stop \(subject)" : "Start \(subject)", systemImage: running ? "stop.fill" : "play.fill", action: action)
             .labelStyle(.iconOnly).buttonStyle(.borderless).hoverFill()
-            .foregroundStyle(running ? Status.stopped : Status.running)
+            .foregroundStyle(running ? Status.stoppedInk : Status.runningInk)
             .controlSize(.regular)
             .help(running ? "Stop \(subject)" : "Start \(subject)")
     }
@@ -93,7 +93,7 @@ struct ContainerRow: View {
         HStack(spacing: ActionSlots.gap) {
             slot { startStop }
             slot {
-                Button("Restart Container \(container.name)", systemImage: "arrow.clockwise") {
+                Button("Restart Container \(container.name)", systemImage: "arrow.trianglehead.2.clockwise") {
                     Task { await env.containers.perform(.restart, ids: [container.id]) }
                 }
                 .labelStyle(.iconOnly).buttonStyle(.borderless).hoverFill().foregroundStyle(.secondary)
@@ -152,7 +152,7 @@ struct ContainerMenu: View {
             }
             if selected.contains(where: \.isRunning) {
                 Button("Stop", systemImage: "stop.fill") { Task { await env.containers.perform(.stop, ids: ids) } }
-                Button("Restart", systemImage: "arrow.clockwise") { Task { await env.containers.perform(.restart, ids: ids) } }
+                Button("Restart", systemImage: "arrow.trianglehead.2.clockwise") { Task { await env.containers.perform(.restart, ids: ids) } }
             }
             if selected.count == 1, let c = selected.first {
                 Divider()

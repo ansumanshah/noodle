@@ -26,8 +26,10 @@ private func preparePlugin(_ name: String, docker: String?) -> PluginState {
     if LazyToolPlugin.retainsStub(name) { return .deferred }
     if let docker, toolDiscovery.plugin(name, worksUnder: docker) { out("\(name): provided by \(docker)"); return .ready }
     let found = toolDiscovery.candidates(name, includeManaged: true).filter { $0 != destination.path }
-    for candidate in found where toolDiscovery.compatible(candidate, name: name) {
+    for var candidate in found where toolDiscovery.compatible(candidate, name: name) {
         do {
+            let managed = Tools.pluginDirectory(paths).appendingPathComponent(name).path
+            if candidate == managed { candidate = try ComposeErrors.linkTarget(name, paths: paths).path }
             try fm.createDirectory(at: pluginDir, withIntermediateDirectories: true)
             try fm.createSymbolicLink(at: destination, withDestinationURL: URL(fileURLWithPath: candidate))
             do {

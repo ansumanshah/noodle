@@ -15,7 +15,11 @@ final class HostLoopbackRelay: @unchecked Sendable {
     /// Test seam: runs after a connect succeeds and before ownership is checked again.
     var afterConnect: (@Sendable (UInt16) -> Void)?
 
-    init(paths: NoodlePaths, owned: NoodleOwnedPorts = .shared) {
+    /// Opens the Model Runner API when nothing asked for it yet. Set once the API server is up.
+    private let openModels: @Sendable () async -> Void
+
+    init(paths: NoodlePaths, owned: NoodleOwnedPorts = .shared, openModels: @escaping @Sendable () async -> Void = {}) {
+        self.openModels = openModels
         self.paths = paths
         self.owned = owned
     }
@@ -62,8 +66,13 @@ final class HostLoopbackRelay: @unchecked Sendable {
 
     private func relay(_ guest: FDChannel, id: UUID) async {
         guard let (request, rest) = await Self.readHeader(guest) else { guest.close(); return }
-        if request.port == HostLoopback.modelRunnerPort(root: paths.root), let fd = await connectModelRunner() {
-            return await join(guest, fd, rest, id: id)
+        if request.dialsModels {
+            guard HostLoopback.modelsPorts.contains(request.port) else { guest.close(); return }
+            guard let fd = await openedModelRunner() else { guest.close(); return }
+            return await join(guest, fd, ModelCaller(address: request.caller, hasKey: false).line + rest, id: id)
+        }
+        if request.port == HostLoopback.modelRunnerPort(root: paths.root), let fd = await openedModelRunner() {
+            return await join(guest, fd, ModelCaller(address: request.caller, hasKey: true).line + rest, id: id)
         }
         let bridge = Self.isMacBridgeAddress(request.gateway)
         var plan = HostLoopback.targets(for: request, noodleOwned: isOwned(request.port), gatewayIsMacBridge: bridge)
@@ -77,6 +86,12 @@ final class HostLoopbackRelay: @unchecked Sendable {
             (fd, target) = again
         }
         await join(guest, fd, rest, id: id)
+    }
+
+    /// After an engine restart nothing has opened the API yet, and a running container still has its address.
+    private func openedModelRunner() async -> Int32? {
+        await openModels()
+        return await connectModelRunner()
     }
 
     /// Noodle's own Model Runner API, over its unix socket. The Mac's bridge address is not there yet when the VM has

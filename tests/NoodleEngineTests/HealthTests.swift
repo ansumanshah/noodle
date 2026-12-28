@@ -23,7 +23,7 @@ import Testing
         config.Healthcheck = health
         let imageConfig = Engine.runtimeConfig(from: config)
         let decoded = try JSONDecoder().decode(ImageConfig.RuntimeConfig.self, from: JSONEncoder().encode(imageConfig))
-        let engine = Engine(paths: NoodlePaths(root: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)))
+        let engine = Engine(paths: NoodlePaths(root: testFolder.appendingPathComponent(UUID().uuidString)))
         let result = await engine.containerConfig(from: decoded)
         #expect(result.Healthcheck?.StartInterval == health.StartInterval)
     }
@@ -51,7 +51,7 @@ import Testing
     }
 
     @Test func disabledChecksDoNotScheduleAndStoppingCancels() async {
-        let engine = Engine(paths: NoodlePaths(root: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)))
+        let engine = Engine(paths: NoodlePaths(root: testFolder.appendingPathComponent(UUID().uuidString)))
         var config = ContainerConfig()
         var health = HealthConfig()
         health.Test = ["NONE"]
@@ -72,7 +72,7 @@ import Testing
 
     /// A paused container must not keep a health timer waking the daemon; resuming keeps the health state.
     @Test(.timeLimit(.minutes(1))) func pausedMonitorEndsAndResumeKeepsState() async throws {
-        let engine = Engine(paths: NoodlePaths(root: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)))
+        let engine = Engine(paths: NoodlePaths(root: testFolder.appendingPathComponent(UUID().uuidString)))
         var config = ContainerConfig()
         var health = HealthConfig()
         health.Test = ["CMD", "true"]

@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The three modes (Models, Containers, Runners) as one segmented control in the window toolbar. The selected
-/// segment carries the mode's tone and slides between modes; Command-1 to Command-3 live in the View menu.
+/// The four modes (Models, Containers, Databases, Runners) as one segmented control in the window toolbar. The selected
+/// segment carries the mode's tone and slides between modes; Command-1 to Command-4 live in the View menu.
 struct ModeSwitcher: View {
     let nav: NavigationModel
     /// Narrow window: only the selected mode keeps its name.
@@ -37,7 +37,7 @@ struct ModeSwitcher: View {
             .background {
                 if selected {
                     RoundedRectangle(cornerRadius: Control.radius, style: .continuous)
-                        .fill(mode.tone.soft)
+                        .fill(mode.tone.base.opacity(0.2))
                         .matchedGeometryEffect(id: "mode", in: space)
                 }
             }

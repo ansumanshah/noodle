@@ -4,7 +4,7 @@ import Testing
 @testable import NoodleModels
 
 @Suite struct LlamaServerTests {
-    private let root = FileManager.default.temporaryDirectory.appendingPathComponent("llama-server-tests-\(UUID().uuidString)", isDirectory: true)
+    private let root = testFolder.appendingPathComponent("llama-server-tests-\(UUID().uuidString)", isDirectory: true)
 
     init() throws { try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true) }
 
@@ -33,6 +33,30 @@ import Testing
         try Data("not a gguf".utf8).write(to: junk)
         #expect(!LlamaServer.handles(junk))
         #expect(!LlamaServer.handles(root.appendingPathComponent("missing.gguf")))
+    }
+
+    @Test func aVoiceModelRunsOnLlamaCPPWithThePartThatHears() throws {
+        let weights = try gguf("lfm3")
+        #expect(LlamaServer.projector(beside: weights) == nil)
+        let plain = LlamaServer.arguments(executable: "/x", model: (weights, "m"), endpoint: ("127.0.0.1", 1), keyFile: weights, cpuMoELayers: 0)
+        #expect(!plain.contains("--mmproj"))
+        let projector = try gguf("clip", name: "mmproj.gguf")
+        // Someone's own import or a borrowed folder can hold a file of that name. The model stays where it was.
+        #expect(LlamaServer.projector(beside: weights) == nil && !LlamaServer.handles(weights, physicalMemory: 64 << 30))
+        func receipt(_ part: LocalModelHuggingFace.Shard?) throws {
+            let receipt = try LocalModelHuggingFace.Receipt(
+                logicalID: "hf.co/org/repo:Q4_K_M", revision: String(repeating: "a", count: 40), filename: "voice-Q4_K_M.gguf",
+                sha256: "sha256:" + String(repeating: "b", count: 64), bytes: 100, projector: part)
+            try JSONEncoder().encode(receipt).write(to: weights.deletingLastPathComponent().appendingPathComponent("receipt.json"))
+        }
+        try receipt(nil)
+        #expect(LlamaServer.projector(beside: weights) == nil)
+        try receipt(.init(filename: "mmproj-voice.gguf", sha256: "sha256:" + String(repeating: "c", count: 64), bytes: 50))
+        #expect(LlamaServer.projector(beside: weights) == projector && LlamaServer.handles(weights, physicalMemory: 64 << 30))
+        #expect(!LlamaServer.needsLargeMac(weights))
+        let voice = LlamaServer.arguments(executable: "/x", model: (weights, "m"), endpoint: ("127.0.0.1", 1), keyFile: weights, cpuMoELayers: 0,
+                                          projector: projector)
+        #expect(voice.firstIndex(of: "--mmproj").map { voice[$0 + 1] } == projector.path)
     }
 
     /// A GGUF header with the layer, head and window keys a cache estimate reads, written in the order llama.cpp does.
@@ -68,6 +92,21 @@ import Testing
         #expect(!LlamaServer.handles(qwen3, physicalMemory: 64 * gib))   // a big Mac holds the cache
         #expect(LlamaServer.contextTokens(physicalMemory: 16 * gib, architecture: "qwen3", kvBytesPerToken: 114_688) == 32768)
         #expect(LlamaServer.contextTokens(physicalMemory: 16 * gib, architecture: "qwen3", kvBytesPerToken: 400_000) == 8192)
+        let reduced = LlamaServer.arguments(executable: "/x", model: (qwen3, "m"), endpoint: ("127.0.0.1", 1), keyFile: qwen3, cpuMoELayers: 0,
+                                            architecture: "qwen3", kvBytesPerToken: 114_688, contextTokens: 4096)
+        #expect(reduced.firstIndex(of: "-c").map { reduced[$0 + 1] } == "4096")
+    }
+
+    @Test func contextCostFollowsTheEngineThatRunsTheModel() throws {
+        let gib: UInt64 = 1 << 30
+        let qwen3 = try gguf("qwen3", name: "cost.gguf", numbers: Self.qwen3Small)
+        // llama.cpp: one q8_0 cache shared by all slots. mlx-serve: four F16 ones.
+        #expect(LlamaServer.contextCost(ofGGUF: qwen3, physicalMemory: 16 * gib) == .init(bytesPerToken: 60_928, window: 32768))
+        #expect(LlamaServer.contextCost(ofGGUF: qwen3, physicalMemory: 64 * gib) == .init(bytesPerToken: 4 * 114_688, window: 32768))
+        // Three of four layers of this one keep no cache, which its per-layer numbers do not say.
+        let hybrid = try gguf("qwen35", name: "hybrid-cost.gguf", numbers: Self.qwen3Small + [("full_attention_interval", 4)])
+        #expect(LlamaServer.contextCost(ofGGUF: hybrid, physicalMemory: 16 * gib) == nil)
+        #expect(LlamaServer.contextCost(ofGGUF: try gguf("llama", name: "bare-cost.gguf"), physicalMemory: 16 * gib) == nil)
     }
 
     @Test func aSlidingWindowModelStaysOnMLXServe() throws {

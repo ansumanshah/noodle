@@ -50,17 +50,19 @@ extension Engine {
         builder.stop()
     }
 
-    /// Only the transient adapter can name one of its own completed archives for import.
-    public func importNativeImage(token: String, file: String, digest: String, tags: [String]) async throws -> String {
+    /// Only the transient adapter can name one of its own completed archives for import. Returns the image the Mac
+    /// would run, of the one per platform that was built.
+    public func importNativeImage(token: String, file: String, digests: [String], tags: [String]) async throws -> String {
         guard let owner = nativeImportOwner, token == owner.token else { throw EngineError.badRequest("invalid build capability") }
-        guard Digest.isValid(digest), file.hasPrefix("image-"), file.hasSuffix(".tar"), (11...40).contains(file.count),
+        guard (1...16).contains(digests.count), digests.allSatisfy(Digest.isValid), file.hasPrefix("image-"), file.hasSuffix(".tar"), (11...40).contains(file.count),
               file.dropFirst(6).dropLast(4).utf8.allSatisfy({ (48...57).contains($0) }),
               tags.count <= 128 else { throw EngineError.badRequest("invalid worker output") }
         let options = try BuildOptions(tags: tags)
         let archive = owner.directory.appendingPathComponent(file)
         try Task.checkCancellation()
-        guard let image = try await imageStore.load(from: archive, buildTags: options.tags, expectedBuildConfig: digest,
-                                                     reusableBlobs: nativeBaseBlobs).first else {
+        let loaded = try await imageStore.load(from: archive, buildTags: options.tags, expectedBuildConfigs: Set(digests),
+                                               reusableBlobs: nativeBaseBlobs)
+        guard let image = loaded.first(where: { $0.runs(on: .arm64) }) ?? loaded.first else {
             throw EngineError.internalError("builder produced no image")
         }
         emit("image", "build", id: image.id, attributes: ["name": options.tags.first ?? image.id])

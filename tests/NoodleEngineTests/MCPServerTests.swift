@@ -4,7 +4,7 @@ import Testing
 
 @Suite struct MCPServerTests {
     private let folder: URL = {
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("mcp-\(UUID().uuidString)", isDirectory: true)
+        let url = testFolder.appendingPathComponent("mcp-\(UUID().uuidString)", isDirectory: true)
         try? FileManager.default.createDirectory(at: url.appendingPathComponent("sub"), withIntermediateDirectories: true)
         try? Data("one\nHello there\n".utf8).write(to: url.appendingPathComponent("sub/a.txt"))
         return url.resolvingSymlinksInPath()

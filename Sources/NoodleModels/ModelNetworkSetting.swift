@@ -9,12 +9,13 @@ public enum ModelNetworkSetting {
     public static func file(root: URL) -> URL { root.appendingPathComponent("models/network.json") }
 
     public static func enabled(root: URL) -> Bool {
-        guard let data = try? Data(contentsOf: file(root: root)),
+        guard !CompanySettings.current.arePortsLocal, let data = try? Data(contentsOf: file(root: root)),
               let saved = try? JSONDecoder().decode(Saved.self, from: data) else { return false }
         return saved.enabled
     }
 
     public static func set(_ enabled: Bool, root: URL) throws {
+        guard !enabled || !CompanySettings.current.arePortsLocal else { throw CompanyRefusal.modelSharing }
         let target = file(root: root)
         try FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true,
                                                 attributes: [.posixPermissions: 0o700])
@@ -48,6 +49,9 @@ public enum ModelAPIKey {
         try write(key, in: models)
         return key
     }
+
+    /// Puts an earlier key back when the server could not be restarted with the new one.
+    public static func restore(_ key: String, in models: URL) throws { try write(key, in: models) }
 
     private static func write(_ key: String, in models: URL) throws {
         for (text, url) in [(key + "\n", keyFile(in: models)), ("Authorization: Bearer \(key)\n", headerFile(in: models))] {

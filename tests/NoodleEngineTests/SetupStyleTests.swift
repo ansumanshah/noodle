@@ -16,8 +16,8 @@ import Testing
 
     @Test func closingLineKeepsTheCommandAndTipsAreHeld() {
         #expect(row("Setup complete. Try: docker run --rm alpine echo hello") == .ready(text: "Ready. Try", command: "docker run --rm alpine echo hello"))
-        #expect(row("Setup complete. Run `noodle start`, then try: docker run --rm alpine echo hello")
-            == .ready(text: "Ready. Run `noodle start`, then try", command: "docker run --rm alpine echo hello"))
+        #expect(row("Setup complete. The first docker command starts the engine. Try: docker run --rm alpine echo hello")
+            == .ready(text: "Ready. Try", command: "docker run --rm alpine echo hello"))
         #expect(row("CLI retained for removal after app deletion: /Users/me/.local/bin/noodle uninstall") == .tip("Remove Noodle later with `noodle uninstall`"))
         let line = "Build local Dockerfiles with `docker --context noodle build .` or `docker --context noodle buildx build .`."
         #expect(row(line) == .tip("Build images with `docker --context noodle build .`"))

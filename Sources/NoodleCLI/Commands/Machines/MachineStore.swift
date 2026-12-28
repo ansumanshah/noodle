@@ -26,6 +26,12 @@ struct MachineConfig: Codable {
     var share: String?
     var systemd: Bool? // absent in machines created before systemd support
     var ready: Bool   // false until the rootfs is extracted and sudo is installed
+    var newIdentity: Bool? // true in a clone until its first start gives it a machine-id and SSH host keys of its own
+
+    enum Setup: Equatable { case complete, needsIdentity, incomplete }
+
+    /// A clone is saved with `ready` false, because an older noodle ignores `newIdentity` and would start it as it is.
+    var setup: Setup { newIdentity == true ? .needsIdentity : ready ? .complete : .incomplete }
 }
 
 func machineDir(_ name: String) -> URL { machinesRoot.appendingPathComponent(name, isDirectory: true) }
@@ -44,20 +50,9 @@ func loadMachine(_ name: String) -> (dir: URL, cfg: MachineConfig) {
 
 func allMachines() -> [MachineConfig] {
     let names = (try? FileManager.default.contentsOfDirectory(atPath: machinesRoot.path)) ?? []
-    return names.sorted().compactMap { n in
+    return names.filter(validName).sorted().compactMap { n in
         (try? Data(contentsOf: machineDir(n).appendingPathComponent("machine.json"))).flatMap { try? JSONDecoder().decode(MachineConfig.self, from: $0) }
     }
-}
-
-/// The helper holds an exclusive lock on `lock` for as long as it runs; its pid is the file's content.
-func helperPID(_ dir: URL) -> Int32? {
-    let fd = open(dir.appendingPathComponent("lock").path, O_RDWR)
-    guard fd >= 0 else { return nil }
-    defer { close(fd) }
-    if flock(fd, LOCK_EX | LOCK_NB) == 0 { flock(fd, LOCK_UN); return nil }
-    var buf = [UInt8](repeating: 0, count: 32)
-    let n = pread(fd, &buf, buf.count, 0)
-    return n > 0 ? Int32(String(decoding: buf[0..<n], as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)) ?? -1 : -1
 }
 
 func parseMemory(_ s: String) -> Int? {
@@ -76,7 +71,12 @@ func allocated(_ url: URL) -> UInt64 {
     var st = stat()
     return stat(url.path, &st) == 0 ? UInt64(st.st_blocks) * 512 : 0
 }
-func writeConfig(_ cfg: MachineConfig, _ dir: URL) {
+
+func saveConfig(_ cfg: MachineConfig, _ dir: URL) throws {
     let enc = JSONEncoder(); enc.outputFormatting = [.prettyPrinted, .sortedKeys]
-    do { try enc.encode(cfg).write(to: dir.appendingPathComponent("machine.json")) } catch { die("cannot write machine.json: \(error)") }
+    try enc.encode(cfg).write(to: dir.appendingPathComponent("machine.json"), options: .atomic)
+}
+
+func writeConfig(_ cfg: MachineConfig, _ dir: URL) {
+    do { try saveConfig(cfg, dir) } catch { die("cannot write machine.json: \(error)") }
 }

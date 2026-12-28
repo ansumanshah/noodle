@@ -1,5 +1,6 @@
 import Darwin
 import Foundation
+import NoodleCore
 
 private struct FinderCLIStatus: Codable {
     let url: String?
@@ -45,7 +46,24 @@ private func finderDirectory(_ path: String, create: Bool) throws -> String {
     return current
 }
 
+/// `noodle finder show`: the setting, applied at once when the engine runs.
+private func finderShow(_ args: [String]) {
+    guard args.count <= 1, args.first.map({ ["on", "off"].contains($0) }) ?? true else { usageDie(finderHelp) }
+    do {
+        try VMSettings.validateFile(paths: paths)
+        guard let value = args.first else {
+            out("Show Noodle in Finder: \(VMSettings.load(paths: paths).showInFinder == true ? "on" : "off")"); return
+        }
+        try VMSettings.setShowInFinder(value == "on", paths: paths)
+        guard (try? EngineEndpoint(name: "Finder", socketPath: socketPath).call("GET", "/noodle/finder")) != nil else {
+            out("Show Noodle in Finder: \(value) (applies when the engine starts)"); return
+        }
+    } catch { die(error) }
+    cmdFinder([args[0] == "on" ? "mount" : "unmount"])
+}
+
 func cmdFinder(_ args: [String]) {
+    if args.first == "show" { finderShow(Array(args.dropFirst())); return }
     guard let command = args.first, ["mount", "unmount", "status"].contains(command) else {
         if args.isEmpty || args == ["help"] || args == ["--help"] || args == ["-h"] { out(finderHelp); return }
         usageDie(finderHelp)
@@ -90,7 +108,14 @@ func cmdFinder(_ args: [String]) {
             if serveOnly || args.count == 1 || args[1] == before.mountpoint { out("Finder is already mounted"); return }
             throw ImportError.fatal("Finder is already mounted; unmount it before choosing another directory")
         }
-        let mountpoint = try serveOnly ? nil : finderDirectory(args.dropFirst().first ?? runDirectory + "/finder", create: true)
+        // Finder shows the folder's name, so the default one is called Noodle.
+        let chosen = args.dropFirst().first ?? runDirectory + "/Noodle"
+        // An engine that was killed leaves its mount behind, with no server to answer. Clear ours before looking at it.
+        // Up to 26.12.10 the default folder was called finder.
+        if !serveOnly, args.count == 1 {
+            for old in [chosen, runDirectory + "/finder"] where WebDAVMounts.contains(old) { _ = run("/sbin/umount", ["-f", old]) }
+        }
+        let mountpoint = try serveOnly ? nil : finderDirectory(chosen, create: true)
         if let mountpoint {
             guard try FileManager.default.contentsOfDirectory(atPath: mountpoint).isEmpty else {
                 throw ImportError.fatal("Finder mountpoint must be empty: \(mountpoint)")

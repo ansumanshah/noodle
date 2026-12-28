@@ -34,6 +34,7 @@ connection for the current boot. The route does not boot the VM.
 |---|---|
 | `POST /containers/create` | `createContainer(name:request: ContainerCreateRequest, platform:) async throws -> (id, warnings)`; decode body with `ContainerCreateRequest` (Config fields top level + HostConfig + NetworkingConfig) |
 | `GET /containers/json` | `listContainers(all:limit:filters:) -> [ContainerSummary]` |
+| `POST /containers/{id}/noodle/database?port=…&inside=…` | Local Unix socket only. Upgrade to `noodle-database` with the full container ID, published TCP port and allowed internal port(s). `openDatabaseStream` waits for a guest connection and rechecks the endpoint and listener before returning 101. The client must wait for that upgrade before sending database bytes. |
 | `GET /containers/{id}/json` | `inspectContainer(_:) throws -> ContainerInspect` |
 | `POST .../start` | `startContainer(_:)`; throws `.notModified` (304) if running |
 | `POST .../stop` | `stopContainer(_:signal:timeout:)`; `.notModified` if stopped |
@@ -67,19 +68,19 @@ connection for the current boot. The route does not boot the VM.
 ## Images
 | Docker | Engine |
 |---|---|
-| `GET /images/json` | `listImages(all:filters:digests:) async -> [ImageSummary]` |
-| `GET /images/{n}/json` | `inspectImage(_:) async throws -> ImageInspect` |
-| `GET /images/{n}/history` | `imageHistory(_:) async throws -> [ImageHistoryEntry]` |
+| `GET /images/json` | `listImages(all:manifests:filters:) async -> [ImageSummary]` |
+| `GET /images/{n}/json` | `inspectImage(_:platform:manifests:) async throws -> ImageInspect` |
+| `GET /images/{n}/history` | `imageHistory(_:platform:) async throws -> [ImageHistoryEntry]` |
 | `POST /images/create?fromImage=` | `pullImage(_ fromImage:tag:platform:registryAuth:) -> AsyncThrowingStream<ProgressEvent, Error>`; `ProgressEvent{id,status,current,total}` maps to Docker's `{"status","id","progressDetail":{current,total}}`; layers are unpacked into the guest as they arrive |
-| `POST /images/{n}/push` | `pushImage(_:tag:registryAuth:) -> AsyncThrowingStream<ProgressEvent, Error>` |
+| `POST /images/{n}/push` | `pushImage(_:tag:platform:registryAuth:) -> AsyncThrowingStream<ProgressEvent, Error>` |
 | `POST /images/{n}/tag` | `tagImage(_:repo:tag:)` |
-| `DELETE /images/{n}` | `removeImage(_:force:) async throws -> [ImageDeleteItem]` |
+| `DELETE /images/{n}` | `removeImage(_:platforms:force:) async throws -> [ImageDeleteItem]` |
 | `GET /images/search` | `searchImages(term:limit:filters:) async throws -> [ImageSearchItem]` |
-| `GET /images/get`, `/images/{n}/get` | `saveImages(_ names:to: URL)` (write to a temp file, stream it, delete it) |
-| `POST /images/load` | `loadImages(from: URL) async throws -> [LocalImage]` (plain or gzip) |
+| `GET /images/get`, `/images/{n}/get` | `saveImages(_ names:platform:to: URL)` (write to a temp file, stream it, delete it) |
+| `POST /images/load` | `loadImages(from: URL, platforms:) async throws -> [LocalImage]` (plain or gzip) |
 | `POST /images/create?fromSrc=` | `importImage(from:repo:tag:message:changes:platform:)` |
 | `POST /images/prune` | `pruneImages(filters:) async throws -> ImagePruneResponse` |
-`Engine.decodeRegistryAuth(headerValue)` parses `X-Registry-Auth`. `POST /build` runs through BuildKit (`Routes+System.swift`). Default platform is linux/arm64; `platform=linux/amd64` pulls amd64 and runs through Rosetta.
+`Engine.decodeRegistryAuth(headerValue)` parses `X-Registry-Auth`. `POST /build` runs through BuildKit (`Routes+System.swift`). Default platform is linux/arm64; `platform=linux/amd64` pulls amd64 and runs through Rosetta. One tag can hold several platforms; a name without a platform means arm64 when it is there.
 
 ## Networks and volumes
 Networks: `listNetworks(filters:)`, `inspectNetwork(_:)`, `createNetwork(_: NetworkCreateRequest) async throws -> (id, warning)`, `removeNetwork(_:)`, `connectNetwork(_:container:endpoint:)`, `disconnectNetwork(_:container:)`, `pruneNetworks(filters:)`. Built-ins: `bridge` 172.18.0.0/16 (gateway 172.18.0.1), `host`, `none`. User networks are carved from 172.19.0.0/16 upward, then 192.168.x.0/20. Container DNS resolves names and aliases via the gateway address.
@@ -91,4 +92,4 @@ Bind sources must exist and be a directory or regular file; a file bind needs it
 Container restart policies (`always`, `unless-stopped`, `on-failure[:n]`, backoff 100 ms doubling to 60 s) and `AutoRemove` run inside the engine. Published ports are host listeners (TCP and UDP) relayed over `relay_tcp` / `relay_udp`; bind conflicts raise `EngineError.portInUse` (500, "port is already allocated").
 
 ## Not implemented
-Healthcheck execution (config stored, no probes), swarm/plugins, per-container log drivers (guest json log only), `docker commit --pause`, size fields (`SizeRw`).
+Swarm and plugins, log drivers other than `json-file`, `local` and `none` (the container runs with a warning and its logs stay here), and container sizes (`SizeRw`, `SizeRootFs`), so `docker ps --size` shows 0.

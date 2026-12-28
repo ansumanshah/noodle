@@ -12,13 +12,20 @@ import NoodleVM
     static var tools: DiskMigration.Tools { .init(resources: resources) }
 
     func home() throws -> URL {
-        let d = FileManager.default.temporaryDirectory.appendingPathComponent("noodle-migrate-" + UUID().uuidString, isDirectory: true)
-        try FileManager.default.createDirectory(at: d, withIntermediateDirectories: true)
+        let d = try scratchDir("migrate")
         return d
     }
 
+    /// A program another test starts inherits what `FileHandle(forReadingFrom:)` opens, and the migration refuses a disk
+    /// that another process has open.
+    func handle(_ url: URL, _ flags: Int32) throws -> FileHandle {
+        let fd = open(url.path, flags | O_CLOEXEC)
+        try #require(fd >= 0)
+        return FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+    }
+
     func sha(_ url: URL) throws -> String {
-        let fh = try FileHandle(forReadingFrom: url); defer { try? fh.close() }
+        let fh = try handle(url, O_RDONLY); defer { try? fh.close() }
         var h = SHA256()
         while let d = try fh.read(upToCount: 4 << 20), !d.isEmpty { h.update(data: d) }
         return h.finalize().map { String(format: "%02x", $0) }.joined()
@@ -37,7 +44,7 @@ import NoodleVM
         try Data("hello legacy".utf8).write(to: stage.appendingPathComponent("vol/note.txt"))
         defer { try? FileManager.default.removeItem(at: stage) }
         FileManager.default.createFile(atPath: url.path, contents: nil)
-        let fh = try FileHandle(forWritingTo: url); try fh.truncate(atOffset: UInt64(mib) << 20); try fh.close()
+        let fh = try handle(url, O_WRONLY); try fh.truncate(atOffset: UInt64(mib) << 20); try fh.close()
         let r = try DiskMigration.runTool(Self.resources.appendingPathComponent("mke2fs"),
             ["-F", "-q", "-t", "ext4", "-b", "4096", "-O", "^has_journal", "-d", stage.path, url.path])
         #expect(r.status == 0, "\(r.output)")

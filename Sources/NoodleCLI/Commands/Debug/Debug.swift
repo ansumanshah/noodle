@@ -1,13 +1,15 @@
 import Foundation
 import NoodleCore
 
-/// Developer commands stay local: reading a console never starts the daemon.
+/// `noodle debug CONTAINER`, or one of the developer commands. Those stay local: reading a console never starts the daemon.
+/// A container with the name of one is reached by its ID.
 func cmdDebug(_ args: [String]) {
     switch args.first {
     case "boot-console": debugBootConsole(Array(args.dropFirst()))
     case "run": debugRawRun(Array(args.dropFirst()))
     case "bench": cmdBench(Array(args.dropFirst()))
-    default: usageDie("usage: noodle debug boot-console [--disable] | run <rootfs-dir|stored-image> <command> [args...] | bench [--run [IMAGE]]")
+    case let name? where args.count == 1 && !name.isEmpty && !name.hasPrefix("-"): cmdDebugShell(name)
+    default: usageDie("usage: noodle debug <container> | boot-console [--disable] | run <rootfs-dir|stored-image> <command> [args...] | bench [--run [IMAGE]]")
     }
 }
 

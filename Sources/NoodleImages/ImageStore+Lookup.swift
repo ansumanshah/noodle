@@ -17,18 +17,16 @@ extension ImageStore {
         return try await body(image)
     }
 
-    /// Resolve a name (`ubuntu`, `ubuntu:22.04`, `repo@sha256:..`), full id, or unique id prefix.
-    public func resolve(_ nameOrID: String) throws -> LocalImage {
-        if let ref = try? ImageReference.parse(nameOrID) {
-            let fam = ref.familiar
-            if ref.tag != nil, let img = images.values.first(where: { $0.repoTags.contains(fam) }) { return img }
-            if let d = ref.digest {
-                if let img = images.values.first(where: { $0.repoDigests.contains(where: { $0.hasSuffix("@" + d) && Self.sameRepo($0, ref) }) }) { return img }
-            }
-        }
+    /// Resolve a name (`ubuntu`, `ubuntu:22.04`, `repo@sha256:..`), full id, or unique id prefix. A name several platforms
+    /// share gives the one for `platform`, else the Mac's own. The caller checks the platform when it must match.
+    public func resolve(_ nameOrID: String, platform: Platform? = nil) throws -> LocalImage {
+        let named = named(nameOrID)
+        if let img = platform.flatMap({ p in named.first { $0.runs(on: p) } }) ?? named.first { return img }
         let hex = nameOrID.hasPrefix("sha256:") ? String(nameOrID.dropFirst(7)) : nameOrID
         if !hex.isEmpty, hex.allSatisfy({ $0.isHexDigit && !$0.isUppercase }) {
             if let img = images["sha256:" + hex] { return img }
+            // What `docker build --push -q` prints is the pushed digest.
+            if hex.count == 64, let img = ordered(images.values.filter { $0.repoDigests.contains { $0.hasSuffix("@sha256:" + hex) } }).first { return img }
             let matches = images.values.filter { $0.id.dropFirst(7).hasPrefix(hex) }
             if matches.count == 1 { return matches[0] }
             if matches.count > 1 { throw ImageError.conflict("multiple IDs found with provided prefix: \(hex)") }
@@ -37,13 +35,15 @@ extension ImageStore {
     }
 
     /// The local image a build base reference names: a digest pin needs that exact manifest, a tag needs the tag.
-    public func buildBase(matching ref: ImageReference) -> LocalImage? {
-        if let d = ref.digest {
-            return images.values.first {
-                $0.manifestDigest == d || $0.repoDigests.contains { $0.hasSuffix("@" + d) && Self.sameRepo($0, ref) }
-            }
+    /// Nil when the store holds the image for other platforms only, unless the digest names that one image.
+    public func buildBase(matching ref: ImageReference, platform: Platform? = nil) -> LocalImage? {
+        if let d = ref.digest, let exact = images.values.first(where: { $0.manifestDigest == d }) { return exact }
+        let found = if let d = ref.digest {
+            images.values.filter { Self.hasDigest($0, d, ref) }
+        } else {
+            images.values.filter { $0.repoTags.contains(ref.familiar) }
         }
-        return images.values.first { $0.repoTags.contains(ref.familiar) }
+        return ordered(found).first { $0.runs(on: platform ?? defaultPlatform) }
     }
 
     /// True when this image was pulled from the reference's repository, so a registry holds a copy of it.
@@ -51,7 +51,7 @@ extension ImageStore {
         image.repoDigests.contains { Self.sameRepo($0, ref) }
     }
 
-    private static func sameRepo(_ repoDigest: String, _ ref: ImageReference) -> Bool {
+    static func sameRepo(_ repoDigest: String, _ ref: ImageReference) -> Bool {
         guard let at = repoDigest.firstIndex(of: "@") else { return false }
         guard let r = try? ImageReference.parse(String(repoDigest[..<at])) else { return false }
         return r.name == ref.name
@@ -62,11 +62,7 @@ extension ImageStore {
         if !all { out = out.filter { !$0.isDangling || self.hasChildren($0.id) == false } }
         if let d = filter.dangling { out = out.filter { $0.isDangling == d } }
         if !filter.references.isEmpty {
-            out = out.filter { img in
-                filter.references.contains { pat in
-                    img.repoTags.contains { Self.glob(pat, $0) || Self.glob(pat, String($0.split(separator: ":").first ?? "")) }
-                }
-            }
+            out = out.filter { $0.repoTags.contains(where: filter.matchesReference) }
         }
         for l in filter.labels {
             guard let f = LabelFilter(l) else { return [] }

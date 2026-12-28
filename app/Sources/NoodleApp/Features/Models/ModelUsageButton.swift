@@ -24,11 +24,13 @@ struct ModelUsageLive: View {
     let env: AppEnvironment
     @State private var sample: ModelUsage.Sample?
     @State private var agents: [ModelAgentSetup] = []
+    @State private var cacheBytes: Int64?
 
     var body: some View {
-        ModelUsagePanel(usage: ModelUsage.make(store: store, sample: env.demo ? .demo : sample, agents: agents),
+        ModelUsagePanel(usage: ModelUsage.make(store: store, sample: env.demo ? .demo : sample, agents: agents, cacheBytes: cacheBytes),
                         freeMemory: canFree ? { await sleepVM() } : nil, freeBlocked: freeBlocked)
             .task(id: env.sync.windowVisible) { await sampleWhileVisible() }
+            .task(id: CacheReading(visible: env.sync.windowVisible, status: store.status, metrics: store.generationMetrics)) { await measureCache() }
     }
 
     private var canFree: Bool { env.connection.vmRunningNow && !env.demo }
@@ -39,6 +41,37 @@ struct ModelUsageLive: View {
         guard running > 0 else { return nil }
         return running == 1 ? String(localized: "Stop the running container to sleep the Linux VM.")
             : String(localized: "Stop the \(running) running containers to sleep the Linux VM.")
+    }
+
+    /// What a new size reading waits for.
+    private struct CacheReading: Equatable {
+        var visible: Bool
+        var backend: LocalModelBackend?
+        var model: String?
+        var promptTokens: Int?
+
+        init(visible: Bool, status: LocalModelStatus, metrics: ModelGenerationMetrics?) {
+            self.visible = visible
+            backend = status.backend
+            model = status.model
+            promptTokens = metrics?.promptTokens
+        }
+    }
+
+    /// Walks the cache folder when the panel opens and after a reply, not on the 2 s timer. The runtime writes a chat
+    /// out after it has answered, so it looks once more a few seconds later.
+    private func measureCache() async {
+        guard !env.demo, store.status.backend == .mlx else { cacheBytes = nil; return }
+        guard env.sync.windowVisible, store.activity != .prompt else { return }
+        let folder = MLXServeLaunch.cacheDirectory(in: env.paths.root.appendingPathComponent("models"))
+        for wait in [Duration.zero, .seconds(5)] {
+            try? await Task.sleep(for: wait)
+            guard !Task.isCancelled else { return }
+            // Chats that begin the same share files on disk through hard links.
+            let bytes = await Task.detached { StorageUsage.allocatedBytes(of: folder, linkedOnce: true) }.value
+            guard !Task.isCancelled else { return }
+            cacheBytes = bytes
+        }
     }
 
     private func sampleWhileVisible() async {
@@ -92,13 +125,14 @@ extension ModelUsage {
     }
 
     /// `sample` is nil until the first reading, and the memory row waits for it instead of showing made-up figures.
-    @MainActor static func make(store: ModelsPageStore, sample: Sample?, agents: [ModelAgentSetup]) -> ModelUsage {
+    @MainActor static func make(store: ModelsPageStore, sample: Sample?, agents: [ModelAgentSetup], cacheBytes: Int64? = nil) -> ModelUsage {
         let status = store.status
         let metrics = store.generationMetrics
         let used = metrics.flatMap { m in m.contextTokens ?? m.promptTokens.map { $0 + (m.outputTokens ?? 0) } }
         return ModelUsage(
             context: context(used: used, limit: store.contextLimit, agentPrompt: agentPrompt(agents)),
             speed: speed(metrics),
+            cache: cache(metrics, diskBytes: cacheBytes),
             gpu: gpu(cpuMoELayers: status.cpuMoELayers, expertLayers: status.expertLayers),
             memory: sample.map {
                 Memory(total: $0.total, model: status.phase == .ready ? store.residentBytes ?? 0 : 0,

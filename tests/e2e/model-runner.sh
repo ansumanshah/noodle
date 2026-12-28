@@ -4,6 +4,11 @@
 
 model_runner_prepare() {
   [[ ${E2E_MODEL_RUNNER_INTEGRATED:-0} == 1 ]] || skip 'opt in to model downloads with E2E_MODEL_RUNNER_INTEGRATED=1'
+  model_runner_prepare_plugin
+}
+
+# The real upstream plugin in a Docker folder of its own. Downloads no model.
+model_runner_prepare_plugin() {
   if [[ ${NOODLE_E2E_EXTERNAL:-0} == 1 || -n ${E2E_SOCKET:-} ]]; then
     skip "model runner cases need an isolated Noodle home"
   fi
@@ -139,4 +144,88 @@ SH
   "${dc[@]}" run --rm -T probe sh -s <"$ctx/probe.sh" >"$ctx/reply.sse"
   grep -Fq 'data: [DONE]' "$ctx/reply.sse" || { echo "no [DONE] in reply:"; head -c 2000 "$ctx/reply.sse"; return 1; }
   grep -Eq '"content"[[:space:]]*:[[:space:]]*"[^"]+' "$ctx/reply.sse"
+)
+
+# ADR 0043, no model needed: a 403 is the refusal, a 404 for an unknown model means the caller got through.
+t_model_runner_lets_only_allowed_compose_projects_in_without_a_key() (
+  [[ ${NOODLE_E2E_EXTERNAL:-0} == 1 || -n ${E2E_SOCKET:-} ]] && skip "changing model access needs an isolated Noodle home"
+  local ctx base api="curl -sf --max-time 30 --unix-socket $SOCK http://localhost/noodle"
+  ctx=$(mkctx)
+  local dc=("$DOCKER" compose -p e2e-dmr-plain -f "$ctx/compose.yaml")
+  trap '"${dc[@]}" down -t 1 >/dev/null 2>&1 || true; d rm -f e2e-dmr-joined e2e-dmr-stranger e2e-dmr-asked >/dev/null 2>&1 || true' EXIT
+  base=$($api/model-runner/connection | python3 -c 'import json,sys; print(json.load(sys.stdin)["host"])')
+  cat >"$ctx/compose.yaml" <<YAML
+services:
+  web:
+    image: $IMG
+    command: sleep 600
+    extra_hosts: ["model-runner.docker.internal:host-gateway"]
+  inside:
+    image: $IMG
+    command: sleep 600
+    networks: [closed]
+networks:
+  closed: {internal: true}
+YAML
+  # ask CONTAINER URL STATUS [TEXT]
+  ask() {
+    d exec "$1" wget -SO- -T 10 --post-data '{"model":"nobody/has-this","messages":[]}' "$2" >"$ctx/reply" 2>&1 || true
+    grep -q " $3 " "$ctx/reply" || { echo "wanted $3 from $2 in $1:"; cat "$ctx/reply"; return 1; }
+  }
+  choose() {
+    $api/models/projects | python3 -c 'import json,sys; p=[p for p in json.load(sys.stdin) if p["name"]=="e2e-dmr-plain"][0]; print(json.dumps({"name":p["name"],"folder":p["folder"],"allowed":sys.argv[1]=="yes"}))' "$1" >"$ctx/choice"
+    $api/models/projects -X POST -H 'Content-Type: application/json' -d "@$ctx/choice" >/dev/null
+  }
+  local plain=http://model-runner.docker.internal/engines/llama.cpp/v1/chat/completions
+  "${dc[@]}" up -d >/dev/null 2>&1
+  ask e2e-dmr-plain-web-1 "$plain" 403
+  choose yes
+  ask e2e-dmr-plain-web-1 "$plain" 404
+  ask e2e-dmr-plain-web-1 http://model-runner.docker.internal:12434/engines/v1/chat/completions 404
+  # Only the model API answers there, and only for asking.
+  ask e2e-dmr-plain-web-1 http://model-runner.docker.internal/models/create 403
+  ! d exec e2e-dmr-plain-web-1 wget -qO- -T 5 http://model-runner.docker.internal:8080/ || { echo 'another port answered'; exit 1; }
+  # A container of no project, though it sits on the project's network, and one on the VM's own network.
+  d run -d --name e2e-dmr-stranger --network e2e-dmr-plain_default "$IMG" sleep 600 >/dev/null
+  ask e2e-dmr-stranger "$plain" 403
+  d run --rm --network host "$IMG" wget -SO- -T 10 --post-data '{}' "http://192.0.2.80/engines/v1/chat/completions" >"$ctx/host" 2>&1 || true
+  grep -q ' 403 ' "$ctx/host" || { cat "$ctx/host"; exit 1; }
+  # An internal network, where the agent sandbox lives, has no way there.
+  ! d exec e2e-dmr-plain-inside-1 wget -SO- -T 5 "$plain" >"$ctx/inside" 2>&1 || { cat "$ctx/inside"; exit 1; }
+  ! grep -q HTTP/ "$ctx/inside" || { cat "$ctx/inside"; exit 1; }
+  # Sharing the allowed container's network shares its address: then nobody there gets in, until it is gone.
+  d run -d --name e2e-dmr-joined --network container:e2e-dmr-plain-web-1 "$IMG" sleep 600 >/dev/null
+  ask e2e-dmr-joined "$plain" 403
+  d rm -f e2e-dmr-joined >/dev/null
+  ask e2e-dmr-plain-web-1 "$plain" 404
+  # Taken back while the container runs: the next request is refused, with the key too.
+  ask e2e-dmr-plain-web-1 "$base/v1/chat/completions" 404
+  choose no
+  ask e2e-dmr-plain-web-1 "$plain" 403
+  ask e2e-dmr-plain-web-1 "$base/v1/chat/completions" 403
+  ask e2e-dmr-stranger "$base/v1/chat/completions" 404
+  # Joined before a rename, still found after it. A project that holds the key, as models: gives it, needs no click.
+  choose yes
+  d run -d --name e2e-dmr-joined --network container:e2e-dmr-plain-web-1 "$IMG" sleep 600 >/dev/null
+  d rename e2e-dmr-plain-web-1 e2e-dmr-plain-renamed
+  ask e2e-dmr-joined "$plain" 403
+  d run -d --name e2e-dmr-asked -e "LLM_URL=$base/v1/" --label com.docker.compose.project=e2e-dmr-asked "$IMG" sleep 600 >/dev/null
+  ask e2e-dmr-asked "$plain" 404
+)
+
+t_compose_says_why_a_model_could_not_be_pulled() (
+  model_runner_prepare_plugin || exit 1
+  local ctx status=0
+  ctx=$(mkctx)
+  # Noodle's own start of Compose, which writes and uses the script that keeps its error output open.
+  cp "$ROOT/build/tools/cli-plugins/docker-compose" "$NOODLE_HOME/tools/cli-plugins/docker-compose"
+  rm -f "$DOCKER_CONFIG/cli-plugins/docker-compose"
+  sed 's/docker-model/docker-compose/g' "$DOCKER_CONFIG/cli-plugins/docker-model" >"$DOCKER_CONFIG/cli-plugins/docker-compose"
+  chmod 755 "$DOCKER_CONFIG/cli-plugins/docker-compose"
+  printf 'services:\n  app:\n    image: %s\n    models: [llm]\nmodels:\n  llm:\n    model: not a model\n' "$IMG" >"$ctx/compose.yaml"
+  d compose -p e2e-dmr-missing -f "$ctx/compose.yaml" up -d >"$ctx/up.out" 2>&1 || status=$?
+  d model pull 'not a model' >"$ctx/pull.out" 2>&1 || true
+  [ "$status" != 0 ] || { echo 'compose up did not fail'; exit 1; }
+  [ -n "$(tail -1 "$ctx/pull.out")" ] || { echo 'docker model pull said nothing'; exit 1; }
+  grep -qF "$(tail -1 "$ctx/pull.out")" "$ctx/up.out" || { echo 'compose up said:'; cat "$ctx/up.out"; echo 'docker model pull said:'; cat "$ctx/pull.out"; exit 1; }
 )

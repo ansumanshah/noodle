@@ -68,7 +68,7 @@ public final class TarWriter {
         defer { try? h.close() }
         var remaining = size
         while remaining > 0 {
-            guard let chunk = try h.read(upToCount: Int(min(remaining, 1 << 20))), !chunk.isEmpty else { throw ImageError.io("short read \(url.path)") }
+            guard let chunk = try h.nextPiece(Int(min(remaining, 1 << 20))) else { throw ImageError.io("short read \(url.path)") }
             try write(chunk); remaining -= Int64(chunk.count)
         }
         try write(Data(count: pad(Int(size))))

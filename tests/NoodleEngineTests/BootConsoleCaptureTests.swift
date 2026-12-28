@@ -4,7 +4,7 @@ import Testing
 
 struct BootConsoleCaptureTests {
     @Test func wrappedFileKeepsTheLastBytesInOrder() throws {
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("console-" + UUID().uuidString)
+        let url = testFolder.appendingPathComponent("console-" + UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: url) }
         let capture = try BootConsoleCapture(url: url, queue: DispatchQueue(label: "console-test"))
         let capacity = BootConsoleCapture.capacity
@@ -22,7 +22,7 @@ struct BootConsoleCaptureTests {
     }
 
     @Test func newestBytesAreOnDiskWhileOpen() throws {
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("console-" + UUID().uuidString)
+        let url = testFolder.appendingPathComponent("console-" + UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: url) }
         let queue = DispatchQueue(label: "console-test")
         let capture = try BootConsoleCapture(url: url, queue: queue)

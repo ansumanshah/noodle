@@ -15,7 +15,7 @@ struct SetupUninstallSafetyTests {
     }
 
     private func fixture() throws -> Fixture {
-        let fixture = Fixture(directory: FileManager.default.temporaryDirectory.appendingPathComponent("uninstall-safety-\(UUID())"))
+        let fixture = Fixture(directory: testFolder.appendingPathComponent("uninstall-safety-\(UUID())"))
         for directory in [fixture.home, fixture.data] {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         }

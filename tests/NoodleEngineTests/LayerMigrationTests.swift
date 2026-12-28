@@ -6,7 +6,7 @@ import NoodleCore
 /// Images pulled before ADR 0030 get their single copy lazily, and an unchanged pulled image pushes its own manifest.
 @Suite struct LayerMigrationTests {
     private func store() throws -> (ImageStore, URL) {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let root = testFolder.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         return (ImageStore(paths: NoodlePaths(root: root)), root)
     }

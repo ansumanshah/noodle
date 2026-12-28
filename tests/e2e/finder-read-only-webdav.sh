@@ -400,3 +400,39 @@ t_finder_real_mount_is_read_only_and_unmounts() {
   fails finder_curl -fsS "$FINDER_URL"
 }
 
+
+t_finder_show_mounts_at_engine_start_and_leaves_nothing_behind() {
+  local daemon=${NOODLED:-$ROOT/.build/release/noodled} cli=${NOODLE_CLI:-$ROOT/.build/release/noodle} home pid="" mountpoint
+  home=$(cd "$(mktemp -d /tmp/nfind.XXXXXX)" && pwd -P); mountpoint=$home/run/Noodle
+  show_cli() { NOODLE_HOME=$home timeout -k 2 40 "$cli" finder "$@"; }
+  show_start() {
+    NOODLE_HOME=$home NOODLE_RESOURCES=${NOODLE_RESOURCES:-$ROOT/build/resources} "$daemon" >>"$home/daemon.log" 2>&1 & pid=$!
+    echo "$pid" >"$home/pid"   # the trap runs after these locals are gone
+    wait_for 15 curl -fsS --unix-socket "$home/run/docker.sock" http://x/_ping >/dev/null
+  }
+  show_mounted() { timeout -k 2 10 /sbin/mount | grep -qF " on $mountpoint (webdav"; }
+  show_unmounted() { ! show_mounted; }
+  show_ready() { show_cli status | grep -q '"mounted":true'; }
+  # shellcheck disable=SC2064
+  trap "kill -KILL \$(cat '$home/pid') 2>/dev/null || true; /sbin/umount -f '$mountpoint' 2>/dev/null || true; rm -rf '$home'" EXIT
+  # Off by default: a start mounts nothing.
+  show_start; sleep 1; show_unmounted
+  # On: at once, and Finder sees a browsable volume called Noodle.
+  show_cli show on >/dev/null; show_mounted
+  eq "$(timeout -k 2 10 ls "$mountpoint" | tr '\n' ' ')" "containers volumes "
+  eq "$(curl -fsS --unix-socket "$home/run/docker.sock" http://x/noodle/vm/status | python3 -c 'import json,sys; print(json.load(sys.stdin)["vmRunning"])')" False
+  # A stop unmounts, even with a file open on it, and the next start mounts again.
+  ( cd "$mountpoint" && exec sleep 60 ) & local holder=$!
+  kill -TERM "$pid"; wait "$pid" || true
+  kill "$holder" 2>/dev/null || true
+  show_unmounted
+  show_start; wait_for 15 show_mounted
+  # A killed engine leaves its mount behind; the next start clears it.
+  kill -KILL "$pid"; wait "$pid" 2>/dev/null || true
+  # The old mount stays listed until then, so ask the new engine.
+  show_start; wait_for 30 show_ready
+  eq "$(timeout -k 2 10 ls "$mountpoint" | tr '\n' ' ')" "containers volumes "
+  show_cli show off >/dev/null; show_unmounted
+  eq "$(show_cli show)" "Show Noodle in Finder: off"
+  kill -TERM "$pid"; wait "$pid" || true
+}

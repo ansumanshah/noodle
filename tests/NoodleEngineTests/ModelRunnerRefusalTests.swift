@@ -27,8 +27,8 @@ struct ModelRunnerRefusalTests {
         defer { server.close(promise: nil) }
         let port = try #require(server.localAddress?.port)
 
-        let relay = HostLoopbackRelay(paths: NoodlePaths(root: FileManager.default.temporaryDirectory.appendingPathComponent("noodle-refusal-" + UUID().uuidString)),
-                                      owned: NoodleOwnedPorts(directory: FileManager.default.temporaryDirectory.appendingPathComponent("noodle-claims-" + UUID().uuidString)))
+        let relay = HostLoopbackRelay(paths: NoodlePaths(root: testFolder.appendingPathComponent("noodle-refusal-" + UUID().uuidString)),
+                                      owned: NoodleOwnedPorts(directory: testFolder.appendingPathComponent("noodle-claims-" + UUID().uuidString)))
         var pair: [Int32] = [-1, -1]
         try #require(socketpair(AF_UNIX, SOCK_STREAM, 0, &pair) == 0)
         relay.serve(guestFD: pair[0])

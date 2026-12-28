@@ -78,7 +78,7 @@ struct ComposeDetail: View {
                 .buttonStyle(ControlButtonStyle(tint: Status.running)).disabled(project.runningCount == project.containers.count)
             Button("Stop", systemImage: "stop.fill") { perform(.stop) }
                 .buttonStyle(ControlButtonStyle(tint: Status.stopped)).disabled(project.runningCount == 0)
-            Button("Restart", systemImage: "arrow.clockwise") { perform(.restart) }
+            Button("Restart", systemImage: "arrow.trianglehead.2.clockwise") { perform(.restart) }
             Button("Up", systemImage: "arrow.up.circle") { run(.up) }.disabled(!project.canRunFromFiles)
             Button("Pull", systemImage: "arrow.down.circle") { run(.pull) }.disabled(!project.canRunFromFiles)
             Button("Down", systemImage: "trash") { removeVolumes = false; confirmDown = true }

@@ -5,7 +5,7 @@ import Testing
 
 @Suite struct MCPFolderSafetyTests {
     private let root: URL = {
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("mcp-\(UUID().uuidString)", isDirectory: true)
+        let url = testFolder.appendingPathComponent("mcp-\(UUID().uuidString)", isDirectory: true)
         try? FileManager.default.createDirectory(at: url.appendingPathComponent("project"), withIntermediateDirectories: true)
         return url.resolvingSymlinksInPath()
     }()

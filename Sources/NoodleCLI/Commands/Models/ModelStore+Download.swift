@@ -113,15 +113,17 @@ extension ModelStore {
         do { try process.run() } catch { return (127, error.localizedDescription) }
         let errText = ErrorDrain(errPipe.fileHandleForReading)
         var failure: Error?
-        while failure == nil {
-            guard let chunk = try? out.fileHandleForReading.read(upToCount: 1 << 20), !chunk.isEmpty else { break }
-            do { try Self.writeAll(chunk, to: fd) } catch { failure = error }
-        }
+        do { try Self.copy(out.fileHandleForReading, to: fd) } catch { failure = error }
         if failure != nil { process.terminate() }
         process.waitUntilExit()
         let text = errText.wait()
         if let failure { throw failure }
         return (process.terminationStatus, text)
+    }
+
+    /// Writes everything the pipe gives. A pipe that cannot be read counts as ended: curl's exit code tells the rest.
+    static func copy(_ pipe: FileHandle, to fd: Int32) throws {
+        while let piece = try? pipe.nextPiece(1 << 20) { try writeAll(piece, to: fd) }
     }
 
     private static func writeAll(_ data: Data, to fd: Int32) throws {

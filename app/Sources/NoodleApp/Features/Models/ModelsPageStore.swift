@@ -131,6 +131,7 @@ final class ModelsPageStore {
             models = [LocalModel(id: "qwen3.5-4b", name: "Qwen 3.5 4B", bytes: 3_060_000_000, installed: false, downloadable: true, backend: .mlx),
                       LocalModel(id: "gemma4", name: "Gemma 4 E2B", bytes: bytes, installed: false, downloadable: true),
                       LocalModel(id: "huge-70b", name: "Llama 70B", bytes: 40_000_000_000, installed: false, downloadable: true, backend: .mlx)]
+            for i in models.indices { models[i].license = ModelLicense(id: "Apache-2.0", url: nil) }
         case .downloading:
             activity = .command(.download("gemma4"))
             downloadProgress = .init(phase: .downloading, receivedBytes: 1_424_000_000, totalBytes: bytes)
@@ -220,8 +221,14 @@ final class ModelsPageStore {
                               detail: String(localized: "It exited without being asked to. Start it again to keep using this model."),
                               retry: status.model.map { .start($0) })
         }
+        if next.model != status.model { generationMetrics = nil }
         if next != status { status = next }
         if ModelUsage.residentChanged(residentBytes, next.residentBytes) { residentBytes = next.residentBytes }
+    }
+
+    /// Reads the runner status during a chat, when polling is paused.
+    func reloadStatus() async throws {
+        status = try JSONDecoder().decode(LocalModelStatus.self, from: Data(checked(await runCommand(["model", "status", "--json"], 10)).utf8))
     }
 
     func refresh() async {
@@ -324,6 +331,8 @@ extension ModelsPageStore {
     func deleteConversation(_ id: UUID) {
         guard !busy else { return }
         let wasSelected = chat.selectedID == id
+        // Its container and copy have no other way to go.
+        if agent.conversationID == id { Task { await agent.end() } }
         chat.delete(id)
         if wasSelected { clearPromptPresentation() }
     }

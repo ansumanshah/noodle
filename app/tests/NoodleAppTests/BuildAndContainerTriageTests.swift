@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import NoodleApp
 
@@ -19,6 +20,14 @@ struct BuildAndContainerTriageTests {
         #expect(steps[2].status == "Failed")
         #expect(steps[2].output.contains("#3 0.1 problem"))
         #expect(BuildProgressStep.parse("old log without progress").isEmpty)
+    }
+
+    @Test func buildTimesReadLikeTimes() throws {
+        let zone = try #require(TimeZone(identifier: "Asia/Kolkata")), locale = Locale(identifier: "en_GB")
+        for text in ["2026-11-06T09:00:00Z", "2026-11-06T09:00:00.123456789Z", "2026-11-06T14:30:00+05:30"] {
+            #expect(Fmt.moment(text, locale: locale, timeZone: zone) == "6 Nov 2026 at 14:30", "\(text)")
+        }
+        #expect(Fmt.moment("soon") == "soon")
     }
 
     @Test func statusBucketsUseExitCodeAndRunningState() {

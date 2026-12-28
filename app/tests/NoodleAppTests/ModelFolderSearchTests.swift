@@ -20,7 +20,7 @@ private final class FakeEmbedder: ModelFolderEmbedding, @unchecked Sendable {
 
 @Suite struct ModelFolderSearchTests {
     private func folder(_ files: [String: String]) throws -> URL {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent("noodle-folder-tests.\(UUID())")
+        let root = testFolder.appendingPathComponent("noodle-folder-tests.\(UUID())")
         for (path, text) in files {
             let url = root.appendingPathComponent(path)
             try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -54,7 +54,7 @@ private final class FakeEmbedder: ModelFolderEmbedding, @unchecked Sendable {
         let chunks = [ModelFolderChunk(file: "a b/ü.pdf", page: 2, line: 1, text: "one"), ModelFolderChunk(file: "a b/ü.pdf", page: 3, line: 4, text: "two")]
         try index.append(.init(path: "a b/ü.pdf", size: 10, modified: 12.25, chunkCount: 2), chunks: chunks, vectors: [[3, 4], [0, 2]])
         index.complete = true
-        let home = FileManager.default.temporaryDirectory.appendingPathComponent("noodle-index-home.\(UUID())")
+        let home = testFolder.appendingPathComponent("noodle-index-home.\(UUID())")
         defer { try? FileManager.default.removeItem(at: home) }
         let id = UUID()
         try index.write(id, home: home)

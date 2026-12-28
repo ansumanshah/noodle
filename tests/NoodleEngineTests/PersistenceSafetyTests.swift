@@ -4,7 +4,7 @@ import Testing
 
 @Suite struct PersistenceSafetyTests {
     private func paths() -> NoodlePaths {
-        NoodlePaths(root: FileManager.default.temporaryDirectory.appendingPathComponent("noodle-persistence-" + UUID().uuidString))
+        NoodlePaths(root: testFolder.appendingPathComponent("noodle-persistence-" + UUID().uuidString))
     }
 
     @Test func corruptStateIsPreservedAndCanBeRetried() async throws {

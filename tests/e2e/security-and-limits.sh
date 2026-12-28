@@ -138,6 +138,8 @@ t_limits_gpus_flag_with_models_driver_gives_the_model_endpoint() {
 
 t_limits_memory_reservation_sets_the_cgroup_memory_low() {
   eq "$(d run --rm --memory-reservation 32m "$IMG" cat /sys/fs/cgroup/memory.low)" 33554432
+  d run -d --name e2e-reserve "$IMG" sleep 60 >/dev/null; d update --memory-reservation 48m e2e-reserve >/dev/null
+  eq "$(d exec e2e-reserve cat /sys/fs/cgroup/memory.low)" 50331648
 }
 
 t_limits_memory_swap_sets_the_cgroup_swap_max() {
@@ -192,4 +194,62 @@ t_update_memory_swap_minus_one_removes_the_swap_cap_and_keeps_the_memory_limit()
   d update --memory-swap -1 e2e-ums >/dev/null
   eq "$(d exec e2e-ums cat /sys/fs/cgroup/memory.swap.max)" max
   eq "$(d exec e2e-ums cat /sys/fs/cgroup/memory.max)" 67108864
+}
+
+# Every option Noodle cannot follow is named, and nothing is created behind the refusal.
+t_security_unsupported_run_options_are_refused_by_name() {
+  local why before flag want; before=$(d ps -aq | wc -l | tr -d ' ')
+  while IFS='|' read -r flag want; do
+    why=$(d run --rm $flag "$IMG" true 2>&1) && { echo "accepted: $flag"; return 1; }
+    has "$why" "$want" || { echo "for $flag"; return 1; }
+  done <<'OPTIONS'
+--ipc=host|--ipc=host is not supported
+--uts=host|--uts=host is not supported
+--cgroupns=host|--cgroupns=host is not supported
+--runtime=kata|unknown or invalid runtime name: kata
+--storage-opt size=1G|--storage-opt size is not supported
+--volume-driver nfs|--volume-driver nfs is not supported
+--device-read-bps /dev/vda:1mb|--device-read-bps is not supported
+--security-opt systempaths=unconfined|systempaths=unconfined is not supported
+--security-opt apparmor=mine|apparmor=mine is not supported
+--oom-score-adj 2000|range for oom score adj is [-1000, 1000]
+OPTIONS
+  printf '{"defaultAction":"SCMP_ACT_ALLOW"}' >"$WORK/seccomp.json"
+  why=$(d run --rm --security-opt "seccomp=$WORK/seccomp.json" "$IMG" true 2>&1 || true); has "$why" "custom --security-opt seccomp profile is not supported"
+  eq "$(d ps -aq | wc -l | tr -d ' ')" "$before"
+  # What every container gets anyway is no reason to refuse, and Docker drops these three with a warning on such a kernel.
+  eq "$(d run --rm --ipc=private --cgroupns=private --userns=host --runtime=runc --security-opt label=disable "$IMG" echo fine)" fine
+  why=$(d create --name e2e-warned --memory-swappiness 10 --oom-kill-disable --blkio-weight 300 --log-driver syslog "$IMG" true 2>&1)
+  has "$why" "Memory swappiness discarded"; has "$why" "OomKillDisable discarded"; has "$why" "Weight discarded"; has "$why" "syslog log driver is not available"
+}
+t_security_group_add_and_oom_score_adj_apply_to_the_container_and_exec() {
+  local out; out=$(d run --rm --user 1000 --group-add 4242 --group-add audio "$IMG" id -G); has " $out " " 4242 "; has " $out " " 18 "  # audio in Alpine
+  out=$(d run --rm --group-add nobodys "$IMG" true 2>&1 || true); has "$out" "Unable to find group nobodys"
+  d run -d --name e2e-groups --user 1000 --group-add 4242 --oom-score-adj -500 "$IMG" sleep 60 >/dev/null
+  has " $(d exec e2e-groups id -G) " " 4242 "
+  eq "$(d exec e2e-groups cat /proc/1/oom_score_adj)" -500
+  eq "$(d exec e2e-groups cat /proc/self/oom_score_adj)" -500
+}
+t_security_pid_container_shares_processes() {
+  local out
+  out=$(d run --rm --pid container:e2e-none "$IMG" true 2>&1 || true); has "$out" "No such container"
+  d run -d --name e2e-owner "$IMG" sleep 4321 >/dev/null
+  d run -d --name e2e-guest --init --pid container:e2e-owner "$IMG" sh -c 'sleep 8765 & wait' >/dev/null
+  has "$(d exec e2e-guest ps)" "sleep 4321"; has "$(d exec e2e-owner ps)" "sleep 8765"
+  eq "$(d exec e2e-guest cat /proc/1/cmdline | tr '\0' ' ')" "sleep 4321 "
+  # A later container is on its own again.
+  eq "$(d run --rm "$IMG" sh -c 'echo $$')" 1
+  # Stopping the joined container takes its own processes along and leaves the owner's.
+  d stop -t 1 e2e-guest >/dev/null
+  lacks "$(d exec e2e-owner ps)" "sleep 8765"; has "$(d exec e2e-owner ps)" "sleep 4321"
+  # The kernel ends everything in the namespace with its process 1.
+  d start e2e-guest >/dev/null; d stop -t 1 e2e-owner >/dev/null
+  wait_for 10 sh -c "[ \"\$($DOCKER inspect -f '{{.State.Running}}' e2e-guest)\" = false ]"
+  out=$(d start e2e-guest 2>&1 || true); has "$out" "not running"
+  # Both come back after the owner crashes, whichever is tried first.
+  d run -d --name e2e-crash --restart always "$IMG" sh -c 'sleep 2; exit 1' >/dev/null
+  d run -d --name e2e-follow --restart always --pid container:e2e-crash "$IMG" sleep 600 >/dev/null
+  wait_for 20 sh -c "[ \"\$($DOCKER inspect -f '{{.RestartCount}}' e2e-follow)\" -ge 2 ]"
+  d rm -f e2e-follow e2e-crash >/dev/null
+  out=$(d run --rm --privileged --pid container:e2e-owner "$IMG" true 2>&1 || true); has "$out" "different VMs"
 }

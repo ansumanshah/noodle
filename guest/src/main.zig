@@ -200,7 +200,11 @@ fn reap(sigfd: isize) void {
 pub fn main() void {
     util.initArena();
     control.boot_ns = sys.boottime_ns();
-    if (!boot.run()) fatal("data disk unavailable; inspect the VM log and repair or restore the disk");
+    if (!boot.run()) {
+        // Powering off tells the Mac this start failed, and it checks the disk. Waiting here would cost it a long timeout.
+        util.log("FATAL: boot failed, powering off", .{});
+        boot.shutdown();
+    }
     asm_ = frame.Assembler.init(&ctl_buf);
 
     const ep = sys.epoll_create();

@@ -53,6 +53,98 @@ t_network_static_ip_errors_for_bad_or_taken_addresses() {
   has "$(d run --rm --network e2e-s --ip 10.77.7.9 "$IMG" true 2>&1)" "Address already in use"
   has "$(api_post /containers/create?name=e2e-s9 "{\"Image\":\"$IMG\",\"NetworkingConfig\":{\"EndpointsConfig\":{\"e2e-s\":{\"IPAMConfig\":{\"IPv4Address\":\"banana\"}}}}}")" "invalid IPv4 address: banana"
 }
+# ADR 0044: a network option works or is refused by name, and nothing is created behind the refusal.
+t_network_options_noodle_cannot_follow_are_refused_by_name() {
+  local why opt b=com.docker.network.bridge
+  for opt in $b.enable_icc=false $b.enable_ip_masquerade=false $b.gateway_mode_ipv4=isolated $b.host_binding_ipv4=here \
+    com.docker.network.container_iface_prefix=lan com.docker.network.driver.mtu=10 com.docker.network.nonsense=1; do
+    why=$(d network create --opt "$opt" e2e-opt 2>&1) && { echo "accepted: $opt"; return 1; }
+    has "$why" "${opt%%=*}" || { echo "for $opt"; return 1; }
+  done
+  why=$(d network create --ipam-driver dhcp e2e-opt 2>&1 || true); has "$why" "IPAM driver dhcp is not supported"
+  lacks "$(d network ls --format '{{.Name}}')" e2e-opt
+  # What Docker sets on its own default bridge is what every network here has.
+  d network create --opt $b.enable_icc=true --opt $b.enable_ip_masquerade=true --opt $b.host_binding_ipv4=0.0.0.0 --opt $b.name=e2e0 e2e-optok >/dev/null
+  eq "$(d run --rm --network e2e-optok "$IMG" echo fine)" fine
+  why=$(d create --network e2e-optok --link-local-ip 169.254.8.8 "$IMG" true 2>&1 || true); has "$why" "link-local address 169.254.8.8"
+  why=$(d create -v e2e-typo:/first -v e2e-typo2:/data:r0 "$IMG" true 2>&1 || true); has "$why" "invalid mode: r0"
+  lacks "$(d volume ls -q)" e2e-typo
+}
+t_network_mtu_option_reaches_the_container_and_a_later_connect() {
+  d network create --opt com.docker.network.driver.mtu=1400 e2e-mtu >/dev/null
+  eq "$(d run --rm --network e2e-mtu "$IMG" cat /sys/class/net/eth0/mtu)" 1400
+  sleeper e2e-mtu1
+  eq "$(d exec e2e-mtu1 cat /sys/class/net/eth0/mtu)" 1500
+  d network connect e2e-mtu e2e-mtu1
+  eq "$(d exec e2e-mtu1 cat /sys/class/net/eth1/mtu)" 1400
+}
+t_network_gateway_priority_picks_the_default_route() {
+  local gw n; for n in e2e-gwb e2e-gwc e2e-gwd; do d network create $n >/dev/null; done; d network create --internal e2e-gwa >/dev/null
+  # The first network is internal, so the one with the highest priority carries the route, not the first by name.
+  gw=$(d network inspect -f '{{(index .IPAM.Config 0).Gateway}}' e2e-gwc)
+  d run -d --name e2e-gw1 --network name=e2e-gwa --network name=e2e-gwb --network name=e2e-gwc,gw-priority=1 "$IMG" sleep 300 >/dev/null
+  has "$(d exec e2e-gw1 ip route)" "default via $gw "
+  d restart -t 1 e2e-gw1 >/dev/null; has "$(d exec e2e-gw1 ip route)" "default via $gw "
+  has "$(d network connect --gw-priority 2 e2e-gwd e2e-gw1 2>&1 || true)" "from network e2e-gwc to e2e-gwd is not supported"
+  has "$(d create --network name=e2e-gwb --network name=e2e-gwc,gw-priority=1 "$IMG" true 2>&1 || true)" "from network e2e-gwb to e2e-gwc is not supported"
+}
+t_network_host_binding_option_keeps_ports_on_that_address() {
+  d network create --opt com.docker.network.bridge.host_binding_ipv4=127.0.0.1 e2e-hb >/dev/null
+  d run -d --name e2e-hb1 --network e2e-hb -p 80 -p 0.0.0.0::81 "$IMG" sleep 300 >/dev/null
+  has "$(d port e2e-hb1 80)" "127.0.0.1:"; eq "$(d port e2e-hb1 80 | wc -l | tr -d ' ')" 1
+  has "$(d port e2e-hb1 81)" "0.0.0.0:"
+  d restart -t 1 e2e-hb1 >/dev/null; has "$(d port e2e-hb1 80)" "127.0.0.1:"; lacks "$(d port e2e-hb1 80)" "0.0.0.0"
+}
+t_network_compose_options_work_or_name_themselves() {
+  local dir="$WORK/netopts" out; mkdir -p "$dir"
+  cat >"$dir/compose.yaml" <<YAML
+name: e2e-netopts
+services:
+  web:
+    image: $IMG
+    command: sleep 300
+    annotations: { team: web }
+    ports: ["80"]
+    networks: { front: { priority: 10, gw_priority: 1 }, back: {} }
+networks:
+  front: { driver_opts: { com.docker.network.driver.mtu: "1300", com.docker.network.bridge.host_binding_ipv4: 127.0.0.1 } }
+  back: {}
+YAML
+  d compose -f "$dir/compose.yaml" up -d >/dev/null 2>&1
+  eq "$(d exec e2e-netopts-web-1 cat /sys/class/net/eth0/mtu)" 1300
+  has "$(d exec e2e-netopts-web-1 ip route)" "default via $(insp e2e-netopts-web-1 '{{(index .NetworkSettings.Networks "e2e-netopts_front").Gateway}}') dev eth0"
+  has "$(d port e2e-netopts-web-1 80)" "127.0.0.1:"
+  eq "$(insp e2e-netopts-web-1 '{{.HostConfig.Annotations.team}}')" web
+  d compose -f "$dir/compose.yaml" down >/dev/null 2>&1
+  sed -i '' 's/com.docker.network.driver.mtu: "1300"/com.docker.network.bridge.enable_icc: "false"/' "$dir/compose.yaml"
+  out=$(d compose -f "$dir/compose.yaml" up -d 2>&1) && return 1
+  has "$out" "com.docker.network.bridge.enable_icc=false is not supported"
+  d compose -f "$dir/compose.yaml" down >/dev/null 2>&1
+}
+t_network_first_network_is_eth0_and_a_network_left_while_stopped_stays_away() {
+  local net; for net in e2e-a1 e2e-own e2e-z1; do d network create "$net" >/dev/null; done
+  d create --name e2e-first --network e2e-own "$IMG" sleep 300 >/dev/null
+  d network connect e2e-z1 e2e-first; d network connect e2e-a1 e2e-first
+  local round; for round in start restart; do
+    d "$round" e2e-first >/dev/null
+    has "$(d exec e2e-first ip -4 addr show eth0)" "$(ip_on e2e-first e2e-own)/"
+    has "$(d exec e2e-first ip route)" "default via $(insp e2e-first '{{(index .NetworkSettings.Networks "e2e-own").Gateway}}') dev eth0"
+    has "$(d exec e2e-first cat /etc/hosts)" "$(ip_on e2e-first e2e-own)"
+    has "$(d exec e2e-first ip -4 addr show eth2)" "$(ip_on e2e-first e2e-z1)/"
+  done
+  d stop -t 0 e2e-first >/dev/null; d network disconnect e2e-a1 e2e-first; d start e2e-first >/dev/null
+  has "$(d exec e2e-first ip -4 addr show eth1)" "$(ip_on e2e-first e2e-z1)/"
+  eq "$(d exec e2e-first ls /sys/class/net | grep -c eth)" 2
+}
+t_network_left_after_a_failed_start_stays_away() {
+  local net; for net in e2e-fa e2e-fown; do d network create "$net" >/dev/null; done
+  sleeper e2e-fpid
+  d create --name e2e-failed --pid container:e2e-fpid --network e2e-fown "$IMG" sleep 300 >/dev/null
+  d network connect e2e-fa e2e-failed
+  d stop -t 0 e2e-fpid >/dev/null; fails d start e2e-failed
+  d network disconnect e2e-fa e2e-failed; d start e2e-fpid >/dev/null; d start e2e-failed >/dev/null
+  eq "$(d exec e2e-failed ls /sys/class/net | grep -c eth)" 1
+}
 t_network_static_ip_can_be_set_when_connecting() {
   d network create e2e-c --subnet 10.77.9.0/24 --gateway 10.77.9.1 >/dev/null
   sleeper e2e-c1

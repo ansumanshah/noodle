@@ -42,7 +42,13 @@ let spec = MachineSpec(
 
 // The lock marks "running": held for the life of this process, released by the kernel if it dies.
 let lockFD = open(dir.appendingPathComponent("lock").path, O_RDWR | O_CREAT, 0o600)
-guard lockFD >= 0, flock(lockFD, LOCK_EX | LOCK_NB) == 0 else { fail("machine is already running") }
+// A `machine list` or `status` holds it for an instant to see whether it is free, so one refusal is not an answer yet.
+var locked = lockFD >= 0 && flock(lockFD, LOCK_EX | LOCK_NB) == 0
+for _ in 0..<20 where lockFD >= 0 && !locked {
+    usleep(25_000)
+    locked = flock(lockFD, LOCK_EX | LOCK_NB) == 0
+}
+guard locked else { fail("machine is already running") }
 _ = ftruncate(lockFD, 0)
 _ = "\(getpid())\n".withCString { write(lockFD, $0, strlen($0)) }   // `noodle machine stop` reads the pid from here
 Host.socketPath = dir.appendingPathComponent("s").path
