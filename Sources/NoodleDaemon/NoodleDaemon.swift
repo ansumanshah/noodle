@@ -20,6 +20,7 @@ struct NoodleDaemon {
         launchdSocket = LaunchdSocket.take()
         if let launchdSocket, !LaunchdSocket.hasClient(launchdSocket) { exit(0) }
         do { try paths.ensureDirectories() } catch { fail("cannot create \(paths.root.path): \(error)") }
+        if launchdSocket != nil { openLog(in: paths) }
         chmod(paths.runDir.path, 0o700)
 
         var socket = paths.socket.path
@@ -52,6 +53,17 @@ struct NoodleDaemon {
         await server.stop()
         removedApp?.unload()
         exit(0)
+    }
+
+    /// Open the log as the engine user, after checking that the data disk is present.
+    private static func openLog(in paths: NoodlePaths) {
+        let file = LogComponent.engine.file(in: paths)
+        let fd = open(file.path, O_WRONLY | O_CREAT | O_APPEND | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK, 0o600)
+        guard fd >= 0 else { fail("cannot open engine log: \(String(cString: strerror(errno)))") }
+        defer { close(fd) }
+        var info = stat()
+        guard fstat(fd, &info) == 0, info.st_mode & S_IFMT == S_IFREG, info.st_nlink == 1, info.st_uid == geteuid(),
+              dup2(fd, STDERR_FILENO) >= 0, dup2(fd, STDOUT_FILENO) >= 0 else { fail("cannot write engine log") }
     }
 
     /// libmalloc reads its tuning from the environment at process start. One magazine instead of one per core keeps the

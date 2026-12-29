@@ -53,8 +53,6 @@ func setupWriteAgent(daemon: String? = nil) throws {
         // Background throttled the engine and added about 6 ms to every `docker run` (Background 19.8 ms, Standard 14.1 ms).
         "ProcessType": "Standard",
         "AssociatedBundleIdentifiers": ["dev.getnoodle.Noodle"],  // System Settings shows the Noodle name and icon, not a bare binary
-        "StandardOutPath": paths.root.appendingPathComponent("noodled.log").path,
-        "StandardErrorPath": paths.root.appendingPathComponent("noodled.log").path,
     ]
     var variables: [String: String] = [:]
     if env["NOODLE_HOME"]?.isEmpty == false { variables["NOODLE_HOME"] = paths.root.path }
@@ -63,10 +61,18 @@ func setupWriteAgent(daemon: String? = nil) throws {
     }
     if !variables.isEmpty { plist["EnvironmentVariables"] = variables }
     // launchd holding the socket for an engine that is not there would leave every docker command waiting.
-    if setupFM.isExecutableFile(atPath: daemon), SleepingEngine.takesSocket(engine: daemon) { plist.merge(SleepingEngine.agentEntries(agent: plistURL)) { $1 } }
+    let canTakeSocket = setupFM.isExecutableFile(atPath: daemon) && SleepingEngine.takesSocket(engine: daemon)
+    plist.merge(agentSettings(holdsSocket: canTakeSocket)) { $1 }
     try setupFM.createDirectory(at: plistURL.deletingLastPathComponent(), withIntermediateDirectories: true)
     try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0).write(to: plistURL, options: .atomic)
     unlink(SetAsideAgent.file(for: plistURL).path)
+}
+
+// launchd cannot open a log on a removable volume. Socket-activated engines open it themselves.
+private func agentSettings(holdsSocket: Bool) -> [String: Any] {
+    if holdsSocket { return SleepingEngine.agentEntries(agent: plistURL) }
+    let log = LogComponent.engine.file(in: paths).path
+    return ["StandardOutPath": log, "StandardErrorPath": log]
 }
 
 /// The socket the agent should have launchd hold: none for an engine from before it could take one over.
@@ -81,11 +87,14 @@ var setupAgentLacksSocket: Bool { SleepingEngine.heldSocket(agent: plistURL) != 
 /// Brings an agent in line with its engine: 26.12.1 and earlier ran it as Background, and 26.12.10 and earlier did not hold the
 /// Docker socket. A running engine is left alone; the next start loads the new copy.
 func setupUpdateAgent() throws {
-    guard let plist = NSMutableDictionary(contentsOf: plistURL),
-          plist["ProcessType"] as? String == "Background" || setupAgentLacksSocket else { return }
+    guard let plist = NSMutableDictionary(contentsOf: plistURL) else { return }
+    let wanted = setupWantedSocket
+    let opensLog = plist["StandardErrorPath"] != nil || plist["StandardOutPath"] != nil
+    guard plist["ProcessType"] as? String == "Background" || SleepingEngine.heldSocket(agent: plistURL) != wanted
+            || (wanted != nil && opensLog) else { return }
     plist["ProcessType"] = "Standard"
-    plist.removeObjects(forKeys: ["Sockets", "ThrottleInterval"])
-    if setupWantedSocket != nil { plist.addEntries(from: SleepingEngine.agentEntries(agent: plistURL)) }
+    plist.removeObjects(forKeys: ["Sockets", "ThrottleInterval", "StandardOutPath", "StandardErrorPath"])
+    plist.addEntries(from: agentSettings(holdsSocket: wanted != nil))
     try plist.write(to: plistURL)  // before unloading: a failed write leaves the loaded agent as it was
     if !SleepingEngine.isRunning(runDirectory: paths.runDir) { setupUnloadAgent() }
 }

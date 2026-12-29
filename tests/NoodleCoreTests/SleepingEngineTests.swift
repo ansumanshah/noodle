@@ -30,11 +30,20 @@ import Testing
         try FileManager.default.createSymbolicLink(at: link, withDestinationURL: socket)
         #expect(SleepingEngine.wouldStart(socket: link.path, agent: agent))
 
+        // launchd must not need access to the data disk to launch the process.
+        plist.removeValue(forKey: "StandardErrorPath")
+        plist["EnvironmentVariables"] = ["NOODLE_HOME": root.path]
+        try write()
+        #expect(SleepingEngine.wouldStart(socket: link.path, agent: agent))
+
         let lock = open(run.appendingPathComponent("noodled.lock").path, O_CREAT | O_RDWR | O_CLOEXEC, 0o600)  // not held by what other tests start
         #expect(!SleepingEngine.isRunning(runDirectory: run))
         #expect(flock(lock, LOCK_EX | LOCK_NB) == 0)
         #expect(SleepingEngine.isRunning(runDirectory: run))
         #expect(!SleepingEngine.wouldStart(socket: socket.path, agent: agent))
+        plist["StandardErrorPath"] = root.appendingPathComponent("elsewhere/noodled.log").path
+        try write()
+        #expect(!SleepingEngine.wouldStart(socket: link.path, agent: agent))
         // A process another test is starting has a copy of the lock until it runs; unlocking lets go of every copy.
         #expect(flock(lock, LOCK_UN) == 0)
         close(lock)

@@ -19,15 +19,25 @@ public enum SleepingEngine {
 
     /// Whether a connection to `socket` would start an engine that is not running.
     public static func wouldStart(socket path: String, agent: URL) -> Bool {
-        guard let held = heldSocket(agent: agent),
-              URL(fileURLWithPath: held).resolvingSymlinksInPath() == URL(fileURLWithPath: path).resolvingSymlinksInPath(),
-              let log = NSDictionary(contentsOf: agent)?["StandardErrorPath"] as? String else { return false }
-        return !isRunning(runDirectory: URL(fileURLWithPath: log).deletingLastPathComponent().appendingPathComponent("run"))
+        guard let plist = NSDictionary(contentsOf: agent), let held = heldSocket(in: plist),
+              URL(fileURLWithPath: held).resolvingSymlinksInPath() == URL(fileURLWithPath: path).resolvingSymlinksInPath() else { return false }
+        // Resolve the same folder as the agent, even when a client uses an alias for the socket.
+        let variables = plist["EnvironmentVariables"] as? [String: String] ?? [:]
+        if variables["NOODLE_HOME"]?.isEmpty != false, let log = plist["StandardErrorPath"] as? String {
+            // Older agents recorded the data folder in their log paths.
+            return !isRunning(runDirectory: URL(fileURLWithPath: log).deletingLastPathComponent().appendingPathComponent("run"))
+        }
+        return !isRunning(runDirectory: NoodlePaths.resolve(environment: variables).runDir)
     }
 
     /// The socket the LaunchAgent has launchd hold. Nil for an agent written by an older Noodle.
     public static func heldSocket(agent: URL) -> String? {
-        guard let sockets = NSDictionary(contentsOf: agent)?["Sockets"] as? [String: Any],
+        guard let plist = NSDictionary(contentsOf: agent) else { return nil }
+        return heldSocket(in: plist)
+    }
+
+    private static func heldSocket(in plist: NSDictionary) -> String? {
+        guard let sockets = plist["Sockets"] as? [String: Any],
               let docker = sockets[socketName] as? [String: Any] else { return nil }
         return docker["SockPathName"] as? String
     }

@@ -83,7 +83,11 @@ func cmdStart() {
         do { try p.run() } catch { die("cannot launch the Noodle engine: \(error.localizedDescription)") }
         out("Started the Noodle engine directly (no LaunchAgent; run `noodle setup` to install one)")
     }
-    if waitFor(ping, seconds: 20) { out("Running") } else { die("Noodle engine did not answer on \(socketPath) within 20s. See \(paths.root.path)/noodled.log") }
+    if waitFor(ping, seconds: 20) { out("Running"); return }
+    let log = LogComponent.engine.file(in: paths)
+    let hint = FileManager.default.isReadableFile(atPath: log.path) ? "See \(log.path)"
+        : "Check that Noodle can access \(paths.root.path), including any macOS disk access prompt, then run `noodle start`."
+    die("Noodle engine did not answer on \(socketPath) within 20s. \(hint)")
 }
 
 func daemonPIDs() -> [Int32] {

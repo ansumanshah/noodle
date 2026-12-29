@@ -45,6 +45,10 @@ for _ in $(seq 50); do asleep && break; sleep 0.1; done
 base=$(runs); asleep && [ "$base" -le 1 ] || fail 'setup --no-start started the engine'
 [ "$(readlink "$HOME/.docker/run/docker.sock")" = "$SOCK" ] || fail 'the default socket is not linked'
 ok 'setup --no-start leaves the engine stopped and the socket ready'
+for key in StandardOutPath StandardErrorPath; do
+  if plutil -extract "$key" raw "$PLIST" >/dev/null 2>&1; then fail "launchd still opens $key on the data disk"; fi
+done
+ok 'launchd can start the engine without opening files in the data folder'
 
 limit 20 "$NOODLE" status >"$W/status" && fail 'status says the engine runs'
 grep -q 'engine:   stopped' "$W/status" || fail 'status text'
@@ -82,10 +86,28 @@ ok 'a start that fails answers with the reason'
 # An agent from an older Noodle: `noodle start` brings it up to date.
 stopped; launchctl bootout "$JOB"; sleep 1
 plutil -remove Sockets "$PLIST"; plutil -remove ThrottleInterval "$PLIST"
+plutil -insert StandardOutPath -string "$NOODLE_HOME/noodled.log" "$PLIST"
+plutil -insert StandardErrorPath -string "$NOODLE_HOME/noodled.log" "$PLIST"
 launchctl bootstrap "gui/$(id -u)" "$PLIST"
 limit 40 "$NOODLE" start >/dev/null || fail 'start with an old agent'
+if plutil -extract StandardErrorPath raw "$PLIST" >/dev/null 2>&1; then fail 'upgraded agent still depends on the data disk'; fi
+grep -q 'noodled: listening' "$NOODLE_HOME/noodled.log" || fail 'the running engine did not write its own log'
 stopped; server >/dev/null || fail 'the updated agent does not start the engine'
 ok 'noodle start updates an older agent'
+
+# The daemon opens its own log after starting. A replaced log must not redirect writes.
+stopped
+mv "$NOODLE_HOME/noodled.log" "$W/log"
+touch "$W/unrelated"
+ln -s "$W/unrelated" "$NOODLE_HOME/noodled.log"
+why=$(server 2>&1) && fail 'an engine with a linked log started'
+case $why in *'cannot open engine log'*) ;; *) fail 'no explanation for the linked log' ;; esac
+[ ! -s "$W/unrelated" ] || fail 'the engine wrote through a log link'
+unlink "$NOODLE_HOME/noodled.log"
+mv "$W/log" "$NOODLE_HOME/noodled.log"
+sleep 2
+server >/dev/null || fail 'no recovery after restoring the engine log'
+ok 'the engine refuses a linked log and recovers when restored'
 
 # An engine from before this feature, after a rollback, cannot take the socket: launchd would start it over and over.
 stopped; cp "$PLIST" "$W/agent"; printf '#!/bin/sh\necho old >>"%s"\nsleep 1\n' "$W/old.runs" >"$W/noodled"; chmod +x "$W/noodled"
