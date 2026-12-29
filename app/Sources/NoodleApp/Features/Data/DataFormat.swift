@@ -59,13 +59,7 @@ enum DataFormat {
     }
 
     static func csv(_ answer: DataAnswer) -> String {
-        func cell(_ text: String) -> String {
-            // A spreadsheet runs a cell that starts like a formula.
-            let safe = text.first.map { "=+-@".contains($0) } == true && Double(text) == nil ? "'" + text : text
-            return safe.contains { ",\"\n\r".contains($0) } ? "\"" + safe.replacingOccurrences(of: "\"", with: "\"\"") + "\"" : safe
-        }
-        func plain(_ value: JSONValue) -> String { value.string ?? value.int.map { value.double == Double($0) ? String($0) : value.double.map { String($0) } ?? "" } ?? "" }
         let table = table(answer)
-        return ([table.columns.map { cell($0.title) }] + table.rows.map { $0.map { cell(plain($0)) } }).map { $0.joined(separator: ",") }.joined(separator: "\n") + "\n"
+        return DataCSV.encode(columns: table.columns.map(\.title), rows: table.rows)
     }
 }
