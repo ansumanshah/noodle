@@ -13,6 +13,7 @@ cd "$(dirname "$0")/.."
 # Paths every container goes through (streams, image layers, networking) say `all` outright.
 rules=$(cat <<'EOF'
 ^docs/architecture/protocol.md$                                   all
+^\.github/workflows/ci\.yml$                                      all
 ^(docs|website|bench|packaging|\.github)/                         none
 ^[^/]+\.md$|^\.(swiftlint\.yml|gitleaks\.toml|gitignore)$|^hk\.pkl$  none
 ^SOURCE-MANIFEST[.]sha256$|^scripts/(privacy|public_source|publish|publish_channels)[.]py$|^tests/test_(privacy|publish|publish_channels)[.]py$  none
@@ -75,6 +76,8 @@ if [[ ${1:-} == --check ]]; then
   expect "none " tests/NoodleDataTests/ReadOnlyTests.swift tests/app-shards.sh tests/release-gate.sh
   expect "all " tests/NoodleDataTests/ReadOnlyTests.swift guest/src/main.zig
   expect "all " docs/architecture/protocol.md
+  expect "all " .github/workflows/ci.yml
+  expect "none " .github/workflows/website.yml
   expect "all " Sources/NoodleEngine/Guest/GuestClient.swift
   expect "all " some/new/path
   expect "all " "Sources/NoodleVM/x.swift " ""

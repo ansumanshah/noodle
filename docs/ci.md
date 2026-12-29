@@ -16,7 +16,7 @@ For a source export or release note change, start with `build-queue just ci-rele
 
 | Job | Recipe | Runs on | Runs when | Time |
 |---|---|---|---|---|
-| Release checks | `just ci-release-checks` | hosted | always, first | seconds |
+| Release checks | `just ci-release-checks` | hosted by default, optional Noodle runner on main | always, first | seconds |
 | Engine: build and tests | `just ci-engine` | hosted | engine, guest, scripts or manifests changed | minutes (`--no-parallel` on the hosted three cores) |
 | App: tests | `just ci-app` | hosted | app, its test runner, engine sources or manifests changed, and the render job will not run | minutes; every app test except the render suites |
 | App: rendered pages | `just ci-app-render` | Noodle runner | app, its test runner, engine sources or manifests changed | varies with load, the render suites and every other app test (six test processes, `scripts/test-app-shards.sh`) |
@@ -28,14 +28,14 @@ jobs are needed, so documentation changes can skip unrelated builds.
 `scripts/e2e-select.sh <base>` maps changed paths to e2e areas (`tests/e2e/<area>.sh`) with a table of path
 patterns: `HostShares` or `fspoke.zig` to `mounts-and-volumes`, `stream.zig` or `bpf.zig` to `exec` and
 `security-and-limits`, `NoodleModels` to `model-workloads`, and so on. A path no rule matches, shared plumbing
-(containers, guest client, VM, API core) or `docs/architecture/protocol.md` runs every area. Docs, the app and
+(containers, guest client, VM, API core), `.github/workflows/ci.yml` or `docs/architecture/protocol.md` runs every area. Other docs, the app and
 unit tests run none. `scripts/e2e-select.sh --check` verifies the table names real areas.
 
 Every job is one `just` recipe, so `just ci-engine` on a Mac runs exactly what CI runs.
 
 ## Runners
 
-Release checks, engine and app tests run on GitHub's hosted `macos-26` (arm64) runners, which are free for a
+Release checks, engine and app tests default to GitHub's hosted `macos-26` (arm64) runners, which are free for a
 public repository. Build folders come from `actions/cache`: SwiftPM keyed on the manifests, `Package.resolved`
 and `mise.toml`, Zig's cache keyed on `mise.toml` and `guest/`, and e2fsprogs.
 
@@ -47,8 +47,9 @@ runs on that Mac.
 
 GitHub's hosted Macs run an older Xcode and have three cores. To run the engine and app tests on the Noodle
 runner instead, set the repository variable `NOODLE_HOSTED_JOBS` to `noodle` (with `NOODLE_RUNNER` `on`):
-`gh variable set NOODLE_HOSTED_JOBS --body noodle`. Delete the variable to go back to hosted runners. Fork pull
-requests always stay on hosted runners.
+`gh variable set NOODLE_HOSTED_JOBS --body noodle`. With both settings enabled, pushes to `main` also run
+release checks on the Noodle Mac. Release checks for all pull requests stay on GitHub's Macs.
+Delete the variable to go back to hosted runners. Fork pull requests always stay on hosted runners.
 
 On the Noodle runner (`.github/actions/setup`):
 
