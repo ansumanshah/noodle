@@ -12,10 +12,10 @@ import { RunnersCost } from '@/components/product/RunnersCost';
 import { Reveal } from '@/components/ui/Reveal';
 import { shot } from '@/lib/media';
 import { pages } from '@/lib/product-pages';
-import { product, type Product } from '@/lib/site';
+import { product } from '@/lib/site';
 
 // One page per product: promise and proof, live screen, best use cases, architecture diagram, FAQ, CTA.
-export function ProductPage({ id }: { id: Product['id'] }) {
+export function ProductPage({ id }: { id: keyof typeof pages }) {
   const p = product(id);
   const c = pages[id];
   const s = shot(id);

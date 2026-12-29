@@ -433,9 +433,9 @@ export const comparePages: ComparePage[] = [
     description: 'Run AI models on an Apple silicon Mac, offline after the download. Chat in an app or call an OpenAI compatible API on localhost.',
     eyebrow: 'Local AI on a Mac',
     h1: 'Run an AI model on your Mac, offline.',
-    lede: 'Download a model once. After that you can turn Wi-Fi off and keep chatting. Nothing you type leaves the Mac.',
+    lede: 'Download a model and chat with it offline. Check which tools you connect before sharing sensitive information.',
     points: [
-      { title: 'Paste the private stuff', text: 'Contracts, customer data, code you have not shipped. Prompts and replies stay on this machine.' },
+      { title: 'Try a local prompt', text: 'Choose an installed model, turn off Wi-Fi and ask it to summarize a paragraph.' },
       { title: 'Starts at 0.35 GB', text: 'The default chat model is 3.06 GB. Try a small one first if disk is tight.' },
       { title: 'Memory comes back', text: 'A model unloads after 30 seconds, 5 minutes or 1 hour idle. You pick.' },
     ],

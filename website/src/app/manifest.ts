@@ -1,4 +1,5 @@
 import type { MetadataRoute } from 'next';
+import { siteConfig } from '@/lib/site';
 
 export const dynamic = 'force-static';
 
@@ -7,7 +8,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: 'Noodle',
     short_name: 'Noodle',
-    description: 'Local AI, Docker and CI runners. One small Mac app.',
+    description: siteConfig.description,
     start_url: '/',
     display: 'browser',
     background_color: '#0c0b0d',

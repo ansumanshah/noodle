@@ -22,7 +22,7 @@ export interface UseCase {
 }
 
 export interface ProductPage {
-  id: Product['id'];
+  id: Exclude<Product['id'], 'data'>;
   eyebrow: string;
   title: string;
   lede: string;
@@ -35,7 +35,7 @@ export interface ProductPage {
   faq: FaqItem[];
 }
 
-export const pages: Record<Product['id'], ProductPage> = {
+export const pages: Record<ProductPage['id'], ProductPage> = {
   models: {
     id: 'models',
     eyebrow: 'Noodle Models',

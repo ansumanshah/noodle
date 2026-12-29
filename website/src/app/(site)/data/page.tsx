@@ -19,7 +19,7 @@ export const metadata: Metadata = {
 export default function Page() {
   return (
     <>
-      <div className="tone-models wash py-14 md:py-20">
+      <div className="tone-data wash py-14 md:py-20">
         <header className="shell text-center">
           <p className="eyebrow">Databases</p>
           <h1 className="display mx-auto mt-5 max-w-[16ch] text-balance text-[clamp(2.6rem,6.5vw,4.6rem)]">Explore your database.</h1>
@@ -31,7 +31,7 @@ export default function Page() {
         </Reveal>
       </div>
 
-      <section aria-labelledby="facts-title" className="shell tone-models mt-20 md:mt-28">
+      <section aria-labelledby="facts-title" className="shell tone-data mt-20 md:mt-28">
         <h2 id="facts-title" className="display max-w-[22ch] text-balance text-[clamp(2rem,4.4vw,3rem)]">Check the answer.</h2>
         <ul className="mt-10 grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-2">
           {dataFacts.map((f) => (

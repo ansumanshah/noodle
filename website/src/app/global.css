@@ -21,6 +21,9 @@
   --containers: #038cc3;
   --containers-soft: #dff2f9;
   --containers-ink: #025b7e;
+  --data: #5f6fe8;
+  --data-soft: #e9ebfd;
+  --data-ink: #3a45a0;
   --models: #c764ad;
   --models-soft: #fbecf6;
   --models-ink: #814170;
@@ -83,6 +86,9 @@
   --containers: #89dceb;
   --containers-soft: #334549;
   --containers-ink: #a6e5f0;
+  --data: #b4befe;
+  --data-soft: #3d4058;
+  --data-ink: #ccd3ff;
   --models: #f5c2e7;
   --models-soft: #4b4048;
   --models-ink: #f8d1ed;
@@ -332,6 +338,11 @@ details[open] > .details-body {
   --p: var(--containers);
   --p-soft: var(--containers-soft);
   --p-ink: var(--containers-ink);
+}
+.tone-data {
+  --p: var(--data);
+  --p-soft: var(--data-soft);
+  --p-ink: var(--data-ink);
 }
 .tone-models {
   --p: var(--models);

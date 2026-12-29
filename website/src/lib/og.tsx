@@ -10,7 +10,7 @@ export const ogSize = { width: 1200, height: 630 };
 const tone: Record<SectionId, { p: string; soft: string; ink: string }> = {
   models: { p: '#f5c2e7', soft: '#4b4048', ink: '#f8d1ed' },
   containers: { p: '#89dceb', soft: '#334549', ink: '#a6e5f0' },
-  data: { p: '#cba6f7', soft: '#403849', ink: '#dcc6f7' },
+  data: { p: '#b4befe', soft: '#3d4058', ink: '#ccd3ff' },
   runners: { p: '#a6e3a1', soft: '#3a4738', ink: '#bceab8' },
 };
 const paper = '#0c0b0d', ink = '#f4f2f5', muted = '#a29ca8', berry = '#f5c2e7';

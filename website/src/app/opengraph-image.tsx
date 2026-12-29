@@ -1,7 +1,8 @@
 import { ogImage, ogSize } from '@/lib/og';
+import { siteConfig } from '@/lib/site';
 
 export const dynamic = 'force-static';
-export const alt = 'Noodle: Models, Containers and Runners in one small Mac app.';
+export const alt = siteConfig.description;
 export const size = ogSize;
 export const contentType = 'image/png';
 

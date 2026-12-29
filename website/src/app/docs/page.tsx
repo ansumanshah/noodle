@@ -6,18 +6,19 @@ import { ProvidedSearch } from '@/components/docs/ProvidedSearch';
 import { Provider } from '@/components/provider';
 import { Mark } from '@/components/ui/Mark';
 import { Reveal } from '@/components/ui/Reveal';
-import { commonPaths, products } from '@/lib/site';
+import { commonPaths, products, type SectionId } from '@/lib/site';
 
 export const metadata: Metadata = {
   title: 'Docs',
-  description: 'Guides for running local AI models, containers and CI jobs on your Mac with Noodle.',
+  description: 'Guides for containers, read-only databases, local models and GitHub Actions runners on your Mac.',
   alternates: { canonical: '/docs/' },
 };
 
-const blurbs: Record<string, string> = {
+const blurbs: Record<SectionId, string> = {
   containers: 'Run your apps and Compose projects on your Mac. The docker commands you already use keep working.',
-  models: 'Chat with AI models that run on your Mac, and connect your tools to them. Nothing leaves your computer.',
-  runners: 'Point a GitHub Actions job at your Mac with one line. Each job gets a fresh runner that is gone when it ends.',
+  data: 'Browse tables without AI. Preview the schema details and sample values that a question can send to Anthropic.',
+  models: 'Chat with a downloaded model offline or connect your tools to its local API.',
+  runners: 'Run GitHub Actions for trusted repositories. Check the permissions of Linux containers and macOS jobs.',
 };
 
 export default function DocsHome() {
@@ -30,13 +31,13 @@ export default function DocsHome() {
             <Mark size={44} />
             Noodle Docs
           </h1>
-          <p className="mt-5 text-lg text-muted">Local AI, containers and CI jobs on your Mac. Start with a quickstart, or search.</p>
+          <p className="mt-5 text-lg text-muted">Pick a section or search for a task.</p>
           <div className="mt-8">
             <SearchHero />
           </div>
         </div>
 
-        <ul className="mx-auto mt-16 grid max-w-5xl gap-5 md:grid-cols-3">
+        <ul className="mx-auto mt-16 grid max-w-5xl gap-5 sm:grid-cols-2">
           {products.map((p, i) => (
             <li key={p.id}>
               <Reveal delay={i * 0.06} className="h-full">
