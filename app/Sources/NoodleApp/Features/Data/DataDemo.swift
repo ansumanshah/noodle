@@ -113,7 +113,11 @@ import NoodleData
         order by revenue desc
         """
         workspace.add(.query(DataConsole(text: sql, number: 1, output: .init(columns: ["country", "payments", "revenue"], rows: [
-            [.string("IN"), .int(352), .double(6214.48)], [.string("US"), .int(301), .double(9120.99)], [.string("GB"), .int(171), .double(4402.29)], [.string("DE"), .int(140), .double(3518.6)]], seconds: 0.012))))
+            [.string("US"), .int(301), .double(9120.99)],
+            [.string("IN"), .int(352), .double(6214.48)],
+            [.string("GB"), .int(171), .double(4402.29)],
+            [.string("DE"), .int(140), .double(3518.6)],
+        ], seconds: 0.012))))
         if scene != .query { workspace.currentID = table }
         workspace.side = scene == .row ? .row : scene == .chat ? .chat : nil
         if scene == .chat { store.chat.fill([.init(question: "How many people sign up each week?", answer: overview.first, steps: [

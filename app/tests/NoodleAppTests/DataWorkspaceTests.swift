@@ -16,6 +16,16 @@ import Testing
         return (offset..<max(offset, min(end, offset + 200))).map { [.int(Int64($0)), .int(42), .int(999), .string("succeeded"), .string("2026-12-19 10:00:00")] }
     }
 
+    @Test func demoQueryShowsHighestRevenueFirst() throws {
+        let console = try #require(DataDemo.workspace(.query).workspace.current?.console)
+        let result = try #require(console.output)
+        #expect(console.text.contains("order by revenue desc"))
+        #expect(result.columns.last == "revenue")
+        let amounts = result.rows.compactMap { $0.last?.double }
+        #expect(amounts.count == result.rows.count && amounts.count > 1)
+        #expect(amounts == amounts.sorted(by: >))
+    }
+
     @Test func aChatClearedWhileClaudeAnswersTakesTheNextQuestion() async {
         let chat = DataChat()
         let data = AskData(schema: DataDemo.schema, clock: DataDemo.clock, model: DataModel { _, _ in try await Task.sleep(for: .seconds(30)); return "{}" }, rows: { _, _ in [] })
