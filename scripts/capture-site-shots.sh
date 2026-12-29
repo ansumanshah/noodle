@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Capture the website's product screens from the app's demo mode, headless: no window is fronted or activated.
 # Usage: just app && scripts/capture-site-shots.sh [name...]   (names: containers models data stores runners overview)
-# The window is 1160x656 pt: the narrowest size where the toolbar keeps its full labels on every page.
+# At 1360x768 pt the toolbar shows the four main sections by name.
 # Writes website/public/media/<name>-{light,dark}.webp, cleaned up by scripts/frame-shot.sh (window only, transparent). Look at every frame before committing.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -9,7 +9,12 @@ cd "$(dirname "$0")/.."
 app=build/Noodle.app/Contents/MacOS/Noodle
 out=website/public/media
 work=$(mktemp -d)
-trap 'pkill -f "$work/home" 2>/dev/null || true; rm -rf "$work"' EXIT
+pid=''
+cleanup() {
+  if [[ -n $pid ]]; then kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; fi
+  rm -rf "$work"
+}
+trap cleanup EXIT
 [[ -x $app ]] || { echo "build the app first: just app" >&2; exit 1; }
 mkdir -p "$out"
 
@@ -30,7 +35,7 @@ args_for() {
   case $1 in
     containers) echo "--demo --demo-healthy --open-container=shop-api-1" ;;
     models) echo "--demo --demo-healthy --open-route=chat --demo-models=running" ;;
-    data) echo "--demo --demo-healthy --open-route=data" ;;
+    data) echo "--demo --demo-healthy --open-route=data --demo-sidebar=hidden" ;;
     stores) echo "--demo --demo-healthy --open-container=minio" ;;
     runners) echo "--demo --demo-healthy --open-route=runners" ;;
     overview) echo "--demo --demo-healthy --open-route=overview" ;;
@@ -39,18 +44,21 @@ args_for() {
 }
 
 capture() { # name mode
-  local name=$1 mode=$2 home="$work/home-$1-$2" pid id best="" bestdiff=""
+  local name=$1 mode=$2 home="$work/home-$1-$2" id best="" bestdiff=""
   mkdir -p "$home"
   local light=(); [[ $mode == light ]] && light=(NOODLE_DEMO_LIGHT=1)
   # shellcheck disable=SC2046
-  env HOME="$home" NOODLE_NO_ACTIVATE=1 ${light[@]+"${light[@]}"} "$app" $(args_for "$name") --demo-size=1160x656 >/dev/null 2>&1 &
+  env HOME="$home" NOODLE_NO_ACTIVATE=1 NOODLE_HOME="$home/noodle" NOODLE_LOCATION_FILE="$home/location" \
+    DOCKER_CONFIG="$home/.docker" NOODLE_NO_LAUNCHCTL=1 ${light[@]+"${light[@]}"} "$app" $(args_for "$name") --demo-size=1360x768 >/dev/null 2>&1 &
   pid=$!
   sleep 8
   id=$("$work/winid" "$pid")
-  [[ -n $id ]] || { echo "no window for $name $mode" >&2; kill "$pid"; return 1; }
+  [[ -n $id ]] || { echo "no window for $name $mode" >&2; return 1; }
   # Demo stats keep moving: take a burst and keep the frame closest to its neighbour.
   for i in $(seq -w 1 10); do screencapture -x -o -l"$id" "$work/$name-$mode-$i.png"; sleep 0.15; done
   kill "$pid" 2>/dev/null || true
+  wait "$pid" 2>/dev/null || true
+  pid=''
   for i in $(seq -w 2 10); do
     local prev; prev=$(printf '%02d' $((10#$i - 1)))
     local d; d=$(compare -metric AE "$work/$name-$mode-$prev.png" "$work/$name-$mode-$i.png" null: 2>&1 | cut -d' ' -f1 || true)

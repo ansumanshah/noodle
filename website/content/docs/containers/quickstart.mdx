@@ -1,37 +1,49 @@
 ---
-title: "Quick Start"
-description: "Run a container, start a Compose project, build an image and mount a folder with Noodle."
+title: "Run your first container"
+description: "Start Redis, check the response and remove the container. Try Docker and Compose on Noodle without switching your default engine."
 ---
 
-After [setting up Noodle](/docs/install/#setup), run your first container directly.
+## 1. Start Noodle
 
-## 1\. Start the daemon
-
-Skip this step if you finished setup in the app. It already started Noodle and ran a test container.
+[Install Noodle](/docs/install/) first. If you finished Containers setup in the app, open a new Terminal window and skip to step 2. After a Homebrew install, run this to keep your existing Docker context.
 
 ```sh
-noodle setup
+noodle setup --no-use
 ```
 
-From then on, the first `docker` command starts Noodle when it is not running.
+## 2. Run Redis
 
-## 2\. Run a container
-
-Open a new Terminal window first, so it picks up the PATH setup added. Setup makes Noodle your Docker context when no other engine is running. If another engine is already the default, run `noodle setup --use` once; after that, plain `docker` reaches Noodle. For a single command, `docker --context noodle …` also works.
+Noodle downloads the Redis image on first use, starts the container and waits for port 6379 to accept connections. It prints a free local port, so another project can keep using port 6379 on your Mac.
 
 ```sh
-docker run --rm alpine echo hello
-docker run -d -p 127.0.0.1:8080:80 --name web nginx:alpine
+noodle container run redis:8-alpine --name noodle-demo --port 6379
+noodle container exec noodle-demo -- redis-cli PING
 ```
 
-Noodle does not wrap `docker`: the standard CLI talks to Noodle through its Docker context, so every example in these docs is plain `docker`.
+Look for **`PONG`**. In the app, select **Containers → noodle-demo** to inspect its port and logs. If the name is already in use, choose a new name for the run, exec and removal commands.
+
+When you’re done, remove only the container you just created.
+
+```sh
+noodle container rm noodle-demo --yes
+```
+
+### Try the Docker CLI
+
+The standard Docker CLI works with Noodle too. The explicit context below targets Noodle for one command and leaves your default engine alone.
+
+```sh
+docker --context noodle run --rm alpine echo hello
+```
+
+If the shell cannot find `docker`, see [what setup changes](/docs/install/#what-setup-changes).
 
 ## 3\. Bring up a Compose project
 
 ```sh
-docker compose up -d
-docker compose ps
-docker compose down
+docker --context noodle compose up -d
+docker --context noodle compose ps
+docker --context noodle compose down
 ```
 
 Run this from a folder with a `compose.yaml` or `docker-compose.yml` file.
@@ -42,14 +54,14 @@ Two worktrees of the same repository running the same compose file would collide
 
 ```sh
 noodle stacks isolate --remap-ports
-docker compose up -d
+docker --context noodle compose up -d
 ```
 
 `isolate` writes `COMPOSE_PROJECT_NAME` to that folder's `.env`, so each worktree gets its own containers, networks and volumes. `--remap-ports` sets `git config noodle.ports auto` for the repository: a published port that is already taken moves to a free one instead of failing. Without it, ports behave as on Docker.
 
 ```sh
 noodle stacks                  # branch, worktree and URLs of every stack
-noodle stacks down --volumes   # remove this worktree's stack and its data
+noodle stacks down             # stop this worktree’s stack
 ```
 
 `container_name`, and volumes or networks with a fixed `name:`, are still shared.
@@ -57,8 +69,8 @@ noodle stacks down --volumes   # remove this worktree's stack and its data
 ## 4\. Build an image
 
 ```sh
-docker build -t local/demo .
-docker compose build
+docker --context noodle build -t local/demo .
+docker --context noodle compose build
 ```
 
 These build local arm64 Dockerfiles. Noodle automatically starts its BuildKit worker on the first build and stops it when idle.
@@ -69,26 +81,20 @@ Noodle attaches no Mac folder by default. A directory bind explicitly attaches i
 
 ```sh
 noodle share add /Users/you/code/shop
-docker run --rm -v /Users/you/code/shop:/src:ro alpine:3.22 ls /src
+docker --context noodle run --rm -v /Users/you/code/shop:/src:ro alpine:3.22 ls /src
 noodle share list
 ```
 
 ## Name a dev server on your Mac
 
-Containers with a web port already answer at `http://NAME.localhost`, with no port to remember. A dev server running on the Mac itself (Vite, Next, Rails) can have a name too:
+A web container gets a name like `http://NAME.localhost`. You can also give a server running directly on the Mac a name. For a server listening on port 3000, run the following.
 
 ```sh
 noodle names add api.myapp 3000
-noodle names remove api.myapp
 ```
 
-`https://api.myapp.localhost` now reaches port 3000, WebSockets and hot reload included. The name survives a restart. Run `noodle names trust` once so browsers accept the HTTPS certificate. See [networking](/docs/containers/networking/) for the rules.
-
-Volumes and networks have pages in the app too. See [Volumes and networks](/docs/containers/volumes-networks/).
+Open `https://api.myapp.localhost`. Run `noodle names trust` once if you want browsers to trust the local certificate. The name survives a restart. Remove it with `noodle names remove api.myapp`. See [networking](/docs/containers/networking/) for the rules.
 
 ## Stop
 
-```sh
-docker rm -f web
-noodle stop
-```
+When no other projects need this engine, run `noodle stop`. The next client request to the Docker socket starts it again. See [Volumes and networks](/docs/containers/volumes-networks/) for managing persistent data.

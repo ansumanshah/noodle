@@ -1,52 +1,55 @@
 ---
-title: "Install Noodle on Mac (Homebrew or DMG)"
-description: "Install Noodle on Apple Silicon Macs (macOS 26+) via Homebrew or DMG. Free, Apache-2.0, local AI models, Docker containers and CI runners."
+title: "Install Noodle on Mac"
+description: "Install with Homebrew or a disk image on Apple silicon, keep your current Docker context and run a first container. Models are optional."
 ---
 
-Open Noodle from Applications. Opened straight from the disk image, it asks you to move it first, because setup remembers where the app lives. A short welcome starts with a model picked for your Mac: download it or skip it. Then it asks whether you also want Containers or Runners and gets each one ready. Once the model is on your Mac, press Run and start chatting. See the [Models quickstart](/docs/models/quickstart/).
+Noodle runs on **Apple silicon with macOS 26 or later**. Choose one way to install it.
 
-Containers setup asks which engine to use, gets the Docker command-line tools, offers to copy existing Docker data and runs a test container. Published ports listen on this Mac only unless you turn on "Let other devices on my network reach published ports" (or run `noodle setup --lan`). Skip it and reopen it any time from **Noodle > Set Up Noodle…**. Open a new Terminal window afterwards, so `docker` is on your PATH.
+## Disk image
 
-[Download Noodle 26.12.11](https://github.com/ansumanshah/noodle/releases/download/v26.12.11/Noodle-26.12.11.dmg) (`Noodle-26.12.11.dmg`), open the disk image and drag Noodle to Applications. Or install it with Homebrew:
+[Download Noodle 26.12.11](https://github.com/ansumanshah/noodle/releases/download/v26.12.11/Noodle-26.12.11.dmg). Open the disk image, drag Noodle to **Applications**, then open it from there. Setup remembers the app’s location, so eject the disk image before you start.
+
+## Homebrew
 
 ```sh
 brew install --cask ansumanshah/tap/noodle
 ```
 
-Homebrew 7 asks you to trust a third-party tap first. If it refuses, run `brew trust ansumanshah/tap` and repeat the install.
-
-## Requirements
-
-- An Apple silicon Mac running macOS 26 or later.
-- Models need disk space for each model you download, from 0.35 GB for the smallest to 3.06 GB for the default chat model. See the [catalog](/docs/models/catalog/).
-- Setup downloads the Docker CLI automatically when no compatible CLI is installed (19.6 MB).
-
-Setup reuses compatible tools already on the Mac. Compose and Buildx download on the first `docker compose`, `docker buildx` or `docker build` command. Setup leaves existing plugins in place. Each download is the real upstream tool, verified against its pinned checksum. For offline preparation, `noodle setup --tools` prefetches missing clients, including deferred plugins; `noodle tools install` installs all the pinned clients. See [first-use downloads](/docs/containers/images/#downloads) for sizes.
-
-<span id="build"></span>
-
-## Availability
-
-Noodle 26.12.11 is on [GitHub releases](https://github.com/ansumanshah/noodle/releases). Follow the [release feed](/releases.xml) for new versions.
+If Homebrew asks you to trust the tap, [review the tap](https://github.com/ansumanshah/homebrew-tap). If you trust it, run `brew trust ansumanshah/tap`, then repeat the install.
 
 <span id="setup"></span>
 
-## Set up
+## Choose where to start
 
-The app handles setup, starts Noodle and checks its first container. After **Hello from Noodle**, copy the Compose command to start your own project.
+**In the app**, you can skip the model download and choose **Containers**. Setup asks which engine to use, offers to copy existing Docker data and runs a test container. Look for **Hello from Noodle**. To return later, choose **Noodle → Set Up Noodle…**. Open a new Terminal window after app setup so it picks up the command-line tools.
 
-For terminal setup, `noodle setup` adds a `noodle` Docker context and a LaunchAgent. Setup makes Noodle your Docker context when no other engine is running; otherwise run `noodle setup --use` once. `noodle setup --no-use` never switches it.
+**In Terminal**, use the following after installing with Homebrew. This starts the engine and creates the `noodle` context without switching your current Docker context.
 
 ```sh
 noodle setup --no-use
 noodle status --startup
 ```
 
-After setup, the first `docker` command starts the engine when it is not running, for example after a restart of your Mac. Until then nothing stays running after login. `noodle stop` lasts until the next command. An editor extension or another tool that asks Docker for its containers counts as a command too. `noodle status` and the app never start it on their own.
+[Run Redis and check for PONG](/docs/containers/quickstart/) or [choose a local model](/docs/models/quickstart/). You can also [connect a database](/docs/models/data/) without downloading a model. Asking Claude about a database is optional and uses an external service.
 
-Tools that ignore Docker contexts look for `~/.docker/run/docker.sock`. Setup links it to Noodle when nothing else uses it.
+## What setup changes
 
-Use [Quickstart](/docs/containers/quickstart/) to run a container. See [CLI status for scripts](/docs/cli/#status) for JSON status.
+- Noodle adds a per-user LaunchAgent. After a restart, the first client to use the Noodle Docker socket starts the engine. `noodle stop` lasts until the next request, which can come from an editor extension. `noodle status` leaves a stopped engine asleep.
+- Plain `noodle setup` can select Noodle when no other engine is active. Use `noodle setup --use` to switch deliberately. Tools that ignore Docker contexts look for `~/.docker/run/docker.sock`. Setup links it to Noodle when nothing else uses it.
+- On first setup, published ports listen on this Mac only by default. Use the network setting in the app to allow access from other devices.
+- Terminal setup puts missing commands in `~/.local/bin`. If your shell cannot find them, run `noodle setup --no-use --path` from the Homebrew installation and open a new Terminal window.
+
+## Requirements
+
+Setup reuses compatible clients already on your Mac. It downloads the Docker CLI and `kubectl` if missing. Compose and Buildx download on first use. Noodle verifies pinned downloads against their checksums. To prepare for offline use, run `noodle setup --no-use --tools` to prefetch the missing clients, then pull the images or download the models you need. See [first-use downloads](/docs/containers/images/#downloads).
+
+Each local model needs additional disk space. See the [catalog](/docs/models/catalog/) before choosing one.
+
+<span id="build"></span>
+
+## Availability
+
+[GitHub Releases](https://github.com/ansumanshah/noodle/releases) lists each installer and its release notes. Follow the [release feed](/releases.xml) for updates.
 
 ## Uninstall
 
