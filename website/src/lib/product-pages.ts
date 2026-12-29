@@ -41,14 +41,14 @@ export const pages: Record<Product['id'], ProductPage> = {
     eyebrow: 'Noodle Models',
     title: 'AI that runs on your Mac.',
     lede: 'Pick a model, press Run. Works offline after the download.',
-    caption: 'Chat with a model on your Mac. Nothing leaves it.',
-    alt: 'Noodle Models: a chat with a local model answering on this Mac.',
+    caption: 'Chat offline after downloading a model that fits your Mac.',
+    alt: 'A sample conversation with a model running on this Mac.',
     stats: [
       { value: '312 ms', label: 'to the first words of a reply', source: 'Long prompt, Qwen3 0.6B GGUF, M4 Mac mini. Ollama decodes 1.3× faster' },
-      { value: '0 bytes', label: 'of your chats sent anywhere', source: 'Models run on this Mac' },
+      { value: 'Offline', label: 'local chat after download', source: 'Use an installed model without network tools' },
     ],
-    best: 'Work you cannot send to a cloud tool.',
-    bestText: 'Contracts, customer data, unreleased code.',
+    best: 'Local chat and document review.',
+    bestText: 'Choose a model that fits your memory and supports your file type.',
     cases: [
       { title: 'OpenAI and Anthropic compatible endpoint', text: 'Chat Completions, Responses, Anthropic Messages, embeddings and speech on a local URL with a key.', code: 'noodle model serve qwen3.5-4b' },
       { title: 'Bring any GGUF or MLX model', text: 'From the catalog, or straight from Hugging Face.', code: 'noodle model pull hf.co/<org>/<repo>' },
@@ -69,8 +69,8 @@ export const pages: Record<Product['id'], ProductPage> = {
     eyebrow: 'Noodle Containers',
     title: 'Same docker commands. Lighter engine.',
     lede: 'docker, Compose, Buildx and Kubernetes work as they are, in one small Linux VM that sleeps when idle.',
-    caption: 'A Compose project running, with live logs beside it.',
-    alt: 'Noodle Containers: a Compose project with every service running and the API logs open.',
+    caption: 'Select a service to see its ports, read its logs or open a shell.',
+    alt: 'The shop API container selected in a sample Compose project, with its published port and image.',
     // One pair per engine, both columns against the same engine, all measured on this M4 Mac. Medians.
     // From ten containers running: fresh boots for OrbStack, three passes otherwise. Same-Mac run against other engines: /docs/benchmarks/.
     stats: [
@@ -112,8 +112,8 @@ export const pages: Record<Product['id'], ProductPage> = {
     eyebrow: 'Noodle Runners',
     title: 'Your Mac takes your CI jobs.',
     lede: 'Change one line in a workflow. Each job runs on your Mac in a fresh runner, removed afterwards.',
-    caption: 'GitHub Actions jobs running on this Mac.',
-    alt: 'Noodle Runners: two repos connected, one job running and the last results.',
+    caption: 'Give trusted projects a runner on your Mac and follow each job.',
+    alt: 'GitHub Actions runner overview with jobs and workflow labels for Linux and macOS.',
     stats: [
       { value: '1 line', label: 'to move a job to your Mac', source: 'runs-on: [self-hosted, noodle]' },
       { value: '5 min', label: 'a warm runner waits after each job', source: 'So the next push skips registration' },

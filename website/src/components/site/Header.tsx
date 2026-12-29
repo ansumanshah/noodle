@@ -5,17 +5,12 @@ import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'rea
 import { Mark } from '@/components/ui/Mark';
 import { ThemeToggle } from '@/components/site/ThemeToggle';
 import { SearchLabel, searchButtonClass } from '@/components/site/search-button';
-import { siteConfig } from '@/lib/site';
+import { sections, siteConfig } from '@/lib/site';
 
-const links = [
-  { label: 'Models', href: '/models/' },
-  { label: 'Fit check', href: '/models/fit/' },
-  { label: 'Blog', href: '/blog/' },
-  { label: 'Docs', href: '/docs/' },
-];
+const links = [...sections, { label: 'Docs', href: '/docs/' }];
 const devLinks = [
-  { label: 'Containers', href: '/containers/' },
-  { label: 'Runners', href: '/runners/' },
+  { label: 'Model fit check', href: '/models/fit/' },
+  { label: 'Blog', href: '/blog/' },
   { label: 'Skills', href: '/skills/' },
   { label: 'Benchmarks', href: '/benchmarks/resources/' },
 ];
@@ -63,6 +58,7 @@ export function Header({ searchSlot }: { searchSlot?: ReactNode }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [devOpen, setDevOpen] = useState(false);
   const devMenu = useRef<HTMLDivElement>(null);
+  const menuButton = useRef<HTMLButtonElement>(null);
   // The longest matching section wins, so /models/fit/ marks Fit check and not Models.
   const current = allHrefs.filter((h) => path.startsWith(section(h))).sort((a, b) => section(b).length - section(a).length)[0];
   const active = (href: string) => href === current;
@@ -79,6 +75,7 @@ export function Header({ searchSlot }: { searchSlot?: ReactNode }) {
       if (e.key === 'Escape') {
         // The menu unmounts, so hand focus back to its button instead of losing it.
         if (devMenu.current?.contains(document.activeElement)) devMenu.current.querySelector('button')?.focus();
+        if (menuOpen) menuButton.current?.focus();
         setMenuOpen(false);
         setDevOpen(false);
       }
@@ -101,7 +98,7 @@ export function Header({ searchSlot }: { searchSlot?: ReactNode }) {
           <Mark size={32} />
           {siteConfig.name}
         </Link>
-        <nav aria-label="Main" className="hidden items-center gap-5 text-sm text-muted md:flex">
+        <nav aria-label="Main" className="hidden items-center gap-5 text-sm text-muted lg:flex">
           {links.map((l) => {
             const isCurrent = active(l.href);
             return (
@@ -129,7 +126,7 @@ export function Header({ searchSlot }: { searchSlot?: ReactNode }) {
               onClick={() => setDevOpen((o) => !o)}
               className={devActive || devOpen ? 'font-medium text-ink' : 'hover:text-ink'}
             >
-              Developers
+              More
             </button>
             {devOpen ? (
               <ul id="dev-menu" className="hero-swap-in absolute top-full left-1/2 mt-3 grid w-44 -translate-x-1/2 gap-0.5 rounded-panel border border-line bg-raised p-1.5 shadow-[var(--shadow)]">
@@ -167,9 +164,10 @@ export function Header({ searchSlot }: { searchSlot?: ReactNode }) {
             type="button"
             aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'}
             aria-expanded={menuOpen}
+            ref={menuButton}
             aria-controls="mobile-nav"
             onClick={() => setMenuOpen((o) => !o)}
-            className="spring press flex size-9 items-center justify-center rounded-panel border border-line bg-surface text-muted hover:text-ink md:hidden"
+            className="spring press flex size-9 items-center justify-center rounded-panel border border-line bg-surface text-muted hover:text-ink lg:hidden"
           >
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
               {menuOpen ? <path d="M6 6l12 12M18 6L6 18" /> : <path d="M4 7h16M4 12h16M4 17h16" />}
@@ -178,7 +176,7 @@ export function Header({ searchSlot }: { searchSlot?: ReactNode }) {
         </div>
       </div>
       {menuOpen ? (
-        <nav id="mobile-nav" aria-label="Mobile" className="shell grid gap-1 border-t border-line py-3 text-sm md:hidden">
+        <nav id="mobile-nav" aria-label="Mobile" className="shell grid max-h-[calc(100dvh-3.5rem)] gap-1 overflow-y-auto border-t border-line py-3 text-sm lg:hidden">
           {links.map((l) => (
             <Link
               key={l.href}
@@ -190,7 +188,7 @@ export function Header({ searchSlot }: { searchSlot?: ReactNode }) {
               {l.label}
             </Link>
           ))}
-          <p className="eyebrow mt-2 px-2">Developers</p>
+          <p className="eyebrow mt-2 px-2">More</p>
           {devLinks.map((l) => (
             <Link
               key={l.href}

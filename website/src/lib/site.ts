@@ -9,7 +9,17 @@ export interface Product {
   links: { label: string; href: string }[];
 }
 
+export const sections = [
+  { id: 'containers', label: 'Containers', href: '/containers/' },
+  { id: 'data', label: 'Databases', href: '/data/' },
+  { id: 'models', label: 'Models', href: '/models/' },
+  { id: 'runners', label: 'Runners', href: '/runners/' },
+] as const;
+
+export type SectionId = (typeof sections)[number]['id'];
+
 export const siteConfig = {
+  description: 'Run containers, explore databases in read-only mode, chat with local models and host GitHub Actions jobs in one open-source Mac app.',
   name: 'Noodle',
   origin: process.env.NEXT_PUBLIC_SITE_URL ?? 'https://getnoodle.dev',
   author: 'Ansuman Shah',
@@ -69,6 +79,7 @@ export const product = (id: Product['id']) => products.find((p) => p.id === id)!
 export const commonPaths = [
   { label: 'Get Noodle on your Mac', href: '/docs/install/' },
   { label: 'Run your first container', href: '/docs/containers/quickstart/' },
+  { label: 'Connect a database', href: '/docs/models/data/' },
   { label: 'Chat with a model on your Mac', href: '/docs/models/quickstart/' },
   { label: 'Run GitHub Actions jobs on your Mac', href: '/docs/runners/quickstart/' },
   { label: 'Move over from Docker Desktop or OrbStack', href: '/docs/containers/migrating/' },

@@ -3,12 +3,10 @@ import type { FaqItem } from './faq';
 // Copy for /data/. Every store below was started on Noodle and answered a request.
 
 export const dataFacts = [
-  { title: 'Every answer is one sentence', text: 'New users, week by week, split by platform, not staff. That line is the whole question. Click a word to change it and the database answers again, without asking Claude.' },
-  { title: 'Your rows stay on your Mac', text: 'Claude gets your question, table and column names, and some common values such as plan names. It never gets rows or results. You can read exactly what it is told.' },
-  { title: 'It cannot change your data', text: 'Noodle only sends requests that read, and SQL databases are told to refuse anything else. A question stops after 20 seconds.' },
-  { title: 'Charts before you ask', text: 'New users, active people and a breakdown appear as soon as you connect. No key needed for those.' },
-  { title: 'One click for a local database', text: 'A Postgres, MySQL, MariaDB, ClickHouse, MongoDB or Elasticsearch container running in Noodle shows up with a Connect button. No address to look up.' },
-  { title: 'Nothing to connect yet?', text: 'Try Sample Data starts a made-up to-do app with 2,000 people in it.' },
+  { title: 'Start with data you know', text: 'Connect to a running database in Noodle, open a SQLite file or import connection settings from DataGrip or DBeaver. You can also try a sample project.' },
+  { title: 'See what a chart counts', text: 'A sentence below your question shows the metric, dates, groups and filters. Choose a different grouping to run the calculation again. Use Copy SQL to inspect the query on SQL databases.' },
+  { title: 'Review a question before sending', text: 'Preview what’s sent shows your question, table and column details and sample values that may go to Anthropic. Noodle does not include query result rows in that request.' },
+  { title: 'Use a read-only login', text: 'Noodle limits queries to reads. Database engines enforce different safeguards, and server functions can have side effects. Give the connection only the permissions it needs.' },
 ];
 
 export const stores = [
@@ -34,8 +32,22 @@ export const stores = [
 ];
 
 export const dataFaq: FaqItem[] = [
-  { q: 'Which databases can I ask?', a: 'PostgreSQL, MySQL, MariaDB, ClickHouse, MongoDB, DynamoDB, Elasticsearch and OpenSearch, on this Mac or hosted, and SQLite files. The other stores on this page run as containers, and you use them with their own tools.' },
-  { q: 'What do I need?', a: 'Your own Anthropic API key for questions. Anthropic charges it for each one. Charts, changed words and a question you repeat before quitting Noodle that day do not use it.' },
-  { q: 'Can it be wrong?', a: 'Yes. Claude picks what to count and can misread a question. Noodle writes the SQL itself and shows the choices in plain words, so check the sentence before you trust the number. For SQL databases, Copy SQL gives you the query.' },
-  { q: 'Is there SSH?', a: 'Not yet. Noodle connects directly, with TLS checked for a database that is not on this Mac.' },
+  {
+    q: 'Which databases can I connect?',
+    a: 'PostgreSQL, MySQL, MariaDB, SQL Server, ClickHouse, SQLite, MongoDB, DynamoDB, Elasticsearch and OpenSearch. Redis, S3 and RabbitMQ have more limited views. For example, Noodle counts RabbitMQ messages without reading them.',
+    link: { href: '/docs/models/data/#limits', label: 'Supported versions and limits' },
+  },
+  {
+    q: 'Do I need an API key?',
+    a: 'Browsing tables, running read-only SQL and using built-in charts work without AI. For questions sent to Claude you need an Anthropic API key. Anthropic bills for those requests.',
+  },
+  {
+    q: 'Can an answer be wrong?',
+    a: 'Yes. Claude can pick the wrong measure or date range. Noodle checks the plan against the schema and builds the query. Check the choices and the source data before relying on the answer.',
+  },
+  {
+    q: 'Does Noodle set up an SSH tunnel?',
+    a: 'No. Noodle connects directly. Check the TLS settings for your database before connecting to a remote server.',
+    link: { href: '/docs/models/data/#connect', label: 'Connection options' },
+  },
 ];

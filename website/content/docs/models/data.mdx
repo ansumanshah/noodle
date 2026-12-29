@@ -1,6 +1,6 @@
 ---
 title: Ask your data
-description: Connect PostgreSQL, MySQL, SQL Server, MongoDB, DynamoDB, Redis, S3 and others, and ask questions in plain words. What Claude is told, what it never sees, and the limits.
+description: Explore databases with read-only queries. Review what goes to Anthropic before asking Claude a question.
 ---
 
 Databases is a section of the app beside Models, Containers and Runners. It connects to your databases, shows their rows, and answers questions with a number, a chart or a table.
@@ -49,11 +49,11 @@ Type above the rows. **On this Mac** means Noodle recognises the words or row nu
 
 In the **Chat** panel beside a table, type a question and press Return or the send arrow. Under the answer, **Plan** shows how long Claude took to choose what to count. **Read** shows how long the database took to read it. If the first step stops, the second isn't shown. Each question stands alone.
 
-Asking needs an Anthropic API key. Noodle asks for it with your first question and shares it with Tasks. Anthropic charges the key for each question.
+Asking needs an Anthropic API key. Noodle asks for it with your first question and shares it with Tasks. Anthropic bills for requests that reach Claude.
 
 Claude does not write the SQL. It picks what to count, from which table, for which days and split by what. Noodle checks those choices against your tables and writes the query. The answer shows them as a sentence, such as *New users week by week split by platform from last 90 days where not staff*.
 
-Click a word to change it. The database answers again and Claude is not asked. The same question asked again that day skips Claude too, until you disconnect or quit Noodle.
+Click a word to change it. The database answers again and Claude is not asked. Ask can reuse a previous plan when the question, date, time zone and table details still match.
 
 You can ask for counts, sums, averages, medians, shares, comparisons between two periods, people who come back, and steps such as sign-up to first payment. If your tables cannot answer, Noodle says why.
 

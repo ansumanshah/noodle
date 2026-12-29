@@ -8,10 +8,10 @@ import { Reveal } from '@/components/ui/Reveal';
 import { dataFacts, dataFaq, stores } from '@/lib/data-page';
 import { shot } from '@/lib/media';
 
-const lede = 'Connect your database and ask in plain words. The answer is a chart that says what it counted, and you can change the colored words.';
+const lede = 'Browse tables and run read-only SQL without AI. Or ask a question with Claude and check what the chart counts. You can preview what goes to Anthropic before sending.';
 
 export const metadata: Metadata = {
-  title: 'Ask your database',
+  title: 'Read-only database explorer',
   description: lede,
   alternates: { canonical: '/data/' },
 };
@@ -21,18 +21,18 @@ export default function Page() {
     <>
       <div className="tone-models wash py-14 md:py-20">
         <header className="shell text-center">
-          <p className="eyebrow">Data in Noodle</p>
-          <h1 className="display mx-auto mt-5 max-w-[16ch] text-balance text-[clamp(2.6rem,6.5vw,4.6rem)]">Ask your database.</h1>
+          <p className="eyebrow">Databases</p>
+          <h1 className="display mx-auto mt-5 max-w-[16ch] text-balance text-[clamp(2.6rem,6.5vw,4.6rem)]">Explore your database.</h1>
           <p className="mx-auto mt-5 max-w-[54ch] text-[1.08rem] leading-relaxed text-muted">{lede}</p>
           <div className="mt-8 flex justify-center"><DownloadButton /></div>
         </header>
         <Reveal className="shell mt-12 max-w-[1080px]">
-          <Screenshot shot={shot('data')} alt="Noodle's Data page: new users by week and platform as a line chart, with the choices behind it in one sentence." priority />
+          <Screenshot shot={shot('data')} alt="Noodle’s Databases page with sample new users by week and platform as a line chart, with the choices behind it in one sentence." priority />
         </Reveal>
       </div>
 
       <section aria-labelledby="facts-title" className="shell tone-models mt-20 md:mt-28">
-        <h2 id="facts-title" className="display max-w-[22ch] text-balance text-[clamp(2rem,4.4vw,3rem)]">You can see how it got the number.</h2>
+        <h2 id="facts-title" className="display max-w-[22ch] text-balance text-[clamp(2rem,4.4vw,3rem)]">Check the answer.</h2>
         <ul className="mt-10 grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-2">
           {dataFacts.map((f) => (
             <li key={f.title} className="min-w-0 rounded-card border border-line bg-raised p-6">
@@ -42,7 +42,7 @@ export default function Page() {
           ))}
         </ul>
         <p className="mt-6 text-sm">
-          <Link href="/docs/models/data/" className="font-medium text-[var(--p-ink)] hover:underline">What Claude is told, and what it never sees <span aria-hidden="true">→</span></Link>
+          <Link href="/docs/models/data/#what-claude-is-told" className="font-medium text-[var(--p-ink)] hover:underline">What a request to Claude includes <span aria-hidden="true">→</span></Link>
         </p>
       </section>
 
@@ -51,7 +51,7 @@ export default function Page() {
           <p className="eyebrow">Containers</p>
           <h2 id="stores-title" className="display mt-3 text-balance text-[clamp(2rem,4.4vw,3rem)]">Run the rest of your stack beside it.</h2>
           <p className="mt-4 text-muted">
-            Redis, MinIO for S3 files, MySQL and others run from their own images with the <code className="font-mono text-[0.9em]">docker</code> commands you know. Questions work with PostgreSQL, MySQL, MariaDB, ClickHouse and SQLite.
+            Redis, MinIO for S3 files, MySQL and others run from their own images with the <code className="font-mono text-[0.9em]">docker</code> commands you know.
           </p>
         </Reveal>
         <Reveal className="mt-10 max-w-[1080px]">
@@ -66,7 +66,7 @@ export default function Page() {
             </li>
           ))}
         </ul>
-        <Command command="docker compose up -d" className="mt-8 w-full max-w-[27rem]" />
+        <Command command="docker --context noodle compose up -d" className="mt-8 w-full max-w-[27rem]" />
         <p className="mt-3 text-sm">
           <Link href="/docs/containers/databases/" className="font-medium text-[var(--p-ink)] hover:underline">A Compose file with Postgres, Redis and MinIO <span aria-hidden="true">→</span></Link>
         </p>

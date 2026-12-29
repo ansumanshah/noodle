@@ -19,7 +19,7 @@ const display = Fraunces({
 export const metadata: Metadata = {
   metadataBase: new URL(siteConfig.origin),
   title: { default: 'Noodle', template: '%s · Noodle' },
-  description: 'Local AI, Docker and CI runners in one small Mac app. Free, open source, no account.',
+  description: siteConfig.description,
   // The .ico (16/32/48) covers browsers and crawlers that skip SVG icons.
   icons: {
     icon: [
@@ -51,9 +51,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         />
       </head>
       <body className="flex min-h-screen flex-col">
-        <a className="skip-link" href="#main">
-          Skip to content
-        </a>
         {children}
         <DownloadTracker />
         {/* Cloudflare Web Analytics: no cookies, no personal data. Host allowed in the CSP (_headers, postbuild.mjs). */}

@@ -17,6 +17,11 @@ const maxHashes = new Map();
 for (const file of files) {
   const full = path.join(out, file);
   let html = await readFile(full, 'utf8');
+  // Check rendered navigation, including the keyboard shortcut past the header.
+  const ids = new Set(Array.from(html.matchAll(/\sid="([^"]+)"/g), (match) => match[1]));
+  for (const [, fragment] of html.matchAll(/<a\b[^>]*\shref="#([^"]+)"/g)) {
+    if (!ids.has(decodeURIComponent(fragment))) throw new Error(`${file}: no target for #${fragment}`);
+  }
   const found = new Set();
   for (const [, attrs, body] of html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)) {
     if (/\bsrc=/.test(attrs) || !body) continue;

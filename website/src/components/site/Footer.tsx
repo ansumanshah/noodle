@@ -1,10 +1,10 @@
 import Link from 'next/link';
 import { footerLinks } from '@/components/apps/apps';
 import { Mark } from '@/components/ui/Mark';
-import { products, siteConfig } from '@/lib/site';
+import { sections, siteConfig } from '@/lib/site';
 
 const cols = [
-  { title: 'Products', items: products.map((p) => ({ label: p.name, href: p.href })) },
+  { title: 'Products', items: sections },
   {
     title: 'Docs',
     items: [

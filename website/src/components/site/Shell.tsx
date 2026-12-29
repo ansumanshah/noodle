@@ -6,6 +6,9 @@ import { Footer } from './Footer';
 export function Shell({ children, searchSlot }: { children: ReactNode; searchSlot?: ReactNode }) {
   return (
     <>
+      <a className="skip-link" href="#main">
+        Skip to content
+      </a>
       <Header searchSlot={searchSlot} />
       <main id="main" className="flex-1">
         {children}

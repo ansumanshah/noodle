@@ -3,16 +3,10 @@ import { Faq } from '@/components/site/Faq';
 import { plainFaq } from '@/lib/faq';
 import { siteConfig } from '@/lib/site';
 import { Hero } from '@/components/landing/Hero';
-import {
-  Benefits,
-  ClosingCta,
-  DevelopersBand,
-  FeaturedModels,
-  ModelsSection,
-} from '@/components/landing/Sections';
+import { FirstSteps, GetNoodle } from '@/components/landing/Sections';
 
 export const metadata: Metadata = {
-  title: { absolute: 'Noodle: private AI on your Mac, offline and free' },
+  title: { absolute: 'Noodle for Mac · Containers, databases, local models and runners' },
   alternates: { canonical: '/' },
 };
 
@@ -20,7 +14,7 @@ const jsonLd = {
   '@context': 'https://schema.org',
   '@type': 'SoftwareApplication',
   name: 'Noodle',
-  description: 'Chat with AI models on your Mac and ask about your files. Works offline, no account. Containers and CI runners for developers. Free and open source.',
+  description: siteConfig.description,
   url: siteConfig.origin,
   applicationCategory: 'DeveloperApplication',
   operatingSystem: 'macOS 26 or later, Apple silicon',
@@ -37,12 +31,9 @@ export default function Home() {
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }} />
       <Hero />
-      <ModelsSection />
-      <FeaturedModels />
-      <Benefits />
-      <DevelopersBand />
-      <Faq items={plainFaq} className="mt-24 md:mt-32" />
-      <ClosingCta />
+      <FirstSteps />
+      <Faq items={plainFaq} className="mt-20 md:mt-24" />
+      <GetNoodle />
     </>
   );
 }

@@ -22,10 +22,10 @@ Deploy `website/out`, or set the Pages project root to `website`, the build comm
 
 - `content/docs/` is the docs. `containers/` and `models/` are root folders, so each is a sidebar tab. `(reference)/` adds no URL segment and holds install, CLI, agents, security, troubleshooting and benchmarks. Add a page by adding an `.mdx` file with `title` and `description`, then list it in the folder's `meta.json`.
 - `src/app/(site)/` is the landing page, benchmarks, releases and licences. `src/app/docs/page.tsx` is the docs home. `src/app/docs/[...slug]/page.tsx` renders every docs page.
-- `src/lib/site.ts` holds shared facts: the three products and their links, the release state and the GitHub repository.
+- `src/lib/site.ts` lists the four app sections, release metadata and GitHub repository.
 - `src/components/` is organised by surface: `landing/`, `site/`, `docs/`, `ui/`.
-- `scripts/postbuild.mjs` adds the per-page script-hash CSP, copies `_headers` and `_redirects` and writes `/docs/<page>.md`.
-- `public/data/` is the benchmark JSON the landing page and `/benchmarks/resources/` read at build time. `public/assets/` is the real app screenshots.
+- `scripts/postbuild.mjs` checks in-page navigation targets, adds the per-page script-hash CSP, copies `_headers` and `_redirects` and writes `/docs/<page>.md`.
+- `public/data/` holds measured results for the benchmark pages. `public/media/` contains the light and dark app screenshots. Capture them with `scripts/capture-site-shots.sh` from the repository root, then review both themes. The homepage tour uses the app’s demo mode with sample data.
 
 ## Release state
 

@@ -3,9 +3,9 @@ import { DownloadButton } from '@/components/site/DownloadButton';
 import { Reveal } from '@/components/ui/Reveal';
 import { shot } from '@/lib/media';
 import { pages } from '@/lib/product-pages';
-import { product, siteConfig } from '@/lib/site';
+import { sections, siteConfig } from '@/lib/site';
 import { HeroCopy } from './HeroCopy';
-import { HeroScreens, type HeroScreen } from './HeroScreens';
+import { HeroScreens } from './HeroScreens';
 import { PaperHero } from './PaperHero';
 import { SecondaryLinks } from './Sections';
 
@@ -25,14 +25,15 @@ export function GithubButton() {
 }
 
 export function Hero() {
-  const screens: HeroScreen[] = (['models', 'containers', 'runners'] as const).map((id) => ({
-    id,
-    label: product(id).name.replace('Noodle ', ''),
-    caption: pages[id].caption,
-    alt: pages[id].alt,
-    stats: pages[id].stats,
-    shot: shot(id),
-  }));
+  const screens = sections.map((section) => {
+    const { alt, caption } = section.id === 'data'
+      ? {
+          alt: 'A read-only chart comparing new users each week across iOS, web and Android.',
+          caption: 'See which rows a chart counts and change the time range or grouping.',
+        }
+      : pages[section.id];
+    return { ...section, alt, caption, shot: shot(section.id) };
+  });
   return (
     <>
       <div className="hero-art">
@@ -47,17 +48,16 @@ export function Hero() {
             <HeroCopy />
             <div className="mt-7 flex flex-col items-center gap-2 md:items-start">
               <DownloadButton />
-              <p className="text-xs text-muted">Apple silicon · macOS 26 · Free and open source</p>
+              <p className="text-xs text-muted">Apple silicon · macOS 26 or later · Free and open source</p>
               <SecondaryLinks className="mt-1 justify-center md:justify-start" />
             </div>
           </div>
         </section>
       </div>
-      <section className="shell pt-6 pb-8 text-center" aria-label="Noodle screens">
+      <section id="tour" className="shell scroll-mt-16 pt-6 pb-8 text-center" aria-label="Noodle tour with sample data">
         <Reveal delay={0.04} className="mx-auto max-w-[1040px]">
           <HeroScreens screens={screens} />
         </Reveal>
-
       </section>
     </>
   );

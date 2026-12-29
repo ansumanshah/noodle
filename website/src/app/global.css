@@ -383,36 +383,8 @@ details[open] > .details-body {
 .hero-art > section {
   z-index: 1;
 }
-/* Second pane: constrained interactive macOS desktop stage (no full-bleed background image). */
 body {
   overflow-x: clip;
-}
-.mac-stage-shell {
-  position: relative;
-  width: 100%;
-  max-width: 1040px;
-  margin-inline: auto;
-  border-radius: 16px;
-  border: 1px solid var(--line-strong);
-  background: #0d1016;
-  overflow: hidden;
-  box-shadow: var(--shadow);
-}
-.mac-stage-inner {
-  width: 1200px;
-  height: 720px;
-  transform-origin: 0 0;
-  position: relative;
-  background: radial-gradient(110% 85% at 75% 15%, #1d2738 0%, #11151f 52%, #0b0e14 100%);
-  color: #e6e9f2;
-  user-select: none;
-  text-align: left;
-}
-.mac-win {
-  transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1), opacity 320ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-.mac-cursor {
-  transition: transform 620ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease;
 }
 .hero-swap-in {
   animation: hero-swap-in 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
@@ -428,10 +400,6 @@ body {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .mac-win,
-  .mac-cursor {
-    transition: none;
-  }
   .hero-swap-in {
     animation: none;
   }
