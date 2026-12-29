@@ -34,4 +34,5 @@ Noodle clones the prepared machine, starts it with `noodle-runner-vm`, hands the
 
 - Apple allows two macOS VMs at once. The macOS runner cap is 1, which leaves one for the app's machine. If both are taken the job stays queued.
 - A machine that is running or suspended is not cloned; jobs wait and `noodle runners status` says why.
-- Experimental. The machine must ask for at most half of the Mac's memory.
+- Experimental. The base machine must use at most half of the Mac's memory. If a VM fails to start, the job stays queued.
+- The guest uses NAT networking and can reach network services listening on the Mac. Public repositories still require `--allow-public`.

@@ -14,6 +14,9 @@ folder = re.compile(r'(?<![\w/.-])docs/(decisions|design|performance|verificatio
 bare = re.compile(r'(?<![\w/.-])docs/(?:[\w-]+/)*[\w-]+(?![\w./-]|\.\w)')
 link = re.compile(r'\]\(([^)#\s]+)(?:#[^)]*)?\)')
 skip = {'.build', 'build', 'zig-out', '.zig-cache', '.git'}
+overview = tree / 'docs' / 'architecture' / 'overview.md'
+topics = re.findall(r'^## (\d{4}) ', overview.read_text(), re.MULTILINE)
+if len(topics) != len(set(topics)): sys.exit('duplicate architecture topic')
 missing = []
 for path in sorted(tree.rglob('*')):
     rel = path.relative_to(tree)
@@ -25,7 +28,7 @@ for path in sorted(tree.rglob('*')):
             if '<' in m.group(0): continue
             if not (tree / m.group(0)).is_file(): missing.append(f'{rel}:{n}: {m.group(0)}')
         for m in adr.finditer(line):
-            if not list((tree / 'docs' / 'decisions').glob(m.group(1) + '-*.md')): missing.append(f'{rel}:{n}: {m.group(0)}')
+            if m.group(1) not in topics: missing.append(f'{rel}:{n}: {m.group(0)}')
         for m in bare.finditer(line):
             if '<' not in m.group(0) and not (tree / m.group(0)).exists(): missing.append(f'{rel}:{n}: {m.group(0)}')
         for m in folder.finditer(line):
@@ -34,8 +37,7 @@ for path in sorted(tree.rglob('*')):
             for m in link.finditer(line):
                 t = m.group(1)
                 if re.match(r'[a-z][a-z0-9+.-]*:', t): continue
-                # Release README/policy templates are installed at the exported root.
-                base = tree if rel.parts[:2] in [('release', 'engine'), ('release', 'source')] else path.parent
+                base = path.parent
                 target = (base / urllib.parse.unquote(t)).resolve()
                 if not target.exists(): missing.append(f'{rel}:{n}: link {t}')
 if missing:

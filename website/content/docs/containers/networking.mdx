@@ -58,7 +58,7 @@ noodle dev api.myapp -- node server.js
 
 ## noodle link
 
-Publishes one container's HTTP service at a temporary `https://…trycloudflare.com` address through a Cloudflare quick tunnel. Anyone with the URL can reach the service. Read the exposure and consent rules before running the command.
+Publishes one container's HTTP service at a temporary `https://…trycloudflare.com` address through a Cloudflare quick tunnel. Every link passes through Noodle's local proxy. Without a password, anyone who has the URL can reach the service.
 
 ```sh
 noodle link web:8080
@@ -67,17 +67,19 @@ noodle link list
 noodle link stop --all
 ```
 
-- Every HTTP path on that port becomes reachable by anyone who has the URL. By default the URL is the only protection. Add `--password` to put a login page in front. Cloudflare terminates HTTPS and can read headers, cookies, credentials and bodies.
+- A link exposes every HTTP path on the selected port. Cloudflare terminates HTTPS and can read headers, cookies, credentials and bodies.
 - Each create prints the container, its address and port and these warnings, then asks for `yes`. `--yes` skips the question. Without a terminal and without `--yes` the command fails before anything starts. Consent is never remembered.
 - With no `:PORT` the container must declare exactly one TCP port. UDP and Docker API ports (2375, 2376) are refused. Host networking, no networking, `container:` network mode, and mounts of the Docker socket or the Noodle home are refused. A privileged container, or one with `seccomp=unconfined`, needs `--allow-privileged`.
 - `--json` prints one status object. `link list` shows state and URL. `link stop ID` or `--all` closes the tunnel.
-- **Passwords.** `--password` makes a random 25-character password and prints it once. `--password-stdin` reads your own from one line of stdin (8 to 256 characters, and it needs `--yes`). The password never goes in a command line or environment variable, and noodled keeps only a salted PBKDF2 hash in memory. Visitors see a small login page, then get a signed session cookie (`HttpOnly`, `Secure`, `SameSite=Lax`) that lasts 24 hours. After 5 wrong guesses from one address, that address waits 30 seconds, then longer each time, up to 15 minutes. WebSockets and streaming responses work after login. `noodle link list` marks protected links with `[password]`. Stopping the link drops the password and every session. Cloudflare can still read the traffic, including the password as it is typed.
+- **Passwords.** `--password` generates a password and prints it once. Use `--password-stdin` to read your own password from one line of standard input, or `--auth -` to read a password or `USER:PASS` from standard input. Use `--yes` when piping in the value. An inline `--auth VALUE` is visible in the process list while the CLI runs and may be saved in shell history. The daemon keeps a salted password hash in memory.
+- **Sign-in.** Visitors can sign in with the login page or HTTP Basic auth. Browser sessions last 24 hours. Failed attempts are rate-limited. WebSockets and streaming responses work after authentication. `noodle link list` marks protected links with `[password]`.
+- **Change a live link.** `noodle link auth ID --password` sets a new generated password. Use `--auth -` to supply your own or `--off` to remove protection. The URL stays the same and earlier sessions end.
 - A link ends when the container stops, is removed, paused, restarted or leaves its network. No link survives a daemon restart or a reboot.
 - The first use downloads cloudflared 2026.12.2 from GitHub and checks its SHA-256 before extraction. A Cloudflare account is not required.
 
 **Checked:** these end-to-end cases passed: `link-requires-explicit-confirmation`, `link-json-and-helper-arguments-pin-one-service`, `link-invalid-targets-fail-without-starting-helper`, `link-docker-api-port-and-host-network-are-refused`, `link-privileged-container-requires-separate-consent`, `link-stop-reaps-helper-and-closes-relay`, `link-container-stop-reaps-helper`, `link-daemon-restart-does-not-restore-public-access`, `link-download-archive-mismatch-is-refused`. Those cases run against a stand-in for cloudflared.
 
-**Not verified:** no real tunnel has been opened. `link-real-tunnel-reaches-selected-container` was skipped in the recorded run, and the pinned cloudflared download has not been fetched.
+The recorded run used a stand-in for cloudflared and skipped `link-real-tunnel-reaches-selected-container`.
 
 <span id="finder"></span>
 

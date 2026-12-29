@@ -29,7 +29,7 @@ Deploy `website/out`, or set the Pages project root to `website`, the build comm
 
 ## Release state
 
-`siteConfig.release` in `src/lib/site.ts` holds `{ version, url }` for the current release; the DMG is attached to the GitHub release of the same tag. Bump both for each release. `siteConfig.repo` is the public `owner/repo` linked from the header and hero. Add an item to `src/app/releases.xml/route.ts` with the release.
+`siteConfig.release` in `src/lib/site.ts` holds `{ version, url }` for the current release; the DMG is attached to the GitHub release of the same tag. Bump both for each release. `siteConfig.repo` is the public `owner/repo` linked from the header and hero. Update the date too. The RSS route reads the current release from that configuration. Review its description for each release.
 
 ## Agent surfaces
 
@@ -38,3 +38,5 @@ Deploy `website/out`, or set the Pages project root to `website`, the build comm
 ## Licences
 
 `scripts/gen-notice.sh` writes `src/generated/third-party-table.html` and `public/THIRD_PARTY_NOTICES.txt` from `docs/third-party.json` and checks `website/bun.lock` against it. Run it after any dependency change.
+
+For a release build set `NOODLE_WEBSITE_RELEASE=1` to use the checked-in skills data. Refresh it separately with `bun run sync:skills` and review the diff. The [maintainer release command](../docs/ci.md#maintainer-releases) publishes the site after verifying the public downloads.

@@ -49,7 +49,15 @@ exit 0
 SH
 printf '#!/bin/sh\nexit 0\n' >"$stub/spctl"
 printf '#!/bin/sh\nexit 0\n' >"$stub/hdiutil"
-printf '#!/bin/sh\ntouch "%s/gh-called"\n' "$work" >"$stub/gh"
+cat >"$stub/gh" <<'SH'
+#!/bin/sh
+case "$1" in
+  api)
+    if [ "${STUB_WRONG_REF:-}" = "${2##*/}" ]; then echo stale; else git rev-parse HEAD; fi ;;
+  release) touch "$(dirname "$0")/../gh-called" ;;
+  *) exit 2 ;;
+esac
+SH
 chmod +x "$stub"/*
 
 run() { # expected-exit args... (env already set by the caller)
@@ -79,6 +87,11 @@ NOODLE_SIGN_IDENTITY=$devid run 1 github && grep -q 'no stapled notarization tic
 ok "github refuses a dmg without a ticket"
 NOODLE_SIGN_IDENTITY=$devid STUB_STAPLED=1 run 0 github && grep -q 'dry run' "$work/out" || fail "github dry run passes for a notarized dmg"
 ok "github dry run passes for a notarized dmg"
+for ref in main v1.2.3; do
+  NOODLE_SIGN_IDENTITY=$devid STUB_STAPLED=1 NOODLE_CONFIRM_PUBLISH=1 STUB_WRONG_REF=$ref run 1 github &&
+    grep -q "GitHub $ref differs" "$work/out" && [[ ! -f $work/gh-called ]] || fail "published with wrong public ref"
+done
+ok "wrong GitHub tag or main prevents the release upload"
 NOODLE_SIGN_IDENTITY=$devid STUB_STAPLED=1 NOODLE_CONFIRM_PUBLISH=1 run 0 github && [[ -f $work/gh-called ]] || fail "github publishes a notarized dmg when confirmed"
 ok "github publishes a notarized dmg when confirmed (stub gh)"
 rm -f "$work/gh-called"

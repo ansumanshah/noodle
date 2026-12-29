@@ -1,14 +1,10 @@
 # Engine benchmark
 
-Correctness and performance for any Docker-compatible engine on one Mac. Python standard library only.
+The included Python harness checks correctness and measures performance of Docker-compatible engines on macOS. It uses the Python standard library and the Docker CLI.
 
 ```sh
 python3 bench/engine_bench.py doctor --engine orbstack
 python3 bench/engine_bench.py run --engine orbstack --quick
-python3 bench/engine_bench.py matrix --engines-file engines.json --passes 3
-python3 bench/engine_bench.py compare build/bench/matrix-*/ --out comparison.md
-python3 bench/test_engine_bench.py
-python3 bench/test_devloop.py
 ```
 
 `just bench` runs the suite against a throwaway Noodle home at 2 CPUs and 8 GiB.
@@ -45,22 +41,38 @@ agent size separate.
 
 1. One engine up at a time, plugged in, nothing heavy running. `doctor` reports load, power and stray VMs.
 2. Same CPUs and memory on every engine. `compare` prints a warning in bold when they differ.
-3. Use `matrix` with at least 3 passes. It alternates order (A B, B A, A B) so drift does not favour one engine.
+3. Use at least three passes. The `matrix` command alternates engine order when it manages every engine. For manually started engines, alternate their order between passes.
 4. Publish `summary.json` with the report. It holds every sample and every failure.
 5. Report ties. A win needs non-overlapping 95 percent intervals, a gap above 5 percent, and the same direction in every pass. A failed test counts as a loss.
 
-`engines.json` entries take `context` or `host`, plus optional `docker`, `procs`, `settle`, and `start` with `env` for an engine the matrix starts and stops itself:
+Create your own `engines.json`. Entries take `context` or `host`, plus optional `docker`, `procs`, `settle`, and `start` with `env` for an engine the matrix starts and stops itself:
 
 ```json
 {
   "noodle": {"host": "unix:///tmp/nb/run/docker.sock", "procs": ["noodled"],
              "docker": "build/tools/docker", "start": ["build/Noodle.app/Contents/MacOS/noodled"],
              "env": {"NOODLE_HOME": "/tmp/nb"}},
-  "orbstack": {"context": "orbstack", "procs": ["OrbStack Helper"]}
+  "orbstack": {"context": "orbstack", "docker": "build/tools/docker",
+                "procs": ["OrbStack Helper"]}
 }
 ```
 
-Put `{"cpus": 2, "memory_mib": 8192}` in `$NOODLE_HOME/vm.json` to size Noodle.
+Build the example paths with `just app tools`. For the Noodle entry, create
+`/tmp/nb/vm.json` with `{"cpus": 2, "memory_mib": 8192}` before starting it.
+Set the same limits in the comparison engine. Adapt the paths and context to
+your installs.
+
+The harness starts and stops entries with a `start` command. With lifecycle
+commands for every engine in your file, run `matrix --engines-file engines.json --passes 3`.
+For the example above, run one engine per invocation. Start OrbStack before its
+run and stop it before running another engine. Repeat each run in alternating
+order, then compare the resulting folders.
+
+```sh
+python3 bench/engine_bench.py matrix --engines-file engines.json --engines noodle --passes 1
+python3 bench/engine_bench.py matrix --engines-file engines.json --engines orbstack --passes 1
+python3 bench/engine_bench.py compare build/bench/matrix-*/ --out comparison.md
+```
 
 ## What it never does
 
@@ -79,55 +91,3 @@ Direct runs use `build/bench-work/<engine>/`. Matrix runs use `<matrix --out>/be
 - `devloop.rebuild-one-line` warms a Node image build, then changes one app line before each timed `docker build`.
 - `devloop.compose-swap` first builds and starts a web service. Each sample changes one line and times `compose up -d --build` until the published HTTP port returns the new build's unique content. A response from the old container does not count.
 - Devloop uses 10 samples after 3 warmups per metric, or 2 after 1 with `--quick`. Missing buildx or Compose plugins produce skips for the affected metrics. npm cache volumes, holders, build images and Compose resources are recorded in the run manifest.
-
-## Final run for the site
-
-Use one Mac, one engine running at a time, on AC power. These steps run containers and are for the person holding the VM test slot. Do not run them alongside other VM tests.
-
-1. Build the app and install the repo's Docker, buildx and Compose tools with `just app tools`. Copy `bench/engines.final.example.json` to `bench/engines.final.local.json`. Paths in that file are relative to the repo root. Check that `build/Noodle.app/Contents/MacOS/noodled` exists.
-2. Give all four engines the same CPU and memory limits, for example 2 CPUs and 8 GiB. Create `/tmp/noodle-bench-final/vm.json` containing `{"cpus": 2, "memory_mib": 8192}`. Create the Podman test machine with `podman machine init --cpus 2 --memory 8192 --disk-size 30 noodle-bench` if it does not exist. Use `podman machine inspect noodle-bench` to find `ConnectionInfo.PodmanSocket.Path`, and replace `REPLACE_WITH_PODMAN_SOCKET` in the example with that path, preserving `unix://`.
-3. Allow the repo's `build/` tree in each engine's file-sharing settings. The final matrix below creates bind folders in `$final_results/bench-work/<engine>/`. These folders must be writable from the guest. Verify the Docker contexts in the example match your installations.
-4. Stop all engines before the first run. The matrix starts and stops Noodle and Podman through their `start` entries. OrbStack and Docker Desktop have context-only entries, so start the selected app yourself and stop it after its run. Do not pass all four engines to one matrix unless you have added lifecycle wrappers for those apps.
-5. Choose a fresh output directory. Run one engine per invocation with `--passes 1`, in the order below. Start and stop the context-only engines between invocations. Before each invocation, run `doctor` with that entry's context or host while only that engine is running, then stop Noodle or Podman so the matrix can start it. Keep versions and settings fixed for all passes.
-
-   | Pass | Engine order |
-   |---|---|
-   | 1 | noodle, orbstack, docker-desktop, podman |
-   | 2 | podman, docker-desktop, orbstack, noodle |
-   | 3 | noodle, orbstack, docker-desktop, podman |
-
-   Repeat the matrix command below for each entry in that order, setting `engine` to the entry's ID. There are 12 invocations. Use the same `final_results` value throughout; every invocation creates a new matrix folder. Omit `--quick` for the final numbers.
-
-```sh
-final_results="build/bench/final-$(date -u +%Y%m%dT%H%M%SZ)"
-engine=noodle
-python3 bench/engine_bench.py matrix --engines-file bench/engines.final.local.json \
-  --engines "$engine" --passes 1 --out "$final_results"
-```
-
-6. Review every `summary.json`, including skips, failures and load, and create the combined report. The publisher takes the median of valid per-pass medians, so a pass with more samples has no extra weight. Failed or partial entries are excluded with a printed reason; missing measurements stay null. Unsupported engines found in folders are ignored with a notice; explicitly selecting one with `--engines` is an error. Only Noodle, Kiri, OrbStack, Colima, Rancher Desktop, Docker Desktop and Podman appear in the output. Different host facts or engine versions are rejected.
-
-```sh
-python3 bench/engine_bench.py compare "$final_results" --out "$final_results/comparison.md"
-python3 bench/publish_site.py "$final_results" --out website/public/data/benchmarks.json
-```
-
-The JSON remains `published: false`. Check its machine, date, engine versions and values against the raw summaries. `updated` is the latest result date, not the day the publisher runs. The output keeps the site's existing metric schema and converts seconds to milliseconds for watch, run and exec. It never copies the separate historical Noodle-only numbers into comparison rows.
-
-Idle memory stays null: the current resource suite records footprints at other states, not the site's measurement after 60 seconds with no containers. Do not substitute the daemon's footprint or sum unrelated samples.
-
-After reviewing the results, explicitly enable the section with:
-
-```sh
-python3 bench/publish_site.py "$final_results" --out website/public/data/benchmarks.json --publish
-```
-
-`--publish` only sets the JSON flag. It does not deploy the site. Any later invocation without that flag sets it back to false. The site shows only rows with a Noodle value and a measured comparison value. Keep the raw summaries with the report.
-
-`bench/compare.py` and `bench/devloop.py` remain for the deeper daemon-only and 18,000-file edit-loop runs.
-
-## Mac folders
-
-`bench/mac-folders.sh [label]` times a container working in a Mac folder (create, look again, read again, `git status`) and checks that it never sees an old version of a file the Mac just changed. It starts its own engine in a throwaway folder on the internal disk and prints one JSON line. It refuses on a busy Mac. Run it for the engine as it is and for a changed one (`RES=<resources folder>`), and compare: any `stale_*` above 0 rules a change out, however fast it is.
-
-`bench/mac-folders-hold.sh build`, then `run`, answers whether longer-lived file details could save enough time to be worth building. Its test kernel never ships.

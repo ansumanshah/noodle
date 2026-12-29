@@ -338,6 +338,13 @@ cmd_github() {
     printf '  %q' "${cmd[@]}"; echo
     return 0
   fi
+  # Check the public refs again here, even if invoked without the release driver.
+  local expected ref actual
+  expected=$(git rev-parse HEAD)
+  for ref in main "v$version"; do
+    actual=$(gh api "repos/ansumanshah/noodle/commits/$ref" --jq .sha)
+    [[ $actual == "$expected" ]] || { echo "release: GitHub $ref differs from the reviewed commit" >&2; return 1; }
+  done
   "${cmd[@]}"
 }
 

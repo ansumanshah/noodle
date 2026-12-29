@@ -55,9 +55,9 @@ docker run --rm --network container:$(docker compose ps -q files) \
 
 The `minio/minio` image is no longer on Docker Hub, so this file uses Chainguard's build of MinIO. `rustfs/rustfs` is another S3-compatible store that runs in Noodle.
 
-## Ask Postgres questions
+## Browse and query your database
 
-The **Databases** section lists running database containers that publish their port, each with a **Connect** button. See [Ask your data](/docs/models/data/).
+In the app, open **Databases** and choose **Connect** next to a supported container that publishes its database port. See [Ask your data](/docs/models/data/). To discover and query supported containers from a terminal or agent, see [Database commands and tools](/docs/models/mcp/#databases).
 
 ## Others that run
 

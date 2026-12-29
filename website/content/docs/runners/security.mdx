@@ -21,7 +21,7 @@ If you pass `--allow-public`, also set **Settings → Actions → Fork pull requ
 
 ## What a job can reach
 
-| | Linux job | macOS job |
+| | Linux job | macOS host job |
 | --- | --- | --- |
 | Runs as | a container on Noodle's engine | you, on this Mac |
 | Docker | the full Noodle engine, through its socket | whatever you can reach |
@@ -29,6 +29,8 @@ If you pass `--allow-public`, also set **Settings → Actions → Fork pull requ
 | Cache | one volume per repo, shared by that repo's jobs | none |
 
 Jobs of one repo share its cache volume, including its installed toolchains (`.cargo`, `.npm`, `.bun` and others), and jobs from fork pull requests share it too. A runner that waits warm for 5 minutes after a job can take the next job of that repo. Every Linux job also gets the Docker socket, so it can mount another repo's cache. This is not isolation between repos.
+
+The [experimental VM mode](/docs/runners/macos-vm/) gives a macOS job a fresh guest without a shared folder during the job. The guest can still reach services listening on the Mac through its network.
 
 ## The GitHub token
 

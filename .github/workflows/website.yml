@@ -35,6 +35,8 @@ jobs:
         run: mise use -g node@26.13.0 bun@1.5.0
       - name: Build website from its lockfile
         working-directory: website
+        env:
+          NOODLE_WEBSITE_RELEASE: "1"
         run: |
           bun install --frozen-lockfile
           bun run typecheck

@@ -2,10 +2,9 @@
   <img src="website/public/brand/icon/noodle-app-icon-256.png" width="128" height="128" alt="Noodle 应用图标">
 </p>
 <h1 align="center">Noodle</h1>
-<h3 align="center">你的 <code>docker</code> 命令和本地模型，跑在 7 MB 的引擎上</h3>
 
 <p align="center">
-专为 Apple Silicon 打造的轻量级原生 macOS 应用：集成了兼容 Docker 的容器引擎、本地 AI 模型（MLX / GGUF）和自托管 GitHub Actions Runner。空闲内存约 7 MB，0 空闲唤醒，无需账号，无遥测。
+面向 Apple 芯片 Mac 的 Docker 兼容容器引擎，原生 macOS 应用可管理容器、本地模型、数据库和 GitHub Actions Runner。
 </p>
 
 <p align="center">
@@ -13,11 +12,10 @@
   <a href="https://github.com/ansumanshah/noodle/releases"><img alt="Release" src="https://img.shields.io/github/v/release/ansumanshah/noodle?include_prereleases&label=release&style=flat-square"></a>
   <a href="LICENSE"><img alt="License: Apache 2.0" src="https://img.shields.io/badge/license-Apache%202.0-blue?style=flat-square"></a>
   <img alt="macOS 26 or later on Apple silicon" src="https://img.shields.io/badge/macOS%2026%2B-Apple%20silicon-111111?style=flat-square&logo=apple">
-  <a href="https://getnoodle.dev/docs/benchmarks/"><img alt="Benchmarks" src="https://img.shields.io/badge/benchmarks-same%20Mac%2C%20raw%20data-8a4fff?style=flat-square"></a>
 </p>
 
 <p align="center">
-  <a href="README.md">English</a> · <a href="https://getnoodle.dev">官网</a> · <a href="https://getnoodle.dev/docs/benchmarks/">性能基准</a> · <a href="https://github.com/ansumanshah/noodle/releases">下载发行版</a>
+  <a href="README.md">English</a> · <a href="https://getnoodle.dev/docs/">文档</a> · <a href="docs/architecture/overview.md">架构</a> · <a href="https://github.com/ansumanshah/noodle/releases">下载发行版</a>
 </p>
 
 <img alt="Noodle 窗口展示 Compose 项目和容器" src="website/public/media/containers-dark.webp">
@@ -25,35 +23,22 @@
 ```sh
 brew install --cask ansumanshah/tap/noodle
 noodle setup
-docker run --rm alpine echo hello
+docker --context noodle run --rm alpine echo hello
 noodle model run qwen3.5-4b
 ```
 
-支持 Apple Silicon Mac（macOS 26 及以上，Beta 版）。也可以从 [GitHub Releases](https://github.com/ansumanshah/noodle/releases) 下载 `Noodle-26.12.11.dmg`。
-
-## 同机性能对比（Mac mini M4）
-
-<img alt="Noodle、Docker Desktop、OrbStack 和 Kiri 在同一台 Mac mini M4 上的对比" src="website/public/media/compare.webp">
-
-所有引擎均在同一台 Mac mini M4（4 vCPU、2 GiB）上通过同一个 `docker` CLI 测试，取中位数：
-
-| 测试项 | Noodle | Docker Desktop | OrbStack | Kiri |
-|---|---:|---:|---:|---:|
-| `docker run --rm alpine true` | **14.7 ms** | 124.1 ms | 169.5 ms | 51.8 ms |
-| 通过 Docker API 启动容器 | **2.0 ms** | 100.5 ms | 151.1 ms | 45.2 ms |
-| 每秒启动容器数 | **153** | 18.5 | 12.1 | 27.2 |
-| `docker build`（无缓存） | **196 ms** | 404 ms | 679 ms | 509 ms |
-| 空闲时每秒唤醒次数 | **0** | 14.4 | 15.6 | 15.9 |
-| `docker run --network none` | 14.0 ms | 89.0 ms | 118.2 ms | **13.0 ms** |
-| 挂载目录缓存读取速度 | 7.6 GB/s | 4.6 GB/s | **31.9 GB/s** | 4.5 GB/s |
-
-我们同样列出落后的项目：挂载目录读写速度落后于 OrbStack，`--network none` 略慢于 Kiri，小参数 GGUF 模型解码速度约慢于 Ollama 1.3 倍。完整数据和测试脚本见 [基准测试页面](https://getnoodle.dev/docs/benchmarks/#engines)。
+需要配备 Apple 芯片并运行 macOS 26 或更高版本的 Mac。Noodle 目前处于 Beta 阶段。也可以从 [GitHub Releases](https://github.com/ansumanshah/noodle/releases) 下载磁盘映像。若 Homebrew 提示信任第三方 tap，请先运行 `brew trust ansumanshah/tap`。
 
 ## 核心功能
 
-- **Noodle Containers**：基于 SwiftNIO 实现 Docker Engine API，使用 Apple Virtualization.framework 运行单个 Linux 虚拟机，虚拟机内使用仅 **361 KB 的静态 Zig PID 1** 启动容器（无需 containerd 或 runc）。支持 `docker`、Compose、Buildx、通过 Rosetta 运行 amd64 镜像、`*.localhost` 本地 HTTPS 域名、单节点 Kubernetes 以及独立 Linux 虚拟机。空闲时自动休眠。
-- **Noodle Models**：通过内置的 `mlx-serve` 运行本地 GGUF 和 MLX 模型，提供兼容 OpenAI 和 Anthropic 的本地 API（`noodle model endpoint`），支持多模态对话、图片/语音/视频生成、快捷键呼出和外置硬盘存放模型。
-- **Noodle Runners**：在你的 Mac 上运行一次性 GitHub Actions 自托管 Runner，支持 Linux 容器任务或原生 macOS（Xcode）任务。
+- **容器。** 通过本地 Unix 套接字使用 `docker`、Compose 和 Buildx。容器在 Linux 虚拟机中运行，虚拟机空闲时自动休眠。支持通过 Rosetta 运行 amd64 镜像、Linux 虚拟机和单节点 Kubernetes。
+- **模型。** 运行本地 MLX 和 GGUF 模型，提供兼容 OpenAI 和 Anthropic 的 API。大部分模型使用 mlx-serve，部分 GGUF 模型使用独立的 llama.cpp 运行时。参见[本地模型](docs/architecture/models.md)。
+- **任务。** 在一次性容器中对文件夹副本运行 Claude Code 或 Codex。任务结束后，可以先审查补丁，再应用更改。云端任务使用你的 API 密钥。
+- **数据库。** 在应用中浏览受支持的数据库，可选用 Claude 帮助规划只读查询。命令行和显式启用的 MCP 工具可读取 Noodle 容器中运行的受支持数据库。
+- **Runner。** 在 Linux 容器或 macOS 中运行一次性 GitHub Actions Runner。Linux 任务可访问 Docker 套接字。为仓库启用的 macOS 任务默认以当前 Mac 用户身份运行，也可选择实验性的临时虚拟机模式。
+- **开发环境。** 使用 `devcontainer.json` 启动开发容器，为各个 Git worktree 隔离 Compose 项目，或使用支持快照和暂停的 macOS 虚拟机。虚拟机桌面和其他 MCP 工具见[架构概览](docs/architecture/overview.md#0028-mcp-server)。
+
+启动、构建和空闲状态的实测数据见[性能基准](https://getnoodle.dev/docs/benchmarks/)和[基准测试工具](bench/README.md)。
 
 ## 开源协议
 

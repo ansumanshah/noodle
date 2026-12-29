@@ -15,9 +15,7 @@ name: ci
 on:
   push:
     branches: [main]
-    paths-ignore: ['website/**']
-  pull_request:
-    paths-ignore: ['website/**']
+  pull_request: {}
 
 # A newer push to the same pull request replaces the run in progress. Pushes to main always finish.
 concurrency:
@@ -46,6 +44,8 @@ jobs:
         id: changes
         run: scripts/ci-changes.sh "${{ github.event.pull_request.base.sha || github.event.before }}" >> "$GITHUB_OUTPUT"
       - name: Notices, secret scan and source export
+        env:
+          NOODLE_PRIVACY_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: just ci-release-checks
 
   engine:

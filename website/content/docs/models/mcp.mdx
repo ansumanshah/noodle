@@ -1,6 +1,6 @@
 ---
 title: Use Noodle from your agent
-description: Give Claude Code, Codex or Cursor the web page and folder tools from Noodle's model chat, over MCP.
+description: Give Claude Code, Codex or Cursor web, folder and guest desktop tools, with opt-in container and database access.
 ---
 
 `noodle mcp` is an MCP server. Your agent starts it and talks to it over stdin and stdout, so it opens no port and runs only while the agent does.
@@ -26,7 +26,7 @@ For Claude Code, Noodle prints `claude mcp add --scope user noodle -- <path to n
 | `read_file` | reads a text file up to 1 MB, or returns a png, jpg, gif or webp image up to 5 MB as image content |
 | `search_folder` | finds lines containing some text, case-insensitive |
 
-All four only read. The server has no tool that writes files on your Mac. Each call has a time limit (20 s for web pages, 10 s for search, 5 s for the others); a call over its limit returns an error to the agent instead of hanging.
+These web and folder tools are read-only. When a guest offers a desktop, plain `noodle mcp` also provides its accessibility tree and screenshots. Add `--machines` to enable input inside the guest. See [Computer use](/docs/containers/computer-use/).
 
 <span id="containers"></span>
 
@@ -51,13 +51,13 @@ This adds `container_list`, `container_run`, `container_exec`, `container_logs` 
 noodle mcp install --client cursor --databases   # add --containers too if you want both
 ```
 
-This adds `database_list`, `database_tables` and `database_query`. An agent can then look into the databases that run in Noodle: Postgres, MySQL, MariaDB, ClickHouse, MongoDB, Elasticsearch, OpenSearch, Redis, S3 and RabbitMQ. It never sees an address or a password.
+This adds `database_list`, `database_tables` and `database_query` for supported database containers in Noodle. The tools take a container name from `database_list` and use the login discovered from that container's configuration.
 
-- They only read. A statement that would change something is refused.
-- They see every database running in a Noodle container with a published port, and the rows they read reach the agent. Leave them off if one of those holds real people's data.
-- Connections saved in the app are out of reach.
-- Each opening is recorded, with the time and the database. `noodle database history` shows it.
-- A query stops after 20 s and returns at most 1,000 rows.
+- A container must publish a supported database port and provide recognizable login settings. Saved app connections are outside this feature.
+- Credentials stay bound to the selected container. If it stops, disappears or is replaced, the connection fails without retrying against the published host port.
+- Queries use the database's read controls where available. A privileged database account can still call functions with side effects. Use a read-only account and keep the tools off for untrusted agents.
+- The agent receives table metadata and result rows. A query returns at most 1,000 rows.
+- The [managed database policy](/docs/company-macs/#settings-you-can-force) applies to every read. If access is revoked during a read, the tool withholds the schema, results and detailed database error. `noodle database history` shows the database opening records.
 
 The same works in a terminal: `noodle database list`, `noodle database tables shop-db`, `noodle database query shop-db "select count(*) from users"`.
 

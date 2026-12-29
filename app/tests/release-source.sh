@@ -107,7 +107,7 @@ fi
 grep -q 'missing e2fsprogs source archive' "$work/missing.out" || fail "missing archive was refused for another reason: $(cat "$work/missing.out")"
 ok "e2fsprogs source is a release asset; a bundled, absent or missing archive is refused with its own message"
 # The full-source export must carry the licence files, drop agent and local files,
-# and contain no real secrets (gitleaks, when installed; fixtures are allowlisted).
+# and contain no real secrets (Gitleaks is required; fixtures are allowlisted).
 bash "$root/scripts/preview-source.sh" "$work/export" >"$work/export.out" 2>&1 || { cat "$work/export.out" >&2; fail "preview-source failed"; }
 cmp "$root/LICENSE" "$work/export/LICENSE" || fail "export LICENSE differs"
 for f in LICENSE NOTICE SECURITY.md CONTRIBUTING.md README.md SOURCE-MANIFEST.sha256; do
@@ -116,8 +116,7 @@ done
 leaked=$(find "$work/export" \( -name CLAUDE.md -o -name AGENTS.md -o -name .claude -o -name .codex -o -name .agents -o -name '.env*' -o -name build -o -name .build \) -print)
 [[ -z $leaked ]] || fail "export holds private or generated paths: $leaked"
 ok "full-source export has licences and no agent, local or generated paths"
-if command -v gitleaks >/dev/null; then
-  gitleaks dir "$work/export" --no-banner --redact >"$work/gitleaks.out" 2>&1 || { cat "$work/gitleaks.out" >&2; fail "gitleaks found secrets in the export"; }
-  ok "gitleaks finds no secrets in the export"
-fi
+command -v gitleaks >/dev/null || fail "install gitleaks before running release checks"
+gitleaks dir "$work/export" --no-banner --redact=100 >/dev/null 2>&1 || fail "export secret scan failed"
+ok "gitleaks finds no secrets in the export"
 echo "release-source.sh: $pass checks passed"

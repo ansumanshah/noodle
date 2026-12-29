@@ -17,6 +17,15 @@ const noodleSkillsDir = path.resolve(websiteDir, '..', '.claude-plugin', 'skills
 const sharedSkillsRoot = path.resolve(websiteDir, '..', '..', 'skills');
 const outPath = path.join(websiteDir, 'src', 'generated', 'skills.json');
 
+if (process.env.NOODLE_WEBSITE_RELEASE === '1') {
+  // A release uses the reviewed snapshot, independent of a sibling checkout or GitHub main.
+  const snapshot = JSON.parse(readFileSync(outPath, 'utf8'));
+  if (!Array.isArray(snapshot.groups) || !Array.isArray(snapshot.skills)) {
+    throw new Error('Release requires a committed skill snapshot.');
+  }
+  process.exit(0);
+}
+
 const cleanText = (s) =>
   s
     .replace(/```[\s\S]*?```/g, '')

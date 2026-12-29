@@ -9,12 +9,12 @@ macOS jobs are off until you turn them on for a repo:
 noodle runners add owner/repo --macos
 ```
 
-Then use `runs-on: [self-hosted, noodle-macos]`.
+Then use `runs-on: [self-hosted, noodle-macos]`. The default is to run on the Mac host. You can opt into [disposable macOS VMs](/docs/runners/macos-vm/) for these jobs.
 
-## What happens per job
+## What happens per host job
 
 1. Noodle downloads GitHub's osx-arm64 runner once and checks it against a pinned SHA-256.
-2. Each job gets a copy of that install as a fresh work folder (an APFS clone, so it is instant and takes no extra space).
+2. Each job gets a copy of that install as a fresh work folder (an APFS clone that shares storage until files change).
 3. The job runs as you, with a clean environment.
 4. The folder is deleted when the job ends.
 
@@ -30,8 +30,8 @@ Lists the build tools a macOS job sees: the selected Xcode (and other installed 
 
 When a macOS runner starts, Noodle saves this list (at most once every 5 minutes). The command compares the tools now with that list and prints each change, for example `Xcode 26.1 -> 26.2 since the last job`, so a build that turned red after an update is easy to explain. `noodle runners status` reads that saved list without running any tool, and shows one line only until a macOS job has run after the change.
 
-<Callout type="warn" title="Not a sandbox">
-A macOS job runs on your Mac as you. A workflow can read and change anything you can, including other folders and the keychain prompts you accept. Turn this on only for repos whose workflows you trust.
+<Callout type="warn" title="Host job access">
+A macOS host job runs with your Mac user's permissions. A workflow can read or change files and use services your account can access. Enable host jobs only for repositories whose workflows you trust.
 </Callout>
 
 ## Sleep

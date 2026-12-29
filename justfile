@@ -35,8 +35,10 @@ gate:
     scripts/release-gate.sh
 
 # CI runs exactly these recipes (docs/ci.md). Each one also runs here on a Mac.
-# Seconds: third-party notices, secret scan, and the source export contracts.
+# Check the committed tree, including website files and intermediate commits.
 ci-release-checks:
+    python3 -B scripts/privacy.py check
+    just test-publishing
     bash scripts/gen-notice.sh --check
     just test-release-source
     just test-source-preview
@@ -78,6 +80,23 @@ test-models-mlx-workloads: app tools
 # Exercise kernel-source packaging with fixtures.
 test-release-source:
     app/tests/release-source.sh
+
+# Install the checks in a fresh clone. Existing hooks are never replaced.
+privacy-install:
+    python3 -B scripts/privacy.py install
+
+# Regenerate the tracked source inventory after staging new or removed paths.
+manifest:
+    python3 -B scripts/privacy.py manifest
+
+# Offline tests with throwaway Git repositories and fake publishing services.
+test-publishing:
+    python3 -B -m unittest discover -s tests -p 'test_p*.py'
+    bash tests/release-publish.sh
+
+# Preview by default. Only the literal --publish option can submit a release.
+publish action="":
+    @if [ -z {{quote(action)}} ]; then python3 -B scripts/publish.py; else python3 -B scripts/publish.py {{quote(action)}}; fi
 
 # Local release pipeline: plan, build, dmg, source, feed, verify, notarize.
 release step="plan":

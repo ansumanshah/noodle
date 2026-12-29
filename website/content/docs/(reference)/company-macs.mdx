@@ -129,6 +129,7 @@ A value of the wrong type counts as the strict choice. Put this beside the first
 What to know before you rely on them:
 
 - Ports, model servers and public links that are already open stay open until their container, model or link stops. Restart Noodle after the first install of the profile.
+- The database CLI and MCP tools recheck policy before returning schema, results or detailed database errors. A policy change during a read can prevent the result from being returned.
 - Some services answer from other servers than the one in the address. Allow those too: `*.database.windows.net` for Azure SQL, and the domain of your cluster, such as `*.ab1cd.mongodb.net`, for MongoDB Atlas. With a list, Noodle asks one allowed server of a MongoDB cluster directly and follows it to no other.
 - `127.0.0.1` in `AllowedDatabases` also allows a database reached through an SSH tunnel.
 - They bind Noodle, not the Mac. Someone who can run other programs can still use another database client, or an agent of their own.
@@ -136,7 +137,7 @@ What to know before you rely on them:
 
 ## Which databases were opened
 
-Noodle keeps a line for every database it opens: the time, the kind, the host, the database's name, and whether the app, a command or an agent opened it. A server that SQL Server sends Noodle on to gets a line of its own. One that your list does not allow gets a line too. Passwords, questions, queries and rows are never in it.
+Noodle keeps a line for every database it opens: the time, the kind, the host, the database's name, and whether the app, a command or an agent opened it. A server that SQL Server sends Noodle on to gets a line of its own. One that your list does not allow gets a line too. The records exclude account names, passwords, questions, queries and rows. An audit write failure does not block an otherwise permitted opening.
 
 ```bash
 noodle database history --json

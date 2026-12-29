@@ -22,9 +22,8 @@ For a source export or release note change, start with `build-queue just ci-rele
 | App: rendered pages | `just ci-app-render` | Noodle runner | app, its test runner, engine sources or manifests changed | varies with load, the render suites and every other app test (six test processes, `scripts/test-app-shards.sh`) |
 | Engine: VM end to end | `just ci-e2e <base>` | Noodle runner | `scripts/e2e-select.sh` picks any e2e area | one area: minutes; everything: about 25 minutes |
 
-Release checks verify the third-party notices, scan the source export for secrets with gitleaks and check the
-export contracts. The job also runs `scripts/ci-changes.sh`, which decides from the changed files which other
-jobs are needed, so a docs-only change finishes in seconds.
+Release checks compare Git blobs against the complete source manifest and run Gitleaks on the tree and the commits introduced by the change. Website-only changes follow the same checks. A missing scanner stops the job. The independent export checks cover notices, licences, links, local files and hashes. The job also runs `scripts/ci-changes.sh`, which decides from the changed files which other
+jobs are needed, so documentation changes can skip unrelated builds.
 
 `scripts/e2e-select.sh <base>` maps changed paths to e2e areas (`tests/e2e/<area>.sh`) with a table of path
 patterns: `HostShares` or `fspoke.zig` to `mounts-and-volumes`, `stream.zig` or `bpf.zig` to `exec` and
@@ -72,3 +71,21 @@ On the Noodle runner (`.github/actions/setup`):
   next run rebuilds it.
 - An E2E failure: the job prints `build/gate/summary.txt` and the step logs.
 - Reproduce a job locally: run its recipe from the table.
+
+## Maintainer releases
+
+Run `just publish` to print the plan for the current app version. It makes no network requests or changes. The existing `just release` recipes still run individual packaging steps.
+
+Start from a full, clean checkout of main with the reviewed version and build in the app plist, matching release notes, website links, release date and source manifest. Commit those inputs first. Use a GitHub no-reply email. Confirm the signing identity, the notary Keychain profile, the private update key path in `NOODLE_UPDATE_KEY_FILE`, GitHub and Cloudflare access, Homebrew, Bun, Node, Wrangler and the required runners. Keep signing material outside Git. The source and tap pushes need write access to the intended repositories.
+
+With approval to publish that version, run the following once from the repository root.
+
+```sh
+just publish --publish
+```
+
+The command checks origin and the outgoing history, runs the full release gate, signs and notarizes the app and installer, then pins the Homebrew checksum, signed feed and source manifest in a commit. It pushes main and the matching tag together, waits for both GitHub workflows at that commit and verifies the remote refs before creating the release.
+
+The remaining steps compare all four published assets with local files, download the DMG and ZIP anonymously, audit and update the tap, then build and deploy the website from the pinned commit. The site build uses the committed skill snapshot. Verification checks the live feed, homepage and release marker.
+
+Keep the release files until verification finishes. After the pin commit, rerun the same command to continue a partially published release. A changed tag, conflicting assets or newer deployment stops the run. Review any partial local edits before retrying a failure that occurred before the pin commit. Never replace an already released version. Smoke-test the installed app and the upgrade from the previous release separately.

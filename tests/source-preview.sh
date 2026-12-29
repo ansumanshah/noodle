@@ -28,14 +28,17 @@ for name in ['docs/' + n + '.md' for n in ('backlog', 'ideas', 'test-gaps', 'rel
     assert not (tree / name).exists(), 'exported private file: ' + name
 assert not (tree / '.claude').exists() and not (tree / '.agents').exists()
 # Internal docs stay private: only licence texts, notice inputs, release notes, security and architecture ship.
-public_docs = {'third-party.json', 'notice-extra.txt', 'first-use-downloads.md', 'security.md', 'releases/26.11.1.md', 'releases/26.11.2.md', 'releases/26.11.3.md', 'releases/26.11.4.md', 'releases/26.11.5.md', 'releases/26.11.6.md', 'releases/26.11.7.md', 'releases/26.11.8.md', 'releases/26.11.9.md', 'releases/26.12.1.md', 'releases/26.12.2.md', 'releases/26.12.3.md', 'releases/26.12.4.md', 'releases/26.12.5.md', 'releases/26.12.6.md', 'releases/26.12.7.md', 'releases/26.12.8.md', 'releases/26.12.9.md', 'releases/26.12.10.md', 'releases/26.12.11.md', 'decisions/0021-awake-memory-reclaim.md', 'decisions/0025-llama-cpp-second-engine.md', 'decisions/0026-disk-space-returns-to-the-mac.md', 'decisions/0027-unused-images-are-removed-after-a-window.md', 'decisions/0028-mcp-server.md', 'decisions/0030-single-copy-image-layers.md', 'decisions/0031-public-link-passwords.md', 'decisions/0032-socks5-proxy.md', 'decisions/0010-agent-sandbox.md', 'decisions/0011-host-loopback-access.md', 'decisions/0019-github-runners.md', 'decisions/0034-worktree-stacks.md', 'decisions/0035-computer-use-in-machines.md', 'decisions/0036-macos-runner-vms.md', 'decisions/0043-models-without-a-key-per-project.md', 'decisions/0044-options-noodle-cannot-follow.md', 'decisions/0045-codex-in-tasks.md',
-          'decisions/0047-ask-your-data.md', 'decisions/0048-containers-without-docker.md', 'decisions/0049-databases-from-a-terminal-or-an-agent.md', 'decisions/0050-settings-a-company-can-force.md', 'verification/agent-proxy-review.md', 'architecture/macos-machines.md', 'performance/builds.md', 'performance/16gb-big-models.md', 'ci.md',
+public_docs = {'architecture/overview.md', 'third-party.json', 'notice-extra.txt', 'first-use-downloads.md', 'security.md', 'releases/26.11.1.md', 'releases/26.11.2.md', 'releases/26.11.3.md', 'releases/26.11.4.md', 'releases/26.11.5.md', 'releases/26.11.6.md', 'releases/26.11.7.md', 'releases/26.11.8.md', 'releases/26.11.9.md', 'releases/26.12.1.md', 'releases/26.12.2.md', 'releases/26.12.3.md', 'releases/26.12.4.md', 'releases/26.12.5.md', 'releases/26.12.6.md', 'releases/26.12.7.md', 'releases/26.12.8.md', 'releases/26.12.9.md', 'releases/26.12.10.md', 'releases/26.12.11.md', 'verification/agent-proxy-review.md', 'architecture/macos-machines.md', 'performance/builds.md', 'performance/16gb-big-models.md', 'ci.md',
                'architecture/protocol.md', 'architecture/engine-api.md',
                'architecture/guest-kernel-networking.md', 'architecture/models.md',
                'provenance/tini-LICENSE', 'provenance/mlx-serve-LICENSE', 'provenance/e2fsprogs.md',
                'provenance/official-image-ports.json', 'provenance/official-image-ports.py',
                'provenance/gen-official-image-ports.py'}
 shipped = {p.relative_to(tree / 'docs').as_posix() for p in (tree / 'docs').rglob('*') if p.is_file()}
+assert not (tree / 'docs' / 'decisions').exists(), 'decision records are local only'
+# Keep the release history and admit versioned release notes as the product ships.
+import re
+public_docs |= {n for n in shipped if re.fullmatch(r'releases/\d{2}\.\d{1,2}\.\d+\.md', n)}
 assert shipped == public_docs, 'docs in the export changed: ' + ', '.join(sorted(shipped ^ public_docs))
 assert (tree / 'README.md').read_bytes() == (root / 'README.md').read_bytes(), 'README is not the root README'
 for optional in ['CHANGELOG.md', 'docs/releases/' + '26.11.1.md', '.github/pull_request_template.md',

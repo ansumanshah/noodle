@@ -1,6 +1,8 @@
 # Agent sandbox proxy: security review
 
-Scope: `tools/agent-sandbox/proxy.mjs` as the boundary of [ADR 0010](../decisions/0010-agent-sandbox.md), plus the sandbox wiring around it (`Sources/NoodleAgent`). The attacker is a hostile repository that prompt-injects the agent. The agent can send any bytes to the proxy's ports. Its goals: send repository contents to a server it controls, steal the API key, spend past the budget, or reach the Mac or other containers.
+This review covers the initial Claude Code integration. For the current task runtimes, including Codex, see the [architecture overview](../architecture/overview.md#0045-codex-in-tasks).
+
+Scope: `tools/agent-sandbox/proxy.mjs` as the boundary of [ADR 0010](../architecture/overview.md#0010-disposable-coding-tasks), plus the sandbox wiring around it (`Sources/NoodleAgent`). The attacker is a hostile repository that prompt-injects the agent. The agent can send any bytes to the proxy's ports. Its goals: send repository contents to a server it controls, steal the API key, spend past the budget, or reach the Mac or other containers.
 
 Method: one adversarial read by a separate reviewer of the committed proxy, then a second read of the full wiring by the implementer. Each finding is fixed in this change and has a test, unless the table says otherwise. Proxy unit tests are in `tools/agent-sandbox/proxy.test.mjs` (`bun test tools/agent-sandbox`). Engine-level checks are in `tests/e2e/agent.sh`.
 

@@ -1,9 +1,10 @@
 # Local models
 
-`noodle model` serves GGUF and MLX text models through one pinned
-[mlx-serve](https://github.com/ddalcu/mlx-serve) process per Noodle home. GGUF files use its embedded
-llama.cpp engine; MLX folders use its native engine. Both run on Apple silicon,
-and model commands and the Models page work with the container daemon off.
+`noodle model` serves MLX and most GGUF models through a pinned
+[mlx-serve](https://github.com/ddalcu/mlx-serve) runtime. Selected GGUF models run
+through a separate [llama.cpp runtime](overview.md#0025-local-inference-engines).
+Both run on Apple silicon. Model commands and the Models page work with the
+container daemon off.
 
 ```sh
 noodle model run qwen3-0.6b-mlx
@@ -11,7 +12,7 @@ noodle model run qwen3.5-4b "Hello"
 ```
 
 Catalog entries and their pinned revisions live in
-`Sources/NoodleCLI/Commands/Models/ModelCatalog.swift`. The first start of any model downloads the same 103 MB runtime
+`Sources/NoodleCLI/Commands/Models/ModelCatalog.swift`. The first start of a model that uses mlx-serve downloads its runtime
 archive. Noodle verifies its pinned size and SHA-256, extracts the whole tree
 atomically into `NOODLE_HOME/models/mlx-serve/<version>/` and runs it in place.
 Bundled libraries load relative to the executable. No runtime is bundled with
@@ -162,7 +163,7 @@ Noodle does not pass `--os-reserve-gib`. The runtime holds its power assertion w
 generating, so an idle process does not prevent Mac sleep.
 
 A GGUF whose `general.architecture` mlx-serve cannot run (`qwen4exp`, `inkling2_loop`), and Muse Glimmer 1.5 (`muse-glimmer`), start on
-pinned upstream llama.cpp instead ([ADR 0025](../decisions/0025-llama-cpp-second-engine.md)):
+pinned upstream llama.cpp instead ([ADR 0025](overview.md#0025-local-inference-engines)):
 one `llama-server` per model, the key from `--api-key-file`, readiness from `/health`,
 and no rescan, load or unload calls. Only one engine runs at a time. While either
 engine runs, its supervisor polls `kern.memorystatus_vm_pressure_level` once a second
@@ -498,7 +499,7 @@ Requests are recorded where they already pass through `noodled`: the `models.noo
 The simplest way for a container: copy the **Inside containers** address from
 Models > Connections in the app. It goes through the Model Runner API, with
 nothing to set up, and carries its own key. `host.docker.internal:11345` is refused on purpose
-([ADR 0011](../decisions/0011-host-loopback-access.md)).
+([ADR 0011](overview.md#0011-host-loopback)).
 
 For pods, or an address on the VM's network, opt in to guest access by serving on the Mac address assigned to the VM's NAT
 bridge. Keep a container or the managed k3s cluster running while you set up

@@ -15,6 +15,7 @@ rules=$(cat <<'EOF'
 ^docs/architecture/protocol.md$                                   all
 ^(docs|website|bench|packaging|\.github)/                         none
 ^[^/]+\.md$|^\.(swiftlint\.yml|gitleaks\.toml|gitignore)$|^hk\.pkl$  none
+^SOURCE-MANIFEST[.]sha256$|^scripts/(privacy|public_source|publish|publish_channels)[.]py$|^tests/test_(privacy|publish|publish_channels)[.]py$  none
 ^app/                                                             none
 ^tests/(NoodleCoreTests|NoodleEngineTests|NoodleDataTests)/                       none
 ^tests/(machines|setup|first-command-start|wake|memory|update|tools|runners|models|cli-status|names|names-host|models-imports|source-preview|app-shards|release-gate|recovery)\.sh$  none
