@@ -69,18 +69,24 @@ struct SidebarDatabases: View {
                 let schema = store.visibleSchema
                 SidebarRow(title: store.title, symbol: "cylinder.split.1x2", tone: tone, selected: selected == Self.id(store),
                            badge: isFolded ? schema.map { "\($0.tables.count)" } : nil,
-                           detail: isFolded ? String(localized: "\(schema?.tables.count ?? 0) tables, hidden") : group.place.title) { click(store) }
+                           detail: isFolded ? String(localized: "\(schema?.tables.count ?? 0) tables, hidden") : group.place.title,
+                           compactTitle: isFolded ? store.title : nil) { click(store) }
                     .id(Self.id(store)).help(store.address?.description ?? store.title)
                 ForEach(isFolded ? [] : schema?.tables ?? [], id: \.name) { table in
+                    let count = String(localized: "\(table.rows) rows")
                     SidebarRow(title: table.name, symbol: table.name == schema?.people ? "person.2" : "tablecells", tone: tone,
                                selected: selected == Self.id(table.name, in: store), nested: true,
-                               badge: DataFormat.short(Double(table.rows), .number), detail: String(localized: "\(table.rows) rows")) { open(Self.id(table.name, in: store)) }
+                               badge: DataFormat.short(Double(table.rows), .number), detail: count,
+                               compactTitle: table.name) { open(Self.id(table.name, in: store)) }
+                        .help(Text(verbatim: "\(table.name) · \(count)"))
                         .id(Self.id(table.name, in: store))
                 }
             }
         }
         if !connections.stores.isEmpty {
-            SidebarRow(title: String(localized: "Connect a Database"), symbol: "plus", tone: tone, selected: selected == Self.addID) { open(Self.addID) }
+            SidebarRow(title: String(localized: "Connect a Database"), symbol: "plus", tone: tone, selected: selected == Self.addID,
+                       compactTitle: String(localized: "Connect…")) { open(Self.addID) }
+                .help("Connect a Database…")
                 .padding(.top, Space.m).id(Self.addID)
         }
     }
