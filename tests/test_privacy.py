@@ -73,6 +73,45 @@ class PrivacyTests(unittest.TestCase):
         self.git('commit', '-qm', 'correct index')
         self.policy('check')
 
+    def test_setup_checks_the_scanner_and_avoids_duplicate_hooks(self):
+        for name in ('justfile', 'engine.just', 'mise.toml'):
+            shutil.copyfile(ROOT / name, self.repo / name)
+        tools = self.repo / 'bin'
+        tools.mkdir()
+        mise = tools / 'mise'
+        mise.write_text('#!/bin/sh\necho "$*" >> tools.log\n')
+        mise.chmod(0o755)
+        env = dict(self.env, PATH=str(tools) + os.pathsep + self.env['PATH'])
+        scanner = tools / 'gitleaks'
+        scanner.write_text('#!/bin/sh\nexit 1\n')
+        scanner.chmod(0o755)
+        self.run_cmd('just', 'setup', env=env, ok=False)
+        self.assertFalse((self.repo / '.git/hooks/pre-commit').exists())
+        self.assertFalse((self.repo / '.git/hooks/pre-push').exists())
+        scanner.unlink()
+        for _ in range(2):
+            self.run_cmd('just', 'setup', env=env)
+        self.assertEqual((self.repo / 'tools.log').read_text().splitlines(),
+                         ['trust mise.toml', 'install zig go gitleaks shellcheck'] * 3)
+        for event in ('pre-commit', 'pre-push'):
+            hook = self.repo / '.git/hooks' / event
+            self.assertTrue(os.access(hook, os.X_OK))
+            self.assertEqual(hook.read_text().count('scripts/privacy.py ' + event), 1)
+
+    def test_setup_preserves_configured_git_checks(self):
+        for event, command in [
+            ('pre-commit', 'python3 -B scripts/privacy.py pre-commit'),
+            ('pre-push', "sh -c 'exec python3 -B scripts/privacy.py pre-push' noodle-pre-push"),
+        ]:
+            self.git('config', f'hook.{event}.command', command)
+            self.git('config', f'hook.{event}.event', event)
+        if subprocess.run(['git', 'hook', 'list', 'pre-commit'], cwd=self.repo,
+                          env=self.env, capture_output=True).returncode:
+            self.skipTest('Git does not support configured hooks')
+        self.policy('install')
+        self.assertFalse((self.repo / '.git/hooks/pre-commit').exists())
+        self.assertFalse((self.repo / '.git/hooks/pre-push').exists())
+
     def test_untracked_source_is_excluded_and_readme_symlink_is_rejected(self):
         (self.repo / 'scripts/unreviewed.py').write_text('untracked')
         folder = self.repo / 'out'

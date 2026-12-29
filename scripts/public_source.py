@@ -65,7 +65,7 @@ def digest(content):
     return hashlib.sha256(content).hexdigest()
 
 
-def regular(name):
+def source_file(name):
     path = ROOT
     for part in name.split('/'):
         path = path / part
@@ -76,12 +76,12 @@ def regular(name):
     return path
 
 
-def working(dest=None):
+def write_manifest(dest=None):
     """Read only tracked files, or the exact manifest of a plain source archive."""
     archive = not (ROOT / '.git').exists()
     expected = None
     if archive:
-        expected = regular(MANIFEST).read_bytes()
+        expected = source_file(MANIFEST).read_bytes()
         names = [line.split('  ', 1)[1] for line in expected.decode().splitlines()]
     else:
         names = [n for n, _, _ in entries(index=True) if n != MANIFEST]
@@ -90,7 +90,7 @@ def working(dest=None):
         validate(name)
         if name in items or name == MANIFEST:
             raise SystemExit('Duplicate or recursive manifest entry.')
-        source = regular(name)
+        source = source_file(name)
         data = source.read_bytes()
         if re.search(rb'\b(?!NOODLE_PREVIEW_ALLOW_UNSET\b)[A-Z_]+_UNSET\b', data):
             raise SystemExit('Unresolved release placeholder in public source.')

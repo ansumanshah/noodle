@@ -81,8 +81,12 @@ test-models-mlx-workloads: app tools
 test-release-source:
     app/tests/release-source.sh
 
-# Install the checks in a fresh clone. Existing hooks are never replaced.
-privacy-install:
+# Install the development tools and Git checks for this clone.
+setup:
+    @python3 -c 'import sys; sys.version_info >= (3, 11) or sys.exit("Install Python 3.11 or later and run just setup again.")'
+    mise trust mise.toml
+    mise install zig go gitleaks shellcheck
+    @gitleaks version >/dev/null || { echo "Activate mise in your shell and run just setup again." >&2; exit 1; }
     python3 -B scripts/privacy.py install
 
 # Regenerate the tracked source inventory after staging new or removed paths.

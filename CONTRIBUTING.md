@@ -4,7 +4,15 @@ Noodle is in public beta. The most useful changes fix broken flows, UI bugs, Doc
 
 ## First checkout
 
-Review the repository before trusting its tools. Install Git, Python 3.11 or later, Just and Gitleaks. Run `just privacy-install` once per clone. Git does not run hooks automatically from a project you just downloaded. If you maintain your own hooks, run `python3 -B scripts/privacy.py pre-commit` from the repository root and forward Git's pre-push input to `python3 -B scripts/privacy.py pre-push`. Keep any existing checks.
+Install Git, Python 3.11 or later, Just and mise. Activate mise in your shell. Review the checkout, including `mise.toml` and the setup recipe, then run this once per clone.
+
+```sh
+just setup
+```
+
+Setup trusts this project's `mise.toml`, installs the pinned versions of Zig, Go, Gitleaks and ShellCheck, and enables Git checks before commits and pushes. Git leaves hooks disabled in fresh clones. You can rerun setup after tool versions change.
+
+Setup preserves custom hooks. If it reports a conflict, run `python3 -B scripts/privacy.py pre-commit` from your existing pre-commit hook and forward Git's pre-push input to `python3 -B scripts/privacy.py pre-push`. Keep your other checks and stop on failure.
 
 Use a GitHub no-reply address if you want to keep your email private. Review your sign-off, screenshots and commit messages too. Use synthetic data for examples. Keep credentials, private notes, database copies and signing files outside the checkout.
 
@@ -18,7 +26,7 @@ If a check fails, fix the offending commit before sharing it. Report exposed cre
 
 ## Build and test
 
-Install the toolchains with `mise trust && mise install`. Run `just test-unit` for engine changes, `just test-app` for app changes, and exercise affected Docker behaviour with `just e2e`. Run `just test-release-source` and `just test-source-preview` for packaging changes. The website uses `bun install --frozen-lockfile` and `bun run build` from `website/`, and `bun run typecheck` there too.
+Use Xcode with Swift 6.2 or later. Run `just test-unit` for engine changes, `just test-app` for app changes, and exercise affected Docker behaviour with `just e2e`. Run `just test-release-source` and `just test-source-preview` for packaging changes. The website uses `bun install --frozen-lockfile` and `bun run build` from `website/`, and `bun run typecheck` there too.
 
 The Swift disk tests need the pinned e2fsprogs tools in `build/resources`. `just resources` stages them along with the guest resources. The full VM suite requires an Apple silicon Mac and a matching kernel. Hosted CI cannot replace that check.
 

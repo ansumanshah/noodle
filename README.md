@@ -107,7 +107,8 @@ See the [architecture overview](docs/architecture/overview.md) for how these com
 
 ## Build from source
 
-Install Xcode with Swift 6.2 or later, `mise` and `just`, then `mise trust && mise install`.
+Install Xcode with Swift 6.2 or later, Python 3.11+, `mise` and `just`. Activate `mise` in your shell.
+After reviewing the checkout, run `just setup` once to install the development tools and enable Git checks.
 
 ```sh
 just build     # noodled, noodle, noodle-machine (release)

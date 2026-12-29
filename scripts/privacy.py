@@ -8,7 +8,7 @@ import subprocess
 import sys
 import tempfile
 
-from public_source import MANIFEST, ROOT, digest, entries, git, hashes, validate, working
+from public_source import MANIFEST, ROOT, digest, entries, git, hashes, validate, write_manifest
 
 
 def scan(kind, *args):
@@ -21,7 +21,7 @@ def scan(kind, *args):
         raise SystemExit('Secret scan failed. Inspect locally with Gitleaks and full redaction.')
 
 
-def snapshot(ref='HEAD', index=False):
+def check_tree(ref='HEAD', index=False):
     """Check all file bytes, even on a shallow checkout or a website-only change."""
     with tempfile.TemporaryDirectory(prefix='noodle-tree-') as tmp:
         dest = Path(tmp)
@@ -55,21 +55,21 @@ def snapshot(ref='HEAD', index=False):
         scan('dir', dest)
 
 
-def resolve(value):
+def resolve_commit(value):
     if not re.fullmatch(r'[a-f0-9]{40}|[a-f0-9]{64}', value):
         raise SystemExit('Expected a full Git object ID.')
     return git('rev-parse', '--verify', value + '^{commit}').decode().strip()
 
 
-def upstream():
+def origin_main():
     r = subprocess.run(['git', 'rev-parse', '--verify', 'refs/remotes/origin/main'],
                        cwd=ROOT, capture_output=True)
     return r.stdout.decode().strip() if r.returncode == 0 else ''
 
 
-def history(tip, base):
+def check_history(tip, base):
     # Include intermediate commits and merge resolutions, even for files later deleted.
-    revs = tip if not base or not base.strip('0') else resolve(base) + '..' + tip
+    revs = tip if not base or not base.strip('0') else resolve_commit(base) + '..' + tip
     if not git('rev-list', '--max-count=1', revs):
         return
     raw = git('log', '--format=', '--raw', '-z', '-m', '--root', '--no-renames',
@@ -89,12 +89,33 @@ def pre_push():
         _, oid, _, old = line.split()
         if not oid.strip('0'):
             continue
-        tip = resolve(oid)
-        snapshot(tip)
-        history(tip, old if old.strip('0') else upstream())
+        tip = resolve_commit(oid)
+        check_tree(tip)
+        check_history(tip, old if old.strip('0') else origin_main())
 
 
-def install():
+def has_configured_hook(event):
+    """Recognize active Git config hooks without writing a second hook on disk."""
+    hooks = subprocess.run(['git', 'hook', 'list', '-z', event], cwd=ROOT, capture_output=True)
+    if hooks.returncode:
+        return False  # Older Git versions use hook files only.
+    command = f'python3 -B scripts/privacy.py {event}'
+    for name in hooks.stdout.decode().split('\0'):
+        if not name or name == 'hook from hookdir':
+            continue
+        config = subprocess.run(['git', 'config', '--get', f'hook.{name}.command'],
+                                cwd=ROOT, capture_output=True, text=True)
+        # A configured pre-push command must discard the remote name and URL.
+        expected = command if event == 'pre-commit' else f"sh -c 'exec {command}' noodle-pre-push"
+        if config.returncode == 0 and config.stdout.strip() == expected:
+            return True
+    return False
+
+
+def install_hooks():
+    if all(has_configured_hook(event) for event in ('pre-commit', 'pre-push')):
+        print('Git checks are already enabled.')
+        return
     # Never overwrite someone else's hook or write to a shared hooksPath.
     if subprocess.run(['git', 'config', '--get', 'core.hooksPath'], cwd=ROOT,
                       stdout=subprocess.DEVNULL).returncode == 0:
@@ -124,19 +145,19 @@ def main():
     if args.action == 'export':
         if not args.directory or not args.directory.is_dir() or any(args.directory.iterdir()):
             parser.error('export requires a new empty directory')
-        working(args.directory)
+        write_manifest(args.directory)
     elif args.action == 'manifest':
-        working()
+        write_manifest()
     elif args.action == 'install':
-        install()
+        install_hooks()
     elif args.action == 'pre-commit':
-        snapshot(index=True)
+        check_tree(index=True)
     elif args.action == 'pre-push':
         pre_push()
     else:
         tip = git('rev-parse', 'HEAD').decode().strip()
-        snapshot(tip)
-        history(tip, os.environ.get('NOODLE_PRIVACY_BASE') or upstream())
+        check_tree(tip)
+        check_history(tip, os.environ.get('NOODLE_PRIVACY_BASE') or origin_main())
         print('Public tree, source manifest and outgoing history verified.')
 
 

@@ -71,15 +71,12 @@ runs:
       if: runner.environment == 'github-hosted'
       with:
         # Zig builds NoodleGuest. Go is only needed for the BuildKit adapter, which CI does not build.
-        install_args: zig
+        install_args: zig gitleaks shellcheck
 
-    # None of just, gitleaks (the release checks' secret scan) or shellcheck is in mise.toml.
-    - name: Install just, gitleaks and shellcheck
+    - name: Install just
       if: runner.environment == 'github-hosted'
       shell: bash
-      run: |
-        mise use -g just@1.59.0 gitleaks@8.30.1
-        command -v shellcheck >/dev/null || brew install shellcheck
+      run: mise use -g just@1.59.0
 
     - name: Cache Zig
       if: runner.environment == 'github-hosted' && inputs.build-cache == 'engine'
