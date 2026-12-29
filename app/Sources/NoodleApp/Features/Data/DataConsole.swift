@@ -18,6 +18,8 @@ final class DataConsole {
     private(set) var output: Output?
     private(set) var isRunning = false
     var problem: String?
+    var selected: Int?
+    var hasCurrentResult: Bool { output != nil && !isRunning && !showsPreviousResult }
     private(set) var round = 0
     private(set) var resultTitle: String?
     private(set) var showsPreviousResult = false
@@ -40,6 +42,7 @@ final class DataConsole {
         let sql = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !sql.isEmpty else { return }
         job?.cancel()
+        selected = nil
         (isRunning, problem, showsPreviousResult) = (true, nil, output != nil)
         job = Task { [weak self] in
             do {
@@ -58,6 +61,7 @@ final class DataConsole {
 
     func clearResult() {
         stop()
+        selected = nil
         (output, problem, resultTitle, showsPreviousResult) = (nil, nil, nil, false)
     }
 }

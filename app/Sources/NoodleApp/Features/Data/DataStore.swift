@@ -163,8 +163,8 @@ final class DataStore: Identifiable {
     var isSaved: Bool { address != nil || unread != nil }
     var name: String { address?.name ?? (isFile ? unread.map { ($0 as NSString).lastPathComponent } : nil) ?? String(localized: "Database") }
     /// The name, told apart from other databases called the same.
-    var title: String { naming(self) }
-    @ObservationIgnored var naming: (DataStore) -> String = { $0.name }
+    var title: String { connections?.title(self) ?? name }
+    @ObservationIgnored weak var connections: DataConnections?
     var place: DataPlace { chosenPlace ?? address.map { DataPlace($0) } ?? (unread == nil || isFile ? .thisMac : .production) }
     private var isFile: Bool { unread.map { text in ["/", "~", "sqlite", "file:"].contains { text.hasPrefix($0) } } ?? false }
 
@@ -300,6 +300,8 @@ final class DataStore: Identifiable {
         guard !demo, let address, work == nil, enforceAccess() else { return }
         do { try await read(address, containerID: containerID) } catch { report(error) }
     }
+
+    var currentBinding: DataContainerBinding? { address.map { binding($0, containerID) } }
 
     private func binding(_ address: DataAddress, _ containerID: String?) -> DataContainerBinding {
         DataContainerBinding(id: containerID, address: address, containers: outside.containers) { [weak self] in

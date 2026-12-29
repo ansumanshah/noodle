@@ -1255,6 +1255,9 @@
     "Anthropic API key" : {
 
     },
+    "Anthropic’s Claude receives new questions and table details. When Noodle can reuse a plan, it asks only the database. Result rows stay on this Mac." : {
+
+    },
     "Anthropic’s Claude receives your question and table details, including common values. Result rows stay on this Mac." : {
 
     },
@@ -1462,6 +1465,9 @@
 
     },
     "Before you ask" : {
+
+    },
+    "Before you filter" : {
 
     },
     "Behind Git" : {
@@ -1830,9 +1836,6 @@
     "Claude sees" : {
 
     },
-    "Claude sees the names of tables and columns and short lists of values, never your rows." : {
-
-    },
     "Clean Up" : {
 
     },
@@ -2128,6 +2131,9 @@
     "Copy Request" : {
 
     },
+    "Copy Row" : {
+
+    },
     "Copy Shell Command" : {
 
     },
@@ -2149,6 +2155,9 @@
     "Copy URL" : {
 
     },
+    "Copy with column names for a spreadsheet" : {
+
+    },
     "Copying from %@…" : {
 
     },
@@ -2156,6 +2165,9 @@
 
     },
     "Could not be moved to the Trash, so it was kept (%@)." : {
+
+    },
+    "Could not copy the result." : {
 
     },
     "Could not download the image %@." : {
@@ -2183,6 +2195,9 @@
 
     },
     "Could not run the image (%lld)." : {
+
+    },
+    "Could not save the CSV file." : {
 
     },
     "Could not stop the agent’s processes, so nothing was applied (%@)." : {
@@ -2666,10 +2681,10 @@
     "Duplicate %@" : {
 
     },
-    "Duplicates" : {
+    "Duplicate…" : {
 
     },
-    "Duplicate…" : {
+    "Duplicates" : {
 
     },
     "Duplicating" : {
@@ -2772,6 +2787,12 @@
 
     },
     "Example chat. Nothing is sent." : {
+
+    },
+    "Example filter. Nothing is sent." : {
+
+    },
+    "Example question. Nothing is sent." : {
 
     },
     "exit %lld" : {
@@ -3132,6 +3153,9 @@
 
     },
     "Include %@ in Apply" : {
+
+    },
+    "Incomplete result" : {
 
     },
     "Index %@ again" : {
@@ -3813,6 +3837,9 @@
     "New Query (⌘T)" : {
 
     },
+    "New questions go to Anthropic’s Claude" : {
+
+    },
     "New Task" : {
 
     },
@@ -4041,10 +4068,10 @@
     "Noodle" : {
 
     },
-    "Noodle skipped these entries." : {
+    "Noodle · %@" : {
 
     },
-    "Noodle · %@" : {
+    "Noodle builds this filter without asking Claude." : {
 
     },
     "Noodle can't find this project's compose file, so Up and Pull are off." : {
@@ -4096,6 +4123,9 @@
 
     },
     "Noodle only reads. It never changes your data." : {
+
+    },
+    "Noodle skipped these entries." : {
 
     },
     "Noodle stops, so running containers stop. It copies everything to %@, checks the copy, starts from there, then deletes the old folder. Agent changes you have not applied are discarded. Keep that disk connected while Noodle runs." : {
@@ -4261,6 +4291,9 @@
 
     },
     "Only GGUF repositories are supported." : {
+
+    },
+    "Only the first %@ rows will be saved." : {
 
     },
     "Only the first part is shown. See all of it with: noodle agent diff %@" : {
@@ -5204,7 +5237,13 @@
     "Save" : {
 
     },
+    "Save all returned rows with column names" : {
+
+    },
     "Save and Ask" : {
+
+    },
+    "Save CSV…" : {
 
     },
     "Save Key" : {
@@ -6117,6 +6156,9 @@
     "The connection dropped before Gemma 4 E2B finished downloading." : {
 
     },
+    "The CSV will include all rows in the result, including unselected rows." : {
+
+    },
     "The data inside is permanently removed." : {
 
     },
@@ -6877,6 +6919,9 @@
     "When you ask, Anthropic’s Claude receives your question and the table details below. Previous questions and result rows stay on this Mac." : {
 
     },
+    "When you press Return, Anthropic’s Claude receives your filter and the table details below. Result rows stay on this Mac." : {
+
+    },
     "where" : {
 
     },
@@ -6935,9 +6980,6 @@
     "You did not allow %@." : {
 
     },
-    "Your company has turned off cloud AI." : {
-
-    },
     "You’re set" : {
 
     },
@@ -6948,6 +6990,9 @@
 
     },
     "Your approvals never allow %@." : {
+
+    },
+    "Your company has turned off cloud AI." : {
 
     },
     "Your company manages updates to Noodle." : {

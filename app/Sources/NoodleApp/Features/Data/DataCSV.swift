@@ -3,10 +3,13 @@ import NoodleCore
 
 /// Spreadsheet cells for the columns and rows already on screen.
 enum DataCSV {
-    static func encode(columns: [String], rows: [[JSONValue]]) -> String {
-        var text = columns.map { field(.string($0)) }.joined(separator: ",") + "\n"
+    enum Format { case csv, clipboard }
+
+    static func encode(columns: [String], rows: [[JSONValue]], format: Format = .csv) -> String {
+        let separator = format == .csv ? "," : "\t"
+        var text = columns.map { field(.string($0), format) }.joined(separator: separator) + "\n"
         for row in rows {
-            text += row.map(field).joined(separator: ",") + "\n"
+            text += row.map { field($0, format) }.joined(separator: separator) + "\n"
         }
         return text
     }
@@ -15,23 +18,27 @@ enum DataCSV {
     private static let operators = CharacterSet(charactersIn: "=+-@＝＋－＠")
     private static let separators = CharacterSet(charactersIn: ",;\"\r\n\t")
 
-    private static func field(_ value: JSONValue) -> String {
+    private static func field(_ value: JSONValue, _ format: Format) -> String {
+        let text: String
         switch value {
         case .null: return ""
         case .bool(let flag): return flag ? "true" : "false"
         case .int, .double: return RowGrid.Cell.raw(value)
-        case .string(let text): return quoted(text)
+        case .string(let string): text = string
         case .array, .object:
-            return quoted((try? String(decoding: value.jsonData(), as: UTF8.self)) ?? String(describing: value))
+            text = (try? String(decoding: value.jsonData(), as: UTF8.self)) ?? String(describing: value)
         }
-    }
-
-    private static func quoted(_ text: String) -> String {
         if text.isEmpty { return "\"\"" }
         // Some importers ignore a leading tab, space or byte-order mark before a formula.
         let first = text.unicodeScalars.first { !ignored.contains($0) }
         let formula = first.map(operators.contains) == true && Double(text)?.isFinite != true
         let safe = formula ? "'" + text : text
+        if format == .clipboard {
+            // A pasted row uses tabs and line breaks to move between cells. Keep embedded ones inside the cell.
+            return safe.replacingOccurrences(of: "\t", with: "\\t")
+                .replacingOccurrences(of: "\r", with: "\\r")
+                .replacingOccurrences(of: "\n", with: "\\n")
+        }
         guard safe.rangeOfCharacter(from: separators) != nil else { return safe }
         return "\"" + safe.replacingOccurrences(of: "\"", with: "\"\"") + "\""
     }

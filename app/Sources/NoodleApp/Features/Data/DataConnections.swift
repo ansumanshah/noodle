@@ -73,7 +73,7 @@ final class DataConnections {
         blank = empty
         current = stores.first ?? empty
         self.stores = stores
-        for store in stores { store.naming = { [weak self] in self?.title($0) ?? $0.name } }
+        for store in stores { store.connections = self }
     }
 
     var groups: [(place: DataPlace, stores: [DataStore])] {
@@ -136,7 +136,7 @@ final class DataConnections {
     private func wire(_ store: DataStore) {
         store.kept = { [weak self] in self?.keep($0) }
         store.gone = { [weak self] in self?.drop($0) }
-        store.naming = { [weak self] in self?.title($0) ?? $0.name }
+        store.connections = self
         store.addAnother = { [weak self] in self?.add() }
     }
 

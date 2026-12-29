@@ -20,11 +20,8 @@ struct DataQueryView: View {
                 }
                 Button("Ask Claude…", systemImage: "sparkles") { store.workspace.side = .chat }.buttonStyle(.neutralAction)
                 Spacer(minLength: 0)
-                if let output = console.output {
-                    if console.showsPreviousResult {
-                        Text("Previous result").font(.callout).foregroundStyle(.secondary)
-                    }
-                    Text(Self.said(output)).font(.callout).foregroundStyle(.secondary).monospacedDigit()
+                if console.showsPreviousResult {
+                    Text("Previous result").font(.callout).foregroundStyle(.secondary)
                 }
             }
             .padding(.horizontal, Space.page).padding(.vertical, Space.s)
@@ -32,8 +29,18 @@ struct DataQueryView: View {
             if let output = console.output, let title = console.resultTitle {
                 let columns = output.columns.indices.map { i in (output.columns[i], output.rows.prefix(20).allSatisfy { $0[i].isNull || $0[i].double != nil && $0[i].string == nil }) }
                 RowGrid(name: title, columns: columns.map { .init(name: $0.0, isNumber: $0.1, sorts: false) }, count: output.rows.count, round: console.round,
-                        cell: { row, i in .init(output.rows[row][i], .init(name: columns[i].0, type: "", kind: columns[i].1 ? .number : .text)) }, tone: tone)
+                        cell: { row, i in .init(output.rows[row][i], .init(name: columns[i].0, type: "", kind: columns[i].1 ? .number : .text)) },
+                        selected: console.selected, tone: tone, select: { console.selected = $0 })
                     .opacity(console.isRunning ? 0.5 : 1)
+                HStack(spacing: Space.s) {
+                    Text(Self.said(output)).foregroundStyle(.secondary).monospacedDigit()
+                    Spacer(minLength: 0)
+                    if console.hasCurrentResult {
+                        QueryActions(store: store, console: console).id(console.round)
+                    }
+                }
+                .font(.callout)
+                .padding(.horizontal, Space.page).padding(.vertical, Space.s)
             } else {
                 Text("What the query finds shows here. Noodle only reads, so a query that would change data is refused.").font(.callout).foregroundStyle(.secondary)
                     .multilineTextAlignment(.center).frame(maxWidth: DataMetrics.readingWidth).frame(maxHeight: .infinity).padding(Space.page)
