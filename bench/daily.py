@@ -12,6 +12,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 
 import coding
 
@@ -191,21 +192,76 @@ def measure(config, files, metadata, *, idle=None):
     return dict(metadata, receipt=receipt, report=stats, engine=engine)
 
 
+def idle():
+    devices = coding.output("/usr/sbin/ioreg", "-c", "IOHIDSystem", "-r", "-d", "1")
+    times = re.findall(r'"HIDIdleTime"\s*=\s*(\d+)', devices)
+    return bool(times) and min(map(int, times)) >= 900 * 10**9
+
+
+def ready():
+    if not idle() or coding.memory()[0] != 1:
+        return False
+    usage = coding.output("/bin/ps", "-A", "-o", "%cpu=").split()
+    return bool(usage) and sum(map(float, usage)) <= 200
+
+
+def measure_idle(archive, index, choices, history, meta):
+    """One local measurement. The caller holds the same lock as manual runs and export."""
+    done = {(identity(row)[1:], row["sources"][0]) for row in history}
+    today = {identity(row)[1:] for row in history if row["date"] == meta["date"]}
+    cooldown = archive / "cooldowns.json"
+    failures = json.loads(cooldown.read_text()) if cooldown.is_file() else {}
+    for key in sorted(choices, key=lambda k: (choices[k][1]["bytes"], k)):
+        files = choices[key]
+        receipt = files[1]
+        source = identify(receipt, index)[2]
+        tag = "|".join((*key, receipt["sha256"]))
+        if key in today or (key, source) in done or failures.get(tag, 0) > time.time():
+            continue
+        if not ready():
+            return "waiting for an idle Mac"
+        try:
+            coding.preflight((receipt["bytes"] + 1048575) >> 20, coding.available_mib(), *coding.memory())
+        except RuntimeError:
+            continue
+        try:
+            raw = measure(key, files, meta, idle=idle)
+            if not idle():
+                return "interrupted"
+            row = public_row(raw, index)
+        except (OSError, RuntimeError, ValueError, TypeError, KeyError, subprocess.SubprocessError,
+                http.client.HTTPException) as exc:
+            if "Stopped for" in str(exc) or not idle() or coding.memory()[0] != 1:
+                return "interrupted"
+            failures[tag] = time.time() + 7 * 86400
+            write_json(cooldown, failures)
+            return "deferred " + " ".join(key) + " " + type(exc).__name__
+        write_json(archive / ("-".join(identity(row)) + ".json"), raw)
+        return "measured " + " ".join(key)
+    return "no new configuration fits"
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("list", "discover", "run", "export"))
+    parser.add_argument("action", choices=("list", "discover", "run", "idle", "export"))
     parser.add_argument("site", type=Path)
-    parser.add_argument("--limit", type=int, choices=range(1, 7), default=3)
+    parser.add_argument("--limit", type=int, choices=range(1, 7))
     parser.add_argument("--model")
     parser.add_argument("--engine", choices=ENGINES)
     args = parser.parse_args()
+    if args.action == "idle":
+        if args.limit or args.model or args.engine:
+            parser.error("idle selects one configuration automatically")
+        if not ready():
+            print("waiting for an idle Mac")
+            return
     index = catalog(args.site)
     archive = HOME / "benchmarks/m4"
     archive.mkdir(mode=0o700, parents=True, exist_ok=True)
     lock = (archive / ".lock").open("a")
     fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     day = datetime.date.today().isoformat()
-    pattern = "????-??-??-*.json" if args.action == "export" else day + "-*.json"
+    pattern = "????-??-??-*.json" if args.action in ("export", "idle") else day + "-*.json"
     records = [public_row(json.loads(p.read_text()), index) for p in sorted(archive.glob(pattern))]
     if args.action == "export":
         print(f"Added {export(args.site, records)} verified rows")
@@ -214,6 +270,10 @@ def main():
         meta = dict(machine(), date=day)
     history = args.site / DATA
     rows = (json.loads(history.read_text()) if history.is_file() else []) + records
+    if args.action == "idle":
+        meta = dict(machine(), date=day)
+        print(measure_idle(archive, index, dict(candidates(HOME, index)), rows, meta))
+        return
     latest = {}
     for r in rows:
         key = identity(r)[1:]
@@ -241,7 +301,7 @@ def main():
             write_json(archive / ("-".join(identity(row)) + ".json"), raw)
             print(json.dumps(row), flush=True)
             completed += 1
-            if completed >= args.limit:
+            if completed >= (args.limit or 3):
                 break
         except (KeyError, TypeError, ValueError, OSError, RuntimeError, http.client.HTTPException,
                 subprocess.SubprocessError) as exc:

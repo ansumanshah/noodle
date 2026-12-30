@@ -136,6 +136,7 @@ Use Python 3.11+ on a base M4 Mac mini with 16 GiB. Set `SITE` to the site check
 python3 -B bench/daily.py list "$SITE"
 python3 -B bench/daily.py discover "$SITE"
 python3 -B bench/daily.py run "$SITE" --limit 3
+python3 -B bench/daily.py idle "$SITE"
 python3 -B bench/daily.py export "$SITE"
 ```
 
@@ -166,6 +167,13 @@ the [public feed](https://localmodel.run/api/benchmarks/mac-mini-m4-16gb.json)
 and [rendered measurements](https://localmodel.run/best-llm-for/apple-m4-16gb#benchmarks)
 after the deployment. The exporter does not commit or push. Run the daily
 fixture suite with `python3 -B bench/test_daily.py`.
+
+Use `idle` for one scheduled check. It exits unless the Mac has had 15 minutes
+without input, memory pressure is normal and CPU use is low. It tries one
+installed configuration, skipping weight revisions and engine builds already
+measured. Input during generation stops its own server and discards that run.
+Failed configurations wait seven days before another attempt. The command
+only saves local results. Scheduling and publication are separate steps.
 
 ## Short coding tasks on the M4 Mac mini
 

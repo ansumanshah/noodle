@@ -2,7 +2,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import coding
 import daily
@@ -25,6 +25,52 @@ def raw():
 
 
 class DailyTests(unittest.TestCase):
+    def test_idle_requires_all_devices_and_normal_load(self):
+        for times, pressure, cpu, expected in [([], 1, "0", False), ([900, 12], 1, "0", False),
+                                               ([900], 2, "1", False), ([900], 1, "100 102", False),
+                                               ([901, 900], 1, "50 10", True)]:
+            devices = "\n".join(f'"HIDIdleTime" = {t * 10**9}' for t in times)
+            with (patch.object(coding, "output", side_effect=[devices, cpu]),
+                  patch.object(coding, "memory", return_value=(pressure, 0))):
+                self.assertEqual(daily.ready(), expected)
+
+    def test_input_terminates_the_child_and_discards_its_measurement(self):
+        event, proc = Mock(), Mock()
+        event.wait.return_value = False
+        proc.poll.return_value = None
+        stats = {"swap_start_mib": 0, "swap_growth_mib": 0}
+        with patch.object(coding, "memory", return_value=(1, 0)):
+            coding.watch(proc, event, stats, lambda: False)
+        self.assertEqual(stats["stop"], "user activity")
+        proc.terminate.assert_called_once()
+
+    def test_idle_rechecks_only_new_revisions_and_engines(self):
+        data = raw()
+        row = daily.public_row(data, INDEX)
+        key = daily.identity(row)[1:]
+        files = (None, data["receipt"], None)
+        with (tempfile.TemporaryDirectory() as tmp, patch.object(daily, "ready", return_value=True),
+              patch.object(coding, "memory", return_value=(1, 0)),
+              patch.object(coding, "available_mib", return_value=8192),
+              patch.object(daily, "idle", return_value=False) as idle,
+              patch.object(daily, "measure", return_value=data) as measure):
+            root = Path(tmp)
+            def tick(k=key, f=files, history=(row,), date="2026-01-02"):
+                return daily.measure_idle(root, INDEX, {k: f}, history, dict(date=date))
+            self.assertEqual(tick(), "no new configuration fits")
+            revised = (None, dict(files[1], revision="c" * 40), None)
+            self.assertEqual(tick(f=revised, date=row["date"]), "no new configuration fits")
+            measure.assert_not_called()
+            self.assertEqual(tick(f=revised), "interrupted")
+            self.assertEqual(tick(k=(*key[:2], "b13555", *key[3:])), "interrupted")
+            self.assertEqual(list(root.iterdir()), [])
+            idle.return_value = True
+            self.assertTrue(tick(history=(), date=row["date"]).startswith("measured "))
+            self.assertEqual(json.loads(next(root.glob("*.json")).read_text()), data)
+            measure.side_effect = RuntimeError("bad runtime")
+            self.assertTrue(tick(f=revised).startswith("deferred "))
+            self.assertEqual(tick(f=revised), "no new configuration fits")
+
     def test_recheck_preserves_zero_score_without_raw_data(self):
         data = raw()
         data["report"]["private"] = "secret"
