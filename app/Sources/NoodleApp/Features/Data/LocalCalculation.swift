@@ -20,7 +20,7 @@ struct LocalCalculation: Sendable {
                   name != source.key, !name.lowercased().hasSuffix("_id") else { continue }
             columns.append(name)
             guard column.kind == .number else { continue }
-            let label = name.replacingOccurrences(of: "_", with: " ")
+            let label = Self.label(name)
             var sum = DataMeasure(name: String(localized: "Total \(label)"), source: source.name, count: .sum)
             sum.field = "\(source.name).\(name)"
             var average = DataMeasure(name: String(localized: "Average \(label)"), source: source.name, count: .average)
@@ -30,6 +30,17 @@ struct LocalCalculation: Sendable {
         }
         measures = choices
         groups = columns
+    }
+
+    private static func label(_ name: String) -> String {
+        var words = name.split(separator: "_").map(String.init)
+        guard words.count > 1, let unit = words.last else { return name }
+        // DataSource converts cents to whole currency units when reading the measure.
+        if unit.lowercased() == "cents" { words.removeLast() }
+        else if unit.count == 3, Locale.Currency(unit.uppercased()).isISOCurrency {
+            words[words.count - 1] = "(\(unit.uppercased()))"
+        }
+        return words.joined(separator: " ")
     }
 
     func propose(_ question: String) async throws -> DataPlan {

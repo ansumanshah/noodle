@@ -122,6 +122,24 @@ import Testing
         #expect(console.showsPreviousResult && console.output?.rows == [[.int(1)]])
     }
 
+    @Test func onlyAnUneditedGeneratedQueryShowsThePlansColumnTitles() async throws {
+        let workspace = DataWorkspace()
+        let titles = ["Product", "Total revenue"]
+        workspace.newQuery("select product as c0, revenue as c1 from sales", generatedTitles: titles)
+        let console = try #require(workspace.current?.console)
+        let result = DataConsole.Output(columns: ["c0", "c1"], rows: [[.string("Lamp"), .int(50)]], seconds: 0)
+        console.run { _ in result }
+        while console.isRunning { await Task.yield() }
+        #expect(console.columnTitles == titles)
+        #expect(console.output?.columns == ["c0", "c1"])
+        console.text = "select revenue as c0, product as c1 from sales"
+        console.run { _ in result }
+        while console.isRunning { await Task.yield() }
+        #expect(console.columnTitles == ["c0", "c1"])
+        console.clearResult()
+        #expect(console.columnTitles.isEmpty)
+    }
+
     @Test func queryRowsKeepTheTitleOfTheSQLThatRan() async {
         let console = DataConsole(text: "select id from users", number: 1, output: .init(columns: ["id"], rows: [[.int(1)]], seconds: 0))
         #expect(console.resultTitle == "Query: users" && !console.showsPreviousResult)

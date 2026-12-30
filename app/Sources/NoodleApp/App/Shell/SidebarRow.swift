@@ -57,8 +57,8 @@ struct SidebarRow: View {
                 .font(.body.weight(selected ? .semibold : .regular))
                 .lineLimit(1)
                 .layoutPriority(1)
-            Spacer(minLength: badge == nil ? 0 : Space.xxs)
             if let badge {
+                Spacer(minLength: Space.xxs)
                 Text(badge).font(.caption2.monospacedDigit().weight(.medium))
                     .foregroundStyle(selected ? AnyShapeStyle(tone.ink) : AnyShapeStyle(.secondary))
                     .padding(.horizontal, Space.xs).padding(.vertical, 1)

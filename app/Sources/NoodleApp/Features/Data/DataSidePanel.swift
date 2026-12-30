@@ -191,7 +191,7 @@ struct DataChatView: View {
                 if let answer = turn.answer {
                     Spacer(minLength: 0)
                     Button("Open as Query") {
-                        if store.enforceAccess() { store.workspace.newQuery(answer.query.sql) }
+                        if store.enforceAccess() { store.workspace.newQuery(answer.query.sql, generatedTitles: answer.query.columns.map(\.title)) }
                     }.buttonStyle(.tonedLink)
                 }
             }

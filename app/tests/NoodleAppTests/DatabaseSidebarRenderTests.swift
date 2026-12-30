@@ -16,6 +16,18 @@ extension RenderTests.PageRenderTests {
         #expect(RenderHarness.changedPixels(fitted, short) == 0)
     }
 
+    @Test func selectingTheConnectionKeepsItsFullName() async throws {
+        func draw(_ width: CGFloat) async -> Data {
+            let row = SidebarRow(title: "Sample Sales.sqlite", symbol: "cylinder.split.1x2", tone: Route.data.tone, selected: true) {}
+            let result = await RenderHarness.render(row.frame(width: width, alignment: .leading).frame(width: 220, alignment: .leading),
+                                                    name: "selected-database-\(Int(width))", size: CGSize(width: 220, height: 42))
+            return result.image.bitmapBytes
+        }
+        let current = await draw(160)
+        let unconstrained = await draw(220)
+        #expect(RenderHarness.changedPixels(current, unconstrained) == 0)
+    }
+
     @Test func databaseSidebarPrioritizesTableNames() async throws {
         func draw(_ title: String, _ badge: String?, width: CGFloat, name: String) async throws -> Data {
             let row = SidebarRow(title: title, symbol: "tablecells", tone: Route.data.tone, selected: false,

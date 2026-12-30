@@ -11,7 +11,9 @@ final class DataConsole {
 
     var text: String {
         didSet {
-            if output != nil, !text.utf8.elementsEqual(oldValue.utf8) { showsPreviousResult = true }
+            guard !text.utf8.elementsEqual(oldValue.utf8) else { return }
+            generatedTitles = nil
+            if output != nil { showsPreviousResult = true }
         }
     }
     let number: Int
@@ -25,7 +27,17 @@ final class DataConsole {
     private(set) var showsPreviousResult = false
     @ObservationIgnored private var job: Task<Void, Never>?
 
-    init(text: String, number: Int, output: Output? = nil) {
+    /// Show the plan's headings for its own SQL only. Exports still use the database's exact column names.
+    private var generatedTitles: [String]?
+    var columnTitles: [String] {
+        guard let names = output?.columns else { return [] }
+        guard let generatedTitles, names.count == generatedTitles.count,
+              names.indices.allSatisfy({ names[$0] == "c\($0)" }) else { return names }
+        return generatedTitles
+    }
+
+    init(text: String, number: Int, output: Output? = nil, generatedTitles: [String]? = nil) {
+        self.generatedTitles = generatedTitles
         (self.text, self.number, self.output) = (text, number, output)
         if output != nil { resultTitle = title(for: text) }
     }
@@ -65,6 +77,7 @@ final class DataConsole {
     func clearResult() {
         stop()
         selected = nil
+        generatedTitles = nil
         (output, problem, resultTitle, showsPreviousResult) = (nil, nil, nil, false)
     }
 }

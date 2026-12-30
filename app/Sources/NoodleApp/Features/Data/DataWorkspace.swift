@@ -57,7 +57,9 @@ final class DataWorkspace {
     /// The page never opens empty: the table with the people, or the first one.
     func openFirst() { if tabs.isEmpty, let first = schema?.people ?? schema?.tables.first?.name { open(first) } }
 
-    func newQuery(_ text: String = "") { add(.query(DataConsole(text: text, number: tabs.count { $0.console != nil } + 1))) }
+    func newQuery(_ text: String = "", generatedTitles: [String]? = nil) {
+        add(.query(DataConsole(text: text, number: tabs.count { $0.console != nil } + 1, generatedTitles: generatedTitles)))
+    }
 
     func add(_ content: Tab.Content) {
         let tab = Tab(content: content)

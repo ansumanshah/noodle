@@ -29,8 +29,9 @@ struct DataQueryView: View {
             .padding(.horizontal, Space.page).padding(.vertical, Space.s)
             if let problem = console.problem { ErrorBanner(message: problem) { console.problem = nil } }
             if let output = console.output, let title = console.resultTitle {
-                let columns = output.columns.indices.map { i in (output.columns[i], output.rows.prefix(20).allSatisfy { $0[i].isNull || $0[i].double != nil && $0[i].string == nil }) }
-                RowGrid(name: title, columns: columns.map { .init(name: $0.0, isNumber: $0.1, sorts: false) }, count: output.rows.count, round: console.round,
+                let titles = console.columnTitles
+                let columns = output.columns.indices.map { i in (titles[i], output.rows.prefix(20).allSatisfy { $0[i].isNull || $0[i].double != nil && $0[i].string == nil }) }
+                RowGrid(name: title, columns: columns.indices.map { .init(name: columns[$0].0, tip: output.columns[$0], isNumber: columns[$0].1, sorts: false) }, count: output.rows.count, round: console.round,
                         cell: { row, i in .init(output.rows[row][i], .init(name: columns[i].0, type: "", kind: columns[i].1 ? .number : .text)) },
                         selected: console.selected, tone: tone, select: { console.selected = $0 })
                     .opacity(console.isRunning ? 0.5 : 1)

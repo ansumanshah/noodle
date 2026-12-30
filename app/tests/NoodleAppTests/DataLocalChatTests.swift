@@ -78,6 +78,7 @@ import Testing
         let calculation = LocalCalculation(try #require(DataDemo.schema.table("payments")))
         let plan = try calculation.plan(measure: "total amount_cents", group: "status")
         #expect(plan.measures.first?.field == "payments.amount_cents")
+        #expect(plan.measures.first?.name == "Total amount")
         #expect(plan.by == [.field("payments.status")])
         #expect(throws: DataRefusal.self) { try calculation.plan(measure: "unsupported", group: "no grouping") }
         #expect(throws: DataRefusal.self) { try calculation.plan(measure: "total user_id", group: "no grouping") }
@@ -133,6 +134,7 @@ import Testing
         let turn = try #require(store.chat.turns.last)
         let plan = try #require(turn.proposal)
         #expect(plan.measures.first?.count == .sum && plan.measures.first?.field == "sales.revenue_usd")
+        #expect(plan.measures.first?.name == "Total revenue (USD)")
         #expect(plan.by == [.field("sales.product")])
         store.runInChat(turn.id)
         await store.chat.settle()
