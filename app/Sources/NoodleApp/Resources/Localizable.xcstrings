@@ -1168,6 +1168,9 @@
     "All Levels" : {
 
     },
+    "All rows in %@" : {
+
+    },
     "Allow" : {
 
     },
@@ -1285,6 +1288,12 @@
     "Appearance" : {
 
     },
+    "Apple Intelligence isn’t available on this Mac. Check Apple Intelligence in System Settings." : {
+
+    },
+    "Apple Intelligence suggests a calculation for all rows. You decide whether to run it." : {
+
+    },
     "Apple VM worker CPU. 100% equals one host core." : {
 
     },
@@ -1363,7 +1372,13 @@
     "Ask about the files in a folder. Answers cite them, and the files stay on this Mac" : {
 
     },
+    "Ask about this table" : {
+
+    },
     "Ask about your data" : {
+
+    },
+    "Ask about your tables" : {
 
     },
     "Ask anything" : {
@@ -1372,7 +1387,7 @@
     "Ask anything. It stays on this Mac." : {
 
     },
-    "Ask Claude…" : {
+    "Ask for a count, total or average across the whole table. You can group by one column." : {
 
     },
     "Ask for a token of an Argo CD account that may only get applications. Saved in your Keychain." : {
@@ -1444,6 +1459,9 @@
 
     },
     "Automatic forwarding for LoadBalancer and NodePort services" : {
+
+    },
+    "Average %@" : {
 
     },
     "Back" : {
@@ -2276,6 +2294,9 @@
     "Count" : {
 
     },
+    "Count rows, add up a column or find an average. You can group by one column." : {
+
+    },
     "Counted" : {
 
     },
@@ -3002,13 +3023,13 @@
     "Hide %@" : {
 
     },
+    "Hide Chat" : {
+
+    },
     "Hide containers" : {
 
     },
     "Hide options" : {
-
-    },
-    "Hide Row and Chat" : {
 
     },
     "Hide Sidebar" : {
@@ -3066,6 +3087,9 @@
 
     },
     "How many requests a model answers together. Applies to llama.cpp and MLX models, the next time a model starts." : {
+
+    },
+    "How many rows are in %@?" : {
 
     },
     "HTTP proxy URL" : {
@@ -3936,6 +3960,9 @@
     "No matches" : {
 
     },
+    "No matching tables" : {
+
+    },
     "No mistakes found." : {
 
     },
@@ -4267,6 +4294,9 @@
 
     },
     "On This Mac" : {
+
+    },
+    "On this Mac · %@" : {
 
     },
     "On this Mac from other apps" : {
@@ -5110,7 +5140,7 @@
     "Row" : {
 
     },
-    "Row Details" : {
+    "Row count" : {
 
     },
     "Run" : {
@@ -5349,6 +5379,9 @@
     "Search models or paste a Hugging Face link" : {
 
     },
+    "Search tables" : {
+
+    },
     "Search your repos or type owner/repo" : {
 
     },
@@ -5398,6 +5431,9 @@
 
     },
     "Select a run" : {
+
+    },
+    "Select a table to ask on this Mac." : {
 
     },
     "Select an application" : {
@@ -5584,9 +5620,6 @@
 
     },
     "Show or hide reasoning" : {
-
-    },
-    "Show Row and Chat" : {
 
     },
     "Show Sidebar" : {
@@ -6503,6 +6536,9 @@
     "This Mac" : {
 
     },
+    "This Mac couldn’t plan the calculation. Try a shorter question or a smaller table." : {
+
+    },
     "This Mac has %@ of memory" : {
 
     },
@@ -6604,6 +6640,9 @@
 
     },
     "Tools" : {
+
+    },
+    "Total %@" : {
 
     },
     "Tried to use the models and was turned away." : {
@@ -6718,6 +6757,9 @@
 
     },
     "Use Another…" : {
+
+    },
+    "Use Apple Intelligence for this table. No question goes to Claude while this is on." : {
 
     },
     "Use Builder" : {
