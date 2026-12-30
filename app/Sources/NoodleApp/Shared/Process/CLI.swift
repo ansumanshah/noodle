@@ -12,7 +12,6 @@ enum CLI {
     static var isSetUp: Bool { FileManager.default.fileExists(atPath: launchAgentPlist.path) }
 
     static func locate() -> URL? {
-        let fm = FileManager.default
         var dirs: [String] = []
         if let exe = Bundle.main.executableURL?.deletingLastPathComponent() {
             dirs.append(exe.deletingLastPathComponent().appendingPathComponent("Helpers").path)
@@ -22,15 +21,20 @@ enum CLI {
         let home = ProcessInfo.processInfo.environment["HOME"] ?? NSHomeDirectory()
         dirs += ["\(home)/.local/bin", "/opt/homebrew/bin", "/usr/local/bin"]
         dirs += (ProcessInfo.processInfo.environment["PATH"] ?? "").split(separator: ":").map(String.init)
-        let appExecutable = Bundle.main.bundleURL.pathExtension == "app" ? Bundle.main.executableURL : nil
-        let appID = appExecutable.flatMap { try? fm.attributesOfItem(atPath: $0.path)[.systemFileNumber] as? NSNumber }
-        let appDevice = appExecutable.flatMap { try? fm.attributesOfItem(atPath: $0.path)[.systemNumber] as? NSNumber }
-        for d in dirs {
-            let p = d + "/noodle"
-            guard fm.isExecutableFile(atPath: p) else { continue }
-            if let appID, let appDevice, let attributes = try? fm.attributesOfItem(atPath: p),
-               attributes[.systemFileNumber] as? NSNumber == appID, attributes[.systemNumber] as? NSNumber == appDevice { continue }
-            return URL(fileURLWithPath: p)
+        return locate(in: dirs, excluding: Bundle.main.executableURL)
+    }
+
+    /// A standalone Noodle executable can also resolve as "noodle". Compare the files, including link targets.
+    static func locate(in directories: [String], excluding app: URL?) -> URL? {
+        var executable = stat()
+        let known = app.map { stat($0.path, &executable) == 0 } ?? false
+        for directory in directories {
+            let path = directory + "/noodle"
+            guard FileManager.default.isExecutableFile(atPath: path) else { continue }
+            var candidate = stat()
+            guard stat(path, &candidate) == 0, (candidate.st_mode & S_IFMT) == S_IFREG else { continue }
+            if known, candidate.st_dev == executable.st_dev, candidate.st_ino == executable.st_ino { continue }
+            return URL(fileURLWithPath: path)
         }
         return nil
     }

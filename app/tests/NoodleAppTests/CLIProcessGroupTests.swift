@@ -2,6 +2,27 @@ import Foundation
 import Testing
 @testable import NoodleApp
 
+@Test func commandLookupSkipsTheAppAndItsAliases() throws {
+    let root = try scratchDir()
+    let fm = FileManager.default
+    defer { try? fm.removeItem(at: root) }
+    let app = root.appendingPathComponent("Noodle")
+    try Data().write(to: app)
+    try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: app.path)
+    let hardLink = root.appendingPathComponent("first/noodle")
+    let symlink = root.appendingPathComponent("second/noodle")
+    let helper = root.appendingPathComponent("third/noodle")
+    for file in [hardLink, symlink, helper] {
+        try fm.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+    }
+    try fm.linkItem(at: app, to: hardLink)
+    try fm.createSymbolicLink(at: symlink, withDestinationURL: app)
+    try fm.copyItem(at: app, to: helper)
+    let search = [root.path, hardLink.deletingLastPathComponent().path, symlink.deletingLastPathComponent().path]
+    #expect(CLI.locate(in: search, excluding: app) == nil)
+    #expect(CLI.locate(in: search + [helper.deletingLastPathComponent().path], excluding: app) == helper)
+}
+
 /// da39649: a CLI timeout or cancel kills the whole process group, so a Docker child of the CLI dies too.
 @Suite(.tags(.slow)) struct CLIProcessGroupTests {
     /// A fake CLI that starts a long-lived grandchild, records its pid, then waits on it.
