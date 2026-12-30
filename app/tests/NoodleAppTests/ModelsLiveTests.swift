@@ -1,8 +1,50 @@
 import Foundation
+import NoodleModels
 import Testing
 @testable import NoodleApp
 
 @MainActor struct ModelsLiveTests {
+    /// Opt-in, using two preinstalled packs and an isolated server home.
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["NOODLE_COMPARE_CLI"] != nil))
+    func compareInstalled() async throws {
+        let environment = ProcessInfo.processInfo.environment
+        let cli = URL(fileURLWithPath: try #require(environment["NOODLE_COMPARE_CLI"]))
+        let home = URL(fileURLWithPath: try #require(environment["NOODLE_HOME"])).resolvingSymlinksInPath()
+        let tempRoot = URL(fileURLWithPath: "/tmp", isDirectory: true).resolvingSymlinksInPath()
+        try #require(home.deletingLastPathComponent().path == tempRoot.path)
+        try #require(home.lastPathComponent.hasPrefix("noodle-compare."))
+        let store = ModelsPageStore(demo: false, chatHistory: ModelChatHistory())
+        store.runCommand = { args, timeout in await CLI.run(executable: cli, args, timeout: timeout) }
+        await store.refresh()
+        try #require(store.status.phase == .stopped)
+        let pair = [ModelRecommendationTests.liquid.id, environment["NOODLE_COMPARE_SECOND"] ?? "hf.co/Nanbeige/Nanbeige4.3-3B-GGUF:Q4_K_M"]
+        var replies = [ModelTrial]()
+        try await store.compare(pair, prompt: "Write one line of Python to return the last item of a list named items.") { _, result in
+            if let result {
+                print("Local comparison sample", result.summary)
+                replies.append(result)
+            }
+        }
+        #expect(replies.count == 2)
+        #expect(replies.allSatisfy { !$0.answer.isEmpty && $0.metrics != nil && $0.memory != nil })
+        #expect(store.chat.conversations.isEmpty)
+        try await store.reloadStatus()
+        #expect(store.status.phase == .stopped)
+
+        let plan = try #require(ModelRecommendation.pick(store.models.filter { $0.id == pair[0] }, goal: .memory,
+                                                         memory: ProcessInfo.processInfo.physicalMemory, containers: 0,
+                                                         benchmarks: .init(), speeds: store.speeds))
+        let ready = await store.apply(plan)
+        try #require(ready, Comment(rawValue: store.problem?.detail ?? "The optimized chat did not start"))
+        #expect(store.selectedModelID == pair[0])
+        #expect(store.chat.current?.settings == plan.settings)
+        await store.test("Write a Python expression for the sum of one and two.")
+        #expect(store.problem == nil)
+        #expect(!store.reply.isEmpty)
+        await store.perform(.stop)
+        #expect(store.status.phase == .stopped)
+    }
+
     @Test(.enabled(if: ProcessInfo.processInfo.environment["NOODLE_MODELS_APP_CLI"] != nil))
     func manageAndPrompt() async throws {
         let environment = ProcessInfo.processInfo.environment

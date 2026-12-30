@@ -11,6 +11,7 @@ struct ModelLibraryView: View {
     @State private var filter: ModelLibraryFilter
     @State private var kind: ModelKindFilter?
     @State private var selectedID: String?
+    @State private var benchmarks = ModelBenchmarks()
     let totalMemory: UInt64
     let bandwidth: Double
 
@@ -39,7 +40,11 @@ struct ModelLibraryView: View {
                     VStack(alignment: .leading, spacing: Space.l) {
                         ModelLibraryControls(query: $query, filter: $filter, kind: $kind, compact: compact,
                                              busy: store.busy, models: store.models, downloading: downloading,
-                                             importModel: importModel, refresh: { Task { await store.refresh() } })
+                                             importModel: importModel, refresh: { Task { await store.refresh(); await refreshAdvice() } })
+                        if query.isEmpty, kind == nil, filter == .all || filter == .installed {
+                            ModelForYouView(store: store, models: shown, memory: totalMemory, benchmarks: benchmarks,
+                                            selectModel: selectModel)
+                        }
                         if filter != .downloading, let hf = ModelLibraryHuggingFace.reference(query, catalog: store.models),
                            !store.models.contains(where: { $0.id == hf.id }) {
                             ModelLibraryHuggingFaceRow(reference: hf, busy: store.busy,
@@ -66,9 +71,17 @@ struct ModelLibraryView: View {
             .task {
                 // Opening the library again picks up what other apps downloaded since; the page loads it the first time.
                 if store.hasLoaded { await store.refreshWhenIdle() }
-                await store.loadContainerMemory()
+                await refreshAdvice()
             }
             .pageSummary(Fmt.count(store.models.count, "model"))
+        }
+    }
+
+    private func refreshAdvice() async {
+        await store.loadContainerMemory()
+        if let home = store.chat.home {
+            let updated = await ModelBenchmarks.load(home: home)
+            if !Task.isCancelled { benchmarks = updated }
         }
     }
 
@@ -85,11 +98,8 @@ struct ModelLibraryView: View {
     @ViewBuilder private func list(_ shown: [LocalModel], selected: LocalModel?, compact: Bool) -> some View {
         let others = shown.filter { $0.source != nil }
         let groups = ModelLibraryPolicy.sections(shown.filter { $0.source == nil }, totalMemory: totalMemory, bandwidth: bandwidth,
-                                                 picks: query.isEmpty && filter == .all && kind == nil)
+                                                 picks: false)
         VStack(alignment: .leading, spacing: Space.l) {
-            if !groups.picked.isEmpty {
-                section(Text("Picked for your Mac"), groups.picked, selected: selected, compact: compact)
-            }
             ForEach(groups.tiers, id: \.tier) { group in
                 section(Text(group.tier.title), group.models, selected: selected, compact: compact)
             }

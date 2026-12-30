@@ -217,7 +217,7 @@ func cmdModel(_ args: [String]) {
 
 /// The commands that name a model or file: pull, run, import, rm, serve and the internal launch.
 private func modelIDCommand(_ args: [String], store: ModelStore, runner: ModelRunner) throws {
-    let takesID = ["pull", "run", "serve", "rm"].contains(args[0])
+    let takesID = ["pull", "run", "serve", "rm", "_compare-start"].contains(args[0])
     if takesID, args[1].hasPrefix("-") { throw CLIError.usage("unknown option \(args[1])\n" + modelUsage) }
     let id: String
     if takesID, args[1].hasPrefix("hf.co/") {
@@ -260,6 +260,22 @@ private func modelIDCommand(_ args: [String], store: ModelStore, runner: ModelRu
             try runner.serve(id, host: binding.host, port: binding.port, keepAlive: keepAlive, keeping: chosen)
         }
         out("Serving \(id) at \((status.namedBaseURL ?? status.baseURL)?.absoluteString ?? "")")
+    case "_compare-start" where args.count == 2:
+        // Check and launch under the same lock. A comparison never takes over an existing server.
+        let sessionID = try store.withLock("operation") {
+            guard runner.liveSession() == nil else { throw CLIError("Stop the running model before comparing.") }
+            let binding = try ModelBinding(arguments: [])
+            _ = try runner.serve(id, host: binding.host, port: binding.port)
+            guard let session = runner.liveSession(), session.model == id else { throw CLIError("The model stopped.") }
+            return session.id
+        }
+        out(sessionID)
+    case "_compare-stop" where args.count == 3:
+        try store.withLock("operation") {
+            guard let session = runner.liveSession(), session.id == args[2], session.model == id else { return }
+            guard !runner.otherModelLoaded(than: id) else { throw CLIError("The server is in use. Stop it when you’re done.") }
+            try runner.stop(onlyID: session.id)
+        }
     case "_smaller-context":
         let (rest, chosen) = try modelMinContextOption(Array(args.dropFirst(2)))
         guard rest.isEmpty else { throw CLIError.usage(modelUsage) }

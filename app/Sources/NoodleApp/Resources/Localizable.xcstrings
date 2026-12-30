@@ -74,12 +74,32 @@
         }
       }
     },
+    "%@ · %@ · 2,048 tokens" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · %2$@ · 2,048 tokens"
+          }
+        }
+      }
+    },
     "%@ · %@ · undone" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
             "value" : "%1$@ · %2$@ · undone"
+          }
+        }
+      }
+    },
+    "%@ · %@ MB peak" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ · %2$@ MB peak"
           }
         }
       }
@@ -113,6 +133,9 @@
           }
         }
       }
+    },
+    "%@ · Mac mini M4, 16 GB" : {
+
     },
     "%@ · stopped at %lld s" : {
       "localizations" : {
@@ -153,6 +176,9 @@
           }
         }
       }
+    },
+    "%@ after reply" : {
+
     },
     "%@ already exists and Noodle did not write it. Move it aside, then try again." : {
 
@@ -225,6 +251,16 @@
     },
     "%@ has to be set up first. Press New Task: what you wrote is still there." : {
 
+    },
+    "%@ helper checks · %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ helper checks · %2$@"
+          }
+        }
+      }
     },
     "%@ in" : {
 
@@ -439,6 +475,9 @@
     "%@ out" : {
 
     },
+    "%@ passed" : {
+
+    },
     "%@ prefers %@, which isn't installed. Get it from Library, or keep chatting with the current model." : {
       "localizations" : {
         "en" : {
@@ -477,6 +516,9 @@
     "%@ s" : {
 
     },
+    "%@ s to first token" : {
+
+    },
     "%@ s to first word" : {
 
     },
@@ -485,6 +527,16 @@
     },
     "%@ Showing the last loaded containers." : {
 
+    },
+    "%@ solved · %lld on the first try" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ solved · %2$lld on the first try"
+          }
+        }
+      }
     },
     "%@ stop here, %@" : {
       "localizations" : {
@@ -513,6 +565,9 @@
 
     },
     "%@ tok/s" : {
+
+    },
+    "%@ tok/s in a chat on this Mac" : {
 
     },
     "%@ tok/s, measured on this Mac" : {
@@ -943,6 +998,9 @@
     "%lld to look at" : {
 
     },
+    "%lld tokens" : {
+
+    },
     "%lld tools for your chats" : {
 
     },
@@ -1037,6 +1095,9 @@
     "A message can hold up to %lld documents." : {
 
     },
+    "A model must fit in memory and pass unit tests for 5 of 6 fixes, including 4 on the first try." : {
+
+    },
     "A pinned model is never unloaded for being idle. Noodle unloads it only when memory is critical." : {
 
     },
@@ -1050,6 +1111,9 @@
 
     },
     "A second machine with everything on the disk of the first, also keys and logins you stored there. It gets its own address, machine ID and SSH host keys." : {
+
+    },
+    "About %@ of memory · smallest estimated fit" : {
 
     },
     "About %@ tokens in every message" : {
@@ -1471,7 +1535,13 @@
     "Attached video, %@" : {
 
     },
+    "Auto Optimize" : {
+
+    },
     "Automatic forwarding for LoadBalancer and NodePort services" : {
+
+    },
+    "Available" : {
 
     },
     "Average %@" : {
@@ -1522,6 +1592,9 @@
     "Binary or large file, so its content is not shown here. Uncheck it if you do not trust it." : {
 
     },
+    "Both models must fit separately in the current memory budget." : {
+
+    },
     "Both share the Mac folder %@." : {
 
     },
@@ -1535,6 +1608,9 @@
 
     },
     "Browsing runs a command inside the container." : {
+
+    },
+    "Bug fixes · 2,048 tokens" : {
 
     },
     "Build" : {
@@ -1711,6 +1787,9 @@
     "Chat from anywhere, with Tailscale on this Mac and your phone" : {
 
     },
+    "Chat history" : {
+
+    },
     "Chat on Your Phone" : {
 
     },
@@ -1837,6 +1916,9 @@
     "Choose this repo's folder on your Mac to see suggestions, check the workflows for mistakes and run them here with mocks." : {
 
     },
+    "Choose two installed models and a short prompt while the server is stopped." : {
+
+    },
     "Choose what to copy" : {
 
     },
@@ -1936,6 +2018,12 @@
     "Code to scan with your phone" : {
 
     },
+    "Coding" : {
+
+    },
+    "Coding tasks" : {
+
+    },
     "Collapsed" : {
 
     },
@@ -1949,6 +2037,9 @@
 
     },
     "Compare" : {
+
+    },
+    "Comparison stopped." : {
 
     },
     "Compose" : {
@@ -2263,6 +2354,9 @@
 
     },
     "Couldn’t copy the API key" : {
+
+    },
+    "Couldn’t identify the comparison server. Check Models before retrying." : {
 
     },
     "Couldn’t import the model" : {
@@ -2811,6 +2905,9 @@
     "Estimated guest working memory and its configured limit" : {
 
     },
+    "Estimated memory" : {
+
+    },
     "Every app and device that uses the old key stops working until you give it the new one. A running model restarts." : {
 
     },
@@ -2824,6 +2921,9 @@
 
     },
     "Every time" : {
+
+    },
+    "Everyday" : {
 
     },
     "Everyone goes on" : {
@@ -2925,6 +3025,9 @@
     "first %@ rows" : {
 
     },
+    "First model" : {
+
+    },
     "Fixed in %@" : {
 
     },
@@ -2947,6 +3050,9 @@
 
     },
     "Font size" : {
+
+    },
+    "For You" : {
 
     },
     "Force Stop" : {
@@ -3033,6 +3139,9 @@
     "Go Back" : {
 
     },
+    "Goal" : {
+
+    },
     "GPU" : {
 
     },
@@ -3046,6 +3155,9 @@
 
     },
     "Health" : {
+
+    },
+    "Helper checks" : {
 
     },
     "Hide %@" : {
@@ -3245,6 +3357,9 @@
     "Inside containers" : {
 
     },
+    "Install both models to run a prompt." : {
+
+    },
     "Install macOS" : {
 
     },
@@ -3390,6 +3505,9 @@
 
     },
     "Larger than 100 MB, the limit for Apply. Copy it yourself if you want it." : {
+
+    },
+    "Last chat" : {
 
     },
     "Last chat request" : {
@@ -3623,10 +3741,16 @@
     "Looking…" : {
 
     },
+    "Low Memory" : {
+
+    },
     "Mac CPU" : {
 
     },
     "Mac memory" : {
+
+    },
+    "Mac mini M4 · 16 GB. Coding allows one retry. Helper checks use different prompts. Process peaks exclude reclaimable mapped weights." : {
 
     },
     "machine running" : {
@@ -3938,7 +4062,13 @@
     "No change" : {
 
     },
+    "No chat model fits the current memory budget." : {
+
+    },
     "No chats match" : {
+
+    },
+    "No coding pick yet" : {
 
     },
     "No commands run yet" : {
@@ -3992,7 +4122,13 @@
     "No longer here in the copy: deleted, renamed, or moved into a folder the review skips, such as node_modules. Apply moves your file to the Trash." : {
 
     },
+    "No M4 benchmark yet" : {
+
+    },
     "No matches" : {
+
+    },
+    "No matching benchmark yet · about %@ of memory" : {
 
     },
     "No matching tables" : {
@@ -4140,6 +4276,9 @@
 
     },
     "Noodle checks the files before adding this model to your library." : {
+
+    },
+    "Noodle chooses the engine and cache at launch. Chat history limits what gets sent with each message. You can change these settings in Chat." : {
 
     },
     "Noodle could not open %@." : {
@@ -4337,6 +4476,9 @@
     "On · 1 job running" : {
 
     },
+    "On disk" : {
+
+    },
     "On iPhone: Settings, General, VPN & Device Management, then General, About, Certificate Trust Settings." : {
 
     },
@@ -4359,6 +4501,9 @@
 
     },
     "Once per person" : {
+
+    },
+    "One at a time · 512 tokens each · no tools or chat history" : {
 
     },
     "One row per person is in" : {
@@ -4485,6 +4630,9 @@
 
     },
     "Opens a small question box over whatever you are doing." : {
+
+    },
+    "Optimize for" : {
 
     },
     "Optional, replaces the distro" : {
@@ -4625,9 +4773,6 @@
 
     },
     "Picked because it fits the memory in this Mac." : {
-
-    },
-    "Picked for your Mac" : {
 
     },
     "PID" : {
@@ -4905,6 +5050,9 @@
     "Refresh Sources" : {
 
     },
+    "Refresh the library and try again." : {
+
+    },
     "Refusing to save outside Downloads" : {
 
     },
@@ -5018,6 +5166,9 @@
 
     },
     "reply" : {
+
+    },
+    "Reply limit" : {
 
     },
     "Repo" : {
@@ -5214,6 +5365,9 @@
     "Run a test container" : {
 
     },
+    "Run Both" : {
+
+    },
     "Run docker compose up in a project folder. It appears here as soon as it starts." : {
 
     },
@@ -5300,6 +5454,9 @@
       }
     },
     "Running now" : {
+
+    },
+    "Running…" : {
 
     },
     "Runs show up here once a workflow has run." : {
@@ -5436,6 +5593,9 @@
 
     },
     "Searching Docker Hub…" : {
+
+    },
+    "Second model" : {
 
     },
     "Secret stored in the image" : {
@@ -5582,6 +5742,9 @@
     "Setup" : {
 
     },
+    "Setup changed" : {
+
+    },
     "Setup did not finish. Delete this machine and create it again." : {
 
     },
@@ -5601,6 +5764,9 @@
 
     },
     "Shift-Return for a new line" : {
+
+    },
+    "Short repairs · 128 tokens" : {
 
     },
     "Shortcut" : {
@@ -5862,6 +6028,9 @@
     "Start macOS" : {
 
     },
+    "Start New Chat" : {
+
+    },
     "Start Noodle Containers" : {
 
     },
@@ -5920,6 +6089,9 @@
 
     },
     "Starting engine…" : {
+
+    },
+    "Starting model" : {
 
     },
     "Starting the container…" : {
@@ -6037,7 +6209,13 @@
     "Stop the running container to sleep the Linux VM." : {
 
     },
+    "Stop the running model before comparing." : {
+
+    },
     "Stop the running model before starting another" : {
+
+    },
+    "Stop the running model first." : {
 
     },
     "Stopped" : {
@@ -6339,6 +6517,9 @@
     "The local model address has characters that can't be used. Restart Noodle's engine and try again." : {
 
     },
+    "The local server changed." : {
+
+    },
     "The machine stops and starts again." : {
 
     },
@@ -6348,7 +6529,13 @@
     "The model answered with an error: %@" : {
 
     },
+    "The model didn’t finish starting." : {
+
+    },
     "The model reads the description of every tool that is on. Turn off the ones you don’t need." : {
+
+    },
+    "The model returned no answer." : {
 
     },
     "The model sent %@ with arguments that are not JSON. It was told and can try again." : {
@@ -6509,6 +6696,12 @@
 
     },
     "Think before answering" : {
+
+    },
+    "Thinking and tools" : {
+
+    },
+    "Thinking on, tools off" : {
 
     },
     "Thinking…" : {
@@ -6699,6 +6892,9 @@
 
     },
     "Try Sample Data" : {
+
+    },
+    "Try the same prompt on both models" : {
 
     },
     "Try uname -a or ls /." : {

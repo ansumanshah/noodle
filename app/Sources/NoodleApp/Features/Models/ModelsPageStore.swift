@@ -8,7 +8,7 @@ final class ModelsPageStore {
     /// The assistants sheet; the window toolbar's assistant menu opens it, the chat page presents it.
     var showsAssistants = false
     enum Activity: Equatable {
-        case refresh, prompt, copyKey
+        case refresh, prompt, copyKey, comparing
         case command(Command)
     }
 
