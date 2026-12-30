@@ -22,6 +22,7 @@ import Testing
         let sheet = DataConnectSheet(store: DataStore(secrets: .memory()), review: review)
         ViewText(sheet, "Import").expect(shows: ["Embedded logins (1)", "Missing or unsupported addresses (2)", "Duplicates (1)", "Check the server"],
                                          hides: ["private.example", "reader@"])
+        ViewText(sheet, "Import login").expect(shows: ["server address and login in Keychain so you can reconnect"], hides: ["SQLite file path"])
         let capture = await RenderHarness.render(sheet, name: "data-import-review", size: CGSize(width: 520, height: 570), compositeAppKitControls: false)
         #expect(capture.inkRatio > 0)
     }

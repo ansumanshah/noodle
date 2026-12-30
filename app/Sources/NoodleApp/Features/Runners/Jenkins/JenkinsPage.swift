@@ -41,7 +41,7 @@ struct JenkinsPage: View {
         .pageActions(store.server == nil ? [] : [PageAction(id: "disconnect-jenkins", title: "Disconnect Jenkins", symbol: "eject", disabled: store.demo) { disconnecting = true }])
         .sheet(item: $connecting) { start in
             ServiceConnectSheet(title: "Connect Jenkins", example: "https://jenkins.example.com", asksName: true,
-                                hint: "Make a token in Jenkins, on your own page under Security. Leave both empty if anyone may read this Jenkins. Saved in your Keychain.",
+                                hint: "Create a token in Jenkins under Security. Noodle saves your login in Keychain to check builds. For public access, leave both fields blank.",
                                 address: start.address, user: start.user) { try await store.connect($0, user: $1, token: $2) }
         }
         .alert("Disconnect Jenkins?", isPresented: $disconnecting) {

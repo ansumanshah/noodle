@@ -11,6 +11,7 @@ struct ToolServerSecrets: Sendable {
     var isBlocked: @Sendable (UUID) -> Bool = { _ in false }
 
     private static let service = "dev.getnoodle.tools"
+    private static let label = "Noodle"
     static let shared = forSession(ProcessInfo.processInfo.environment, persistent: .keychain)
 
     /// A background run with its own data directory must not open the user's login Keychain.
@@ -21,7 +22,12 @@ struct ToolServerSecrets: Sendable {
     }
 
     static func attributes(for data: Data) -> [String: Any] {
-        [kSecValueData as String: data, kSecAttrLabel as String: "Noodle"]
+        [kSecValueData as String: data, kSecAttrLabel as String: label]
+    }
+
+    static func labelUpdate(for existing: String?) -> [String: Any]? {
+        guard existing == "Noodle tools" else { return nil }
+        return [kSecAttrLabel as String: label]
     }
 
     private static func query(_ id: UUID) -> [String: Any] {
@@ -31,11 +37,20 @@ struct ToolServerSecrets: Sendable {
     static let keychain = ToolServerSecrets(load: { id in
         let context = LAContext()
         context.interactionNotAllowed = true
-        let ask = query(id).merging([kSecReturnData as String: true, kSecMatchLimit as String: kSecMatchLimitOne,
-                                     kSecUseAuthenticationContext as String: context]) { $1 }
+        var match = query(id)
+        match[kSecUseAuthenticationContext as String] = context
+        let ask = match.merging([kSecReturnData as String: true, kSecReturnAttributes as String: true,
+                                 kSecMatchLimit as String: kSecMatchLimitOne]) { $1 }
         var item: CFTypeRef?
-        guard SecItemCopyMatching(ask as CFDictionary, &item) == errSecSuccess, let data = item as? Data else { return [:] }
-        return (try? JSONDecoder().decode([String: String].self, from: data)) ?? [:]
+        guard SecItemCopyMatching(ask as CFDictionary, &item) == errSecSuccess,
+              let fields = item as? [String: Any], let data = fields[kSecValueData as String] as? Data,
+              let values = try? JSONDecoder().decode([String: String].self, from: data) else { return [:] }
+        // Only relabel an item this app can already read. A denied rename must not break the connection.
+        if let old = fields[kSecAttrLabel as String] as? String, let change = labelUpdate(for: old) {
+            match[kSecAttrLabel as String] = old
+            SecItemUpdate(match as CFDictionary, change as CFDictionary)
+        }
+        return values
     }, save: { id, values in
         guard !values.isEmpty else {
             let status = SecItemDelete(query(id) as CFDictionary)

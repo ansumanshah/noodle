@@ -1,5 +1,6 @@
 import AppKit
 @testable import NoodleCore
+import Security
 import SQLite3
 import SwiftUI
 import Testing
@@ -25,8 +26,23 @@ func savedDatabasePrivacyWindow() async throws {
     try await initial.connect(file.path, key: "")
     await initial.settle()
 
+    // Reproduce the previous release's label on this test's item only.
+    let match: [String: Any] = [kSecClass as String: kSecClassGenericPassword,
+                                kSecAttrService as String: "dev.getnoodle.tools", kSecAttrAccount as String: id.uuidString]
+    func label() -> String? {
+        var query = match
+        query[kSecReturnAttributes as String] = true
+        var item: CFTypeRef?
+        guard SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess else { return nil }
+        return (item as? [String: Any])?[kSecAttrLabel as String] as? String
+    }
+    try #require(label() == "Noodle")
+    let oldLabel = [kSecAttrLabel as String: "Noodle tools"]
+    try #require(SecItemUpdate(match as CFDictionary, oldLabel as CFDictionary) == errSecSuccess)
+    try #require(label() == "Noodle tools")
     let store = DataStore(id: id, secrets: isolated)
     try #require(store.isSaved)
+    #expect(label() == "Noodle")
     await store.open()
     await store.settle()
     try #require(store.schema?.table("orders") != nil)
@@ -61,4 +77,5 @@ func savedDatabasePrivacyWindow() async throws {
     #expect(console.output == nil)
     #expect(store.release())
     #expect(vault.load(id).isEmpty && !vault.isBlocked(id))
+    #expect(label() == nil)
 }

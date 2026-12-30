@@ -1268,6 +1268,9 @@
     "Anthropic API key" : {
 
     },
+    "Anthropic API key (optional)" : {
+
+    },
     "Anthropic’s Claude receives new questions and table details. When Noodle can reuse a plan, it asks only the database. Result rows stay on this Mac." : {
 
     },
@@ -1398,9 +1401,6 @@
 
     },
     "Ask for a count, total or average across the whole table. You can group by one column." : {
-
-    },
-    "Ask for a token of an Argo CD account that may only get applications. Saved in your Keychain." : {
 
     },
     "Ask for every command" : {
@@ -1859,6 +1859,9 @@
 
     },
     "Claude is choosing what to count…" : {
+
+    },
+    "Claude needs an Anthropic API key. Charts and on-device chat work without one." : {
 
     },
     "Claude never sees" : {
@@ -2329,6 +2332,9 @@
 
     },
     "Create" : {
+
+    },
+    "Create a token in Jenkins under Security. Noodle saves your login in Keychain to check builds. For public access, leave both fields blank." : {
 
     },
     "Create an isolated Ubuntu or Alpine environment with its own IP and home folder." : {
@@ -3678,9 +3684,6 @@
     "Make a second Mac from this one. It takes almost no space until the two differ." : {
 
     },
-    "Make a token in Jenkins, on your own page under Security. Leave both empty if anyone may read this Jenkins. Saved in your Keychain." : {
-
-    },
     "Make an access key with only this policy and connect with it. In MinIO, add it under Policies." : {
 
     },
@@ -4181,6 +4184,21 @@
     "Noodle only reads. It never changes your data." : {
 
     },
+    "Noodle saves the server address and login in Keychain so you can reconnect." : {
+
+    },
+    "Noodle saves these values in Keychain and passes them to the server when it starts. Give each key only the access it needs." : {
+
+    },
+    "Noodle saves this key in Keychain for Claude and Tasks. Anthropic charges for each question." : {
+
+    },
+    "Noodle saves this key in Keychain to pay for API calls. %@ never sees the key." : {
+
+    },
+    "Noodle saves your login or SQLite file path in Keychain so you can reconnect." : {
+
+    },
     "Noodle skipped these entries." : {
 
     },
@@ -4188,6 +4206,9 @@
 
     },
     "Noodle updates" : {
+
+    },
+    "Noodle uses Keychain to reopen saved databases, including sample connections." : {
 
     },
     "Noodle uses this name for the disk a restore replaces." : {
@@ -4520,6 +4541,9 @@
     "Password protected" : {
 
     },
+    "Paste a connection string for PostgreSQL, MySQL, MariaDB, SQL Server, ClickHouse, MongoDB, DynamoDB, Elasticsearch, Redis, S3 or RabbitMQ." : {
+
+    },
     "Paste a server’s setup first." : {
 
     },
@@ -4637,9 +4661,6 @@
 
     },
     "postgres://name:password@host:5432/database" : {
-
-    },
-    "PostgreSQL, MySQL, MariaDB, SQL Server, ClickHouse, MongoDB, DynamoDB, Elasticsearch, Redis, S3 or RabbitMQ. Your hosting provider calls it the connection string or database URL. Saved in your Keychain." : {
 
     },
     "Prefer the terminal?" : {
@@ -5333,15 +5354,6 @@
 
     },
     "Saved chats could not be opened. New chats will stay in memory; the existing file has been kept." : {
-
-    },
-    "Saved in your Keychain and shared with Tasks. Anthropic charges this key for each question." : {
-
-    },
-    "Saved in your Keychain. The server gets them, so use keys with only the access it needs." : {
-
-    },
-    "Saved in your Keychain. The task pays with this key; %@ itself never sees it." : {
 
     },
     "Saves everything on the machine’s disk. Running programs, and files in a folder shared from your Mac, are not part of it." : {
@@ -6194,9 +6206,6 @@
     "The changes could not be undone: %@" : {
 
     },
-    "The charts work without it. Asking in your own words needs an Anthropic API key." : {
-
-    },
     "The chat could not be saved. It is still available in this window." : {
 
     },
@@ -6783,6 +6792,9 @@
 
     },
     "Use a login that can only read" : {
+
+    },
+    "Use a token limited to reading applications. Noodle saves it in Keychain to check their status in Argo CD." : {
 
     },
     "Use Another…" : {

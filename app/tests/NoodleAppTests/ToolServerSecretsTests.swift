@@ -9,6 +9,15 @@ struct ToolServerSecretsTests {
         #expect(attributes[kSecAttrLabel as String] as? String == "Noodle")
     }
 
+    @Test func renamingAnOlderItemOnlyChangesItsLabel() throws {
+        let update = try #require(ToolServerSecrets.labelUpdate(for: "Noodle tools"))
+        #expect(update.count == 1)
+        #expect(update[kSecAttrLabel as String] as? String == "Noodle")
+        #expect(ToolServerSecrets.labelUpdate(for: "Noodle") == nil)
+        #expect(ToolServerSecrets.labelUpdate(for: "Custom label") == nil)
+        #expect(ToolServerSecrets.labelUpdate(for: nil) == nil)
+    }
+
     @Test func anIsolatedBackgroundSessionCannotReadOrChangeSavedConnections() throws {
         let saved = ToolServerSecrets.memory(), id = UUID()
         try saved.save(id, ["name": "Personal"])

@@ -90,7 +90,7 @@ import Testing
         await shot("models-tasks-new-codex-setup", TasksDemo.store).expect(shows: ["Codex is not set up yet", "Set Up Codex", "sends what it reads to OpenAI"], hides: ["Start", "API key"])
         let ready = TasksStore(root: testFolder.appendingPathComponent("none"), secrets: .memory(), demo: true)
         ready.sandboxes = [.claude, .codex]
-        await shot("models-tasks-new-codex", ready).expect(shows: ["OpenAI API key", "Start"], hides: ["Set Up", "Anthropic"])
+        await shot("models-tasks-new-codex", ready).expect(shows: ["OpenAI API key", "Start", "Keychain to pay for API calls"], hides: ["Set Up", "Anthropic"])
         #expect(TaskDraft.name("gpt-6.2-sol") == "GPT-6.2 Sol" && TaskDraft.name("gpt-6-luna") == "GPT-6 Luna")
     }
 }

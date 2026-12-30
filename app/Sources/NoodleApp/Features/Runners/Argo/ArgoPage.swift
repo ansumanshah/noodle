@@ -41,7 +41,7 @@ struct ArgoPage: View {
         .pageActions(store.server == nil ? [] : [PageAction(id: "disconnect-argo", title: "Disconnect Argo CD", symbol: "eject", disabled: store.demo) { disconnecting = true }])
         .sheet(isPresented: $connecting) {
             ServiceConnectSheet(title: "Connect Argo CD", example: "https://argocd.example.com",
-                                hint: "Ask for a token of an Argo CD account that may only get applications. Saved in your Keychain.",
+                                hint: "Use a token limited to reading applications. Noodle saves it in Keychain to check their status in Argo CD.",
                                 address: store.server?.url.absoluteString ?? "") { address, _, token in try await store.connect(address, token: token) }
         }
         .alert("Disconnect Argo CD?", isPresented: $disconnecting) {

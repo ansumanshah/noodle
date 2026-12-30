@@ -247,6 +247,8 @@ private struct DataWelcome: View {
                     }
                     .disabled(store.demo).padding(.top, Space.xs)
                     .motion(Motion.standard, value: store.progress)
+                    Text("Noodle uses Keychain to reopen saved databases, including sample connections.")
+                        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
                 if !store.nearby.isEmpty { found.transition(.opacity) }
                 if let answer = DataDemo.weekly {

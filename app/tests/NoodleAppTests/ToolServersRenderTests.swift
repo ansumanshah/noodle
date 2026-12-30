@@ -25,7 +25,8 @@ import Testing
         await shot("models-tools-add", CGSize(width: 520, height: 330), ToolServerSheet(store: store) { _ in })
         await shot("models-tools-check", CGSize(width: 520, height: 520), ToolServerSheet(store: store, draft: draft) { _ in })
         ViewText(ToolServerSheet(store: store) { _ in }, "add").expect(shows: ["Add Tools", "Paste the setup"])
-        ViewText(ToolServerSheet(store: store, draft: draft) { _ in }, "check").expect(shows: ["/x is not a folder", "/Users/me/Notes", "Can change files"])
+        ViewText(ToolServerSheet(store: store, draft: draft) { _ in }, "check")
+            .expect(shows: ["/x is not a folder", "/Users/me/Notes", "Can change files", "Keychain", "passes them to the server"])
     }
 
     @Test func approval() async {

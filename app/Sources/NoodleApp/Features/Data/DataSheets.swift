@@ -39,7 +39,7 @@ struct DataConnectSheet: View {
             } else {
                 VStack(alignment: .leading, spacing: Space.xs) {
                     SecureField("Database address", text: $address, prompt: Text("postgres://name:password@host:5432/database")).textFieldStyle(.roundedBorder)
-                    Text("PostgreSQL, MySQL, MariaDB, SQL Server, ClickHouse, MongoDB, DynamoDB, Elasticsearch, Redis, S3 or RabbitMQ. Your hosting provider calls it the connection string or database URL. Saved in your Keychain.").font(.caption)
+                    Text("Paste a connection string for PostgreSQL, MySQL, MariaDB, SQL Server, ClickHouse, MongoDB, DynamoDB, Elasticsearch, Redis, S3 or RabbitMQ.").font(.caption)
                         .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     if address.hasPrefix("dynamodb:") {
                         Text("Charts and questions read whole tables, and AWS charges for that by their size.").font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
@@ -50,8 +50,12 @@ struct DataConnectSheet: View {
                     }.buttonStyle(.link).font(.callout).disabled(job != nil)
                 }
             }
+            let notice: LocalizedStringKey = servers.isEmpty
+                ? "Noodle saves your login or SQLite file path in Keychain so you can reconnect."
+                : "Noodle saves the server address and login in Keychain so you can reconnect."
+            Text(notice).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             let restriction = store.aiRestriction
-            if restriction == nil { DataKeyField(hasKey: store.hasKey, key: $key) }
+            if restriction == nil { DataKeyField(hasKey: store.hasKey, key: $key, optional: true) }
             DataPrivacyNote(restriction: restriction)
             if let problem { Text(problem).font(.callout).foregroundStyle(Status.errorInk).textSelection(.enabled).fixedSize(horizontal: false, vertical: true) }
             if !places.isEmpty {
@@ -147,7 +151,7 @@ struct DataKeySheet: View {
                 }
             } else {
                 Text("Claude Answers Your Questions").font(.title3.weight(.semibold))
-                Text("The charts work without it. Asking in your own words needs an Anthropic API key.").font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Text("Claude needs an Anthropic API key. Charts and on-device chat work without one.").font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 DataKeyField(hasKey: false, key: $key)
                 DataPrivacyNote()
                 if let problem { Text(problem).font(.callout).foregroundStyle(Status.errorInk).fixedSize(horizontal: false, vertical: true) }
@@ -169,6 +173,7 @@ struct DataKeySheet: View {
 struct DataKeyField: View {
     let hasKey: Bool
     @Binding var key: String
+    var optional = false
     @State private var replacing = false
 
     var body: some View {
@@ -180,8 +185,10 @@ struct DataKeyField: View {
                     Button("Replace…") { replacing = true }.buttonStyle(.link)
                 }
             } else {
-                SecureField("Anthropic API key", text: $key, prompt: Text("Anthropic API key")).textFieldStyle(.roundedBorder)
-                Text("Saved in your Keychain and shared with Tasks. Anthropic charges this key for each question.").font(.caption).foregroundStyle(.secondary)
+                let title: LocalizedStringKey = optional && !replacing ? "Anthropic API key (optional)" : "Anthropic API key"
+                SecureField(title, text: $key, prompt: Text(title)).textFieldStyle(.roundedBorder)
+                Text("Noodle saves this key in Keychain for Claude and Tasks. Anthropic charges for each question.")
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
         }
         .motion(Motion.standard, value: replacing)

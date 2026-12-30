@@ -124,7 +124,7 @@ import Testing
         policy.isCloudAIOff = true
         await CompanySettings.$testing.withValue(policy) {
             let hidden = ["Anthropic API key", "Save and Ask", "Replace…", "Save Key"]
-            ViewText(DataConnectSheet(store: data), "Managed connect").expect(hides: hidden)
+            ViewText(DataConnectSheet(store: data), "Managed connect").expect(shows: ["Keychain so you can reconnect"], hides: hidden)
             ViewText(DataDetailsSheet(store: data), "Managed database").expect(hides: hidden)
             ViewText(DataKeySheet(store: data), "Managed question").expect(hides: hidden)
             #expect(throws: CompanyRefusal.cloudAI) { try data.saveKeyAndContinue(Self.key) }
@@ -529,7 +529,12 @@ extension RenderTests {
         /// What Claude sees is said before anything connects.
         @Test func thePrivacyNoteComesFirst() {
             ViewText(DataConnectSheet(store: DataStore(secrets: .memory())), "connect")
-                .expect(shows: ["Claude sees", "table and column names", "Claude never sees", "your rows or the results", "Connect"])
+                .expect(shows: ["Claude sees", "table and column names", "Claude never sees", "your rows or the results", "Connect",
+                                "SQLite file path", "Keychain so you can reconnect", "Anthropic API key (optional)", "for Claude and Tasks", "Anthropic charges"])
+            ViewText(DataKeySheet(store: DataStore(secrets: .memory())), "Ask Claude")
+                .expect(shows: ["Claude needs an Anthropic API key", "Save and Ask"], hides: ["Anthropic API key (optional)"])
+            ViewText(DataPage(store: DataStore(secrets: .memory())), "Before trying the sample")
+                .expect(shows: ["Try Sample Data", "Keychain", "sample connections"])
         }
 
         /// The whole way with a real database and the real model: connect, ask, click. Off unless an address is given. Without a key it asks through the `claude` command. Pictures land in `render/data-live-*`.

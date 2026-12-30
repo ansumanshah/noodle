@@ -89,8 +89,8 @@ struct ToolServerSheet: View {
                     .labelStyle(.iconOnly).buttonStyle(.plain).foregroundStyle(.secondary).help("Leave this value out")
                 }
             }
-            Text("Saved in your Keychain. The server gets them, so use keys with only the access it needs.")
-                .font(.caption).foregroundStyle(.secondary)
+            Text("Noodle saves these values in Keychain and passes them to the server when it starts. Give each key only the access it needs.")
+                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
     }
 

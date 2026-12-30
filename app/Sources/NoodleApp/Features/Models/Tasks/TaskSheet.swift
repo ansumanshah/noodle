@@ -98,7 +98,8 @@ struct TaskSheet: View {
         } else {
             VStack(alignment: .leading, spacing: Space.xs) {
                 SecureField("\(draft.agent.company) API key", text: $key).textFieldStyle(.roundedBorder)
-                Text("Saved in your Keychain. The task pays with this key; \(draft.agent.name) itself never sees it.").font(.caption).foregroundStyle(.secondary)
+                Text("Noodle saves this key in Keychain to pay for API calls. \(draft.agent.name) never sees the key.")
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
         }
     }
