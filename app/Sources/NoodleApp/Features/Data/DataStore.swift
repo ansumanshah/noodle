@@ -14,6 +14,7 @@ final class DataStore: Identifiable {
     struct Outside: Sendable {
         var connect: @Sendable (DataAddress) async throws -> (schema: DataSchema, canWrite: Bool?, rows: AskData.Rows)
         var model: DataModel
+        var localPlan: @Sendable (LocalCalculation, String) async throws -> DataPlan = { try await $0.propose($1) }
         /// Any query, with the names of its columns.
         var query: (@Sendable (DataAddress, _ sql: String, _ zone: String) async throws -> DataConsole.Output)?
         var engineSocket: String?
@@ -460,10 +461,28 @@ final class DataStore: Identifiable {
         return false
     }
 
+    var chatTable: DataSchema.Table? {
+        guard let name = workspace.current?.browser?.table else { return nil }
+        return visibleSchema?.table(name)
+    }
+
     func askInChat() {
-        guard !chat.draft.isEmpty, enforceAccess(), let data, isAIAllowed() else { return }
+        guard !demo, !chat.draft.isEmpty, enforceAccess() else { return }
+        if chat.onDevice {
+            guard let table = chatTable else { return }
+            let calculation = LocalCalculation(table)
+            chat.propose { [localPlan = outside.localPlan] question in try await localPlan(calculation, question) }
+            return
+        }
+        guard let data, isAIAllowed() else { return }
         guard hasKey else { keyRequest = .chat; return }
         chat.ask(data)
+    }
+
+    func runInChat(_ id: UUID) {
+        guard !demo, enforceAccess(), let table = chatTable, let data,
+              chat.turns.last?.proposal?.measures.first?.source == table.name else { return }
+        chat.run(id, in: data)
     }
 
     func find(in browser: DataBrowser) {

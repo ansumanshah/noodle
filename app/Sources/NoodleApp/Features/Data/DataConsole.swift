@@ -34,7 +34,10 @@ final class DataConsole {
     var title: String { title(for: text) }
 
     private func title(for text: String) -> String {
-        if let name = text.firstMatch(of: /(?i)\bfrom\s+["`]?([\w.]+)/)?.1 { return String(localized: "Query: \(String(name))") }
+        if let name = text.firstMatch(of: /(?i)\bfrom\s+["`]?(\w+(?:["`]?\.["`]?\w+)*)/)?.1 {
+            let qualified = name.filter { $0 != "\"" && $0 != "`" }
+            return String(localized: "Query: \(String(qualified))")
+        }
         return String(localized: "Query \(number)")
     }
 

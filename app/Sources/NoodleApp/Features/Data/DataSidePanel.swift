@@ -8,11 +8,17 @@ struct DataSidePanel: View {
     @Bindable var workspace: DataWorkspace
 
     var body: some View {
+        @Bindable var chat = store.chat
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: Space.xxs) {
                 DataSideTab(title: String(localized: "Row"), selected: workspace.side == .row) { workspace.side = .row }
                 DataSideTab(title: String(localized: "Chat"), selected: workspace.side == .chat) { workspace.side = .chat }
                 Spacer(minLength: 0)
+                if workspace.side == .chat, !store.demo {
+                    Toggle("On this Mac", isOn: $chat.onDevice).toggleStyle(.switch).controlSize(.mini)
+                        .disabled(chat.isAsking).help("Use Apple Intelligence for this table. No question goes to Claude while this is on.")
+                        .accessibilityIdentifier("database-chat-local")
+                }
                 Button("Close", systemImage: "xmark") { workspace.side = nil }.labelStyle(.iconOnly).buttonStyle(.plain).foregroundStyle(.secondary).hoverFill()
             }
             .padding(.horizontal, Space.panel).padding(.vertical, Space.s)
@@ -112,11 +118,14 @@ struct DataChatView: View {
 
     var body: some View {
         @Bindable var chat = store.chat
-        let restriction = store.aiRestriction
+        let restriction = chat.onDevice ? nil : store.aiRestriction
+        let needsTable = chat.onDevice && store.chatTable == nil
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: Space.l) {
-                    if chat.turns.isEmpty { start }
+                    if chat.turns.isEmpty {
+                        if chat.onDevice { localStart } else { start }
+                    }
                     ForEach(chat.turns) { turn in result(turn) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, Space.s)
@@ -132,13 +141,16 @@ struct DataChatView: View {
                 } else {
                     Button("Send", systemImage: "arrow.up.circle.fill", action: store.askInChat)
                         .labelStyle(.iconOnly).font(.title).buttonStyle(.tonedLink).frame(width: Control.height, height: Control.height)
-                        .disabled(store.demo || restriction != nil || chat.draft.isEmpty)
+                        .disabled(store.demo || restriction != nil || needsTable || chat.draft.isEmpty)
                         .help("Send (Return)").accessibilityIdentifier("database-chat-send")
                 }
             }
             .padding(Space.xs).promptSurface(focused: focused)
             HStack(alignment: .firstTextBaseline, spacing: Space.s) {
-                if let restriction { Text(restriction) }
+                if chat.onDevice {
+                    if let table = store.chatTable { Text("On this Mac · \(table.name)") }
+                    else { Text("Select a table to ask on this Mac.") }
+                } else if let restriction { Text(restriction) }
                 else {
                     if store.demo { Text("Example chat. Nothing is sent.") }
                     else {
@@ -159,7 +171,14 @@ struct DataChatView: View {
     private func result(_ turn: DataChat.Turn) -> some View {
         VStack(alignment: .leading, spacing: Space.s) {
             Text(turn.question).font(.headline).fixedSize(horizontal: false, vertical: true)
-            if let answer = turn.answer {
+            if let plan = turn.proposal, let table = plan.measures.first?.source {
+                Text(plan.title).font(.title3.weight(.medium)).fixedSize(horizontal: false, vertical: true)
+                Text("All rows in \(table)").font(.callout).foregroundStyle(.secondary)
+                if store.chat.onDevice, store.chatTable?.name == table {
+                    Button("Run", systemImage: "play.fill") { store.runInChat(turn.id) }
+                        .buttonStyle(.neutralAction).accessibilityIdentifier("database-chat-run")
+                }
+            } else if let answer = turn.answer {
                 let clock = store.clock()
                 DataTile(answer: answer, clock: clock) { store.open(answer); store.showsAnswer() }
                 if let said = answer.takeaway(clock) { Text(said).fixedSize(horizontal: false, vertical: true) }
@@ -177,6 +196,16 @@ struct DataChatView: View {
             }
             .font(.callout)
         }
+    }
+
+    private var localStart: some View {
+        VStack(alignment: .leading, spacing: Space.s) {
+            Text("Ask about this table").font(.headline)
+            Text("Count rows, add up a column or find an average. You can group by one column.")
+            Text("Apple Intelligence suggests a calculation for all rows. You decide whether to run it.")
+                .foregroundStyle(.secondary)
+        }
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     private var start: some View {
