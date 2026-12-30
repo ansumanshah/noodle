@@ -94,3 +94,16 @@ Raw output: `benchmark-results/models-2026-11-and-12/glimmer-1.5/`.
 Cannot run either model on 16 GB. It accepts only 4- and 8-bit MLX weights (`src/weights.zig` infers bits per tensor and rejects others; `config.zig` `supportedBits` is 4 or 8). It maps each whole safetensors file into one Metal buffer (`src/metal.m`, `fm_wrap`) rather than streaming experts, and the smallest 4-bit checkpoints are about 17 GB (Inkling) and 19 GB (Qwen 4).
 
 Raw JSON per run: `benchmark-results/models-2026-11-and-12/16gb/`.
+
+## Local coding smoke test (2026-12-30)
+
+Mac mini M4, 16 GiB, macOS 27.3.1, llama.cpp b13494, [coding runner](../../bench/models-README.md#small-coding-jobs-on-a-16-gb-mac). One slot, 4K context, temperature zero, 128 generated tokens per attempt, up to one retry after a failing case. LFM3 1.7B Q4_K_M weighs 1,099,627,808 bytes. Each row is one run in the order shown. Decode is the median server rate for replies of at least eight tokens. Request time includes retries and excludes load. Peak footprint excludes reclaimable mapped weights.
+
+| Model | KV | Output | First pass | After feedback | Requests, s | Median tok/s | Peak footprint | Added swap |
+|---|---|---|---:|---:|---:|---:|---:|---:|
+| LFM3 1.7B | q8_0 | Free | 1/6 | 1/6 | 15.30 | 66.41 | 246 MB | 0 MiB |
+| LFM3 1.7B | f16 | Free | 1/6 | 1/6 | 15.46 | 65.49 | 292 MB | 0 MiB |
+
+Both unconstrained runs solved only the interval intersection. Extra function definitions and truncated reasoning failed the single-expression contract. The q8_0 run used 46 MB less peak process memory with the same score. Speed differences this small are inconclusive. The Mac already had about 2.9 GiB in swap. Qwen 4 failed admission before launch, so there is no fresh Qwen speed or coding score.
+
+To repeat these rows, run `python3 -B bench/coding.py lfm --unconstrained` then add `--cache f16`. The initial Nanbeige 4.3 3B load needed 4,713 MiB available and found 4,419 MiB. Later, memory pressure blocked the constrained-output comparison, free-form ask example and Nanbeige retry. No scores are assigned to skipped runs. The separate existing-engine client was checked against a synthetic loopback server.

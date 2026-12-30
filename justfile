@@ -37,6 +37,9 @@ gate:
 # CI runs exactly these recipes (docs/ci.md). Each one also runs here on a Mac.
 # Check the committed tree, including website files and intermediate commits.
 ci-release-checks:
+    python3 -B bench/test_coding.py
+    python3 -B bench/test_daily.py
+    python3 -B bench/test_bugfix.py
     python3 -B scripts/privacy.py check
     just test-publishing
     bash scripts/gen-notice.sh --check

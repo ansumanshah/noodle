@@ -76,3 +76,152 @@ Each JSON file retains prompts, request settings, raw SSE, event arrival times, 
 Inspect generated text and finish reasons before publishing. `finish_reason: length` means the output reached the requested cap. A complete benchmark report does not establish answer quality. Publish raw JSON with any chart and retain failures. For website evidence, repeat runs in alternating engine order and report the machine, model formats, sample counts, and limitations alongside the numbers.
 
 MLX 4-bit and GGUF `Q4_K_M` use different weight representations and quantization schemes. Matching the source model and parameter count does not make their weights numerically equal. Describe this as a comparison of these local serving configurations. Do not claim equal-weight inference, backend-only speed differences, or a general winner from these runs.
+
+## Small coding jobs on a 16 GB Mac
+
+Use Python 3.11+ and a local GGUF with the llama-server binary Noodle already installed.
+The runner uses one temporary loopback server, one slot, a 4,096-token context,
+8-bit K and V, and a 64 MiB prompt cache. It asks the template to disable thinking.
+Some templates ignore this request. It never downloads a model, changes settings
+or contacts your existing Noodle server.
+
+```sh
+echo 'Fix this Python bug and give one edge case: def pages(n, size): return n // size' | python3 bench/coding.py lfm --ask
+python3 bench/coding.py lfm
+python3 bench/coding.py nanbeige
+python3 bench/coding.py lfm --cache f16
+python3 bench/coding.py lfm --unconstrained
+python3 bench/coding.py served-model-name --port 8000
+```
+
+The aliases select installed Q4_K_M packs of LiquidAI LFM3 1.7B and Nanbeige 4.3 3B.
+You can also pass a trusted local GGUF path. For another build, use
+`--server /absolute/path/to/llama-server`. Use `--context 8192` for a larger excerpt.
+Include the failing test, the relevant function and its constraints in the prompt.
+Leave space for the response. Ask mode prints text to stdout and metrics to stderr.
+Review the suggestion before using it. Ask mode does not grade or apply it.
+
+Without `--ask`, the runner asks for six small Python repairs. Each must be one
+integer or boolean expression. By default a llama.cpp grammar requests one
+`return` line. Use `--unconstrained` to measure the same prompts without that
+format restriction. A bounded interpreter checks each answer against examples
+withheld from the prompt. On failure the model gets one retry with the first
+counterexample or a format error. The runner prints JSON including both attempts,
+the number correct on the first attempt and after feedback, total time spent on
+requests, and median server decode speed for replies at least eight tokens long.
+The score includes format failures. This smoke check covers short fixes only.
+
+For another engine, use `--port` with the exact served model ID. This sends only
+the six public tasks and retries to an existing OpenAI-compatible chat endpoint
+on 127.0.0.1. Choose a trusted local-only model. Use `--key-file` if required
+with a private key file as described above. No process is started or stopped.
+The engine controls memory, cache and context. Compare against `--unconstrained`
+with matching settings. Missing token timings appear as null.
+
+For servers the runner launches, pressure and swap are system-wide.
+The runner requires normal pressure and an
+estimated 2 GiB beyond the first weight file. At 6 GiB and above it also requires
+at most 1 GiB in swap. It stops its child on a pressure warning or more than
+192 MiB of swap growth. A split GGUF can occupy more than its first file.
+The process peak from macOS footprint excludes reclaimable mapped weights.
+Compare the same tasks and pack on an otherwise quiet machine. Run fixture tests
+with `python3 -B bench/test_coding.py`.
+
+## Mac mini measurements
+
+`bench/daily.py` connects a local Noodle installation to a localmodel.run checkout.
+Use Python 3.11+ on a base M4 Mac mini with 16 GiB. Set `SITE` to the site checkout.
+
+```sh
+python3 -B bench/daily.py list "$SITE"
+python3 -B bench/daily.py discover "$SITE"
+python3 -B bench/daily.py run "$SITE" --limit 3
+python3 -B bench/daily.py export "$SITE"
+```
+
+List shows eligible installed pairs and the last measurement date. Discover lists
+catalog candidates by release with the catalog's approximate Q4 size in GiB.
+Check the vendor, license, exact file and engine support before using
+`noodle model pull`. Discovery itself makes no downloads. Run uses the latest
+installed stable version of llama-server and mlx-serve for a single GGUF file
+of up to 8 GiB. The model's source must match one catalog ID. It checks the
+receipt SHA-256, starts each engine in a temporary home, and tests unseen
+combinations first, then the least recently measured. To select a pair, add
+`--model lfm3-1.7b --engine llama.cpp`. A successful pair runs at most once per day.
+
+Run on a quiet machine. Each session uses one request at a time, 4,096 tokens
+and unconstrained output. llama.cpp uses q8_0 and reports predicted tokens per
+second. The mlx-serve GGUF backend uses its default f16 cache. One short warm-up
+loads it on demand. For this backend, divide completion tokens after the first
+by the increase in the server's decode histogram for exactly one request.
+These are serving configurations. Differences can reflect the cache, model
+template, warm-up or timing method. Keep raw numbers alongside the scores.
+
+Raw reports stay under `$NOODLE_HOME/benchmarks/m4` (default `~/.noodle`).
+Export replays the six repairs, verifies summaries, and writes only approved
+fields into `src/data/noodle-m4.json` in the site checkout. It catches up missed
+days and fails on conflicts. Failed runs never become zeroes. Review the diff,
+run site tests, validation, build and link checks before publishing. Verify
+the [public feed](https://localmodel.run/api/benchmarks/mac-mini-m4-16gb.json)
+and [rendered measurements](https://localmodel.run/best-llm-for/apple-m4-16gb#benchmarks)
+after the deployment. The exporter does not commit or push. Run the daily
+fixture suite with `python3 -B bench/test_daily.py`.
+
+## Short coding tasks on the M4 Mac mini
+
+Mac mini M4, 16 GiB, macOS 27.3.1. The first pass found 19 distinct chat packs, counting both shards of a split GGUF together. Of 32 possible pairings, 5 GGUF architectures or variants are unsupported by the pinned mlx-serve. Six pairings completed on this busy machine. The scores below cover short expressions. Coding recommendations require the separate unit-tested suite described below.
+
+| Weights | Engine | First try | With feedback | Median tok/s | Requests, s | Peak process footprint |
+|---|---|---:|---:|---:|---:|---:|
+| Qwen 3.5 4B MLX 4-bit | mlx-serve | 1/6 | 2/6 | 33.37 | 11.426 | 3099 MB |
+| LFM3 1.7B Q4_K_M | llama.cpp | 1/6 | 1/6 | 63.46 | 15.442 | 248 MB |
+| LFM3 1.7B Q4_K_M | mlx-serve | 0/6 | 0/6 | 61.48 | 18.323 | 571 MB |
+| LFM3 Audio 2B Q4_K_M, text only | llama.cpp | 0/6 | 0/6 | 71.75 | 9.951 | 615 MB |
+| LFM3 Audio 2B Q4_K_M, text only | mlx-serve | 0/6 | 0/6 | 63.94 | 24.086 | 567 MB |
+| Qwen 3 0.6B MLX | mlx-serve | 0/6 | 0/6 | 418.07 | 3.214 | 924 MB |
+
+The benchmark uses the Python expression repairs from `bench/coding_tasks.py`. It asks for pagination, overlap, discounted tax, rotation, retry policy and signed rounding. Each answer has a 128-token limit and one retry with feedback. A bounded evaluator checks hidden examples. Format failures and truncated answers count as failures. Qwen 3.5 4B solved overlap immediately and rotation on retry. Twelve helper checks used for Everyday are a separate workload.
+
+One model at a time, one warm-up, 4096 context, temperature zero, seed 7, thinking requested off, no grammar. llama.cpp b13494 used q8_0 KV. mlx-serve 26.12.6 used native MLX defaults or GGUF f16. The audio projector loaded only on llama.cpp. Rates use attempts of eight or more tokens, from llama.cpp predicted speed or mlx-serve completion tokens after the first divided by the change in its decode histogram. Request time includes all attempts and excludes startup. The server metrics and tokenizers differ. Small samples can inflate rates. Each completed run reported zero swap growth. The macOS process peak excludes reclaimable mapped weights, so it cannot establish total memory required.
+
+### Incomplete coverage
+
+| Weights still missing a clean result | Engine coverage |
+|---|---|
+| Nanbeige 4.3 3B, Spark X2.6 4B, Gemma 4 E2B and E4B, Qwen 3.5 9B, Ternary Bonsai 2.5 27B GGUF | Both engines |
+| Qwen 4 35B A3B IQ1_S and IQ2_XXS, Inkling 2 Mini IQ2_XXS and Q2_K_XL, Muse Glimmer 1.5 30B GGUF | llama.cpp only |
+| Gemma 4 E4B, Inkling 2 Mini 2-bit and oQ2.5e, Ternary Bonsai 2 27B MLX | mlx-serve only |
+
+Some loads were deferred before starting. Others hit memory pressure, including one Nanbeige mlx-serve load where system swap grew 717 MiB before the monitor stopped the process. No partial run counts as zero. The monitor checks pressure and swap every half second, so the system can overshoot the 192 MiB stop threshold. Retry with normal pressure and at least 2 GiB of headroom beyond the weights, with another 2 GiB reserved for GGUF on mlx-serve. Large loads also require at most 1 GiB of existing swap.
+
+For You reads completed records from the local worker and private summaries in `benchmarks/vault` inside the Noodle home. Results must match hardware, engine version, model ID, format and pack size. Compare can show results below the recommendation threshold. A benchmark names the tested engine. Auto Optimize uses Noodle's regular launch policy.
+
+## Unit-tested bug fixes
+
+For You uses `python-bugfix-v1` for Coding. Compare keeps the earlier 128-token expression repairs separate. Neither those scores, helper checks nor public leaderboards can qualify a coding recommendation.
+
+Each model receives the full failing Python function, its contract and one failing test. Five more checks per function are withheld from the initial prompt. The six fixtures cover tax after a discount, HTTP download resumption, capped usage after refunds, missing samples during an outage, Noodle's streamed-weight memory estimate and rolling window boundaries. These are small reproducible functions. They do not measure multi-file work, editing tools or repository navigation.
+
+The grader parses a restricted Python subset and evaluates it with bounded integer operations, input-only loops and a step limit. It never executes a generated program or loads an import from the answer. All six checks must pass for a fix to count. Truncation, invalid format and unsupported syntax fail the attempt. Each failure gets one retry with feedback. Thinking is requested, with 2,048 generated tokens per attempt including reasoning, a 4,096-token context, temperature zero, seed 7 and one slot. The result includes the median server decode rate over attempts and the maximum process footprint across clean sessions. Mapped weights may be reclaimable.
+
+Use Python 3.11+ on a base M4 Mac mini with 16 GB. Supply the folder containing the exact original filenames from the Noodle catalog. The Qwen folder must contain both shards. The MLX folder must contain exactly the pinned files. The runner checks SHA-256 before inference and never downloads or deletes weights.
+
+| Alias | Pack | Engine |
+|---|---|---|
+| `qwen4` | Qwen 4 35B-A3B UD-IQ1_S | llama.cpp b13494 |
+| `inkling` | Inkling 2 Mini UD-IQ2_XXS | llama.cpp b13494 |
+| `gemma` | Gemma 4 E4B 4-bit | mlx-serve 26.12.6 |
+| `glimmer` | Muse Glimmer 1.5 30B IQ2_XXS | llama.cpp b13494 |
+| `gemma12` | Gemma 4 12B 4-bit, optional | mlx-serve 26.12.6 |
+
+```sh
+python3 -B bench/test_bugfix.py
+python3 -B bench/bugfix_run.py qwen4 "$QWEN4_DIR" --check
+python3 -B bench/bugfix_run.py qwen4 "$QWEN4_DIR"
+```
+
+`--check` verifies the host, engine path, file sizes and memory admission. Run one model at a time. Add `--idle-only` for a background invocation after 15 minutes without input. It stops on input, memory pressure or more than 192 MiB of system swap growth. A slow run can take several invocations. Rerun the same command to resume clean checkpoints. CPU expert placement and GPU placement have separate checkpoints. The runner requires normal pressure, 2 GiB of headroom over resident weights, and at most 1 GiB of existing swap for packs with at least 6 GiB resident.
+
+Answers stay under `benchmarks/private/python-bugfix-v1` in the Noodle home. Only after replaying every graded answer does the runner atomically write a summary under `benchmarks/bugfix`. The six outcome codes mean unresolved (0), passed immediately (1), or passed on retry (2). Neither directory feeds the website publisher. Open or refresh the Models library to load new summaries.
+
+A pick must fit beside running containers and solve at least five fixes with four on the first attempt. Rank by fixes, first attempts, installation, decode speed and estimated memory in that order. A qualifying downloadable model appears in All. On this Mac only considers installed models. Auto Optimize requests thinking, 2,048 reply tokens and no tools. Noodle still chooses placement at launch according to available memory.
