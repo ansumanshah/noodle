@@ -41,8 +41,8 @@ extension RenderTests {
             let store = ModelsPageStore(demo: true, demoState: .installed)
             let models = [ModelRecommendationTests.liquid, ModelRecommendationTests.gemma, ModelRecommendationTests.small]
             store.showDemoCatalog(models)
-            let plan = try #require(ModelRecommendation.pick(models, goal: .memory, memory: 16 << 30,
-                                                             containers: 0, benchmarks: .init(), speeds: store.speeds))
+            let plan = try #require(ModelRecommendation.pick(models, goal: .memory,
+                                                             memory: .init(total: 16 << 30, containers: 0), benchmarks: .init(), speeds: store.speeds))
             let library = ModelLibraryView(store: store, totalMemory: 16 << 30, importModel: {}, removeModel: { _ in },
                                            selectModel: { _ in }).environment(\.productTone, Route.library.tone)
             let compare = ModelCompareSheet(store: store, models: models, benchmarks: .init(), memory: 16 << 30,

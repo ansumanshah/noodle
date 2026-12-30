@@ -13,7 +13,7 @@ import Testing
 
     private func pick(_ goal: ModelGoal, containers: UInt64 = 0, speeds: ModelSpeeds = .init(home: nil)) throws -> ModelRecommendation {
         try #require(ModelRecommendation.pick([Self.gemma, Self.small, Self.liquid], goal: goal,
-                                               memory: 16 << 30, containers: containers, benchmarks: .init(), speeds: speeds))
+                                               memory: .init(total: 16 << 30, containers: containers), benchmarks: .init(), speeds: speeds))
     }
 
     @Test func keepsTheTwoSuitesAndEnginesSeparate() throws {
@@ -25,8 +25,8 @@ import Testing
         #expect(data.helper(qwen)?.score == "12/12")
         #expect(data.reference(qwen)?.score == "2/6")
         #expect(data.comparisonDefault([Self.liquid, Self.small, qwen])?.id == qwen.id)
-        #expect(ModelRecommendation.pick([qwen, Self.liquid, Self.small], goal: .coding, memory: 16 << 30,
-                                         containers: 0, benchmarks: data, speeds: .init(home: nil)) == nil)
+        #expect(ModelRecommendation.pick([qwen, Self.liquid, Self.small], goal: .coding,
+                                         memory: .init(total: 16 << 30, containers: 0), benchmarks: data, speeds: .init(home: nil)) == nil)
         let general = try pick(.everyday)
         #expect(general.model.id == Self.gemma.id)
         #expect(general.reference?.score == "12/12")
@@ -46,8 +46,8 @@ import Testing
                                                  setup: engine, unitTested: true)))
         }
         func candidate() -> ModelRecommendation? {
-            ModelRecommendation.pick([Self.liquid, Self.small], goal: .coding, memory: 16 << 30,
-                                     containers: 0, benchmarks: data, speeds: .init(home: nil))
+            ModelRecommendation.pick([Self.liquid, Self.small], goal: .coding,
+                                     memory: .init(total: 16 << 30, containers: 0), benchmarks: data, speeds: .init(home: nil))
         }
         #expect(candidate() == nil)
         add(Self.liquid, solved: 6, first: 3, rate: 100, engine: "retry-heavy")
@@ -96,7 +96,7 @@ import Testing
         #expect(data.coding(model).map(\.score) == ["5/6", "6/6"])
         #expect(data.coding(model).last?.qualifiesForCoding == false)
         func pick(_ containers: UInt64) -> ModelRecommendation? {
-            ModelRecommendation.pick([Self.liquid, model], goal: .coding, memory: 16 << 30, containers: containers,
+            ModelRecommendation.pick([Self.liquid, model], goal: .coding, memory: .init(total: 16 << 30, containers: containers),
                                      benchmarks: data, speeds: .init(home: nil))
         }
         #expect(pick(0)?.model.id == model.id)
@@ -112,8 +112,8 @@ import Testing
         var unsupported = Self.gemma
         unsupported.unsupported = "Not supported"
         let audio = LocalModel(id: "asr", name: "Speech", bytes: 100, installed: true, downloadable: false, kind: .speechToText)
-        #expect(ModelRecommendation.pick([huge, unsupported, audio], goal: .coding, memory: 16 << 30,
-                                         containers: 0, benchmarks: .init(), speeds: .init(home: nil)) == nil)
+        #expect(ModelRecommendation.pick([huge, unsupported, audio], goal: .coding,
+                                         memory: .init(total: 16 << 30, containers: 0), benchmarks: .init(), speeds: .init(home: nil)) == nil)
     }
 
     @Test func localWorkerUpdatesOnlyTheMatchingHardwareAndPack() async throws {

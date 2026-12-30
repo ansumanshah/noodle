@@ -59,7 +59,7 @@ import Testing
             #expect(prompt == "question")
             #expect(store.busy)
             return ModelTrial(answer: endpoint.model)
-        }) { _, result in if let result { replies.append(result) } }
+        }, update: { _, result in if let result { replies.append(result) } })
         #expect(replies.map(\.answer) == pair.map(MLXServeLaunch.modelID))
         #expect(replies.map(\.memory) == [998, 998])
         #expect(store.chat.conversations.isEmpty)
@@ -76,7 +76,7 @@ import Testing
                 withUnsafeCurrentTask { $0?.cancel() }
                 try Task.checkCancellation()
                 return ModelTrial(answer: "")
-            }) { _, _ in }
+            }, update: { _, _ in })
         }
         await #expect(throws: CancellationError.self) { try await task.value }
         #expect(!store.busy)
@@ -87,7 +87,7 @@ import Testing
     @Test(arguments: [false, true]) func applyOnlyChangesChatOnSuccess(fail: Bool) async throws {
         let (store, runner) = await makeStore(fail: fail)
         let original = store.chat.appendUser("existing", modelID: "another")
-        let plan = try #require(ModelRecommendation.pick(store.models, goal: .memory, memory: 16 << 30, containers: 0,
+        let plan = try #require(ModelRecommendation.pick(store.models, goal: .memory, memory: .init(total: 16 << 30, containers: 0),
                                                          benchmarks: .init(), speeds: .init(home: nil)))
         let success = await store.apply(plan)
         #expect(success == !fail)

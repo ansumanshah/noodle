@@ -32,7 +32,7 @@ import Testing
         #expect(store.status.phase == .stopped)
 
         let plan = try #require(ModelRecommendation.pick(store.models.filter { $0.id == pair[0] }, goal: .memory,
-                                                         memory: ProcessInfo.processInfo.physicalMemory, containers: 0,
+                                                         memory: .init(total: ProcessInfo.processInfo.physicalMemory, containers: 0),
                                                          benchmarks: .init(), speeds: store.speeds))
         let ready = await store.apply(plan)
         try #require(ready, Comment(rawValue: store.problem?.detail ?? "The optimized chat did not start"))

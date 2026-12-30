@@ -13,7 +13,7 @@ struct ModelForYouView: View {
 
     var body: some View {
         let choices = ModelRecommendation.choices(models)
-        let pick = ModelRecommendation.pick(choices, goal: goal, memory: memory, containers: store.containerBytes,
+        let pick = ModelRecommendation.pick(choices, goal: goal, memory: .init(total: memory, containers: store.containerBytes),
                                              benchmarks: benchmarks, speeds: store.speeds)
         if !choices.isEmpty {
             VStack(alignment: .leading, spacing: Space.m) {

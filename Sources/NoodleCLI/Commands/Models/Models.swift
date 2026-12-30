@@ -215,14 +215,16 @@ func cmdModel(_ args: [String]) {
     }
 }
 
+private func commandModelID(_ args: [String]) throws -> String {
+    guard ["pull", "run", "serve", "rm", "_compare-start", "_compare-stop"].contains(args[0]) else { return args[1] }
+    if args[1].hasPrefix("-") { throw CLIError.usage("unknown option \(args[1])\n" + modelUsage) }
+    guard args[1].hasPrefix("hf.co/") else { return args[1] }
+    do { return try LocalModelHuggingFace.Reference(args[1]).id } catch { throw CLIError.usage(error.localizedDescription) }
+}
+
 /// The commands that name a model or file: pull, run, import, rm, serve and the internal launch.
 private func modelIDCommand(_ args: [String], store: ModelStore, runner: ModelRunner) throws {
-    let takesID = ["pull", "run", "serve", "rm", "_compare-start"].contains(args[0])
-    if takesID, args[1].hasPrefix("-") { throw CLIError.usage("unknown option \(args[1])\n" + modelUsage) }
-    let id: String
-    if takesID, args[1].hasPrefix("hf.co/") {
-        do { id = try LocalModelHuggingFace.Reference(args[1]).id } catch { throw CLIError.usage(error.localizedDescription) }
-    } else { id = args[1] }
+    let id = try commandModelID(args)
     switch args[0] {
     case "pull" where args.count == 2:
         try store.withLock("operation") {

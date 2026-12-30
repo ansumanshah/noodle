@@ -29,14 +29,20 @@ struct ModelRecommendation {
         }
     }
 
-    static func plan(_ model: LocalModel, goal: ModelGoal, memory: UInt64, containers: UInt64,
-                     benchmarks: ModelBenchmarks, speeds: ModelSpeeds) -> Self? {
-        let free = ModelMemoryBudget.free(totalMemory: memory, containerBytes: containers)
+    struct Memory {
+        let total: UInt64
+        let containers: UInt64
+        var free: UInt64 { ModelMemoryBudget.free(totalMemory: total, containerBytes: containers) }
+    }
+
+    private static func plan(_ model: LocalModel, goal: ModelGoal, memory: Memory,
+                             benchmarks: ModelBenchmarks, speeds: ModelSpeeds) -> Self? {
+        let free = memory.free
         let budget = ModelMemoryBudget.plan(model, free: free)
         // Streamed GGUF packs have measured resident weights. Keep the buffer allowance and the Mac's reserve.
         let need: UInt64
         if let resident = model.residentBytes {
-            guard resident > 0, resident <= free, memory >= 16 << 30 else { return nil }
+            guard resident > 0, resident <= free, memory.total >= 16 << 30 else { return nil }
             need = goal == .coding ? ModelMemoryBudget.smallerContextNeed(modelBytes: resident)
                 : ModelMemoryBudget.need(modelBytes: resident)
         } else {
@@ -60,10 +66,10 @@ struct ModelRecommendation {
                     reference: reference, localSpeed: speeds[model.id]?.tokensPerSecond)
     }
 
-    static func pick(_ models: [LocalModel], goal: ModelGoal, memory: UInt64, containers: UInt64,
+    static func pick(_ models: [LocalModel], goal: ModelGoal, memory: Memory,
                      benchmarks: ModelBenchmarks, speeds: ModelSpeeds) -> Self? {
         let candidates = choices(models).compactMap {
-            plan($0, goal: goal, memory: memory, containers: containers, benchmarks: benchmarks, speeds: speeds)
+            plan($0, goal: goal, memory: memory, benchmarks: benchmarks, speeds: speeds)
         }
         // No unsolicited downloads. A score can rank only models tested on the same tasks.
         let installed = candidates.filter(\.model.installed)

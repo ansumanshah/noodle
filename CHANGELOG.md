@@ -11,6 +11,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - Copy one row or all rows from **SQL results** with column headings, or save the full result as CSV.
 - In **Models**, compare two installed models on the same prompt. They run one at a time, and their replies stay out of chat history.
 - **For You** recommends models that fit your Mac’s memory budget. Coding picks must solve at least five of six benchmark tasks, including four on the first try.
+- **Auto Optimize** previews memory use and chat settings for your goal. It opens a new chat once the selected model is ready.
 - On a 16 GB M4 Mac mini, `bench/daily.py idle` can check one new model and engine combination after 15 minutes without input. Results stay on the Mac until you export them.
 - **Engine startup** settings appear in `noodle status`. Run `noodle startup --login` to start the engine when you sign in to macOS, or `noodle startup --no-login` to turn that off.
 

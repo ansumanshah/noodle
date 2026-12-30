@@ -293,7 +293,9 @@ final class ModelsPageStore {
         let output = try checked(await runCommand(["model", "endpoint", "--json"], 10))
         return try JSONDecoder().decode(LocalModelEndpoint.self, from: Data(output.utf8))
     }
+}
 
+extension ModelsPageStore {
     func checked(_ result: CLI.Result) throws -> String {
         let output = result.output.trimmingCharacters(in: .whitespacesAndNewlines)
         guard result.code == 0 else {
