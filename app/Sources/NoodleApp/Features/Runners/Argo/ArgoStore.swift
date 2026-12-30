@@ -26,7 +26,7 @@ final class ArgoStore {
     /// Goes up with every connect and disconnect, so only the newest one counts.
     @ObservationIgnored private var generation = 0
 
-    init(secrets: ToolServerSecrets = .keychain, demo: Bool = false, read: @escaping Read = { try await ArgoClient($0).apps() }) {
+    init(secrets: ToolServerSecrets = .shared, demo: Bool = false, read: @escaping Read = { try await ArgoClient($0).apps() }) {
         self.secrets = secrets; self.demo = demo; self.read = read
         let saved = secrets.load(Self.secretID)
         server = saved["address"].flatMap { try? ArgoServer($0, token: saved["token"] ?? "") }

@@ -52,7 +52,7 @@ final class DataConnections {
     @ObservationIgnored private let make: @MainActor (UUID) -> DataStore
     private static let listID = UUID(uuid: (0x4E, 0x6F, 0x6F, 0x64, 0x6C, 0x65, 0x44, 0x61, 0x80, 0, 0, 0, 0, 0, 0, 2))
 
-    convenience init(secrets: ToolServerSecrets = .keychain) { self.init(secrets: secrets) { DataStore(id: $0, secrets: secrets) } }
+    convenience init(secrets: ToolServerSecrets = .shared) { self.init(secrets: secrets) { DataStore(id: $0, secrets: secrets) } }
 
     init(secrets: ToolServerSecrets, make: @escaping @MainActor (UUID) -> DataStore) {
         self.secrets = secrets

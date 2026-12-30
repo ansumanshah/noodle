@@ -50,7 +50,7 @@ final class DataStore: Identifiable {
                 try address.checkAllowed()
                 return try await session.reader.rows($0, limit: dataRowLimit + 1, seconds: 20, zone: $1)
             })
-        }, model: .claude { ToolServerSecrets.keychain.load(TasksStore.keyID(.claude))["key"] },
+        }, model: .claude { ToolServerSecrets.shared.load(TasksStore.keyID(.claude))["key"] },
            query: { address, sql, zone in
                let clock = ContinuousClock(), start = clock.now
                let found = try await current.reader(address).run(sql, limit: DataConsole.limit + 1, zone: zone)
@@ -145,7 +145,7 @@ final class DataStore: Identifiable {
     @ObservationIgnored var gone: (DataStore) -> Void = { _ in }
     @ObservationIgnored var addAnother: () -> Void = {}
 
-    init(id: UUID = DataStore.firstID, secrets: ToolServerSecrets = .keychain, outside: Outside = .live, clock: @escaping () -> DataClock = { .now() }, demo: Bool = false) {
+    init(id: UUID = DataStore.firstID, secrets: ToolServerSecrets = .shared, outside: Outside = .live, clock: @escaping () -> DataClock = { .now() }, demo: Bool = false) {
         self.id = id; self.secrets = secrets; self.outside = outside; self.clock = clock; self.demo = demo
         hasKey = demo || secrets.load(TasksStore.keyID(.claude))["key"] != nil
         try? load()

@@ -49,7 +49,7 @@ final class TasksStore {
         UUID(uuid: (0x4E, 0x6F, 0x6F, 0x64, 0x6C, 0x65, 0x4B, 0x65, 0x80, 0, 0, 0, 0, 0, 0, agent == .claude ? 1 : 2))
     }
 
-    init(root: URL, command: TaskCommand = .live, secrets: ToolServerSecrets = .keychain, demo: Bool = false) {
+    init(root: URL, command: TaskCommand = .live, secrets: ToolServerSecrets = .shared, demo: Bool = false) {
         store = AgentRunStore(noodleRoot: root)
         sites = AgentAllowedSites(noodleRoot: root)
         self.command = command

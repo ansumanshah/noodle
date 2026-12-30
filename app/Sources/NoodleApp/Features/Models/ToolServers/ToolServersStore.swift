@@ -46,7 +46,7 @@ final class ToolServersStore {
     @ObservationIgnored var idleStops: [UUID: Task<Void, Never>] = [:]
     @ObservationIgnored var quitObserver: NSObjectProtocol?
 
-    init(home: URL?, runner: any ToolServerRunner = DockerToolServerRunner(), secrets: ToolServerSecrets = .keychain,
+    init(home: URL?, runner: any ToolServerRunner = DockerToolServerRunner(), secrets: ToolServerSecrets = .shared,
          idle: Duration = .seconds(300), demo: Bool = false, servers: [ToolServer] = [],
          phases: [UUID: Phase] = [:], logs: [UUID: [String]] = [:], rules: [ToolRule] = []) {
         file = home?.appendingPathComponent("models/tools.json")

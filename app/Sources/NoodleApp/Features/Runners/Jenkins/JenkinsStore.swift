@@ -50,7 +50,7 @@ final class JenkinsStore {
     /// Goes up with every connect and disconnect, so only the newest one counts.
     @ObservationIgnored private var generation = 0
 
-    init(secrets: ToolServerSecrets = .keychain, outside: Outside = Outside(), demo: Bool = false) {
+    init(secrets: ToolServerSecrets = .shared, outside: Outside = Outside(), demo: Bool = false) {
         self.secrets = secrets; self.outside = outside; self.demo = demo
         let saved = secrets.load(Self.secretID)
         server = saved["address"].flatMap { try? JenkinsServer($0, user: saved["user"] ?? "", token: saved["token"] ?? "") }

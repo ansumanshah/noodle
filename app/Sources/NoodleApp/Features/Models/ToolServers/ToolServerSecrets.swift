@@ -2,8 +2,7 @@ import Foundation
 import LocalAuthentication
 import Security
 
-/// A server's environment values, one Keychain item per server. They never go into Noodle's files, logs or the clipboard.
-/// Never prompts: an item that needs approval reads as missing, and the page asks for the values again.
+/// One Keychain item per connection or tool. Keep the service stable so earlier saves remain accessible.
 struct ToolServerSecrets: Sendable {
     var load: @Sendable (UUID) -> [String: String]
     /// An empty dictionary deletes the item.
@@ -12,6 +11,18 @@ struct ToolServerSecrets: Sendable {
     var isBlocked: @Sendable (UUID) -> Bool = { _ in false }
 
     private static let service = "dev.getnoodle.tools"
+    static let shared = forSession(ProcessInfo.processInfo.environment, persistent: .keychain)
+
+    /// A background run with its own data directory must not open the user's login Keychain.
+    static func forSession(_ environment: [String: String], persistent: Self) -> Self {
+        guard environment["NOODLE_NO_ACTIVATE"] != nil,
+              let home = environment["NOODLE_HOME"], !home.isEmpty else { return persistent }
+        return .memory()
+    }
+
+    static func attributes(for data: Data) -> [String: Any] {
+        [kSecValueData as String: data, kSecAttrLabel as String: "Noodle"]
+    }
 
     private static func query(_ id: UUID) -> [String: Any] {
         [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service, kSecAttrAccount as String: id.uuidString]
@@ -31,11 +42,11 @@ struct ToolServerSecrets: Sendable {
             guard status == errSecSuccess || status == errSecItemNotFound else { throw problem(status) }
             return
         }
-        let data = try JSONEncoder().encode(values)
-        var status = SecItemUpdate(query(id) as CFDictionary, [kSecValueData as String: data] as CFDictionary)
+        let fields = attributes(for: try JSONEncoder().encode(values))
+        var status = SecItemUpdate(query(id) as CFDictionary, fields as CFDictionary)
         if status == errSecItemNotFound {
-            let item = query(id).merging([kSecValueData as String: data, kSecAttrLabel as String: "Noodle tools",
-                                          kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly]) { $1 }
+            var item = query(id).merging(fields) { $1 }
+            item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
             status = SecItemAdd(item as CFDictionary, nil)
         }
         guard status == errSecSuccess else { throw problem(status) }
