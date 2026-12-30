@@ -32,7 +32,7 @@ struct LocalCalculation: Sendable {
         groups = columns
     }
 
-    private static func label(_ name: String) -> String {
+    static func label(_ name: String) -> String {
         var words = name.split(separator: "_").map(String.init)
         guard words.count > 1, let unit = words.last else { return name }
         // DataSource converts cents to whole currency units when reading the measure.

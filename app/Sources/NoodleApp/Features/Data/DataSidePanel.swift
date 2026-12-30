@@ -115,6 +115,7 @@ struct DataRowView: View {
 struct DataChatView: View {
     let store: DataStore
     @State private var showingPreview = false
+    @State private var position = ScrollPosition(edge: .bottom)
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -132,10 +133,27 @@ struct DataChatView: View {
                 .frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, Space.s)
             }
             .defaultScrollAnchor(.bottom, for: .sizeChanges)
+            .scrollPosition($position)
+            .onChange(of: chat.turns.last?.id) { position.scrollTo(edge: .bottom) }
+            .onChange(of: chat.isAsking) { position.scrollTo(edge: .bottom) }
+            if chat.onDevice || !chat.turns.isEmpty, let question = store.chatQuestion {
+                DataQuestionButton(question: question, followUp: chat.turns.last?.answer != nil) {
+                    store.fillChat(question)
+                    focused = true
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.vertical, Space.s)
+            }
             HStack(alignment: .bottom, spacing: Space.xs) {
                 TextField("", text: $chat.text, prompt: Text("Ask about your data").foregroundStyle(.secondary), axis: .vertical)
                     .textFieldStyle(.plain).font(.title3).lineLimit(1...4).labelsHidden().accessibilityLabel("Ask about your data")
                     .focused($focused).onSubmit { store.askInChat() }
+                    .task {
+                        guard !chat.text.isEmpty else { return }
+                        // Let AppKit attach the editor before asking it to take focus from the table filter.
+                        await Task.yield()
+                        if !Task.isCancelled { focused = true }
+                    }
                     .padding(.leading, Space.s).frame(minHeight: Control.height)
                 if chat.isAsking {
                     Button("Stop") { chat.stop() }.buttonStyle(.neutralAction).keyboardShortcut(.cancelAction)
@@ -216,11 +234,15 @@ struct DataChatView: View {
     }
 
     private var start: some View {
-        let questions = suggestions
+        let questions = store.chat.text.isEmpty && store.aiRestriction == nil ? suggestions : []
         return VStack(alignment: .leading, spacing: Space.s) {
             Text(questions.isEmpty ? "Ask about your tables" : "Try asking").font(.callout).foregroundStyle(.secondary)
             ForEach(questions, id: \.self) { question in
-                Button { store.chat.text = question; focused = true } label: {
+                Button {
+                    guard store.chat.text.isEmpty, store.aiRestriction == nil, suggestions.contains(question) else { return }
+                    store.chat.text = question
+                    focused = true
+                } label: {
                     Text(question).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading).frame(minHeight: Control.height).contentShape(Rectangle())
                 }

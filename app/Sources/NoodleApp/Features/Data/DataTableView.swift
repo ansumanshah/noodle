@@ -16,7 +16,7 @@ struct DataTableView: View {
                 VStack(alignment: .leading, spacing: Space.s) {
                     find(table)
                     if !browser.draft.isEmpty && browser.work != .asking { destination }
-                    choices(table)
+                    summary(table)
                 }
                 .padding(.horizontal, Space.page).padding(.top, Space.xs).padding(.bottom, Space.s)
                 rows(table)
@@ -64,6 +64,17 @@ struct DataTableView: View {
     private func hint(_ table: DataSchema.Table) -> String {
         guard let value = table.columns.lazy.compactMap({ $0.values?.first }).first else { return String(localized: "Describe the rows you want") }
         return String(localized: "Describe the rows you want, such as “\(value) last week”")
+    }
+
+    @ViewBuilder private func summary(_ table: DataSchema.Table) -> some View {
+        if store.workspace.side == nil, browser.draft.isEmpty, browser.browse?.conditions.isEmpty == true,
+           browser.problem == nil, browser.work != .asking, let question = store.chatQuestion {
+            let prompt = DataQuestionButton(question: question) { store.fillChat(question) }
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Space.m) { choices(table).fixedSize(); Spacer(minLength: 0); prompt.fixedSize() }
+                VStack(alignment: .leading, spacing: Space.xxs) { choices(table); prompt }
+            }
+        } else { choices(table) }
     }
 
     private func choices(_ table: DataSchema.Table) -> some View {

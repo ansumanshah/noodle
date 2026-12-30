@@ -229,6 +229,16 @@
     "%@ in" : {
 
     },
+    "%@ in %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ in %2$@"
+          }
+        }
+      }
+    },
     "%@ in %@." : {
       "localizations" : {
         "en" : {
@@ -1397,6 +1407,9 @@
 
     },
     "Ask for writes and network" : {
+
+    },
+    "Ask next" : {
 
     },
     "Ask Noodle" : {
@@ -2729,6 +2742,9 @@
     "Edit Mocks" : {
 
     },
+    "Edit this question before sending" : {
+
+    },
     "Edit Tools" : {
 
     },
@@ -2862,6 +2878,9 @@
 
     },
     "Fill in %@ first." : {
+
+    },
+    "Fills in the question without sending it." : {
 
     },
     "Filter" : {
@@ -3091,6 +3110,16 @@
     },
     "How many rows are in %@?" : {
 
+    },
+    "How many rows in %@ per %@?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "How many rows in %1$@ per %2$@?"
+          }
+        }
+      }
     },
     "HTTP proxy URL" : {
 
@@ -6956,6 +6985,32 @@
 
     },
     "What’s on your mind?" : {
+
+    },
+    "What’s the average %@ by %@?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "What’s the average %1$@ by %2$@?"
+          }
+        }
+      }
+    },
+    "What’s the average %@?" : {
+
+    },
+    "What’s the total %@ by %@?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "What’s the total %1$@ by %2$@?"
+          }
+        }
+      }
+    },
+    "What’s the total %@?" : {
 
     },
     "When you ask, Anthropic’s Claude receives your question and the table details below. Previous questions and result rows stay on this Mac." : {

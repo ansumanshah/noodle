@@ -69,7 +69,20 @@ struct DataPage: View {
                 } else if let plan = store.chosen ?? store.answer?.plan {
                     DataAnswerView(store: store, plan: plan, answer: store.chosen == nil ? store.answer : nil, schema: schema)
                         .id(store.round).opacity(store.work == .asking ? 0.35 : 1).transition(.opacity)
-                } else { DataOverview(store: store, schema: schema) { store.question = $0; focused = true }.transition(.opacity) }
+                    if let next = store.nextQuestion {
+                        DataQuestionButton(question: next, followUp: true) {
+                            guard store.nextQuestion == next else { return }
+                            store.question = next
+                            focused = true
+                        }
+                    }
+                } else {
+                    DataOverview(store: store) { question in
+                        guard store.startingQuestions.contains(question) else { return }
+                        store.question = question
+                        focused = true
+                    }.transition(.opacity)
+                }
                 footer
             }
             .frame(maxWidth: DataMetrics.pageWidth, alignment: .leading)
@@ -137,7 +150,6 @@ struct DataPage: View {
 /// What the database shows before anyone asks. Built from the tables, without Claude. Every chart opens.
 struct DataOverview: View {
     let store: DataStore
-    let schema: DataSchema
     let suggest: (String) -> Void
 
     var body: some View {
@@ -150,10 +162,11 @@ struct DataOverview: View {
                 }
                 .motion(Motion.standard, value: store.overview.count)
             }
-            if !schema.suggestions.isEmpty {
+            let questions = store.startingQuestions
+            if !questions.isEmpty {
                 VStack(alignment: .leading, spacing: Space.xs) {
                     Text("Try asking").font(.callout).foregroundStyle(.secondary)
-                    ForEach(schema.suggestions, id: \.self) { question in
+                    ForEach(questions, id: \.self) { question in
                         Button { suggest(question) } label: { Text(question).font(.title3) }.buttonStyle(.plain).hoverFill()
                     }
                 }
