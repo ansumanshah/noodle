@@ -109,6 +109,14 @@ struct DataTableView: View {
     }
 }
 
+extension RowGrid.Column {
+    /// Keys identify rows. Keep them with the labels and line up quantities on the right.
+    init(_ column: DataSchema.Column, key: String?, links: Set<String>) {
+        self.init(name: column.name, tip: [column.type, column.note].compactMap(\.self).joined(separator: "\n"),
+                  isNumber: column.kind == .number && column.name != key && !links.contains(column.name))
+    }
+}
+
 private struct DataRowsGrid: View {
     let browser: DataBrowser
     let table: DataSchema.Table
@@ -118,7 +126,7 @@ private struct DataRowsGrid: View {
 
     var body: some View {
         let rows = browser.rows, links = Set(table.parents.map(\.column))
-        RowGrid(name: table.name, columns: table.columns.map { .init(name: $0.name, tip: [$0.type, $0.note].compactMap(\.self).joined(separator: "\n"), isNumber: $0.kind == .number && !links.contains($0.name)) },
+        RowGrid(name: table.name, columns: table.columns.map { .init($0, key: table.key, links: links) },
                 count: rows.count, round: browser.round,
                 cell: { row, i in .init(rows[row].indices.contains(i) ? rows[row][i] : .null, table.columns[i], isLink: links.contains(table.columns[i].name), year: year) },
                 order: browser.order.map { ($0.column, $0.ascending) }, selected: browser.selected, tone: tone,

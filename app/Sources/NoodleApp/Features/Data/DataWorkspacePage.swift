@@ -21,7 +21,8 @@ struct DataWorkspacePage: View {
                 HStack(spacing: 0) {
                     VStack(spacing: 0) {
                         if let problem = store.problem { ErrorBanner(message: problem) { store.problem = nil } }
-                        DataHeading(store: store).padding(.horizontal, Space.page).padding(.top, Space.s)
+                        DataHeading(store: store).frame(minHeight: Control.height)
+                            .padding(.horizontal, Space.page).padding(.top, Space.s)
                         DataTabStrip(workspace: workspace)
                         tab.frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
@@ -76,7 +77,7 @@ struct DataTabStrip: View {
                 .frame(width: Control.chipHeight, height: Control.chipHeight).contentShape(Rectangle()).hoverFill(outset: 0)
                 .help(workspace.side == nil ? "Show Row and Chat" : "Hide Row and Chat")
         }
-        .padding(.leading, Space.page - Space.s).padding(.trailing, Space.page - Space.s).padding(.vertical, Space.xs)
+        .padding(.horizontal, Space.page).padding(.vertical, Space.xs)
         .motion(Motion.snappy, value: workspace.currentID)
         .motion(Motion.standard, value: workspace.tabs)
     }

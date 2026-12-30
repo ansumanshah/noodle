@@ -163,6 +163,14 @@ import Testing
         #expect(table.accessibilityLabel() == "Query: payments")
     }
 
+    @Test func identifiersAlignWithNamesAndAmountsWithNumbers() {
+        let id = DataSchema.Column(name: "id", type: "integer", kind: .number)
+        let amount = DataSchema.Column(name: "amount", type: "numeric", kind: .number)
+        #expect(!RowGrid.Column(id, key: "id", links: []).isNumber)
+        #expect(!RowGrid.Column(id, key: nil, links: ["id"]).isNumber)
+        #expect(RowGrid.Column(amount, key: "id", links: []).isNumber)
+    }
+
     @Test func aNumberKeepsEveryDigit() {
         let number = DataSchema.Column(name: "n", type: "numeric", kind: .number), text = DataSchema.Column(name: "t", type: "text", kind: .text)
         #expect(RowGrid.Cell(.double(6214.48), number).text == "6214.48" && RowGrid.Cell(.double(12), number).text == "12")

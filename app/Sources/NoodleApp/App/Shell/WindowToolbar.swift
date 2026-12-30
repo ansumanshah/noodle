@@ -44,12 +44,14 @@ struct WindowToolbar: View {
         HStack(spacing: Space.m) {
             // With the sidebar shown its toggle sits at the right end of the sidebar; hidden, it comes here.
             if sidebarHidden { SidebarToggle(hidden: true, action: toggleSidebar) }
-            HostChip(env: env, compact: compact)
-                .layoutPriority(1)
-                .help(env.sidebarStatusText)
-                .accessibilityElement(children: .combine)
-                .accessibilityValue(env.sidebarStatusText)
-                .accessibilityIdentifier("toolbar-host")
+            if !compact {
+                HostChip(env: env)
+                    .fixedSize()
+                    .help(env.sidebarStatusText)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityValue(env.sidebarStatusText)
+                    .accessibilityIdentifier("toolbar-host")
+            }
             ModeSwitcher(nav: env.nav, compact: compact, iconsOnly: tight).fixedSize()
             // The sidebar lists the sections when it shows; a mode with one page has nothing to switch.
             if sidebarHidden, env.nav.mode.routes.count > 1 { SectionPill(env: env, iconsOnly: tight).fixedSize() }
@@ -185,24 +187,10 @@ extension NavigationModel {
 /// Noodle plus this Mac's name, the way a terminal shows the host it is attached to.
 struct HostChip: View {
     let env: AppEnvironment
-    var compact = false
     // Read from the local configuration store; Host.current() can wait on DNS.
     private static let macName = (SCDynamicStoreCopyComputerName(nil, nil) as String?) ?? "This Mac"
 
     var body: some View {
-        // Whole label or dot only, never a squeezed label: a crowded toolbar drops the text before it truncates it.
-        ViewThatFits(in: .horizontal) {
-            if !compact { chip(label: true).fixedSize() }
-            chip(label: false)
-        }
-    }
-
-    @ViewBuilder private func chip(label: Bool) -> some View {
-        // The dot-only form has nothing to show, so it draws no surface either.
-        if label { labelled } else { Color.clear.frame(width: 0, height: Control.height) }
-    }
-
-    private var labelled: some View {
         HStack(spacing: Space.s) {
             Group {
                 Text("Noodle").fontWeight(.semibold)

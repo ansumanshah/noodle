@@ -21,6 +21,7 @@ struct DataSidePanel: View {
                 }
                 Button("Close", systemImage: "xmark") { workspace.side = nil }.labelStyle(.iconOnly).buttonStyle(.plain).foregroundStyle(.secondary).hoverFill()
             }
+            .frame(minHeight: Control.height)
             .padding(.horizontal, Space.panel).padding(.vertical, Space.s)
             if workspace.side == .chat { DataChatView(store: store) } else { row }
         }

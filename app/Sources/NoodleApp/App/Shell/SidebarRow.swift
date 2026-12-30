@@ -12,6 +12,9 @@ struct SidebarRow: View {
     var compactTitle: String?
     let select: () -> Void
 
+    // The native sidebar already contributes a panel inset on each side.
+    static let insets = EdgeInsets(top: 0, leading: Space.xxs, bottom: 0, trailing: Space.xxs)
+
     var body: some View {
         Button(action: select) {
             Group {
@@ -25,12 +28,12 @@ struct SidebarRow: View {
                 }
             }
             .foregroundStyle(selected ? AnyShapeStyle(tone.ink) : AnyShapeStyle(.primary))
-            .frame(maxWidth: .infinity, minHeight: nested ? 26 : 30, alignment: .leading)
-            .padding(.leading, nested ? 18 : 0)
+            .frame(maxWidth: .infinity, minHeight: nested ? RowSize.height : Control.height, alignment: .leading)
+            .padding(.leading, nested ? Space.l : 0)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .listRowInsets(EdgeInsets(top: 1, leading: 8, bottom: 1, trailing: 8))
+        .listRowInsets(Self.insets)
         .listRowBackground(RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
             .fill(selected ? tone.soft : .clear).padding(.horizontal, Space.s))
         .motion(Motion.snappy, value: selected)
@@ -54,7 +57,7 @@ struct SidebarRow: View {
                 .font(.body.weight(selected ? .semibold : .regular))
                 .lineLimit(1)
                 .layoutPriority(1)
-            Spacer(minLength: 4)
+            Spacer(minLength: badge == nil ? 0 : Space.xxs)
             if let badge {
                 Text(badge).font(.caption2.monospacedDigit().weight(.medium))
                     .foregroundStyle(selected ? AnyShapeStyle(tone.ink) : AnyShapeStyle(.secondary))

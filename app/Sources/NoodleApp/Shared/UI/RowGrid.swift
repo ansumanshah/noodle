@@ -113,7 +113,7 @@ struct RowGrid: NSViewRepresentable {
                 made.identifier = .init("cell")
                 return made
             }()
-            label.show(grid.cell(row, i), ink: ink)
+            label.show(grid.cell(row, i), ink: ink, alignRight: grid.columns[i].isNumber)
             return label
         }
 
@@ -174,12 +174,13 @@ private final class RowGridHeader: NSTableHeaderView {
 private final class RowGridCell: NSView {
     private var cell = RowGrid.Cell(text: "")
     private var ink = NSColor.labelColor
+    private var alignRight = false
 
     override var isFlipped: Bool { true }
 
-    func show(_ next: RowGrid.Cell, ink: NSColor) {
-        guard next != cell || ink != self.ink else { return }
-        (cell, self.ink) = (next, ink)
+    func show(_ next: RowGrid.Cell, ink: NSColor, alignRight: Bool) {
+        guard next != cell || ink != self.ink || alignRight != self.alignRight else { return }
+        (cell, self.ink, self.alignRight) = (next, ink, alignRight)
         needsDisplay = true
     }
 
@@ -195,7 +196,7 @@ private final class RowGridCell: NSView {
         let shown = cell.text.utf8.count > 300 ? String(cell.text.prefix(300)) : cell.text
         (shown as NSString).draw(with: NSRect(x: 0, y: ((bounds.height - height) / 2).rounded(), width: bounds.width, height: height),
                                  options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine],
-                                 attributes: [.font: font, .foregroundColor: color, .paragraphStyle: cell.look == .number ? RowGrid.trailing : RowGrid.leading])
+                                 attributes: [.font: font, .foregroundColor: color, .paragraphStyle: alignRight ? RowGrid.trailing : RowGrid.leading])
     }
 
     override func isAccessibilityElement() -> Bool { true }

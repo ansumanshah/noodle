@@ -28,6 +28,26 @@ extension RenderTests.PageRenderTests {
         }
     }
 
+    @Test func databaseControlsStartAtThePageMargin() async throws {
+        let env = Fixture.env()
+        env.nav.route = .tables
+        let terminal = TerminalWorkspace(socketPath: env.paths.socket.path, docker: URL(fileURLWithPath: "/usr/bin/docker"), demo: true)
+        let workspace = DataWorkspace()
+        workspace.newQuery()
+        for width in [CGFloat(560), 760, 980] {
+            let size = CGSize(width: width, height: WindowToolbar.height)
+            let toolbar = WindowToolbar(env: env, terminal: terminal, sidebarHidden: false, pageActions: [], width: width) {}
+            for (name, view) in [("toolbar", AnyView(toolbar)), ("tabs", AnyView(DataTabStrip(workspace: workspace)))] {
+                let label = "data-\(name)-\(Int(width))"
+                let result = await RenderHarness.render(view.frame(width: width, height: size.height), name: label, size: size)
+                let rep = try #require(NSBitmapImageRep(data: result.pngData))
+                let first = try #require(Self.firstInkColumn(rep))
+                let leading = CGFloat(first) * width / CGFloat(rep.pixelsWide)
+                #expect(abs(leading - Space.page) <= 1, "\(label) begins at \(leading) instead of \(Space.page)")
+            }
+        }
+    }
+
     /// The first pixel column that differs from the top-left background pixel.
     private static func firstInkColumn(_ rep: NSBitmapImageRep) -> Int? {
         guard let bg = rep.colorAt(x: 0, y: 0) else { return nil }

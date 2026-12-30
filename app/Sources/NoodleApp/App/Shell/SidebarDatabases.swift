@@ -62,7 +62,7 @@ struct SidebarDatabases: View {
         ForEach(connections.groups, id: \.place) { group in
             Text(group.place.title).font(.subheadline.weight(.semibold))
                 .foregroundStyle(group.place == .production ? AnyShapeStyle(Status.errorInk) : AnyShapeStyle(.secondary))
-                .padding(.top, Space.m).listRowInsets(EdgeInsets(top: 0, leading: Space.s, bottom: 0, trailing: Space.s))
+                .padding(.top, Space.s).listRowInsets(SidebarRow.insets)
                 .accessibilityAddTraits(.isHeader)
             ForEach(group.stores) { store in
                 let isFolded = connections.folded.contains(store.id)
