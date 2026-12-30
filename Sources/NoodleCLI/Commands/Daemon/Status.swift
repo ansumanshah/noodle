@@ -9,7 +9,9 @@ func cmdStatus() {
     let up = ping()
     out("engine:   \(up ? "running" : "stopped")")
     out("socket:   \(socketPath)")
-    out("startup:  \(FileManager.default.fileExists(atPath: plistURL.path) ? "installed" : "not installed (run `noodle setup`)")")
+    let startup = EngineStartup()
+    out("startup:  \(startup.description)")
+    if startup.installed, !startup.startAtLogin { out("          For persistent services: noodle startup --login") }
     if let docker = which("docker") {
         let c = run(docker, ["context", "show"], extraEnv: dockerEnv)
         out("context:  \(c.code == 0 ? c.out : "unknown")")
@@ -38,13 +40,15 @@ func cmdStatusJSON() {
     let up = ping()
     let docker = which("docker")
     let daemon = noodledPath()
+    let startup = EngineStartup()
     let snapshot: [String: Any] = [
         "schemaVersion": 1,
         "daemon": ["reachable": up],
         "paths": ["data": paths.root.path, "socket": socketPath, "launchAgent": plistURL.path],
         "company": CompanySettings.current.summary,
         "memory": memorySnapshot(),
-        "launchAgent": ["installed": FileManager.default.fileExists(atPath: plistURL.path)],
+        "launchAgent": ["installed": startup.installed, "socketConfigured": startup.socketConfigured,
+                        "startAtLogin": startup.startAtLogin],
         "tools": [
             "docker": ["available": docker != nil, "path": docker as Any? ?? NSNull()],
             "noodled": ["available": FileManager.default.isExecutableFile(atPath: daemon), "path": daemon],

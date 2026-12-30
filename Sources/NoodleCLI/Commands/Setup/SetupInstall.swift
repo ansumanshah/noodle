@@ -239,13 +239,16 @@ func setupInstall(_ args: [String]) {
             guard result.code == 0 else { throw CLIError("cannot select context: \(result.out)") }
         }
         let cli = try setupTerminal(docker: discoveredDocker(), addPath: args.contains("--path"))
+        if EngineLogin.enabled { try EngineLogin.install() }
         try installPluginStubs(cli: cli, only: deferredPlugins)
         try setupMarkDataFolder()
         note("Docker context currently selected: \(setupCurrentContext())")
         let tryIt = setupCurrentContext() == "noodle" ? "docker run --rm alpine echo hello" : "docker --context noodle run --rm alpine echo hello"
         if args.contains("--no-start") {
             loadAgent()
-            note("Setup complete. The first docker command starts the engine. Try: \(tryIt)")
+            let start = SleepingEngine.heldSocket(agent: plistURL) == nil
+                ? "Run 'noodle start' first." : "The first docker command starts the engine."
+            note("Setup complete. \(start) Try: \(tryIt)")
         } else {
             cmdStart(); note("Setup complete. Try: \(tryIt)")
         }

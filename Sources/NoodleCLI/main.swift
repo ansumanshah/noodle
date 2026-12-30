@@ -52,6 +52,7 @@ case "version", "--version":
     default: usageDie("usage: noodle version [--json]")
     }
 case "setup": cmdSetup(Array(argv.dropFirst()))
+case "startup": cmdEngineStartup(Array(argv.dropFirst()))
 case "doctor": cmdDoctor(Array(argv.dropFirst()))
 case "tools": cmdTools(Array(argv.dropFirst()))
 case "__tool-plugin": cmdToolPlugin(Array(argv.dropFirst()))

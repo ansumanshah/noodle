@@ -85,6 +85,7 @@ struct CLIEngineControl: EngineControl {
     /// The engine's and the runner helper's LaunchAgents keep log paths (and `NOODLE_HOME`) inside the data folder.
     func repoint(from old: URL, to new: URL) throws {
         for plist in [plistURL, SetAsideAgent.file(for: plistURL), runnersAgentPlist] { try DataLocation.repointAgent(plist, from: old, to: new) }
+        if EngineLogin.owned { try DataLocation.repointAgent(EngineLogin.file, from: old, to: new) }
         // launchd keeps the copy it loaded: unload the stopped engine's agent so `noodle start` loads the new file.
         if launchdLoaded() { _ = run("/bin/launchctl", ["bootout", launchdTarget]) }
     }

@@ -21,6 +21,7 @@ func setupUninstall(_ args: [String]) {
         let receipt = setupReceipt()
         try setupCleanProfiles(receipt)
         try stopModelRunnerIfPresent()
+        try EngineLogin.remove()
         do { try ModelTailscale(root: paths.root).turnOff() } catch { err("\(error)") }
         try setupRemoveAgent(label: agentLabel)
         try setupRemoveAgent(label: setupLegacyLabel)

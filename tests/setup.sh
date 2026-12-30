@@ -88,12 +88,49 @@ t_setup_basic() {
   ok 'setup, --use, stable CLI, uninstall after app deletion, foreign context preservation'
 }
 
+t_login_start() {
+  new_case login; copy_app
+  local agent="$HOME/Library/LaunchAgents/dev.getnoodle.noodled.plist"
+  local login="$HOME/Library/LaunchAgents/dev.getnoodle.noodled.login.plist"
+  n setup --no-start --no-use >/dev/null
+  [ ! -e "$login" ] || fail 'setup opted into login start'
+  cp "$agent" "$case_root/original"
+  n status >"$case_root/status" || [ "$?" = 3 ]
+  grep -q '^startup:  manual .*login start off' "$case_root/status" || fail 'legacy agent advertised socket wake'
+  n startup --login
+  n startup --login
+  [ "$(plutil -extract RunAtLoad raw "$login")" = true ] && [ "$(plutil -extract KeepAlive raw "$login")" = false ] || fail 'login start is not one-shot'
+  [ "$(plutil -extract ProgramArguments.0 raw "$login")" = "$HOME/.local/bin/noodle" ] || fail 'wrong login CLI'
+  [ "$(plutil -extract ProgramArguments.1 raw "$login")" = start ] || fail 'wrong login command'
+  [ "$(plutil -extract EnvironmentVariables.NOODLE_HOME raw "$login")" = "$NOODLE_HOME" ] || fail 'wrong data folder'
+  n status --json >"$case_root/status" || [ "$?" = 3 ]
+  python3 - "$case_root/status" <<'PY'
+import json, sys
+result = json.load(open(sys.argv[1]))
+assert result['launchAgent'] == dict(installed=True, socketConfigured=False, startAtLogin=True)
+assert not result['daemon']['reachable']
+PY
+  n startup --no-login
+  n startup --no-login
+  [ ! -e "$login" ] && cmp "$agent" "$case_root/original" || fail 'toggle changed the engine agent'
+  echo foreign >"$login"
+  if n startup --login 2>/dev/null || n startup --no-login 2>/dev/null; then fail 'accepted foreign login item'; fi
+  [ "$(cat "$login")" = foreign ] || fail 'changed foreign login item'
+  rm "$login"
+  n startup --login
+  n setup --no-start --no-use >/dev/null
+  [ -f "$login" ] || fail 'setup dropped login choice'
+  n uninstall >/dev/null
+  [ ! -e "$login" ] || fail 'uninstall left a login item'
+  ok 'login start is opt-in, independent, persistent, and removes only owned files'
+}
+
 t_setup_autouse() {
   new_case autouse; copy_app
   export NOODLE_DEFAULT_DOCKER_SOCKET="$case_root/none.sock"
   n setup --no-start >"$case_root/setup.out"
   [ "$(d context show)" = noodle ] || fail 'setup did not select noodle with no other engine'
-  grep -Fq 'The first docker command starts the engine. Try: docker run --rm alpine echo hello' "$case_root/setup.out" || fail 'plain hello missing'
+  grep -Fq "Run 'noodle start' first. Try: docker run --rm alpine echo hello" "$case_root/setup.out" || fail 'manual start instructions missing'
   n uninstall >/dev/null
   [ "$(d context show)" = default ] || fail 'uninstall did not restore default'
   # A live default socket keeps the context.
@@ -358,6 +395,7 @@ t_tools_checksum_preserves_earlier_setup() {
 }
 
 t_setup_basic
+t_login_start
 t_tools_install_checks
 t_tools_checksum_preserves_earlier_setup
 t_setup_missing_tools

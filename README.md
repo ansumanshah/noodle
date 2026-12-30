@@ -58,6 +58,14 @@ noodle container rm noodle-demo --yes
 
 [Install guide](https://getnoodle.dev/docs/install/) · [Try Compose](https://getnoodle.dev/docs/containers/quickstart/) · [Compare tools](https://getnoodle.dev/compare/)
 
+## Start services at login
+
+By default, Noodle waits for a Docker connection after login. Run `noodle status` to check whether socket activation is configured. If it says manual, run `noodle start`.
+
+For persistent services, `noodle startup --login` runs `noodle start` once when you sign in to macOS. Keep the data disk available at login. Use `noodle startup --no-login` to turn this off. Both commands leave the current engine and Docker socket settings alone.
+
+On engine restart, eligible containers resume according to their restart policies. Compose checks `depends_on: condition: service_healthy` during `docker compose up`. Engine recovery can start services together. If a client gets a connection refusal, compare `docker --context noodle compose ps` with `docker --context noodle compose logs --timestamps` in the project directory. Have the client retry until the dependency is ready, with a bounded backoff.
+
 Noodle fits a workflow where you run services and inspect their data on the same Mac. Keep a database editor for changes to rows or schemas. For an Intel Mac, [Docker Desktop](https://docs.docker.com/desktop/setup/install/mac-install/) offers an Intel build.
 
 ## What's inside
@@ -98,7 +106,7 @@ Other tools: copy [`.claude-plugin/skills`](.claude-plugin/skills). See [Scripts
 Noodle needs no root and edits no system files (no `/etc/resolver`, no `/etc/hosts`). Opening the app alone leaves the engine stopped. Container setup starts it.
 
 - **`~/.noodle`**: VM disks, image blobs, logs, the Docker socket (`run/docker.sock`, mode `0600`) and downloaded tools (`NOODLE_HOME` moves it).
-- **LaunchAgent `~/Library/LaunchAgents/dev.getnoodle.noodled.plist`**: written by `noodle setup`, `RunAtLoad` is off.
+- **LaunchAgents** live in `~/Library/LaunchAgents`. Setup writes `dev.getnoodle.noodled.plist` for the engine. Only `noodle startup --login` adds `dev.getnoodle.noodled.login.plist`.
 - **Docker context `noodle`**: selected by `noodle setup` only when no other engine is running (`--use` forces the switch, `--no-use` never does).
 - **Home links**: `~/.local/bin/noodle`, a `docker` link if none exists, `kubectl` if missing, and plugin links in `~/.docker/cli-plugins`. Only `noodle setup --path` adds a PATH block.
 - **Downloads**: fetched on first use into `~/.noodle/tools`, verified against pinned SHA-256 hashes. To prefetch them, for example before going offline, run `noodle setup --tools`.

@@ -21,6 +21,7 @@ description: "Find Noodle commands for setup, diagnostics, Docker commands, logs
 | `noodle update status [--json]` | show the update state (`--json`) |
 | `noodle uninstall [--delete-data] [--yes]` | remove the installation; --delete-data also removes data (asks first; `--yes` skips) |
 | `noodle status [--json] [--startup]` | engine, socket and context summary (`--json`) |
+| `noodle startup --login \| --no-login` | turn engine start at login on or off |
 | `noodle start` | start the Noodle engine |
 | `noodle stop` | stop the Noodle engine |
 | `noodle kube play <file.yaml> [--down]` | run a Kubernetes YAML file as containers |
@@ -175,7 +176,8 @@ description: "Find Noodle commands for setup, diagnostics, Docker commands, logs
 ## Notes on commands
 
 - **setup**: sets up clients, the Docker context and the LaunchAgent. It selects the Noodle context when no other engine is running; `--use` forces it and `--no-use` never does. `--tools` prefetches plugins.
-- **start** and **stop**: you rarely need `start`, since the first `docker` command starts the engine. `stop` lasts until the next one.
+- **start** and **stop** control the engine now. With socket activation, a Docker connection starts it again. If `noodle status` reports manual startup after an app update, compare `noodle --version` with `/Applications/Noodle.app/Contents/Helpers/noodle --version`. Run the newer bundled CLI with `setup --no-use` to refresh the terminal copy and agent while keeping your Docker context.
+- **startup** controls the next macOS login. Use `noodle startup --login` to start the engine once when you sign in, or `noodle startup --no-login` to turn that off. Container restart policies determine which services resume. Services that need a database or storage endpoint should retry until it is ready.
 - **uninstall**: removes Noodle-owned setup items. Data is kept unless you pass `--delete-data`.
 - **status**: `noodle status --startup` reports Docker API, VM and guest readiness. See [Status for scripts](#status).
 - **tools**: manages the pinned Docker clients and BuildKit.
@@ -250,6 +252,7 @@ Without `--json`, output is for a person, on the same streams as always. With `-
 
 - `daemon.reachable` is true when the socket answers `/_ping`. It does not say whether the VM is running.
 - `paths.data`, `paths.socket` and `paths.launchAgent` are the resolved paths.
+- `launchAgent.installed` reports the engine plist. `launchAgent.socketConfigured` and `launchAgent.startAtLogin` report the saved settings. macOS must allow background activity for the jobs to run.
 - `tools.docker.available` and `tools.docker.path` report whether a Docker CLI was found.
 
 It exits 0 when the socket answers, 3 when it does not, and 1 on an encoding error. An unreachable daemon is still a valid snapshot.

@@ -16,6 +16,9 @@ let commandGroups: [CLIGroup] = [
     g("update", "signed app updates"),
     g("uninstall", "remove the installation; keeps data by default"),
     g("status", "engine, socket and context summary"),
+    g("startup", "turn engine start at login on or off", notes: [
+        "Takes effect next login. Leaves the running engine and Docker socket settings alone.",
+    ]),
     g("start", "start the Noodle engine"),
     g("stop", "stop the Noodle engine"),
     g("kube", "local Kubernetes YAML"),
@@ -136,6 +139,7 @@ let commandList: [CLICommand] = [
     c("update", "status", "show the update state", "", ["--json"], json: true),
     c("uninstall", nil, "remove the installation; --delete-data also removes data", "", ["--delete-data", "--yes"], prompts: true),
     c("status", nil, "engine, socket and context summary", "", ["--json", "--startup"], json: true),
+    c("startup", nil, "turn engine start at login on or off", "--login | --no-login"),
     c("start", nil, "start the Noodle engine"),
     c("stop", nil, "stop the Noodle engine"),
     c("kube", "play", "run a Kubernetes YAML file as containers", "<file.yaml>", ["--down"]),

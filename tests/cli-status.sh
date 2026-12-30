@@ -9,7 +9,9 @@ cleanup() {
     rm -rf "$work"
 }
 trap cleanup EXIT
-mkdir -p "$work/home/run" "$work/bin"
+mkdir -p "$work/home/run" "$work/bin" "$work/profile"
+export HOME="$work/profile" NOODLE_NO_LAUNCHCTL=1 NOODLE_AGENT_LABEL="dev.getnoodle.test.status$$"
+unset NOODLE_LAUNCHCTL DOCKER_HOST DOCKER_CONTEXT
 export NOODLE_HOME="$work/home" PATH="$work/bin:$PATH"
 cat > "$work/bin/docker" <<EOF_DOCKER
 #!/bin/sh
@@ -30,7 +32,7 @@ assert status['daemon'] == {'reachable': False}
 assert status['paths']['data'] == sys.argv[2]
 assert status['paths']['socket'] == sys.argv[2] + '/run/docker.sock'
 assert status['tools']['docker'] == {'available': True, 'path': sys.argv[3]}
-assert isinstance(status['launchAgent']['installed'], bool)
+assert status['launchAgent'] == dict(installed=False, socketConfigured=False, startAtLogin=False)
 assert 'vm' not in status
 PY
 code=0
@@ -67,6 +69,8 @@ expect() {
     "$noodle" "$@" < /dev/null > /dev/null 2>&1 || got=$?
     [ "$got" -eq "$want" ] || { echo "FAIL: noodle $* exited $got, want $want" >&2; exit 1; }
 }
+expect 2 startup --login --no-login
+expect 1 startup --login
 expect 2 model run some-model --bogus
 expect 2 model keep-alive banana
 expect 2 model run some-model --keep-alive banana
