@@ -27,27 +27,34 @@ enum BackgroundMainWindow {
                 debug("reused main window behind existing windows")
                 return
             }
-            let env = AppEnvironment.shared
-            let window = NSWindow(
-                contentRect: NSRect(origin: .zero, size: WorkspaceStyle.defaultWindowSize),
-                styleMask: [.titled, .closable, .miniaturizable, .resizable],
-                backing: .buffered, defer: false)
-            window.title = "Noodle"
-            window.toolbarStyle = .unifiedCompact
-            window.identifier = NSUserInterfaceItemIdentifier("main-background-verification")
-            window.isReleasedWhenClosed = false
-            window.contentMinSize = WorkspaceStyle.minWindowSize
-            window.contentView = NSHostingView(rootView:
-                RootView(env: env)
-                    .background(MainWindowVisibilityReader().frame(width: 0, height: 0))
-                    .preferredColorScheme(env.demo && ProcessInfo.processInfo.environment["NOODLE_DEMO_LIGHT"] == "1" ? .light : nil))
+            let window = makeWindow(env: AppEnvironment.shared)
             retainedWindow = window
-            // Match the scene's `.defaultSize`, which is the outer frame; the content rect above excludes the toolbar.
-            window.setFrame(NSRect(origin: .zero, size: env.demo ? DemoFlags.windowSize : WorkspaceStyle.defaultWindowSize), display: false)
-            window.center()
             window.orderBack(nil)
             debug("created real workspace behind existing windows")
         }
+    }
+
+    /// The workspace draws its header beside the traffic lights, just like the normal SwiftUI scene.
+    static func makeWindow(env: AppEnvironment) -> NSWindow {
+        let window = NSWindow(
+            contentRect: NSRect(origin: .zero, size: WorkspaceStyle.defaultWindowSize),
+            styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+            backing: .buffered, defer: false)
+        window.title = "Noodle"
+        window.titleVisibility = .hidden
+        window.titlebarAppearsTransparent = true
+        window.toolbarStyle = .unified
+        window.identifier = NSUserInterfaceItemIdentifier("main-background-verification")
+        window.isReleasedWhenClosed = false
+        window.contentMinSize = WorkspaceStyle.minWindowSize
+        window.contentView = NSHostingView(rootView:
+            RootView(env: env)
+                .background(MainWindowVisibilityReader().frame(width: 0, height: 0))
+                .preferredColorScheme(env.demo && ProcessInfo.processInfo.environment["NOODLE_DEMO_LIGHT"] == "1" ? .light : nil))
+        // Match the SwiftUI scene’s outer frame, including the title bar.
+        window.setFrame(NSRect(origin: .zero, size: env.demo ? DemoFlags.windowSize : WorkspaceStyle.defaultWindowSize), display: false)
+        window.center()
+        return window
     }
 
     private static func debug(_ message: String) {
