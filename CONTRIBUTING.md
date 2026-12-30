@@ -18,6 +18,10 @@ Use a GitHub no-reply address if you want to keep your email private. Review you
 
 ## Before committing
 
+Keep each commit focused on one change and its tests. Use a short subject such as `fix: keep Compose services visible in narrow windows`. Fold follow-up fixes into the same change before sharing it, and keep unrelated cleanup separate.
+
+For a visible change, add a short entry under [Unreleased](CHANGELOG.md#unreleased). Describe what someone can do or what went wrong. Group related commits into one entry. Leave internal refactors and test runs out of the changelog. At release time, move the entries under the version heading and use them to write the highlights in `docs/releases/<version>.md`.
+
 1. Stage the specific files you intend to share. Review new files, removals and changes with `git diff --cached`.
 2. Run `just manifest` to hash the working copies of tracked paths, then `git add SOURCE-MANIFEST.sha256`. Finish or set aside unrelated edits first. The hook checks the exact staged bytes.
 3. Commit with `git commit --signoff`. Run `just ci-release-checks` before pushing. It checks the committed tree and outgoing history, including changes to the website. A file deleted by a later commit still exists in the earlier commit.
