@@ -2494,6 +2494,9 @@
     "Deny" : {
 
     },
+    "Depends on %@" : {
+
+    },
     "Deploy what Git says now. Things removed from Git stay." : {
 
     },

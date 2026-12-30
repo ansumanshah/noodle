@@ -3,6 +3,17 @@ import Testing
 @testable import NoodleApp
 
 @Suite struct ComposeProjectsTests {
+    @MainActor @Test func singleProjectUsesTheWholePane() async {
+        let env = await Fixture.loaded()
+        env.nav.route = .compose
+        env.nav.selectedProject = "shop"
+        ViewText(ComposePage(env: env), "Other projects remain selectable").expect(shows: ["blog", "4/5"])
+        env.containers.apply(env.containers.items.filter { $0.project == "shop" })
+        ViewText(ComposePage(env: env), "Single project").expect(shows: ["shop", "4 of 5 running", "Services"], hides: ["4/5"])
+        env.nav.selectedProject = nil
+        ViewText(ComposePage(env: env), "Back to projects").expect(shows: ["shop", "4 of 5 running"], hides: ["Services"])
+    }
+
     private func c(_ id: String, project: String?, extra: [String: String] = [:], state: String = "running") -> ContainerSummary {
         var labels = extra
         if let project { labels["com.docker.compose.project"] = project }

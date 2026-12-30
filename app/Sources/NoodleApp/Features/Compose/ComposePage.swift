@@ -30,12 +30,14 @@ struct ComposePage: View {
                     EmptyState.search(query)
                 } else {
                     HStack(spacing: 0) {
-                        list(shown, selection: $nav.selectedProject)
-                            .frame(minWidth: ComposeMetrics.listMinWidth, maxWidth: selected == nil ? .infinity : ComposeMetrics.listBesideWidth,
-                                   maxHeight: .infinity)
+                        if selected == nil || all.count > 1 {
+                            list(shown, selection: $nav.selectedProject)
+                                .frame(minWidth: ComposeMetrics.listMinWidth, maxWidth: selected == nil ? .infinity : ComposeMetrics.listBesideWidth,
+                                       maxHeight: .infinity)
+                            if selected != nil { Divider() }
+                        }
                         if let selected {
-                            Divider()
-                            ComposeDetail(env: env, project: selected, checkout: checkout(selected)) { nav.selectedProject = nil }
+                            ComposeDetail(env: env, project: selected, checkout: checkout(selected), showCount: all.count == 1) { nav.selectedProject = nil }
                                 .id(selected.id)
                                 .frame(minWidth: ComposeMetrics.detailMinWidth, maxWidth: .infinity, maxHeight: .infinity)
                                 .background(WorkspaceStyle.content)

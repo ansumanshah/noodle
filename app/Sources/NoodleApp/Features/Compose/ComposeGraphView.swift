@@ -1,37 +1,51 @@
 import SwiftUI
 
-/// The services as cards, left to right in start order, joined by the `depends_on` lines.
+/// Keep start order when the dependency diagram is too wide for the detail pane.
 struct ComposeGraphView: View {
     let env: AppEnvironment
     let project: ComposeProjectInfo
 
     var body: some View {
         let graph = ComposeGraph(project.containers)
-        ScrollView([.horizontal, .vertical]) {
-            HStack(alignment: .top, spacing: ComposeMetrics.edgeRun) {
-                ForEach(graph.columns.indices, id: \.self) { index in
-                    VStack(spacing: Space.m) {
-                        ForEach(graph.columns[index]) { service in
-                            ServiceNode(env: env, project: project.name, service: service)
-                                .anchorPreference(key: NodeBounds.self, value: .bounds) { [service.name: $0] }
-                        }
+        ScrollView {
+            ViewThatFits(in: .horizontal) {
+                diagram(graph)
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: ComposeMetrics.nodeWidth), spacing: Space.m, alignment: .topLeading)],
+                          spacing: Space.m) {
+                    ForEach(graph.columns.flatMap { $0 }) { service in
+                        ServiceNode(env: env, project: project.name, service: service, showDependencies: true)
                     }
                 }
             }
-            .backgroundPreferenceValue(NodeBounds.self) { bounds in
-                GeometryReader { geo in
-                    ForEach(graph.edges, id: \.self) { edge in
-                        if let from = bounds[edge.from], let to = bounds[edge.to] {
-                            EdgeLine(from: geo[from], to: geo[to]).stroke(Color.secondary.opacity(0.5), lineWidth: Control.ring)
-                        }
-                    }
-                }
-                .accessibilityHidden(true)
-            }
-            .padding(Space.page)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(Space.m)
         }
         .compactScrollbars()
         .motion(Motion.standard, value: graph)
+    }
+
+    private func diagram(_ graph: ComposeGraph) -> some View {
+        HStack(alignment: .top, spacing: ComposeMetrics.edgeRun) {
+            ForEach(graph.columns.indices, id: \.self) { index in
+                VStack(spacing: Space.m) {
+                    ForEach(graph.columns[index]) { service in
+                        ServiceNode(env: env, project: project.name, service: service, showDependencies: false)
+                            .frame(width: ComposeMetrics.nodeWidth)
+                            .anchorPreference(key: NodeBounds.self, value: .bounds) { [service.name: $0] }
+                    }
+                }
+            }
+        }
+        .backgroundPreferenceValue(NodeBounds.self) { bounds in
+            GeometryReader { geo in
+                ForEach(graph.edges, id: \.self) { edge in
+                    if let from = bounds[edge.from], let to = bounds[edge.to] {
+                        EdgeLine(from: geo[from], to: geo[to]).stroke(Color.secondary.opacity(0.5), lineWidth: Control.ring)
+                    }
+                }
+            }
+            .accessibilityHidden(true)
+        }
     }
 }
 
@@ -64,6 +78,7 @@ private struct ServiceNode: View {
     let env: AppEnvironment
     let project: String
     let service: ComposeGraph.Service
+    let showDependencies: Bool
 
     var body: some View {
         let ids = service.containers.map(\.id)
@@ -78,6 +93,10 @@ private struct ServiceNode: View {
             Text(state(pending)).font(.callout).foregroundStyle(.secondary).lineLimit(1)
                 .contentTransition(.opacity)
             Text(service.image).font(.callout).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+            if showDependencies, !service.dependencies.isEmpty {
+                Text("Depends on \(service.dependencies.joined(separator: ", "))")
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
             if !service.publishedPorts.isEmpty {
                 WrapRow(spacing: Space.s) {
                     ForEach(service.publishedPorts) { port in
@@ -110,7 +129,6 @@ private struct ServiceNode: View {
                     .strokeBorder(Status.error.opacity(0.6), lineWidth: Control.hairline)
             }
         }
-        .frame(width: ComposeMetrics.nodeWidth)
         .contentShape(Rectangle())
         .onTapGesture(perform: open)
         .accessibilityElement(children: .contain)

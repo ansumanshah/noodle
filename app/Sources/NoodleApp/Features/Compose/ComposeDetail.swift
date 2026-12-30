@@ -12,6 +12,7 @@ struct ComposeDetail: View {
     let env: AppEnvironment
     let project: ComposeProjectInfo
     let checkout: GitCheckout?
+    let showCount: Bool
     let close: () -> Void
     @State private var confirmDown = DemoFlags.has("--demo-compose-down")
     @State private var removeVolumes = false
@@ -26,6 +27,10 @@ struct ComposeDetail: View {
             VStack(alignment: .leading, spacing: Space.s) {
                 HStack {
                     Text(project.name).font(.title3.weight(.semibold)).lineLimit(1)
+                    if showCount {
+                        Text("\(project.runningCount) of \(project.containers.count) running")
+                            .font(.callout.monospacedDigit()).foregroundStyle(project.countColor).lineLimit(1)
+                    }
                     Spacer()
                     Button("Close", systemImage: "xmark", action: close).labelStyle(.iconOnly).buttonStyle(.borderless).hoverFill()
                         .foregroundStyle(.secondary)

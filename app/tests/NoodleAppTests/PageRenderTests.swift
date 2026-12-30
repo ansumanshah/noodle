@@ -95,6 +95,26 @@ extension RenderTests {
             #expect(tint.red > 200 && tint.green > 100, "compose graph needs red stops and the stopped worker's green start: \(tint)")
         }
 
+        /// Only the last service has a red Stop button. It must be visible without panning right.
+        @Test(arguments: [CGSize(width: 728, height: 430), CGSize(width: 260, height: 920)])
+        func composeChainFitsPane(size: CGSize) async throws {
+            let env = await Fixture.loaded()
+            let names = ["storage", "runtime", "init", "api", "web"]
+            let items = names.enumerated().map { index, name in
+                ContainerSummary(id: name, names: ["/" + name], image: "example/" + name,
+                                 state: name == "web" ? "running" : "exited", status: name == "web" ? "Up 10 minutes" : "Exited (0)",
+                                 created: 0, labels: [
+                                     "com.docker.compose.project": "shop", "com.docker.compose.service": name,
+                                     "com.docker.compose.depends_on": index == 0 ? "" : names[index - 1] + ":service_started:false",
+                                 ])
+            }
+            let project = try #require(ComposeProjects.group(items).first)
+            let view = ComposeGraphView(env: env, project: project).buttonStyle(.neutralAction)
+            let result = await RenderHarness.render(view, name: "compose-chain-\(Int(size.width))", size: size, dark: true)
+            let tint = RenderHarness.tint(result.image)
+            #expect(tint.red > 200, "Last service's Stop button is offscreen: \(result.png.path)")
+        }
+
         /// The composer's stats line with sample metrics.
         @Test func chatStatsFooterIsNotBlank() async {
             let metrics = ModelGenerationMetrics(timeToFirstToken: 0.5, elapsed: 4.5, outputTokens: 200, cachedTokens: 3000, promptTokens: 3100)
