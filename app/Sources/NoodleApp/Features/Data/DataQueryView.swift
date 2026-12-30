@@ -18,7 +18,9 @@ struct DataQueryView: View {
                     Button("Run on \(store.title)") { store.run(console) }.buttonStyle(.primaryAction).keyboardShortcut(.return, modifiers: .command)
                         .disabled(console.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty).help("Run (⌘↩)")
                 }
-                Button("Open Chat", systemImage: "bubble.left") { store.workspace.side = .chat }.buttonStyle(.neutralAction)
+                if store.workspace.side != .chat {
+                    Button("Open Chat", systemImage: "bubble.left") { store.workspace.side = .chat }.buttonStyle(.neutralAction)
+                }
                 Spacer(minLength: 0)
                 if console.showsPreviousResult {
                     Text("Previous result").font(.callout).foregroundStyle(.secondary)

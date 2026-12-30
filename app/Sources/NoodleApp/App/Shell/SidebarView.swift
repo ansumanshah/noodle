@@ -139,7 +139,8 @@ struct SidebarView: View {
                                  delete: { deletingConversation = $0 })
                 }
                 if route == .data, let databases {
-                    SidebarDatabases(connections: databases, tone: route.tone, selected: selection.wrappedValue, showsTables: env.nav.route == .tables) { selection.wrappedValue = $0 }
+                    SidebarDatabases(connections: databases, tone: route.tone, selected: selection.wrappedValue, showsTables: env.nav.route == .tables,
+                                     search: env.nav.search) { selection.wrappedValue = $0 }
                 }
                 if route == .compose {
                     ForEach(projects) { group in
@@ -166,7 +167,7 @@ struct SidebarView: View {
             if direction == .left || direction == .right, env.nav.route == .tables, let databases, !databases.isAdding { databases.fold(databases.current, direction == .left) }
             guard direction == .up || direction == .down, let current = selection.wrappedValue,
                   let next = Self.row(after: current, in: Self.rowIDs(mode: env.nav.mode, projects: projects.compactMap(\.project),
-                                                            chats: visibleChats.map(\.id), databases: databases.map(SidebarDatabases.rowIDs) ?? []),
+                                                            chats: visibleChats.map(\.id), databases: databases.map { SidebarDatabases.rowIDs($0, search: env.nav.search) } ?? []),
                                       down: direction == .down) else { return }
             selection.wrappedValue = next
         }

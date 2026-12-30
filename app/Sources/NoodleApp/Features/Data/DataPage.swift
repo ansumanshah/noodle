@@ -32,7 +32,9 @@ struct DataPage: View {
                 } else if let recovery {
                     EmptyState(symbol: "shippingbox", title: store.title, message: recovery.localizedDescription,
                                action: (recovery == .inactive ? String(localized: "Show Container") : String(localized: "Connect Another Database"), false, store.recoverContainer),
-                               secondary: (String(localized: "Try Again"), { Task { await store.open() } })).transition(.opacity)
+                               secondary: (String(localized: "Try Again"), { Task { await store.open() } }))
+                        .pageActions([PageAction(id: "disconnect-database-\(store.id)", title: "Disconnect", symbol: "eject", iconOnly: false) { store.disconnect() }])
+                        .transition(.opacity)
                 } else {
                     EmptyState(symbol: "exclamationmark.triangle", title: String(localized: "Not connected"),
                                message: String(localized: "Noodle could not open \(store.address?.description ?? store.title)."),
@@ -44,10 +46,8 @@ struct DataPage: View {
         .motion(Motion.standard, value: store.address?.text)
         .motion(Motion.standard, value: store.schema == nil)
         .motion(Motion.standard, value: store.problem)
-        .pageActions(actions)
         .sheet(isPresented: $connecting) { DataConnectSheet(store: store) }
         .sheet(isPresented: $store.asksForKey) { DataKeySheet(store: store) }
-        .sheet(isPresented: $showsDetails) { DataDetailsSheet(store: store) }
         .sheet(isPresented: $showingPreview) { DataRequestPreview(store: store, source: .ask) }
         .task { await store.open() }
     }
@@ -56,19 +56,10 @@ struct DataPage: View {
         store.isSaved && store.schema == nil && store.containerID != nil ? store.containerProblem : nil
     }
 
-    private var actions: [PageAction] {
-        if recovery != nil {
-            return [PageAction(id: "disconnect-database-\(store.id)", title: "Disconnect", symbol: "eject", iconOnly: false) { store.disconnect() }]
-        }
-        guard store.schema != nil else { return [] }
-        return [PageAction(id: "overview", title: "All Charts", symbol: "square.grid.2x2", disabled: !store.isAnswering) { store.clear() },
-                PageAction(id: "database", title: "Database", symbol: "cylinder.split.1x2") { showsDetails = true }]
-    }
-
     private func content(_ schema: DataSchema) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Space.xl) {
-                VStack(alignment: .leading, spacing: Space.m) { DataHeading(store: store); ask }
+                VStack(alignment: .leading, spacing: Space.m) { DataHeading(store: store, showsDetails: $showsDetails, showsOverview: true); ask }
                 if let why = store.unanswered {
                     VStack(alignment: .leading, spacing: Space.xs) {
                         Text("Your data can't answer this").font(.title2.weight(.semibold))

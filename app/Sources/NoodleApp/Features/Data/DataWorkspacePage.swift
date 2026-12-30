@@ -13,6 +13,7 @@ enum DataPane {
 struct DataWorkspacePage: View {
     @Bindable var store: DataStore
     @State private var width: CGFloat = 0
+    @State private var showsDetails = false
     private var workspace: DataWorkspace { store.workspace }
 
     var body: some View {
@@ -21,7 +22,7 @@ struct DataWorkspacePage: View {
                 HStack(spacing: 0) {
                     VStack(spacing: 0) {
                         if let problem = store.problem { ErrorBanner(message: problem) { store.problem = nil } }
-                        DataHeading(store: store).frame(minHeight: Control.height)
+                        DataHeading(store: store, showsDetails: $showsDetails).frame(minHeight: Control.height)
                             .padding(.horizontal, Space.page).padding(.top, Space.s)
                         DataTabStrip(workspace: workspace)
                         tab.frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -72,10 +73,17 @@ struct DataTabStrip: View {
             Button("New Query", systemImage: "plus") { workspace.newQuery() }.labelStyle(.iconOnly).buttonStyle(.plain).foregroundStyle(.secondary)
                 .frame(width: Control.chipHeight, height: Control.chipHeight).contentShape(Rectangle()).hoverFill(outset: 0)
                 .keyboardShortcut("t").help("New Query (⌘T)")
-            Button("Row Details", systemImage: "sidebar.right") { workspace.side = workspace.side == nil ? .chat : nil }.labelStyle(.iconOnly).buttonStyle(.plain)
-                .foregroundStyle(workspace.side == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(tone.ink))
-                .frame(width: Control.chipHeight, height: Control.chipHeight).contentShape(Rectangle()).hoverFill(outset: 0)
-                .help(workspace.side == nil ? "Show Row and Chat" : "Hide Row and Chat")
+            if workspace.current?.browser != nil {
+                Button("Chat", systemImage: "bubble.left") {
+                    workspace.side = workspace.side == .chat ? nil : .chat
+                }
+                .buttonStyle(.plain).font(.callout.weight(.medium))
+                .foregroundStyle(workspace.side == .chat ? AnyShapeStyle(tone.ink) : AnyShapeStyle(.secondary))
+                .padding(.horizontal, Space.s).frame(height: Control.chipHeight).contentShape(Rectangle()).hoverFill(outset: 0)
+                .help(workspace.side == .chat ? "Hide Chat" : "Open Chat")
+                .accessibilityLabel(workspace.side == .chat ? Text("Hide Chat") : Text("Open Chat"))
+                .accessibilityIdentifier("database-chat-toggle")
+            }
         }
         .padding(.horizontal, Space.page).padding(.vertical, Space.xs)
         .motion(Motion.snappy, value: workspace.currentID)

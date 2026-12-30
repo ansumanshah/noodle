@@ -157,7 +157,7 @@ private struct ToolbarSearch: View {
 
     var body: some View {
         @Bindable var nav = nav
-        let prompt = String(localized: "Search \(nav.route.title.lowercased())")
+        let prompt = nav.mode == .databases ? String(localized: "Search tables") : String(localized: "Search \(nav.route.title.lowercased())")
         Group {
             if folded {
                 Button(prompt, systemImage: "magnifyingglass") { open = true; focused.wrappedValue = true }

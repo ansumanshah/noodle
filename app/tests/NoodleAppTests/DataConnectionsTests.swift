@@ -1,4 +1,5 @@
 import Foundation
+@testable import NoodleCore
 import NoodleData
 import Synchronization
 import Testing
@@ -112,6 +113,40 @@ import Testing
         #expect(SidebarDatabases.open(SidebarDatabases.addID, list) == .data && list.isAdding)
         list.leaveAdding()
         #expect(list.current === shop && SidebarDatabases.open("data", list) == nil)
+    }
+
+    @Test func tableSearchUsesVisibleNamesAndPreservesFoldedConnections() async throws {
+        let list = connections(.memory())
+        try await list.current.connect(Self.shop, key: "")
+        let store = list.current, table = SidebarDatabases.id("users", in: store)
+        list.fold(store, true)
+        let folded = [SidebarDatabases.id(store), SidebarDatabases.addID]
+        #expect(SidebarDatabases.rowIDs(list, search: " ") == folded)
+        #expect(SidebarDatabases.rowIDs(list, search: " UsEr ") == [folded[0], table, folded[1]])
+        #expect(SidebarDatabases.rowIDs(list, search: "not-a-table") == [SidebarDatabases.addID])
+        #expect(SidebarDatabases.rowIDs(list) == folded)
+        let denied = CompanySettings { $0 == .allowedDatabases ? [String]() : nil }
+        CompanySettings.$testing.withValue(denied) {
+            #expect(SidebarDatabases.rowIDs(list, search: "user") == [SidebarDatabases.addID])
+        }
+        #expect(SidebarDatabases.open(table, list) == .tables)
+        #expect(SidebarDatabases.selected(list, on: .tables) == table)
+    }
+
+    @Test func tablesOfferConnectionDetailsAndAskAlsoOffersCharts() async throws {
+        let list = connections(.memory())
+        try await list.current.connect(Self.shop, key: "")
+        let store = list.current
+        let tables = DataHeading(store: store, showsDetails: .constant(false))
+        var details = false
+        let ask = DataHeading(store: store, showsDetails: .init(get: { details }, set: { details = $0 }), showsOverview: true)
+        #expect(tables.actions.map(\.id) == ["database"])
+        #expect(ask.actions.map(\.id) == ["overview", "database"])
+        let open = try #require(ask.actions.first { $0.id == "database" })
+        open.run()
+        #expect(details)
+        store.workspace.open("users")
+        ViewText(DataTabStrip(workspace: store.workspace), "Table tabs").expect(shows: ["Chat"], hides: ["Row Details"])
     }
 
     /// The file of the first database is on a disk that is not plugged in while another one is connected.

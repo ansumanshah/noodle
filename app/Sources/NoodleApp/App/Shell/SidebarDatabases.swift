@@ -10,6 +10,7 @@ struct SidebarDatabases: View {
     let selected: String?
     /// Tables show right now, not the Ask page.
     let showsTables: Bool
+    var search = ""
     let open: (String) -> Void
 
     static let addID = "database-add"
@@ -17,12 +18,36 @@ struct SidebarDatabases: View {
     static func id(_ store: DataStore) -> String { prefix + store.id.uuidString }
     static func id(_ table: String, in store: DataStore) -> String { tablePrefix + store.id.uuidString + ":" + table }
 
-    static func rowIDs(_ connections: DataConnections) -> [String] {
-        guard !connections.stores.isEmpty else { return [] }
-        return connections.groups.flatMap(\.stores).flatMap { store in [id(store)] + tables(store, connections).map { id($0.name, in: store) } } + [addID]
+    private struct Entry: Identifiable {
+        let store: DataStore
+        let tables: [DataSchema.Table]
+        let folded: Bool
+        var id: UUID { store.id }
     }
-    private static func tables(_ store: DataStore, _ connections: DataConnections) -> [DataSchema.Table] {
-        connections.folded.contains(store.id) ? [] : store.visibleSchema?.tables ?? []
+
+    /// Use the same visible rows for drawing and arrow keys. Search peeks into folded connections.
+    private static func groups(_ connections: DataConnections, search: String) -> [(place: DataPlace, entries: [Entry])] {
+        let term = search.trimmingCharacters(in: .whitespacesAndNewlines)
+        return connections.groups.compactMap { group in
+            let entries = group.stores.compactMap { store -> Entry? in
+                let folded = term.isEmpty && connections.folded.contains(store.id)
+                var tables = folded ? [] : store.visibleSchema?.tables ?? []
+                if !term.isEmpty {
+                    tables = tables.filter { $0.name.localizedStandardContains(term) }
+                    if tables.isEmpty { return nil }
+                }
+                return Entry(store: store, tables: tables, folded: folded)
+            }
+            return entries.isEmpty ? nil : (group.place, entries)
+        }
+    }
+
+    static func rowIDs(_ connections: DataConnections, search: String = "") -> [String] {
+        guard !connections.stores.isEmpty else { return [] }
+        let entries = groups(connections, search: search).flatMap(\.entries)
+        return entries.flatMap { entry in
+            [id(entry.store)] + entry.tables.map { id($0.name, in: entry.store) }
+        } + [addID]
     }
 
     static func selected(_ connections: DataConnections, on route: Route) -> String {
@@ -45,6 +70,7 @@ struct SidebarDatabases: View {
             let start = id("", in: store)
             if value.hasPrefix(start) {
                 connections.select(store)
+                connections.fold(store, false)
                 store.workspace.open(String(value.dropFirst(start.count)))
                 return .tables
             }
@@ -59,20 +85,25 @@ struct SidebarDatabases: View {
     }
 
     var body: some View {
-        ForEach(connections.groups, id: \.place) { group in
+        let groups = Self.groups(connections, search: search)
+        if groups.isEmpty, !search.isEmpty {
+            Text("No matching tables").foregroundStyle(.secondary).listRowInsets(SidebarRow.insets)
+        }
+        ForEach(groups, id: \.place) { group in
             Text(group.place.title).font(.subheadline.weight(.semibold))
                 .foregroundStyle(group.place == .production ? AnyShapeStyle(Status.errorInk) : AnyShapeStyle(.secondary))
                 .padding(.top, Space.s).listRowInsets(SidebarRow.insets)
                 .accessibilityAddTraits(.isHeader)
-            ForEach(group.stores) { store in
-                let isFolded = connections.folded.contains(store.id)
+            ForEach(group.entries) { entry in
+                let store = entry.store
+                let isFolded = entry.folded
                 let schema = store.visibleSchema
                 SidebarRow(title: store.title, symbol: "cylinder.split.1x2", tone: tone, selected: selected == Self.id(store),
                            badge: isFolded ? schema.map { "\($0.tables.count)" } : nil,
                            detail: isFolded ? String(localized: "\(schema?.tables.count ?? 0) tables, hidden") : group.place.title,
                            compactTitle: isFolded ? store.title : nil) { click(store) }
                     .id(Self.id(store)).help(store.address?.description ?? store.title)
-                ForEach(isFolded ? [] : schema?.tables ?? [], id: \.name) { table in
+                ForEach(entry.tables, id: \.name) { table in
                     let count = String(localized: "\(table.rows) rows")
                     SidebarRow(title: table.name, symbol: table.name == schema?.people ? "person.2" : "tablecells", tone: tone,
                                selected: selected == Self.id(table.name, in: store), nested: true,

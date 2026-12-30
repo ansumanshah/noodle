@@ -2,7 +2,7 @@ import SwiftUI
 
 /// A page's toolbar button. Pages publish these with `.pageActions`; `WindowToolbar` draws them in its trailing group, so
 /// order, size and spacing are owned in one place instead of each page adding its own `ToolbarItem`.
-struct PageAction: Identifiable, Equatable {
+struct PageAction: Identifiable {
     /// Also the accessibility identifier, prefixed `toolbar-`.
     let id: String
     let title: LocalizedStringKey
@@ -10,14 +10,8 @@ struct PageAction: Identifiable, Equatable {
     var iconOnly = true
     var disabled = false
     var help: LocalizedStringKey?
-    /// Reads page state when pressed, so a closure from an earlier body still acts on the current selection.
+    /// Actions with the same label can target different pages. Always use the current closure.
     let run: @MainActor () -> Void
-
-    // The closure is left out: a page re-publishes whenever what it shows changes.
-    static func == (a: PageAction, b: PageAction) -> Bool {
-        a.id == b.id && a.title == b.title && a.symbol == b.symbol && a.iconOnly == b.iconOnly
-            && a.disabled == b.disabled && a.help == b.help
-    }
 }
 
 struct PageActionsKey: PreferenceKey {

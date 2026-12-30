@@ -178,6 +178,17 @@ final class DataConnections {
 /// Which database a page is about, and whether it is the real one.
 struct DataHeading: View {
     let store: DataStore
+    @Binding var showsDetails: Bool
+    var showsOverview = false
+
+    var actions: [PageAction] {
+        var actions: [PageAction] = []
+        if showsOverview {
+            actions.append(PageAction(id: "overview", title: "All Charts", symbol: "square.grid.2x2", disabled: !store.isAnswering) { store.clear() })
+        }
+        actions.append(PageAction(id: "database", title: "Database", symbol: "cylinder.split.1x2") { showsDetails = true })
+        return actions
+    }
 
     var body: some View {
         HStack(spacing: Space.s) {
@@ -190,6 +201,8 @@ struct DataHeading: View {
         }
         .fixedSize(horizontal: false, vertical: true)
         .accessibilityElement(children: .combine)
+        .pageActions(actions)
+        .sheet(isPresented: $showsDetails) { DataDetailsSheet(store: store) }
         .motion(Motion.standard, value: store.place)
     }
 }

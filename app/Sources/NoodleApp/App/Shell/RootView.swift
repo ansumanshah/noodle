@@ -6,8 +6,6 @@ struct RootView: View {
     /// What AppKit really shows. It can differ from `visibility` after AppKit expands or collapses the column itself.
     @State private var sidebarCollapsed = DemoFlags.sidebarHidden
     @State private var terminal: TerminalWorkspace
-    /// The current page's toolbar buttons, drawn by `WindowToolbar`.
-    @State private var pageActions: [PageAction] = []
     @State private var detailWidth: CGFloat = 1000
     @State private var sidebar = SidebarHandle()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -51,6 +49,9 @@ struct RootView: View {
         }.frame(width: 0, height: 0))
         .background(TerminalWindowBinding(workspace: terminal).frame(width: 0, height: 0))
         .background(WorkspaceWindow(showsInspector: showsInspector))
+        .onChange(of: nav.search) { _, term in
+            if nav.mode == .databases, sidebarCollapsed, !term.isEmpty { setSidebar(collapsed: false) }
+        }
         .background(CompactScrollbars().id(nav.route).frame(width: 0, height: 0))
         .scrollIndicators(.never)
         .focusedSceneValue(\.terminalWorkspace, terminal)
@@ -122,14 +123,15 @@ struct RootView: View {
     private var detailColumn: some View {
         VSplitView {
                 DetailRouter(env: env, sidebarHidden: sidebarCollapsed)
-                    .onPreferenceChange(PageActionsKey.self) { pageActions = $0 }
                     .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { detailWidth = $0 }
                     .padding(.top, WindowToolbar.height)
-                    .overlay(alignment: .top) {
+                    // The active page owns these closures, even when the next page has identical buttons.
+                    .overlayPreferenceValue(PageActionsKey.self) { pageActions in
                         WindowToolbar(env: env, terminal: terminal, sidebarHidden: sidebarCollapsed, pageActions: pageActions,
                                       width: detailWidth) {
                             setSidebar(collapsed: !sidebarCollapsed)
                         }
+                        .frame(maxHeight: .infinity, alignment: .top)
                     }
                     .ignoresSafeArea(.container, edges: .top)
                     .frame(minHeight: 120)
