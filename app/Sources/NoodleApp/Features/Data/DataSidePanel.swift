@@ -209,10 +209,17 @@ struct DataChatView: View {
         .fixedSize(horizontal: false, vertical: true)
     }
 
+    private var suggestions: [String] {
+        let questions = store.visibleSchema?.suggestions ?? []
+        guard questions.isEmpty, let table = store.chatTable else { return questions }
+        return [String(localized: "How many rows are in \(table.name)?")]
+    }
+
     private var start: some View {
-        VStack(alignment: .leading, spacing: Space.s) {
-            Text("Try asking").font(.callout).foregroundStyle(.secondary)
-            ForEach(store.schema?.suggestions ?? [], id: \.self) { question in
+        let questions = suggestions
+        return VStack(alignment: .leading, spacing: Space.s) {
+            Text(questions.isEmpty ? "Ask about your tables" : "Try asking").font(.callout).foregroundStyle(.secondary)
+            ForEach(questions, id: \.self) { question in
                 Button { store.chat.text = question; focused = true } label: {
                     Text(question).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading).frame(minHeight: Control.height).contentShape(Rectangle())

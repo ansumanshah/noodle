@@ -5,7 +5,7 @@ enum DataPane {
     static let sideWidth: CGFloat = 300
     static let editorHeight: CGFloat = 170
     static let tabWidth: CGFloat = 180
-    /// Below this the right side lies over the rows, so neither is squeezed.
+    /// A narrow detail column shows the inspector below the tabs, in place of the grid.
     static let besideFrom: CGFloat = 720
 }
 
@@ -15,6 +15,7 @@ struct DataWorkspacePage: View {
     @State private var width: CGFloat = 0
     @State private var showsDetails = false
     private var workspace: DataWorkspace { store.workspace }
+    private var compact: Bool { width < DataPane.besideFrom }
 
     var body: some View {
         Group {
@@ -25,12 +26,19 @@ struct DataWorkspacePage: View {
                         DataHeading(store: store, showsDetails: $showsDetails).frame(minHeight: Control.height)
                             .padding(.horizontal, Space.page).padding(.top, Space.s)
                         DataTabStrip(workspace: workspace)
-                        tab.frame(maxWidth: .infinity, maxHeight: .infinity)
+                        if workspace.side != nil, compact {
+                            side.paneCard().padding(.horizontal, Space.page).padding(.bottom, Space.s)
+                        } else {
+                            tab.frame(maxWidth: .infinity, maxHeight: .infinity)
+                        }
                     }
-                    if workspace.side != nil, width >= DataPane.besideFrom { side.transition(.move(edge: .trailing).combined(with: .opacity)) }
+                    if workspace.side != nil, !compact {
+                        side.frame(width: DataPane.sideWidth).paneCard().padding([.trailing, .bottom], Space.s)
+                            .transition(.move(edge: .trailing).combined(with: .opacity))
+                    }
                 }
-                .overlay(alignment: .trailing) {
-                    if workspace.side != nil, width < DataPane.besideFrom { side.shadow(radius: Space.s).transition(.move(edge: .trailing).combined(with: .opacity)) }
+                .onChange(of: workspace.currentID) {
+                    if compact { workspace.side = nil }
                 }
                 .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
                 .sheet(isPresented: $store.asksForKey) { DataKeySheet(store: store) }
@@ -42,7 +50,7 @@ struct DataWorkspacePage: View {
     }
 
     private var side: some View {
-        DataSidePanel(store: store, workspace: workspace).frame(width: DataPane.sideWidth).paneCard().padding([.trailing, .bottom], Space.s)
+        DataSidePanel(store: store, workspace: workspace)
     }
 
     @ViewBuilder private var tab: some View {

@@ -127,6 +127,7 @@ import Testing
         await store.settle()
         store.workspace.open("sales")
         await store.workspace.current?.browser?.settle()
+        ViewText(DataChatView(store: store), "Chat with no suggested questions").expect(shows: ["How many rows are in sales?"])
         store.chat.onDevice = true
         store.chat.text = "How much revenue did each product bring in?"
         store.askInChat()
