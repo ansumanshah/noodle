@@ -18,9 +18,8 @@ struct WindowToolbar: View {
     static let height: CGFloat = 52
     /// The close, minimise and zoom buttons, which the header clears once the sidebar no longer sits under them.
     private static let windowButtons: CGFloat = 90
-    /// The widest trailing controls seen so far. Every page keeps that much room, so a click never flips the header to
-    /// another row; only a window resize does. A row switch rebuilds the row, which would reset the switchers' sliding
-    /// highlight and the search state below.
+    /// Reserve space for page actions so switching pages keeps the mode switcher steady. The last row
+    /// needs only the current controls, even after a wider page or an expanded search.
     @State private var trailingReserve: CGFloat = 0
     /// Search state lives here, not in the row: `ViewThatFits` keeps one copy of each row, so state inside a row is
     /// lost whenever the header changes rows, and opening the search is itself what widens the header.
@@ -33,8 +32,7 @@ struct WindowToolbar: View {
         ViewThatFits(in: .horizontal) {
             row(compact: false)
             row(compact: true)
-            // Leading-aligned, so a header that still cannot fit loses its trailing end instead of sliding under
-            // the window buttons or the sidebar.
+            // Keep the buttons at both ends while the search field gives up space.
             row(compact: true, tight: true).frame(width: width, alignment: .leading)
         }
         .frame(width: width, height: Self.height, alignment: .leading)
@@ -61,7 +59,7 @@ struct WindowToolbar: View {
                 .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { measured in
                     if measured > trailingReserve { trailingReserve = measured }
                 }
-                .frame(minWidth: trailingReserve, alignment: .trailing)
+                .frame(minWidth: tight ? nil : trailingReserve, alignment: .trailing)
         }
         .padding(.leading, sidebarHidden ? Self.windowButtons : Space.toolbarInset)
         .padding(.trailing, Space.toolbarInset)
@@ -106,7 +104,8 @@ private struct ToolbarTrailing: View {
         HStack(spacing: Space.s) {
             if env.nav.hasSearch {
                 ToolbarSearch(nav: env.nav, focused: searchFocused, open: $searchOpen, folded: searchFolded)
-                    .frame(width: searchFolded ? Control.height : Self.searchWidth)
+                    .frame(minWidth: searchFolded || tight ? Control.height : Self.searchWidth,
+                           maxWidth: searchFolded ? Control.height : Self.searchWidth)
             }
             controls.fixedSize()
         }
