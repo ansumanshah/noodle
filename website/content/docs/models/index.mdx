@@ -1,6 +1,6 @@
 ---
 title: Noodle Models
-description: Run text models on your Mac and call them through an OpenAI-compatible endpoint, from the terminal, the app, Compose or Kubernetes.
+description: Run MLX and GGUF models on Apple silicon. Check memory fit, compare local models and use a local OpenAI-compatible endpoint.
 ---
 
 Noodle Models lets you chat with an AI model that runs on your Mac, and connect your other tools to it. GGUF and MLX models both run natively on Apple silicon. The Models page in the app and the model commands work with the container daemon off.
@@ -10,6 +10,10 @@ noodle model run qwen3.5-4b
 ```
 
 That downloads Qwen 3.5 4B (3.06 GB, 4-bit MLX, Apache-2.0), checks it against a pinned checksum, starts it and opens a chat in the terminal. The installed model can answer offline. Tools you connect to it may use the network. If you would rather click, open the Models page in the app, pick a model and press Run.
+
+## Choose a model
+
+Check [what fits your Mac](/models/fit/) and [Mac mini M4 benchmarks](/benchmarks/mac-mini-m4-16gb/). The development build after 26.12.11 adds [For You, Compare and Auto Optimize](/docs/models/compare/) to the Library. The terminal command above is an example you can use with the current release.
 
 ## What you get
 

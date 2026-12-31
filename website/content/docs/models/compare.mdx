@@ -1,0 +1,38 @@
+---
+title: Compare local models on Mac
+description: Use For You to check memory and coding scores, run the same prompt on two installed models and preview settings with Auto Optimize.
+---
+
+**Preview** · These Library controls are in the development build after 26.12.11.
+
+Open **Models → Library** and choose a goal under **For You**. The available memory budget takes running containers into account. Use **On this Mac** to limit the list to installed models. Before downloading anything, you can also [estimate what fits your Mac](/models/fit/).
+
+## Pick a goal
+
+- **Everyday** prioritizes helper checks such as following instructions. The reference scores come from a 16 GB M4 Mac mini.
+- **Speed** prefers the decode speed measured in chats on this Mac, then comparable short-prompt measurements.
+- **Low Memory** selects the smallest estimated memory requirement.
+- **Coding** requires a model that fits and has passed enough unit-tested repairs. When none qualifies, the Library says **No coding pick yet**.
+
+## Run both models
+
+1. Install two supported chat models. Stop the running model before the comparison. Each model must fit independently.
+2. Choose **Compare** and select the pair. For a coding comparison, paste a short failing function and the test that should pass. Omit secrets and private data.
+3. Press **Run Both**. Noodle runs one model at a time. Check the two replies, time to first token, speed and memory where available. The memory reading after a reply differs from a benchmark peak.
+4. Choose **Done** when you finish. Comparison replies stay out of chat history. Editing the prompt or changing models clears the comparison.
+
+These interactive trials use a 512-token reply limit with thinking and tools off. A fast reply can still contain a wrong answer. Check the proposed fix against your own tests before using it.
+
+## How coding picks work
+
+The coding benchmark gives each model six broken Python functions. Each fix has six checks, five initially hidden. A model can retry once with feedback. Each attempt allows 2,048 generated tokens including reasoning. The grader interprets a limited set of Python operations and rejects unsupported syntax.
+
+A model must solve at least five fixes, including four on the first attempt. Noodle ranks qualifying models by fixes solved, first attempts, installation status, speed and estimated memory. This test covers small functions. It cannot predict performance across an entire repository.
+
+[Mac mini M4 measurements](/benchmarks/mac-mini-m4-16gb/) include a separate 128-token test of short expressions. Those scores, general helper checks and third-party rankings cannot qualify a Coding pick. [Download the short repair data](/data/m4-coding.json).
+
+## Auto Optimize
+
+For an installed recommendation, press **Auto Optimize**. Review the goal, format, memory estimate, chat history and any reply limits. Press **Start New Chat** to apply the settings once the model is ready. Starting a new chat preserves earlier conversations.
+
+Coding requests thinking and a 2,048-token reply limit. Speed limits replies to 512 tokens. The runtime still chooses how to load the model based on available memory. You can also [change memory and storage settings](/docs/models/settings/).

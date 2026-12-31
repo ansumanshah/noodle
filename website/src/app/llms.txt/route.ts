@@ -12,9 +12,18 @@ const intro = `# Noodle
 - Source: https://github.com/${siteConfig.repo}
 - Models: MLX and GGUF behind an OpenAI and Anthropic compatible endpoint on localhost (\`noodle model run qwen3.5-4b\`, \`noodle model endpoint\`)
 - Containers: the \`docker\` CLI, Compose and Buildx work unchanged against Noodle's Docker Engine API
-- Databases: read-only SQL and table browsing without AI. Optional questions can send the question, schema information and sample values to Anthropic. See /docs/models/data/ before sharing.
+- Databases: SQL and table browsing work without AI. In the on-device chat preview, Apple Intelligence proposes a calculation locally. The connected database executes the approved query. Claude can receive the question, schema details and samples.
 - Runners: change \`runs-on\` and GitHub Actions jobs run on this Mac in throwaway Linux containers, or on macOS when opted in
 - Agent skills: /skills/ (SKILL.md workflows for Claude Code, Codex, Gemini CLI, Cursor and Noodle) · /.well-known/agent-skills/index.json · Full docs as one file: /llms-full.txt
+
+## Models, databases and measurements
+
+- [Compare local models](${siteConfig.origin}/docs/models/compare.md) · For You, Compare and Auto Optimize are previews after 26.12.11.
+- [Memory fit estimates](${siteConfig.origin}/models/fit/) · Estimates do not establish coding quality.
+- [Database guide](${siteConfig.origin}/docs/models/data.md) · Connections, SQL, privacy and previews of CSV export and Apple Intelligence.
+- [Mac mini M4, 16 GB](${siteConfig.origin}/benchmarks/mac-mini-m4-16gb/) · Methods and limitations.
+- [Short repair results](${siteConfig.origin}/data/m4-coding.json) · 128-token attempts, separate from the 2,048-token Coding selection test.
+- [SQLite timings](${siteConfig.origin}/data/m4-sqlite.json) · Local sample orders, no AI or network.
 
 `;
 

@@ -1,0 +1,99 @@
+{
+  "hardware": "Mac16,10",
+  "memory": 17179869184,
+  "chip": "Apple M4",
+  "macos": "27.3.1",
+  "suite": "Six short Python repairs",
+  "maxTokens": 128,
+  "retries": 1,
+  "results": [
+    {
+      "date": "2026-12-30",
+      "model": "lfm3-1.7b",
+      "engine": "llama.cpp",
+      "version": "b13494",
+      "macos": "27.3.1",
+      "quant": "Q4_K_M",
+      "cache": "f16",
+      "context": 4096,
+      "weightBytes": 1099627808,
+      "decodeTps": 65.49,
+      "peakFootprintMB": 292.0,
+      "swapGrowthMiB": 0,
+      "firstPass": 1,
+      "solved": 1,
+      "total": 6,
+      "seconds": 15.464,
+      "sources": [
+        "https://huggingface.co/LiquidAI/LFM3-1.7B-GGUF/blob/cd0c74c575b5c416f3011b5b4c298077f26ca8c2/LFM3-1.7B-Q4_K_M.gguf",
+        "https://github.com/ggml-org/llama.cpp/releases/tag/b13494"
+      ]
+    },
+    {
+      "date": "2026-12-30",
+      "model": "lfm3-1.7b",
+      "engine": "llama.cpp",
+      "version": "b13494",
+      "macos": "27.3.1",
+      "quant": "Q4_K_M",
+      "cache": "q8_0",
+      "context": 4096,
+      "weightBytes": 1099627808,
+      "decodeTps": 66.41,
+      "peakFootprintMB": 246.0,
+      "swapGrowthMiB": 0,
+      "firstPass": 1,
+      "solved": 1,
+      "total": 6,
+      "seconds": 15.3,
+      "sources": [
+        "https://huggingface.co/LiquidAI/LFM3-1.7B-GGUF/blob/cd0c74c575b5c416f3011b5b4c298077f26ca8c2/LFM3-1.7B-Q4_K_M.gguf",
+        "https://github.com/ggml-org/llama.cpp/releases/tag/b13494"
+      ]
+    },
+    {
+      "date": "2026-12-30",
+      "model": "lfm3-1.7b",
+      "engine": "mlx-serve",
+      "version": "26.12.6",
+      "macos": "27.3.1",
+      "quant": "Q4_K_M",
+      "cache": "f16",
+      "context": 4096,
+      "weightBytes": 1099627808,
+      "decodeTps": 61.53,
+      "peakFootprintMB": 567.0,
+      "swapGrowthMiB": 0,
+      "firstPass": 0,
+      "solved": 0,
+      "total": 6,
+      "seconds": 18.497,
+      "sources": [
+        "https://huggingface.co/LiquidAI/LFM3-1.7B-GGUF/blob/cd0c74c575b5c416f3011b5b4c298077f26ca8c2/LFM3-1.7B-Q4_K_M.gguf",
+        "https://github.com/ddalcu/mlx-serve/releases/tag/v26.12.6"
+      ]
+    },
+    {
+      "date": "2026-12-31",
+      "model": "nanbeige4.3-3b",
+      "engine": "llama.cpp",
+      "version": "b13494",
+      "macos": "27.3.1",
+      "quant": "Q4_K_M",
+      "cache": "q8_0",
+      "context": 4096,
+      "weightBytes": 2793675360,
+      "decodeTps": 19.81,
+      "peakFootprintMB": 566.0,
+      "swapGrowthMiB": 0,
+      "firstPass": 1,
+      "solved": 1,
+      "total": 6,
+      "seconds": 30.231,
+      "sources": [
+        "https://huggingface.co/Nanbeige/Nanbeige4.3-3B-GGUF/blob/fe50591c889c2beeb957f0bc39a9bec23783846f/Nanbeige4.3-3B-Q4_K_M.gguf",
+        "https://github.com/ggml-org/llama.cpp/releases/tag/b13494"
+      ]
+    }
+  ]
+}

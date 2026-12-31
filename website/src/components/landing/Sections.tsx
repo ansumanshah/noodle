@@ -25,12 +25,12 @@ const guides = [
     text: 'Keep your current Docker context. Run Redis on a free port, check for PONG and remove the demo container.',
   },
   {
-    id: 'data', title: 'Explore a database', href: '/docs/models/data/#what-claude-is-told', link: 'See what Claude receives',
-    text: 'Browse tables and run read-only SQL without AI. Optional questions send your words, schema details and some sample values to Anthropic. Preview them first.',
+    id: 'data', title: 'Explore a database', href: '/data/', link: 'See database tools',
+    text: 'Browse tables and run read-only SQL without AI. Preview CSV export and on-device calculations, or review what a question will send to Claude.',
   },
   {
-    id: 'models', title: 'Pick a local model', href: '/models/fit/', link: 'Check what fits',
-    text: 'Choose your chip and memory to see model sizes before you download. Once installed, a local model can answer with Wi-Fi off.',
+    id: 'models', title: 'Pick a local model', href: '/models/', link: 'Explore local models',
+    text: 'Check what fits your Mac, see measured coding results and preview side-by-side replies from two installed models.',
   },
   {
     id: 'runners', title: 'Run a trusted workflow', href: '/docs/runners/security/', link: 'Check runner permissions',

@@ -6,6 +6,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Added
 
+- The website shows the Models Library and SQL editor in both themes. [Mac mini M4 benchmarks](https://getnoodle.dev/benchmarks/mac-mini-m4-16gb/) include short coding results and timings for a SQLite query over 100,000 sample orders.
 - In **Runners**, see queued GitHub jobs by repository and platform. Noodle gives matching idle runners a chance to take work before starting another runner on this Mac.
 - In **Database chat**, turn on **On this Mac** to ask Apple Intelligence for a count, total or average across one table. Review the calculation before the database runs it. Your question stays on your Mac.
 - Search for a table by name in **Databases**. Pick a suggested question or follow-up and edit it before sending.

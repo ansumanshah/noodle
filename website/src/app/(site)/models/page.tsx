@@ -5,9 +5,10 @@ import { ProductPage } from '@/components/product/ProductPage';
 import { pages } from '@/lib/product-pages';
 
 export const metadata: Metadata = {
-  title: 'Models',
+  title: 'Compare local MLX and GGUF models on Mac',
   description: pages.models.lede,
   alternates: { canonical: '/models/' },
+  openGraph: { url: '/models/' },
 };
 
 export default function Page() {

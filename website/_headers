@@ -32,6 +32,8 @@
   Content-Type: image/png
 /models/opengraph-image-*
   Content-Type: image/png
+/data/opengraph-image-*
+  Content-Type: image/png
 /containers/opengraph-image-*
   Content-Type: image/png
 /runners/opengraph-image-*

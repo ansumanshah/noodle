@@ -16,8 +16,8 @@ export const metadata: Metadata = {
 
 const blurbs: Record<SectionId, string> = {
   containers: 'Run your apps and Compose projects on your Mac. The docker commands you already use keep working.',
-  data: 'Browse tables without AI. Preview the schema details and sample values that a question can send to Anthropic.',
-  models: 'Chat with a downloaded model offline or connect your tools to its local API.',
+  data: 'Search tables, export SQL results and choose between on-device calculations and Claude.',
+  models: 'Find a model that fits, compare replies and tune chat settings for your Mac.',
   runners: 'Run GitHub Actions for trusted repositories. Check the permissions of Linux containers and macOS jobs.',
 };
 

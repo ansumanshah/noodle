@@ -5,6 +5,7 @@
   "pages": [
     "index",
     "quickstart",
+    "compare",
     "catalog",
     "create",
     "data",

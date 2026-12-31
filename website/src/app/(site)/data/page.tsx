@@ -7,13 +7,16 @@ import { Command } from '@/components/ui/Command';
 import { Reveal } from '@/components/ui/Reveal';
 import { dataFacts, dataFaq, stores } from '@/lib/data-page';
 import { shot } from '@/lib/media';
+import { ProductDetails } from '@/components/product/ProductDetails';
+import { SQLiteMeasurement } from '@/components/product/SQLiteMeasurement';
 
-const lede = 'Browse tables and run read-only SQL without AI. Or ask a question with Claude and check what the chart counts. You can preview what goes to Anthropic before sending.';
+const lede = 'Browse PostgreSQL, MySQL and SQLite on your Mac. Run read-only SQL, export results to CSV or review a calculation suggested by Apple Intelligence.';
 
 export const metadata: Metadata = {
-  title: 'Read-only database explorer',
+  title: 'Read-only SQL client for Mac · PostgreSQL, MySQL and SQLite',
   description: lede,
   alternates: { canonical: '/data/' },
+  openGraph: { url: '/data/' },
 };
 
 export default function Page() {
@@ -24,10 +27,14 @@ export default function Page() {
           <p className="eyebrow">Databases</p>
           <h1 className="display mx-auto mt-5 max-w-[16ch] text-balance text-[clamp(2.6rem,6.5vw,4.6rem)]">Explore your database.</h1>
           <p className="mx-auto mt-5 max-w-[54ch] text-[1.08rem] leading-relaxed text-muted">{lede}</p>
-          <div className="mt-8 flex justify-center"><DownloadButton /></div>
+          <div className="mt-8 flex flex-wrap justify-center gap-4">
+            <DownloadButton />
+            <Link href="/docs/models/data/" className="inline-flex h-control items-center rounded-panel border border-line px-4 text-sm font-medium">Connect a database →</Link>
+          </div>
+          <ProductDetails id="data" title="Explore your database" description={lede} />
         </header>
         <Reveal className="shell mt-12 max-w-[1080px]">
-          <Screenshot shot={shot('data')} alt="Noodle’s Databases page with sample new users by week and platform as a line chart, with the choices behind it in one sentence." priority />
+          <Screenshot shot={shot('data')} alt="A read-only SQL query grouping sample payments by country, with revenue results and Copy Table and Save CSV controls." priority />
         </Reveal>
       </div>
 
@@ -45,6 +52,8 @@ export default function Page() {
           <Link href="/docs/models/data/#what-claude-is-told" className="font-medium text-[var(--p-ink)] hover:underline">What a request to Claude includes <span aria-hidden="true">→</span></Link>
         </p>
       </section>
+
+      <SQLiteMeasurement />
 
       <section aria-labelledby="stores-title" className="shell tone-containers mt-20 md:mt-28">
         <Reveal className="max-w-2xl">

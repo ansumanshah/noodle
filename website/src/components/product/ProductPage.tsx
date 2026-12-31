@@ -8,6 +8,8 @@ import { DownloadButton } from '@/components/site/DownloadButton';
 import { Faq } from '@/components/site/Faq';
 import { Command } from '@/components/ui/Command';
 import { Stats } from '@/components/product/Stats';
+import { ProductDetails } from './ProductDetails';
+import { ModelMeasurements } from './ModelMeasurements';
 import { RunnersCost } from '@/components/product/RunnersCost';
 import { Reveal } from '@/components/ui/Reveal';
 import { shot } from '@/lib/media';
@@ -35,6 +37,7 @@ export function ProductPage({ id }: { id: keyof typeof pages }) {
             <DownloadButton />
             <GithubButton />
           </div>
+          {id === 'models' && <ProductDetails id={id} title={c.title} description={c.lede} />}
           <Stats id={id} stats={c.stats} className="mt-10" />
         </header>
         <Reveal className="shell mt-12 max-w-[1080px]">
@@ -61,6 +64,7 @@ export function ProductPage({ id }: { id: keyof typeof pages }) {
         </ul>
       </section>
 
+      {id === 'models' && <ModelMeasurements />}
       {id === 'runners' ? <RunnersCost /> : null}
 
       <section aria-label="How it works" className="shell mt-20 md:mt-28">

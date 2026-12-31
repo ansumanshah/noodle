@@ -42,10 +42,11 @@ export const products: Product[] = [
   {
     id: 'data',
     name: 'Noodle Databases',
-    tagline: 'Explore databases with read-only SQL. Check what each chart counts.',
+    tagline: 'Read-only SQL, CSV export and on-device calculations on Mac.',
     href: '/docs/models/data/',
     links: [
       { label: 'Connect a database', href: '/docs/models/data/#connect' },
+      { label: 'On-device calculations', href: '/docs/models/data/#on-this-mac' },
       { label: 'Import connections', href: '/docs/models/data/#import-a-connection' },
       { label: 'What goes to Claude', href: '/docs/models/data/#what-claude-is-told' },
     ],
@@ -53,10 +54,11 @@ export const products: Product[] = [
   {
     id: 'models',
     name: 'Noodle Models',
-    tagline: 'Chat with AI that runs on your Mac, and plug it into your tools.',
+    tagline: 'Compare local MLX and GGUF models on Apple silicon.',
     href: '/docs/models/',
     links: [
       { label: 'Quickstart', href: '/docs/models/quickstart/' },
+      { label: 'Compare models', href: '/docs/models/compare/' },
       { label: 'Catalog and import', href: '/docs/models/catalog/' },
       { label: 'Local API', href: '/docs/models/api/' },
     ],

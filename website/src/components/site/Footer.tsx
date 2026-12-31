@@ -19,7 +19,8 @@ const cols = [
   {
     title: 'Project',
     items: [
-      { label: 'Benchmarks', href: '/benchmarks/resources/' },
+      { label: 'Container benchmarks', href: '/benchmarks/resources/' },
+      { label: 'M4 models and SQLite', href: '/benchmarks/mac-mini-m4-16gb/' },
       { label: 'Blog', href: '/blog/' },
       { label: 'Releases', href: '/releases/' },
       { label: 'RSS', href: '/releases.xml' },

@@ -1,6 +1,6 @@
 ---
-title: Ask your data
-description: Explore databases with read-only queries. Review what goes to Anthropic before asking Claude a question.
+title: Browse databases and run read-only SQL on Mac
+description: Connect PostgreSQL, MySQL or SQLite, export SQL results as CSV and review what Apple Intelligence or Claude receives.
 ---
 
 Databases is a section of the app beside Models, Containers and Runners. It connects to your databases, shows their rows, and answers questions with a number, a chart or a table.
@@ -41,15 +41,33 @@ When you connect through **Running in Noodle**, Noodle remembers which container
 
 If the original container is gone or its port changed, use **Connect Another Database** to pick a new connection. The old login stays with the original. Addresses entered by hand and older saved addresses have no container ID. To link one to a container, connect it again through **Running in Noodle**.
 
+## Search tables and export SQL results
+
+**Preview** · Table search, result export, suggested questions and on-device calculations are in the development build after 26.12.11.
+
+Open **Tables** and search by name to narrow the visible tables. Open a table to inspect its rows, or open a query and run a read-only statement with **Command-Return**.
+
+- **Copy Row** includes the selected row and its column names. With no row selected, **Copy Table** copies all returned rows with headings.
+- **Save CSV** writes all returned rows even if you selected one. A truncated result saves only the rows returned. The editor returns up to 2,000 rows.
+- If you change the query, run it again before exporting. A previous result belongs to the earlier SQL.
+
+See [the SQLite measurement on 100,000 sample orders](/benchmarks/mac-mini-m4-16gb/#sqlite) or [download the query and timings](/data/m4-sqlite.json).
+
+## On this Mac
+
+Open a table, choose **Open Chat** and select **On this Mac**. Ask “How many rows are there by region?” or “What is the average amount?” Apple Intelligence suggests a count, total or average across the whole table, optionally grouped by one column. Filters in the table view do not limit that calculation.
+
+The model uses your question and the table and column names on the Mac. Review the calculation and press **Run** to send the query to the connected database. A remote database still receives the query. If Apple Intelligence is unavailable, Noodle does not forward the question to Claude automatically.
+
 ## Filter a table
 
 Type above the rows. **On this Mac** means Noodle recognises the words or row number and builds the filter locally. The database still runs the query. If the line says **To Anthropic’s Claude**, choose **Preview what’s sent** to review your words, the selected table and the other table details before pressing Return. Closing the preview keeps your draft. A filter does not include your chat draft or result rows.
 
 ## Ask
 
-In the **Chat** panel beside a table, type a question and press Return or the send arrow. Under the answer, **Plan** shows how long Claude took to choose what to count. **Read** shows how long the database took to read it. If the first step stops, the second isn't shown. Each question stands alone.
+To use Claude in the **Chat** panel beside a table, leave **On this Mac** off. Type a question and press Return or the send arrow. Under the answer, **Plan** shows how long Claude took to choose what to count. **Read** shows how long the database took to read it. If the first step stops, the second isn't shown. Each question stands alone.
 
-Asking needs an Anthropic API key. Noodle asks for it with your first question and shares it with Tasks. Anthropic bills for requests that reach Claude.
+Suggested questions and follow-ups fill the draft so you can edit it before sending. With **On this Mac** off, asking Claude requires an Anthropic API key. Noodle asks for it with your first question and shares it with Tasks. Anthropic bills for requests that reach Claude.
 
 Claude does not write the SQL. It picks what to count, from which table, for which days and split by what. Noodle checks those choices against your tables and writes the query. The answer shows them as a sentence, such as *New users week by week split by platform from last 90 days where not staff*.
 
@@ -63,7 +81,7 @@ You can ask for counts, sums, averages, medians, shares, comparisons between two
 
 In **Ask** or **Chat**, choose **Preview what’s sent** before asking. Each preview shows only the draft for that field. On the Ask page, Noodle can reuse the plan for a repeated question when the day, time zone and table details still match. In that case it contacts only the database. You can review the question and the table details on this Mac without entering an API key. Close the preview to keep editing. If Claude’s first plan doesn’t fit the schema, Noodle can send its plan and the validation error back once for correction.
 
-When you ask, Noodle sends Anthropic’s Claude the following information.
+When you choose Claude, Noodle sends Anthropic the following information.
 
 - your question
 - today's date, your time zone, and which table holds people

@@ -28,8 +28,8 @@ export function Hero() {
   const screens = sections.map((section) => {
     const { alt, caption } = section.id === 'data'
       ? {
-          alt: 'A read-only chart comparing new users each week across iOS, web and Android.',
-          caption: 'See which rows a chart counts and change the time range or grouping.',
+          alt: 'A SQL query and its sample results for revenue by country in Noodle Databases.',
+          caption: 'Databases preview · Search tables, run read-only SQL and export returned rows as CSV.',
         }
       : pages[section.id];
     return { ...section, alt, caption, shot: shot(section.id) };
