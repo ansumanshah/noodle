@@ -30,6 +30,8 @@ If a check fails, fix the offending commit before sharing it. Report exposed cre
 
 ## Build and test
 
+Choose the affected user action and existing checks in the [feature map](docs/ci.md#feature-map). Include the tested revision, fixture or runtime, and any missing coverage in the PR.
+
 Use Xcode with Swift 6.2 or later. Run `just test-unit` for engine changes, `just test-app` for app changes, and exercise affected Docker behaviour with `just e2e`. Run `just test-release-source` and `just test-source-preview` for packaging changes. The website uses `bun install --frozen-lockfile` and `bun run build` from `website/`, and `bun run typecheck` there too.
 
 The Swift disk tests need the pinned e2fsprogs tools in `build/resources`. `just resources` stages them along with the guest resources. The full VM suite requires an Apple silicon Mac and a matching kernel. Hosted CI cannot replace that check.
