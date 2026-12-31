@@ -122,6 +122,12 @@ def run(alias, root, *, check=False, idle_only=False, mapped_cpu=False):
         raise RuntimeError(f"Missing {engine} {version}")
     capacity(resident, mlx, runtime.available_mib(), *runtime.memory(), mapped_cpu=mapped_cpu)
     if check:
+        # A background process may see file metadata while macOS still gates opening the volume.
+        # Probe every shard before reserving the exclusive build slot. SHA-256 still runs at launch.
+        for path, _, _ in pins:
+            with path.open("rb", buffering=0) as file:
+                if not file.read(1):
+                    raise ValueError("Unreadable model file")
         print(alias, "ready for verification and inference")
         return
     if idle_only and not idle():

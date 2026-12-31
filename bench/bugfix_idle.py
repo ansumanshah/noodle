@@ -54,9 +54,17 @@ def tick(worker, folder):
         return record("waiting for CPU load to fall", cpu_percent=round(cpu, 1))
     python = [sys.executable, "-E", "-s", "-B"]
     batch = [*python, str(worker / "bench/bugfix_batch.py"), str(worker / "paths.json")]
-    check = subprocess.run([*batch, "--check"], capture_output=True, text=True, timeout=30)
+    record("checking model access and memory")
+    try:
+        check = subprocess.run([*batch, "--check"], capture_output=True, text=True, timeout=60)
+    except subprocess.TimeoutExpired:
+        return record("model preflight timed out before taking a build slot")
     if check.returncode:
         return record("benchmark lock or preflight failed", code=check.returncode)
+    if "ready for " not in check.stdout and ("Permission denied" in check.stderr or "Operation not permitted" in check.stderr):
+        record("model file access denied")
+        if not pending(folder, worker):
+            return
     code = 0
     if "ready for " in check.stdout:
         record("starting benchmark")

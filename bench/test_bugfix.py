@@ -174,6 +174,25 @@ class BugFixTests(unittest.TestCase):
             self.assertEqual(json.loads(readiness.read_text())["pressure"], 2)
             run.assert_not_called()
 
+    def test_background_preflight_times_out_before_reserving_a_build_slot(self):
+        with tempfile.TemporaryDirectory() as temp, contextlib.ExitStack() as stack:
+            root = Path(temp)
+            runner.write(root / "config.json", {"mount": str(root), "volume": "fixture"})
+            stack.enter_context(patch.object(runner, "idle", return_value=True))
+            stack.enter_context(patch.object(Path, "is_mount", return_value=True))
+            stack.enter_context(patch.object(runner.runtime, "memory", return_value=(1, 0)))
+            stack.enter_context(patch.object(runner.runtime, "output", return_value="5"))
+            stack.enter_context(patch.object(bugfix_idle.plistlib, "loads", return_value={"VolumeUUID": "fixture"}))
+            proc = bugfix_idle.subprocess
+            stack.enter_context(patch.object(proc, "check_output", return_value=b""))
+            run = stack.enter_context(patch.object(proc, "run", side_effect=[
+                proc.CompletedProcess([], 0), proc.TimeoutExpired(["--check"], 60)]))
+            bugfix_idle.tick(root, root)
+            self.assertEqual(run.call_count, 2)
+            self.assertIn("--check", run.call_args.args[0])
+            self.assertNotIn("--solo", run.call_args.args[0])
+            self.assertIn("timed out", json.loads((root / "readiness.json").read_text())["status"])
+
     def test_compact_packs_and_replay(self):
         for alias, version, cache in (("frog", "b13494", "q8_0"), ("dory", "dory-c7a20095", "f16")):
             with self.subTest(alias=alias), tempfile.TemporaryDirectory() as temp, contextlib.ExitStack() as stack:
@@ -191,6 +210,8 @@ class BugFixTests(unittest.TestCase):
                 stack.enter_context(patch.object(runner, "files", return_value=pins))
                 stack.enter_context(patch.object(runner.runtime, "memory", return_value=(1, 0)))
                 stack.enter_context(patch.object(runner.runtime, "available_mib", return_value=4800))
+                with self.assertRaisesRegex(ValueError, "Unreadable model file"):
+                    runner.run(alias, home, check=True)
 
                 @contextlib.contextmanager
                 def server(exe, model, ctx, kv, session, **kwargs):
