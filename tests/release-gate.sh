@@ -85,6 +85,18 @@ chmod +x "$stub/swift" "$tree/tests/e2e.sh"
 [[ $("$tree/scripts/e2e-group.sh" --list) == "sample 4" ]] || fail "default group size changed"
 ok "the VM budget caps both advertised and launched workers"
 
+# A step that passes with checks skipped says which, also when a later run reuses the pass.
+printf '#!/bin/sh\nprintf "SKIP one-check\\n  | why\\nPASS other\\nSKIP two-check\\n"\n' >"$tree/tests/e2e.sh"
+for again in first reused; do
+  STEPS=vm-e2e-sample run 0 && grep -qx '== vm-e2e-sample skipped 2: one-check two-check ' "$work/out" || fail "$again run hides skipped checks"
+done
+grep -q '== vm-e2e-sample already passed' "$work/out" || fail "the second run was meant to reuse the pass"
+ok "the summary counts and names skipped checks"
+# The real e2e.sh, stopped before it starts a daemon.
+got=0; NOODLE_E2E_EXTERNAL=1 NOODLE_VM_LOCK_HELD=1 bash "$root/tests/e2e.sh" no-such-check >"$work/out" 2>&1 || got=$?
+[[ $got == 2 ]] && grep -q 'no check matches: no-such-check' "$work/out" || fail "a filter that matches nothing must fail"
+ok "an e2e filter that matches no check fails"
+
 # Stop the model fixture before it can install anything.
 mkdir "$work/vault"
 printf '#!/bin/sh\necho "$NOODLE_HOME" > "$PROBE"\nexit 1\n' >"$stub/noodle"

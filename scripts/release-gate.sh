@@ -41,6 +41,10 @@ inputs() { # name command...
     git ls-files -s -- . "${skip[@]}"; git diff -- . "${skip[@]}"
     git ls-files -o --exclude-standard -z -- . "${skip[@]}" | xargs -0 shasum 2>/dev/null; } | shasum | cut -c1-40
 }
+skipped() { # step: how many checks its log says did not run, and which. A step can pass with every check skipped.
+  local names; names=$(sed -n 's/^SKIP //p' "$out/$1.log" 2>/dev/null)
+  [ -z "$names" ] || echo "== $1 skipped $(grep -c . <<<"$names"): $(tr '\n' ' ' <<<"$names")" >>"$summary"
+}
 step() { # name command...; exit code of the command, 0 when STEPS leaves the step out
   local n=$1 rc key; shift
   want "$n" || return 0
@@ -50,12 +54,13 @@ step() { # name command...; exit code of the command, 0 when STEPS leaves the st
   # that `inputs` leaves out, so an old pass would hide a changed notice or a secret in a doc.
   local always=" vm-build cli-docs notices release-source source-preview groups hub-cache release-publish lint "
   if [[ $always != *" $n "* && ${GATE_FRESH:-0} != 1 && $(cat "$out/passed/$n" 2>/dev/null) == "$key" ]]; then
-    echo "== $n already passed $(date -r "$out/passed/$n" '+%F %T') on the same files" >>"$summary"; return 0
+    echo "== $n already passed $(date -r "$out/passed/$n" '+%F %T') on the same files" >>"$summary"; skipped "$n"; return 0
   fi
   rm -f "$out/passed/$n" || return 1
   echo "== $n start $(date +%T)" >>"$summary"
   "$@" >"$out/$n.log" 2>&1; rc=$?
   echo "== $n exit $rc $(date +%T)" >>"$summary"
+  skipped "$n"
   # An edit during the run leaves no record: what passed is not what is there now.
   if [[ $rc == 0 && $(inputs "$n" "$@") == "$key" ]]; then mkdir -p "$out/passed"; echo "$key" >"$out/passed/$n"; fi
   return "$rc"
