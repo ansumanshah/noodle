@@ -6,7 +6,6 @@ import NoodleRunners
 struct RunnerJobsPage: View {
     let env: AppEnvironment
     @State private var selectedID: String?
-    @State private var log: String?
 
     private var list: RunnerRepoList { env.runnerRepos }
     private var rows: [RunnerJobRecord] { RunnerRows.jobs(list.state, search: env.nav.search) }
@@ -30,15 +29,16 @@ struct RunnerJobsPage: View {
                         .padding(Space.s)
                         .selectionKeys(rows.map(RunnerRows.jobID), selection: $selectedID)
                     }
-                    .frame(minWidth: BuildsPage.listMinWidth, idealWidth: BuildsPage.listMinWidth + 60)
+                    .frame(minWidth: BuildsPage.listMinWidth, idealWidth: RunnerJobMetrics.listWidth, maxWidth: RunnerJobMetrics.listMaxWidth)
                     detail.frame(minWidth: BuildsPage.detailMinWidth, maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
         }
         .pageSummary((list.state.history ?? []).isEmpty ? nil : Fmt.count(list.state.history?.count ?? 0, "job"))
         .task { await poll(every: .seconds(3)) { list.reload(env: env) } }
-        .task(id: selectedID) { await loadLog() }
-        .onChange(of: rows.first.map(RunnerRows.jobID), initial: true) { if selectedID == nil { selectedID = $1 } }
+        .onChange(of: rows.map(RunnerRows.jobID), initial: true) { _, ids in
+            if !ids.contains(where: { $0 == selectedID }) { selectedID = ids.first }
+        }
         .motion(Motion.standard, value: selectedID)
     }
 
@@ -60,33 +60,9 @@ struct RunnerJobsPage: View {
 
     @ViewBuilder private var detail: some View {
         if let job = selected {
-            ScrollView {
-                VStack(alignment: .leading, spacing: Space.panel) {
-                    HStack(spacing: Space.s) {
-                        Text(job.name).font(.title2.weight(.semibold)).lineLimit(2).accessibilityAddTraits(.isHeader)
-                        Spacer()
-                        if let url = URL(string: job.url) { Link("Open on GitHub", destination: url).font(.callout) }
-                    }
-                    Text("\(job.repo) · \(job.kind == .macos ? "macOS" : "Linux") · \(job.conclusion ?? "no result") · \(RunnerRows.duration(job.seconds))")
-                        .font(.callout).foregroundStyle(.secondary)
-                    Text("Log").font(.headline)
-                    Text(RunnerRows.logLines(log))
-                        .font(.callout.monospaced()).textSelection(.enabled)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .box(padding: Space.m)
-                }
-                .padding(Space.page)
-            }
+            RunnerJobDetail(env: env, job: job).id(RunnerRows.jobID(job))
         } else {
             EmptyState(symbol: "list.bullet.rectangle", title: String(localized: "Select a job"), message: "", compact: true)
         }
-    }
-
-    private func loadLog() async {
-        guard let job = selected else { log = nil; return }
-        if env.demo { log = RunnerRepoList.demoLog; return }
-        let store = RunnerStore(paths: env.paths)
-        // shortcut: the last 32 KB only; a full log viewer would page through the file.
-        log = await Task.detached { store.logTail(for: job, maxBytes: 32 << 10) }.value
     }
 }

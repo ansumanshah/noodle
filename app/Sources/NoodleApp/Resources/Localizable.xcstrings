@@ -3698,6 +3698,9 @@
     "Local names give each web container an address like my-app.localhost, so you do not need to remember port numbers. This lists them:" : {
 
     },
+    "Local runner log" : {
+
+    },
     "localhost:%lld" : {
 
     },
@@ -5827,6 +5830,9 @@
 
     },
     "Show key" : {
+
+    },
+    "Showing up to the last 400 lines (32 KB)." : {
 
     },
     "Show Logs" : {

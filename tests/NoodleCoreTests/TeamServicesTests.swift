@@ -80,10 +80,21 @@ import Testing
         #expect(Stub.asked.allSatisfy { $0.httpMethod == "GET" })
     }
 
+    @Test func logLinksStayOnTheConfiguredRepository() throws {
+        let repo = try #require(GitHubRepo("git.example.com:8443/owner/project"))
+        let path = "/owner/project/actions/runs/12/job/34"
+        #expect(repo.jobURL("https://git.example.com:8443" + path) != nil)
+        #expect(repo.jobURL("https://git.example.com" + path) == nil)
+        #expect(repo.jobURL("https://other.example.com:8443" + path) == nil)
+        #expect(repo.jobURL("https://git.example.com:8443/other/project/actions/runs/12/job/34") == nil)
+        #expect(repo.jobURL("file:///tmp/job") == nil)
+    }
+
     @Test func runsAndJobsSayHowTheyEnded() async throws {
         let repo = try #require(GitHubRepo("owner/repo"))
         let jobs = #"""
             {"jobs":[{"id":1,"name":"test","status":"completed","conclusion":"failure","started_at":"2026-12-27T10:00:00Z","completed_at":"2026-12-27T10:01:00Z",
+            "html_url":"https://github.com/owner/repo/actions/runs/9/job/1",
             "steps":[{"name":"Build","conclusion":"success"},{"name":"Run tests","conclusion":"failure"}]}]}
             """#
         let runs = #"""
@@ -98,7 +109,8 @@ import Testing
         #expect(found.map(\.result) == [.failed, .waiting])
         #expect(found[0].seconds == 125 && found[0].title == "Fix it" && found[1].seconds == 0)
         #expect(found[0].url != nil && found[1].url == nil)
-        #expect(try await reader.jobs(found[0]) == [GitHubRunJob(id: 1, name: "test", result: .failed, seconds: 60, failedStep: "Run tests")])
+        let url = try #require(URL(string: "https://github.com/owner/repo/actions/runs/9/job/1"))
+        #expect(try await reader.jobs(found[0]) == [GitHubRunJob(id: 1, name: "test", result: .failed, seconds: 60, failedStep: "Run tests", url: url)])
     }
 
     /// `NOODLE_GITHUB_LIVE=owner/repo` reads a public repo from GitHub itself, without a sign-in.

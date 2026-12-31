@@ -20,6 +20,14 @@ import NoodleRunners
         #expect(Set(history.map(RunnerRows.jobID)).count == 3)
     }
 
+    @Test func simultaneousJobsHaveSeparateLogs() {
+        var first = job("acme/web", "test", ago: 1)
+        var second = first
+        first.log = "first.log"
+        second.log = "second.log"
+        #expect(RunnerRows.jobID(first) != RunnerRows.jobID(second))
+    }
+
     @Test func durationAndLogCap() {
         // "sec" or "secs" depending on the Mac's region.
         #expect(RunnerRows.duration(94).hasPrefix("1 min, 34 sec"))

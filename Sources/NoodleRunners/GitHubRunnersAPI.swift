@@ -11,6 +11,7 @@ public struct RunnerJob: Equatable, Sendable {
     public var url: String
     /// Run time from GitHub's started_at to completed_at, when both are set.
     public var seconds: Int?
+    public var failedStep: String?
 }
 
 public enum RunnerAPIError: Error, Equatable, LocalizedError {
@@ -152,9 +153,11 @@ public struct GitHubRunnersAPI: Sendable {
 
     static func job(_ o: [String: Any]) -> RunnerJob? {
         guard let id = o["id"] as? Int, let status = o["status"] as? String else { return nil }
+        let failed = (o["steps"] as? [[String: Any]])?.first { $0["conclusion"] as? String == "failure" }
         return RunnerJob(id: id, name: o["name"] as? String ?? "", status: status, conclusion: o["conclusion"] as? String,
                          labels: o["labels"] as? [String] ?? [], runnerName: o["runner_name"] as? String,
-                         url: o["html_url"] as? String ?? "", seconds: seconds(o["started_at"], o["completed_at"]))
+                         url: o["html_url"] as? String ?? "", seconds: seconds(o["started_at"], o["completed_at"]),
+                         failedStep: failed?["name"] as? String)
     }
 
     static func seconds(_ start: Any?, _ end: Any?) -> Int? {

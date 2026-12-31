@@ -24,6 +24,14 @@ public struct GitHubRepo: Hashable, Sendable, Identifiable {
         self.name = name
     }
 
+    /// Only open a job on the expected server and repository, including for records read from disk.
+    public func jobURL(_ address: String) -> URL? {
+        let prefix = "https://\(host)/\(name)/actions/runs/"
+        guard address.lowercased().hasPrefix(prefix.lowercased()),
+              address.dropFirst(prefix.count).wholeMatch(of: /[0-9]+\/job\/[0-9]+/) != nil else { return nil }
+        return URL(string: address)
+    }
+
     /// Where the API of a host is: GitHub's own, GitHub Enterprise Cloud's, or a server's.
     static func api(_ host: String) -> String {
         if host == "github.com" { return "https://api.github.com" }
@@ -69,15 +77,17 @@ public struct GitHubRunJob: Identifiable, Equatable, Sendable {
     public let seconds: Int?
     /// The step that failed.
     public let failedStep: String?
+    public let url: URL?
 
-    public init(id: Int, name: String, result: BuildResult, seconds: Int?, failedStep: String? = nil) {
+    public init(id: Int, name: String, result: BuildResult, seconds: Int?, failedStep: String? = nil, url: URL? = nil) {
         self.id = id; self.name = name; self.result = result; self.seconds = seconds; self.failedStep = failedStep
+        self.url = url
     }
 
-    init?(_ job: [String: Any]) {
+    init?(_ job: [String: Any], repo: GitHubRepo) {
         guard let known = GitHubRunnersAPI.job(job) else { return nil }
-        let failed = (job["steps"] as? [[String: Any]])?.first { $0["conclusion"] as? String == "failure" }
-        self.init(id: known.id, name: known.name, result: BuildResult(status: known.status, conclusion: known.conclusion), seconds: known.seconds, failedStep: failed?["name"] as? String)
+        self.init(id: known.id, name: known.name, result: BuildResult(status: known.status, conclusion: known.conclusion),
+                  seconds: known.seconds, failedStep: known.failedStep, url: repo.jobURL(known.url))
     }
 }
 

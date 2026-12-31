@@ -96,6 +96,7 @@ struct GitHubRunsPage: View {
             }
             Spacer(minLength: Space.xs)
             if let seconds = job.seconds { Text(RunnerRows.duration(seconds)).font(.callout).foregroundStyle(.secondary).monospacedDigit().fixedSize() }
+            if let url = job.url { Link("Logs", destination: url).font(.callout).fixedSize() }
         }
     }
 

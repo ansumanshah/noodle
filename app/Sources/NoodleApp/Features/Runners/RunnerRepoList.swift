@@ -53,15 +53,17 @@ final class RunnerRepoList {
 
     /// Fixed offsets from now, so relative times read the same in every capture.
     static func demoState(now: Date = .now) -> RunnerState {
-        func job(_ repo: String, _ name: String, _ conclusion: String?, ago: TimeInterval, _ seconds: Int, _ kind: RunnerKind = .linux) -> RunnerJobRecord {
+        func job(_ repo: String, _ name: String, _ conclusion: String?, ago: TimeInterval, _ seconds: Int,
+                 _ kind: RunnerKind = .linux, failedStep: String? = nil) -> RunnerJobRecord {
             RunnerJobRecord(repo: repo, name: name, url: "https://github.com/\(repo)/actions", conclusion: conclusion,
-                            at: now.addingTimeInterval(-ago), kind: kind, seconds: seconds, log: "demo-\(repo.replacingOccurrences(of: "/", with: "-"))-\(name).log")
+                            at: now.addingTimeInterval(-ago), kind: kind, seconds: seconds,
+                            log: "demo-\(repo.replacingOccurrences(of: "/", with: "-"))-\(name).log", failedStep: failedStep)
         }
         var state = RunnerState()
         state.history = [
             job("acme/web", "test", "success", ago: 240, 94),
             job("acme/ios-app", "build-ios", "success", ago: 1_800, 412, .macos),
-            job("acme/docs", "deploy-preview", "failure", ago: 5_400, 38),
+            job("acme/docs", "deploy-preview", "failure", ago: 5_400, 38, failedStep: "Check links"),
             job("acme/web", "lint", "success", ago: 9_000, 21),
             job("acme/legacy-api", "integration", "cancelled", ago: 86_400, 600),
         ]
@@ -75,17 +77,28 @@ final class RunnerRepoList {
         return state
     }
 
-    static let demoLog = """
-    2026-11-23T09:41:02Z Runner name: 'noodle-acme-web-7f3a'
-    2026-11-23T09:41:02Z Job test started on [self-hosted, noodle]
-    2026-11-23T09:41:03Z Restoring cache volume noodle-runner-cache-acme_web (412 MB)
-    2026-11-23T09:41:05Z Run actions/checkout@v5
-    2026-11-23T09:41:06Z Run bun install --frozen-lockfile
-    2026-11-23T09:41:08Z 812 packages installed from cache
-    2026-11-23T09:42:31Z Run bun run test
-    2026-11-23T09:42:34Z 214 pass, 0 fail
-    2026-11-23T09:42:36Z Job test completed with result: Succeeded
-    """
+    static func demoLog(for job: RunnerJobRecord) -> String {
+        if let step = job.failedStep {
+            return """
+            Starting \(job.name)
+            \(step)
+            Broken link in docs/index.md → /guide/install
+            Process exited with code 1
+            """
+        }
+        guard job.name == "test" else { return "\(job.name) · \(job.conclusion ?? "no result")" }
+        return """
+        2026-11-23T09:41:02Z Runner name: 'noodle-acme-web-7f3a'
+        2026-11-23T09:41:02Z Job test started on [self-hosted, noodle]
+        2026-11-23T09:41:03Z Restoring cache volume noodle-runner-cache-acme_web (412 MB)
+        2026-11-23T09:41:05Z Run actions/checkout@v5
+        2026-11-23T09:41:06Z Run bun install --frozen-lockfile
+        2026-11-23T09:41:08Z 812 packages installed from cache
+        2026-11-23T09:42:31Z Run bun run test
+        2026-11-23T09:42:34Z 214 pass, 0 fail
+        2026-11-23T09:42:36Z Job test completed with result: Succeeded
+        """
+    }
 
     static let demoCache = RunnerCacheReport(engine: true, volumes: [
         .init(repo: "acme/web", volume: "noodle-runner-cache-acme_web", bytes: 412 << 20),

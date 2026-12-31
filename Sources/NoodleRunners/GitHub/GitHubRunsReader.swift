@@ -29,7 +29,7 @@ public actor GitHubRunsReader {
     public func jobs(_ run: GitHubRun) async throws -> [GitHubRunJob] {
         try await ask(run.repo.host, about: run.repo) { api in
             let found = try await api.json(api.request("/repos/\(run.repo.name)/actions/runs/\(run.runID)/jobs?filter=latest&per_page=100"))
-            return (found["jobs"] as? [[String: Any]] ?? []).compactMap(GitHubRunJob.init)
+            return (found["jobs"] as? [[String: Any]] ?? []).compactMap { GitHubRunJob($0, repo: run.repo) }
         }
     }
 

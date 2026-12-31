@@ -14,9 +14,12 @@ public struct RunnerJobRecord: Codable, Equatable, Sendable {
     public var seconds: Int
     /// The runner's log file name inside `RunnerStore.logDirectory`, not a path. Read it with `RunnerStore.logTail`.
     public var log: String
+    public var failedStep: String?
 
-    public init(repo: String, name: String, url: String, conclusion: String?, at: Date, kind: RunnerKind, seconds: Int, log: String) {
+    public init(repo: String, name: String, url: String, conclusion: String?, at: Date, kind: RunnerKind, seconds: Int, log: String,
+                failedStep: String? = nil) {
         self.repo = repo; self.name = name; self.url = url; self.conclusion = conclusion
+        self.failedStep = failedStep
         self.at = at; self.kind = kind; self.seconds = seconds; self.log = log
     }
 }

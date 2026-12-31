@@ -8,6 +8,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 - The website shows the Models Library and SQL editor in both themes. [Mac mini M4 benchmarks](https://getnoodle.dev/benchmarks/mac-mini-m4-16gb/) include short coding results and timings for a SQLite query over 100,000 sample orders.
 - In **Runners**, see queued GitHub jobs by repository and platform. Noodle gives matching idle runners a chance to take work before starting another runner on this Mac.
+- In **Jobs**, see which step failed above the local runner log. In **GitHub Runs**, open a job’s full log directly on GitHub.
 - In **Database chat**, turn on **On this Mac** to ask Apple Intelligence for a count, total or average across one table. Review the calculation before the database runs it. Your question stays on your Mac.
 - Search for a table by name in **Databases**. Pick a suggested question or follow-up and edit it before sending.
 - Copy one row or all rows from **SQL results** with column headings, or save the full result as CSV.
@@ -24,6 +25,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Fixed
 
+- Selecting a job now keeps its log separate from other jobs with the same name and finish time.
 - Copying database answers preserves large integers and escapes text that spreadsheets could interpret as formulas.
 - Expanding search no longer hides toolbar buttons. Chat and query controls stay visible in narrow database windows.
 - Noodle no longer opens another copy of itself when looking for the command-line tool.

@@ -32,6 +32,16 @@ private func job(_ n: Int, log: String = "noodle-linux-a.log") -> RunnerJobRecor
         #expect(!String(decoding: try JSONEncoder().encode(RunnerRepo(repo: "o/r", macos: false)), as: UTF8.self).contains("enabled"))
     }
 
+    @Test func stepNamesAreOptionalInSavedHistory() throws {
+        let encoder = JSONEncoder(), decoder = JSONDecoder()
+        var record = job(1)
+        let old = try encoder.encode(record)
+        #expect(!String(decoding: old, as: UTF8.self).contains("failedStep"))
+        #expect(try decoder.decode(RunnerJobRecord.self, from: old).failedStep == nil)
+        record.failedStep = "Compile"
+        #expect(try decoder.decode(RunnerJobRecord.self, from: encoder.encode(record)) == record)
+    }
+
     @Test func logTailStaysInsideTheLogsFolder() throws {
         let store = try tempStore()
         defer { try? FileManager.default.removeItem(at: store.directory) }

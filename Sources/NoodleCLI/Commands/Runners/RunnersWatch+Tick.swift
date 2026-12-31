@@ -37,7 +37,7 @@ extension RunnersHelper {
         let at = Date()
         state.lastJobs[child.repo] = RunnerLastJob(name: job.name, url: job.url, conclusion: job.conclusion, at: at)
         state.record(RunnerJobRecord(repo: child.repo, name: job.name, url: job.url, conclusion: job.conclusion, at: at, kind: child.kind,
-                                     seconds: job.seconds ?? Int(seconds), log: child.name + ".log"))
+                                     seconds: job.seconds ?? Int(seconds), log: child.name + ".log", failedStep: job.failedStep))
         lastJobEnd[child.repo + "|" + child.kind.rawValue] = RunnerClock.now()
     }
 

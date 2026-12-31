@@ -20,6 +20,7 @@ Noodle Runners uses GitHub's official runner, one single-use runner per job. Whe
 - **Fast follow-ups.** After a job, one runner per repo and kind stays registered for 5 minutes, so the next push can skip registration.
 - **Shared capacity.** When this Mac has no runner for a repo and platform, Noodle checks for other idle Noodle runners registered with that repo. Each matching runner gets one poll (usually 10 seconds) to take one job. This Mac can start runners for the remaining jobs immediately. If a job stays queued, local starts resume under the usual limits. GitHub assigns the jobs.
 - **Queue status.** The Runners overview and `noodle runners status` show queued jobs by repo and platform. Check whether a runner is starting, another runner is available, or a local limit is holding up a start. The JSON output includes a `queue` array.
+- **Job logs.** In **Runners → Jobs**, select a finished job to see the failed step when available and the end of the local runner log (up to 400 lines or 32 KB, whichever comes first). Choose **Open on GitHub** for the full workflow output. For jobs on other machines, select a run in **GitHub Runs** and choose **Logs** beside a job.
 - **Toolchains stay installed.** Each repo keeps one cache volume. `~/.cache` (with the runner tool cache inside it) and `.bun`, `.cargo`, `.rustup`, `.npm`, `.gradle`, `.m2`, `.nuget`, `.deno` and `.local` live there, so `setup-*` steps are near instant on the next job.
 - **Your Mac stays awake** while a job runs, and sleeps normally once the last one ends.
 

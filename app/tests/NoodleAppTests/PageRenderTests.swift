@@ -146,6 +146,16 @@ extension RenderTests {
             #expect(tint.green > 200, "containers-detail: stopped rows need a green start control (\(tint.green) green pixels): \(r.png.path)")
         }
 
+        @Test func failedRunnerJobAtNarrowWidth() async {
+            let env = await Fixture.loaded()
+            env.nav.route = .runnerJobs
+            env.nav.search = "deploy-preview"
+            let result = await RenderHarness.render(RunnerJobsPage(env: env).environment(\.productTone, WorkspaceStyle.runners),
+                                                    name: "runner-job-failure", size: CGSize(width: 740, height: 460), dark: true)
+            #expect(result.inkRatio > 0.01)
+            #expect(RenderHarness.tint(result.image).red > 25)
+        }
+
         /// The demo switch is on: it must draw green even though the offscreen window is never key.
         @Test(arguments: [false, true]) func runnersSwitchStaysGreen(dark: Bool) async {
             let env = await Fixture.loaded()

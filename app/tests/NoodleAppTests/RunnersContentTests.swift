@@ -25,6 +25,16 @@ import Testing
                               shows: ["acme/web", "build-ios", "deploy-preview"])  // the job log loads in a .task
     }
 
+    @Test func failedJobShowsStepAndLocalLog() async throws {
+        let env = await Fixture.loaded()
+        let history = RunnerRepoList.demoState().history ?? []
+        let job = try #require(history.first { $0.name == "deploy-preview" })
+        #expect(RunnerRepoList.demoLog(for: job).contains("Broken link"))
+        #expect(!RunnerRepoList.demoLog(for: job).contains("Job test completed"))
+        PageContentTests.page(RunnerJobDetail(env: env, job: job), "runner-failure", route: .runnerJobs,
+                              shows: ["deploy-preview", "Failed at: Check links", "Local runner log"])
+    }
+
     @Test func caches() async {
         let env = await Fixture.loaded()
         PageContentTests.page(RunnerCachesPage(env: env), "runners-caches", route: .runnerCaches,

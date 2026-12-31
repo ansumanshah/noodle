@@ -160,12 +160,15 @@ func stubbedAPI(_ handler: @escaping (URLRequest) -> (Int, [String: String], Str
             if p.hasSuffix("/actions/runs") { return (200, [:], #"{"workflow_runs":[{"id":7}]}"#) }
             return (200, [:], #"""
             {"jobs":[{"id":1,"name":"j","status":"completed","runner_name":"noodle-linux-a",\#
+            "conclusion":"failure","steps":[{"conclusion":"failure","name":"Compile"}],\#
             "started_at":"2026-01-01T00:00:00Z","completed_at":"2026-01-01T00:01:30Z"}]}
             """#)
         }
         let priv = try await api.isPrivate("o/priv"), pub = try await api.isPrivate("o/pub")
         #expect(priv && !pub)
-        #expect(try await api.job("o/r", ranOn: "noodle-linux-a")?.seconds == 90)
+        let finished = try await api.job("o/r", ranOn: "noodle-linux-a")
+        #expect(finished?.seconds == 90)
+        #expect(finished?.failedStep == "Compile")
     }
 
     @Test func forbiddenIsARateLimitOnlyWithTheHeaders() async {

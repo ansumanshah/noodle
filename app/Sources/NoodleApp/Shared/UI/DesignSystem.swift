@@ -81,6 +81,12 @@ enum ServicePalette {
     }
 }
 
+/// Keep the job list resizable while reserving most of the pane for log lines.
+enum RunnerJobMetrics {
+    static let listWidth: CGFloat = 230
+    static let listMaxWidth: CGFloat = 280
+}
+
 /// The Compose project view: a service card in the graph, and a log column when logs sit side by side.
 enum ComposeMetrics {
     static let nodeWidth: CGFloat = 220
