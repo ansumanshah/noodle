@@ -107,9 +107,8 @@ func cmdStop() {
         if r.code != 0 { err("warning: launchctl kill failed: \(r.out)") }
     }
     if ping() {
-        let pids = daemonPIDs()
-        if pids.isEmpty { die("cannot find the Noodle engine process to stop") }
-        for p in pids { kill(p, SIGTERM) }
+        // None left means it ended since the ping. The wait below decides.
+        for p in daemonPIDs() { kill(p, SIGTERM) }
     }
     // The lock goes when the process ends. Until then a docker command would be turned away instead of starting a new engine.
     if waitFor({ !SleepingEngine.isRunning(runDirectory: paths.runDir) && !ping() }, seconds: 25) {

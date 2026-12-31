@@ -267,7 +267,7 @@ def sandbox(name):
     directory = base / "review" / name
     env = dict(os.environ, HOME=str(directory / "home"), NOODLE_HOME=str(directory / "noodle"), DOCKER_CONFIG=str(directory / "config"))
     pathlib.Path(env["HOME"]).mkdir(parents=True)
-    invoke([noodle, "setup", "--no-use"], env)
+    invoke([noodle, "setup", "--no-use", "--no-start"], env)
     return directory, env
 def wait_for(check):
     deadline = time.monotonic() + 10
@@ -288,7 +288,7 @@ try:
     directory, env = sandbox("prefetch")
     root = pathlib.Path(env["NOODLE_HOME"])
     assert not (root / "tools/cli-plugins").exists()
-    invoke([noodle, "setup", "--tools", "--no-use"], env)
+    invoke([noodle, "setup", "--tools", "--no-use", "--no-start"], env)
     offline = dict(env, NOODLE_TOOLS_MIRROR="file:///does-not-exist")
     assert b"v5.8.1" in invoke([docker, "compose", "version"], offline)
     assert b"v0.39.1" in invoke([docker, "buildx", "version"], offline)
@@ -296,7 +296,7 @@ try:
     directory, env = sandbox("prefetch-cache")
     invoke([noodle, "tools", "install", "--no-link", "docker-compose", "docker-buildx", "docker-model"], env)
     offline = dict(env, NOODLE_TOOLS_MIRROR="file:///does-not-exist")
-    invoke([noodle, "setup", "--tools", "--no-use"], offline)
+    invoke([noodle, "setup", "--tools", "--no-use", "--no-start"], offline)
     assert b"v5.8.1" in invoke([docker, "compose", "version"], offline)
     assert b"v0.39.1" in invoke([docker, "buildx", "version"], offline)
     print("ok   finding 1: explicit prefetch reuses verified caches behind existing stubs")
@@ -308,11 +308,11 @@ try:
     retained.unlink()
     stub = root / "tools/lazy-plugins/docker-compose"
     stub.write_text("#!/bin/sh\nexit 91\n")
-    invoke([noodle, "setup", "--no-use"], env)
+    invoke([noodle, "setup", "--no-use", "--no-start"], env)
     link = pathlib.Path(env["DOCKER_CONFIG"], "cli-plugins/docker-compose")
     assert b"v5.8.1" in invoke([str(link), "docker-cli-plugin-metadata"], env)
     retained.write_text("#!/bin/sh\necho foreign-cli\nexit 88\n")
-    invoke([noodle, "setup", "--no-use"], env)
+    invoke([noodle, "setup", "--no-use", "--no-start"], env)
     assert "foreign-cli" in retained.read_text()
     fallback = root / "bin/noodle"
     assert str(fallback) in stub.read_text()
@@ -395,7 +395,7 @@ try:
             os.close(writer)
         assert not (root / "tools").exists() and not link.is_symlink()
         slow_config.unlink()
-        invoke([noodle, "setup", "--no-use"], env)
+        invoke([noodle, "setup", "--no-use", "--no-start"], env)
         assert b"v5.8.1" in invoke([docker, "compose", "version"], env)
     print("ok   findings 5/6: removal waits for downloads; INT and TERM cancel cleanly and permit retry")
 

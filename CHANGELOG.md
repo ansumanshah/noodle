@@ -39,6 +39,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - Whole numbers too long for 64 bits keep every digit in query results, copies and CSV files from PostgreSQL, MySQL, MariaDB, SQL Server and ClickHouse.
 - Copying database answers escapes text that spreadsheets could interpret as formulas, also when it starts with a quote.
 - Updating Noodle in the app also updates the `noodle` command that setup put in `~/.local/bin`. After `brew upgrade`, run `noodle setup`.
+- `noodle stop` no longer reports an error when the engine has already ended.
 - `brew uninstall --zap` removes the item that starts the engine at login.
 - Expanding search no longer hides toolbar buttons. Chat and query controls stay visible in narrow database windows.
 - Looking for the command-line tool no longer opens a second copy of Noodle.
