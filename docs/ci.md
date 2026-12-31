@@ -25,11 +25,22 @@ For a source export or release note change, start with `build-queue just ci-rele
 Release checks compare Git blobs against the complete source manifest and run Gitleaks on the tree and the commits introduced by the change. Website-only changes follow the same checks. A missing scanner stops the job. The independent export checks cover notices, licences, links, local files and hashes. The job also runs `scripts/ci-changes.sh`, which decides from the changed files which other
 jobs are needed, so documentation changes can skip unrelated builds.
 
+A pull request is compared with its base. A push to `main` is compared with the last successful `ci` push run
+that the new commit contains (`scripts/ci-base.sh`), so a change from a red or cancelled run is checked again
+until a run passes. When there is no such run, or the lookup fails, every job runs and the secret scan reads the
+pushed commits.
+
 `scripts/e2e-select.sh <base>` maps changed paths to e2e areas (`tests/e2e/<area>.sh`) with a table of path
 patterns: `HostShares` or `fspoke.zig` to `mounts-and-volumes`, `stream.zig` or `bpf.zig` to `exec` and
 `security-and-limits`, `NoodleModels` to `model-workloads`, and so on. A path no rule matches, shared plumbing
 (containers, guest client, VM, API core), `.github/workflows/ci.yml`, `.github/actions/` or `docs/architecture/protocol.md` runs every area. Other docs, the app and
 unit tests run none. `scripts/e2e-select.sh --check` verifies the table names real areas.
+
+**The machine and recovery suites never run in CI**, whatever changed: neither do the other standalone VM suites
+(`migrate-disk`, `disk-repair`, `supervisor-kill`, `disk-reclaim`, `image-autoprune`). CI runs only the gate's
+`vm-build` and `vm-e2e` steps. These suites run only in the local release gate (`just gate`), so a green CI run says
+nothing about `tests/machines.sh` or `tests/recovery.sh`. Run the gate, or `STEPS=vm-recovery just gate`, after
+changing what they cover.
 
 Every job is one `just` recipe, so `just ci-engine` on a Mac runs exactly what CI runs.
 

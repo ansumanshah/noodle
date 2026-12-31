@@ -31,22 +31,34 @@ jobs:
     # Only main pushes can use the opted-in Mac for this job. Keep all PR checks here on GitHub.
     runs-on: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.NOODLE_HOSTED_JOBS == 'noodle' && vars.NOODLE_RUNNER == 'on') && fromJSON('["self-hosted","noodle-macos"]') || 'macos-26' }}
     timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read # scripts/ci-base.sh lists earlier runs
     outputs:
       engine: ${{ steps.changes.outputs.engine }}
       app: ${{ steps.changes.outputs.app }}
       e2e: ${{ steps.changes.outputs.e2e }}
-      base: ${{ github.event.pull_request.base.sha || github.event.before }}
+      base: ${{ github.event.pull_request.base.sha || steps.base.outputs.sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
       - uses: ./.github/actions/setup
+      # A push is compared with the last run that passed, not with the previous push, which may have failed.
+      - name: Last successful run on this branch
+        id: base
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: scripts/ci-base.sh "$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
       - name: Which jobs this change needs
         id: changes
-        run: scripts/ci-changes.sh "${{ github.event.pull_request.base.sha || github.event.before }}" >> "$GITHUB_OUTPUT"
+        run: scripts/ci-changes.sh "${{ github.event.pull_request.base.sha || steps.base.outputs.sha }}" >> "$GITHUB_OUTPUT"
       - name: Notices, secret scan and source export
         env:
-          NOODLE_PRIVACY_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          # With no successful run, scan at least the pushed commits (an empty value would compare with this push itself).
+          NOODLE_PRIVACY_BASE: ${{ github.event.pull_request.base.sha || steps.base.outputs.sha || github.event.before }}
         run: $QUEUE_TEST just ci-release-checks
 
   engine:

@@ -96,6 +96,7 @@ test-unit:
     python3 tests/database-policy.py "$(dirname "$bin")/noodle-database"
     bash tests/build-caches.sh
     bash tests/release-gate.sh
+    bash tests/ci-base.sh
     bash tests/app-shards.sh
     wait "$zig_pid"
     wait "$lint_pid"
