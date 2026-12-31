@@ -331,7 +331,7 @@ t_setup_legacy_loaded() {
 t_setup_missing_tools() {
   # The app's setup sheet must not treat a quiet exit as success: a missing docker fails, missing plugins are named.
   for p in /opt/homebrew/bin /usr/local/bin /usr/local/cli-plugins /Applications/Docker.app/Contents/Resources/cli-plugins; do
-    [ ! -e "$p/docker" ] && [ ! -e "$p/docker-compose" ] && [ ! -e "$p/docker-buildx" ] || { echo "skip setup_missing_tools: $p holds a real Docker tool, so discovery would find it"; return 0; }
+    [ ! -e "$p/docker" ] && [ ! -e "$p/docker-compose" ] && [ ! -e "$p/docker-buildx" ] || { printf 'SKIP setup_missing_tools\n  | %s holds a real Docker tool, so discovery would find it\n' "$p"; return 0; }
   done
   new_case missing; copy_app
   rm "$case_root/bin/docker" "$case_root/bin/docker-compose" "$case_root/bin/docker-buildx"
