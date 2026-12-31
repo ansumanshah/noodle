@@ -2,7 +2,7 @@
 # release-gate.sh step selection, VM skip and exit status, with every step stubbed: no build, no VM.
 set -euo pipefail
 # The real gate runs this fixture through test-unit. Only the fixture sets its gate options.
-unset GATE_FRESH GATE_PERF GATE_SELECT GATE_PATHS GATE_DRY GATE_VM_POOL GATE_VMS STEPS E2E_SELECT
+unset GATE_FRESH GATE_PERF GATE_SELECT GATE_PATHS GATE_DRY GATE_VM_POOL GATE_VMS GATE_ACCEPT_WAKE_MISS STEPS E2E_SELECT
 root=$(cd "$(dirname "$0")/.." && pwd)
 work=$(mktemp -d "${TMPDIR:-/tmp}/noodle-release-gate.XXXXXX")
 trap 'rm -rf "$work"' EXIT
@@ -40,6 +40,14 @@ grep -q '== vm-e2e-kube exit 0' "$work/out" && grep -q '== vm-web exit 0\|== vm-
 ok "STEPS=vm runs every vm-* step and nothing else"
 STEPS="unit bench" run 0 && grep -q '== bench exit 0' "$work/out" && ! grep -q '== vm-' "$work/out" || fail "exact step names still select"
 ok "exact step names still select"
+
+mkdir -p "$tree/app/Resources"
+printf '<plist version="1.0"><dict><key>CFBundleShortVersionString</key><string>2.0.0</string></dict></plist>\n' >"$tree/app/Resources/Info.plist"
+for accepted in '' 1.0.0 2.0.0; do
+  : >"$tree/ran"; want=1; [[ $accepted == 2.0.0 ]] && want=0
+  GATE_ACCEPT_WAKE_MISS=$accepted GATE_FRESH=1 STEPS=wake run 0 && grep -q "WAKE_ENFORCE=$want " "$tree/ran" || fail "accepting a wake miss for '$accepted'"
+done
+ok "a wake miss is accepted only for the version it names"
 
 : >"$tree/ran"; echo note >"$tree/docs/note.txt"
 STEPS="unit bench" run 0 && grep -q '== unit already passed' "$work/out" && [[ ! -s $tree/ran ]] || fail "a passed step is not run again"

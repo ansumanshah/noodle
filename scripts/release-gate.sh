@@ -178,7 +178,12 @@ joined || failed=1
 if [[ ${GATE_PERF:-1} == 1 ]]; then
   note "== stage 3: perf, alone"
   step memory solo just memory || failed=1
-  step wake   solo env WAKE_OUTPUT="$out/wake.json" WAKE_ENFORCE=1 bash tests/wake.sh || failed=1
+  # GATE_ACCEPT_WAKE_MISS=<version>: the release owner accepts a wake over 150 ms for that version only. It is still measured.
+  enforce=1
+  if [[ -n ${GATE_ACCEPT_WAKE_MISS:-} && $GATE_ACCEPT_WAKE_MISS == "$(plutil -extract CFBundleShortVersionString raw app/Resources/Info.plist 2>/dev/null)" ]]; then
+    enforce=0; note "== wake: a miss of the 150 ms target is accepted for $GATE_ACCEPT_WAKE_MISS"
+  fi
+  step wake   solo env WAKE_OUTPUT="$out/wake.json" WAKE_ENFORCE="$enforce" bash tests/wake.sh || failed=1
   step bench  solo env BENCH_IDLE_SLEEP=10 just bench --io-runs 3 --devloop-runs 3 --idle-seconds 10 --wake-wait 20 \
     --suite lifecycle,api,storage,network,watch,compose,devloop,resources || failed=1
 fi
