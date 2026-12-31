@@ -29,7 +29,7 @@ public enum AgentProgram: String, Sendable, CaseIterable {
 
 extension AgentSandbox {
     /// Codex in its sandbox image. Changing it means building that image again.
-    public static let codexVersion = "0.179.0"
+    public static let codexVersion = "0.180.0"
     /// OpenAI models the gateway prices (tools/agent-sandbox/openai.mjs), the strongest first.
     public static let codexModels = ["gpt-6.3-astra", "gpt-6.2-sol", "gpt-6.1-terra", "gpt-6-luna"]
     /// Every model with a price. Any other is refused, or is one on this Mac.

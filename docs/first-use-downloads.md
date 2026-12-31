@@ -18,7 +18,7 @@ Noodle does not ship or host these. Your Mac fetches each one from the upstream 
 | [act](https://github.com/nektos/act) | 0.2.99 | MIT | Optional local GitHub Actions runner, installed only on request |
 | [actionlint](https://github.com/rhysd/actionlint) | 1.7.12 | MIT | Workflow file checker for noodle workflows check, downloaded on first use |
 | [shellcheck](https://github.com/koalaman/shellcheck) | 0.12.0 | GPL-3.0-only | Shell checker actionlint runs on run: blocks, downloaded unmodified from upstream on first use |
-| [actions-runner](https://github.com/actions/runner) | 2.339.0 | MIT | GitHub Actions runner for Noodle Runners, downloaded on first use |
+| [actions-runner](https://github.com/actions/runner) | 2.339.1 | MIT | GitHub Actions runner for Noodle Runners, downloaded on first use |
 | [kubectl](https://github.com/kubernetes/kubernetes) | 1.37.4 | Apache-2.0 | Kubernetes CLI, installed by setup when none is on PATH |
 | [mlx-serve](https://github.com/ddalcu/mlx-serve) | 26.12.6 | MIT | On-demand macOS MLX model runtime; the upstream release binary, downloaded on first use and run unmodified |
 | [mlx-serve/apache-2.0-notice](https://github.com/ddalcu/mlx-serve/blob/v26.12.6/NOTICE) | 26.12.6 | Apache-2.0 | Apache-2.0 Metal kernels inside the mlx-serve release; its LICENSE, LICENSE-APACHE-2.0 and NOTICE stay beside the installed binary |

@@ -26,11 +26,11 @@ const guides = [
   },
   {
     id: 'data', title: 'Explore a database', href: '/data/', link: 'See database tools',
-    text: 'Browse tables and run read-only SQL without AI. Preview CSV export and on-device calculations, or review what a question will send to Claude.',
+    text: 'Browse tables and run read-only SQL without AI. Save results as CSV, total a table with Apple Intelligence, or review what a question will send to Claude.',
   },
   {
     id: 'models', title: 'Pick a local model', href: '/models/', link: 'Explore local models',
-    text: 'Check what fits your Mac, see measured coding results and preview side-by-side replies from two installed models.',
+    text: 'Check what fits your Mac, then put two installed models side by side on your own prompt.',
   },
   {
     id: 'runners', title: 'Run a trusted workflow', href: '/docs/runners/security/', link: 'Check runner permissions',

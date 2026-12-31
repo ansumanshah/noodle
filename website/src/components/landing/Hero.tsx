@@ -29,7 +29,7 @@ export function Hero() {
     const { alt, caption } = section.id === 'data'
       ? {
           alt: 'A SQL query and its sample results for revenue by country in Noodle Databases.',
-          caption: 'Databases preview · Search tables, run read-only SQL and export returned rows as CSV.',
+          caption: 'Databases · Search tables, run read-only SQL and export returned rows as CSV.',
         }
       : pages[section.id];
     return { ...section, alt, caption, shot: shot(section.id) };

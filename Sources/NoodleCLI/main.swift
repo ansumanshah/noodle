@@ -3,7 +3,7 @@ import NoodleCore
 
 // noodle: Noodle management commands. Foundation + NoodleCore only.
 
-let version = "26.12.11"
+let version = "27.1.1"
 let paths = CommandLine.arguments.count >= 4 && CommandLine.arguments[1] == "__tool-plugin"
     ? NoodlePaths(root: URL(fileURLWithPath: CommandLine.arguments[3])) : NoodlePaths.resolve()
 let socketPath = paths.socket.path

@@ -5,7 +5,7 @@ import Foundation
 
 public enum AgentSandbox {
     /// Claude Code CLI version in the sandbox image. Changing it means rebuilding the image.
-    public static let cliVersion = "2.1.353"
+    public static let cliVersion = "2.1.358"
     /// The number after the version goes up when the proxy or the entry script changes for Claude Code, so an older image is built again.
     public static let defaultImage = "noodle-agent-sandbox:\(cliVersion)-3"
     public static let defaultModel = "claude-opus-5-6"

@@ -41,7 +41,7 @@ export const pages: Record<ProductPage['id'], ProductPage> = {
     eyebrow: 'Noodle Models',
     title: 'Find a local model that fits your Mac.',
     lede: 'Run MLX and GGUF models on Apple silicon. Compare replies to your own prompt and preview memory use before starting a chat.',
-    caption: 'Library preview · Choose a goal, compare installed models and review chat settings.',
+    caption: 'Library · Choose a goal, compare installed models and review chat settings.',
     alt: 'Noodle Models Library showing an Everyday recommendation, Compare and Auto Optimize with sample models.',
     stats: [
       { value: '16 GB', label: 'Mac mini M4 test machine', source: 'See speed, memory and coding results below' },

@@ -4,6 +4,8 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [27.1.1]
+
 ### Added
 
 - **For You** refreshes as the local coding test finishes each model. The Mac mini queue now includes OpenFrogNano 4B and Dory 2.0 4B. Dory requires a separate llama.cpp build.
@@ -21,11 +23,14 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Changed
 
+- Updated: Linux 6.18.71, SwiftTerm 1.99.7, GitHub Actions runner 2.339.1, Claude Code 2.1.358 and Codex 0.180.0.
 - **Compose** gives a single project the full workspace. When the diagram is too wide, services wrap into rows and each card lists its dependencies.
 - **Keychain** entries for new connections and tools are labeled **Noodle**. Setup explains what Noodle saves and why.
 
 ### Fixed
 
+- Resizing the terminal while a program prints full rows no longer crashes the app.
+- A busy shared folder no longer stalls when many requests arrive at once. The fix comes from Linux 6.18.71.
 - **For You** now matches MLX coding results to the full model folder, even when its first file is a small chat template.
 - Selecting a job now keeps its log separate from other jobs with the same name and finish time.
 - Copying database answers preserves large integers and escapes text that spreadsheets could interpret as formulas.

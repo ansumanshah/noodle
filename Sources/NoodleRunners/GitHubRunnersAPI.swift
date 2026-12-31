@@ -371,8 +371,8 @@ public enum GitHubToken {
 
 /// GitHub's official macOS runner, pinned like ToolPins. Kept out of ToolPins.swift because it is not a Docker tool.
 public enum RunnerPin {
-    public static let version = "2.339.0"
-    public static let sha256 = "663c02b9a236af59c56083952e19e0e8a92db6118f6dd6bb57f65bb40085d1a0"
+    public static let version = "2.339.1"
+    public static let sha256 = "7858ee3f0b31047857e4d2a5ab1858ac57dc585152033cc3c806434376826962"
     public static var file: String { "actions-runner-osx-arm64-\(version).tar.gz" }
     public static var url: String { "https://github.com/actions/runner/releases/download/v\(version)/\(file)" }
     /// The matching Linux arm64 image from GitHub's registry.

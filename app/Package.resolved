@@ -1,5 +1,5 @@
 {
-  "originHash" : "2a069c7ddf04b948fbf24089935cae409858220db07dcb18f47cd068dfedd5f7",
+  "originHash" : "6df33b73a17e9bcbaf0a65439a129a8a000ed58eed82f0116dd7d47bdf3683f4",
   "pins" : [
     {
       "identity" : "bson",
@@ -105,8 +105,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/apple/swift-collections.git",
       "state" : {
-        "revision" : "1fafba0208bc3daf47ecd707fc41d2f40c4337e7",
-        "version" : "1.7.7"
+        "revision" : "c423e344e9d88520855da70b8e51c38624895e8b",
+        "version" : "1.7.8"
       }
     },
     {
@@ -213,8 +213,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/migueldeicaza/SwiftTerm.git",
       "state" : {
-        "revision" : "2ac12e98beadedc67cd56e622285a38f369075b8",
-        "version" : "1.99.6"
+        "revision" : "4e2b1d2a1f839d541c09868b84978a22144ccbd1",
+        "version" : "1.99.7"
       }
     },
     {

@@ -14,7 +14,7 @@
     },
     {
       "id": "swift-collections",
-      "version": "1.7.7",
+      "version": "1.7.8",
       "license": "Apache-2.0",
       "source": "https://github.com/apple/swift-collections",
       "use": "Linked host dependency",
@@ -223,7 +223,7 @@
     },
     {
       "id": "linux",
-      "version": "6.18.70",
+      "version": "6.18.71",
       "license": "GPL-2.0-only",
       "source": "https://www.kernel.org/",
       "use": "Guest kernel",
@@ -418,7 +418,7 @@
     },
     {
       "id": "actions-runner",
-      "version": "2.339.0",
+      "version": "2.339.1",
       "license": "MIT",
       "source": "https://github.com/actions/runner",
       "use": "GitHub Actions runner for Noodle Runners, downloaded on first use",
@@ -888,7 +888,7 @@
     },
     {
       "id": "swiftterm",
-      "version": "1.99.6",
+      "version": "1.99.7",
       "license": "MIT",
       "source": "https://github.com/migueldeicaza/SwiftTerm",
       "use": "Terminal panel in the app. Linked into NoodleApp only, not noodled or noodle.",
@@ -929,7 +929,7 @@
     },
     {
       "id": "website/fumadocs-mdx",
-      "version": "16.1.2",
+      "version": "16.1.7",
       "license": "MIT",
       "source": "https://github.com/fuma-nama/fumadocs",
       "use": "Website MDX content loader",
@@ -947,7 +947,7 @@
     },
     {
       "id": "website/motion",
-      "version": "15.0.2",
+      "version": "15.0.4",
       "license": "MIT",
       "source": "https://github.com/motiondivision/motion",
       "use": "Website scroll-reveal springs",
@@ -956,7 +956,7 @@
     },
     {
       "id": "website/next",
-      "version": "16.5.1",
+      "version": "16.5.3",
       "license": "MIT",
       "source": "https://github.com/vercel/next.js",
       "use": "Website framework and static export",

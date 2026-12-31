@@ -18,7 +18,7 @@ Licence: Apache-2.0
 Source: https://github.com/apple/swift-atomics
 Use: Linked host dependency
 
-swift-collections 1.7.7
+swift-collections 1.7.8
 Licence: Apache-2.0
 Source: https://github.com/apple/swift-collections
 Use: Linked host dependency
@@ -113,7 +113,7 @@ Licence: Apache-2.0
 Source: https://github.com/apple/swift-distributed-tracing
 Use: Linked host dependency
 
-linux 6.18.70
+linux 6.18.71
 Licence: GPL-2.0-only
 Source: https://www.kernel.org/
 Use: Guest kernel
@@ -128,7 +128,7 @@ Licence: MIT
 Source: https://github.com/krallin/tini
 Use: Guest init
 
-swiftterm 1.99.6
+swiftterm 1.99.7
 Licence: MIT
 Source: https://github.com/migueldeicaza/SwiftTerm
 Use: Terminal panel in the app. Linked into NoodleApp only, not noodled or noodle.
@@ -560,7 +560,7 @@ Licence: GPL-3.0-only
 Source: https://github.com/koalaman/shellcheck
 Use: Shell checker actionlint runs on run: blocks, downloaded unmodified from upstream on first use
 
-actions-runner 2.339.0
+actions-runner 2.339.1
 Licence: MIT
 Source: https://github.com/actions/runner
 Use: GitHub Actions runner for Noodle Runners, downloaded on first use
@@ -685,7 +685,7 @@ Licence: MIT
 Source: https://github.com/fuma-nama/fumadocs
 Use: Website docs engine, search index and llms.txt generation
 
-website/fumadocs-mdx 16.1.2
+website/fumadocs-mdx 16.1.7
 Licence: MIT
 Source: https://github.com/fuma-nama/fumadocs
 Use: Website MDX content loader
@@ -695,12 +695,12 @@ Licence: MIT
 Source: https://github.com/fuma-nama/fumadocs
 Use: Website docs layout, search dialog and code blocks
 
-website/motion 15.0.2
+website/motion 15.0.4
 Licence: MIT
 Source: https://github.com/motiondivision/motion
 Use: Website scroll-reveal springs
 
-website/next 16.5.1
+website/next 16.5.3
 Licence: MIT
 Source: https://github.com/vercel/next.js
 Use: Website framework and static export
