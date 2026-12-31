@@ -32,12 +32,15 @@ def available_mib():
     return (total - used * page) // (1 << 20)
 
 
-def launch_args(binary, model, port, key, ctx, cache):
+def launch_args(binary, model, port, key, ctx, cache, *, mapped_cpu=False):
+    placement = (["--device", "none", "-ngl", "0", "--no-repack", "--no-warmup", "--lazy-mode", "on",
+                  "--no-kv-offload", "--no-op-offload", "-t", "4", "-b", "64", "-ub", "32"]
+                 if mapped_cpu else ["-ngl", "999", "-b", "256", "-ub", "128", "-ot", "per_layer_token_embd=CPU"])
     return [str(binary), "-m", str(model), "--alias", "coding", "--host", "127.0.0.1",
             "--port", str(port), "--api-key-file", str(key), "-c", str(ctx), "-np", "1",
-            "-b", "256", "-ub", "128", "-ngl", "999", "-fa", "on", "--jinja", "--load-mode", "mmap",
+            *placement, "-fa", "on", "--jinja", "--load-mode", "mmap",
             "--cache-type-k", cache, "--cache-type-v", cache, "--cache-ram", "64",
-            "-ot", "per_layer_token_embd=CPU", "--no-webui"]
+            "--no-webui"]
 
 
 def request(port, key, path, body=None, timeout=360):
@@ -53,13 +56,13 @@ def request(port, key, path, body=None, timeout=360):
         return json.loads(response.read(1 << 20))
 
 
-def chat(port, key, prompt, limit):
+def chat(port, key, prompt, limit, *, timeout=360):
     start = time.monotonic()
     body = {
         "model": "coding", "messages": [{"role": "user", "content": prompt}],
         "temperature": 0, "seed": 7, "max_tokens": limit,
         "chat_template_kwargs": {"enable_thinking": True}, "enable_thinking": True}
-    response = request(port, key, "/v1/chat/completions", body)
+    response = request(port, key, "/v1/chat/completions", body, timeout=timeout)
     choice = response["choices"][0]
     return choice["message"].get("content") or "", {
         "seconds": round(time.monotonic() - start, 3),
@@ -76,6 +79,8 @@ def watch(proc, done, stats, idle=None):
             stats["swap_growth_mib"] = max(stats["swap_growth_mib"], round(swap - stats["swap_start_mib"], 2))
             if idle and not idle():
                 stats["stop"] = "user activity"
+            elif stats.get("mapped_cpu") and available_mib() < 2048:
+                stats["stop"] = "less than 2 GiB available"
             elif time.monotonic() - started >= 810:
                 stats["stop"] = "session deadline"
             elif level == 1 and stats["swap_growth_mib"] <= 192:
@@ -133,7 +138,10 @@ def server(binary, model, ctx, cache, stats, *, mlx=False, idle=None):
             env["NOODLE_MODEL_API_KEY"] = key
             args = mlx_args(binary, model, port, tmp, ctx)
         else:
-            args = launch_args(binary, model, port, file, ctx, cache) + ["--n-cpu-moe", str(stats["cpu_moe"])]
+            mapped = stats.get("mapped_cpu", False)
+            args = launch_args(binary, model, port, file, ctx, cache, mapped_cpu=mapped)
+            if not mapped:
+                args += ["--n-cpu-moe", str(stats["cpu_moe"])]
         with (Path(tmp) / "server.log").open("w") as log:
             proc = subprocess.Popen(args,
                                     env=env, cwd=tmp, stdout=log, stderr=log, stdin=subprocess.DEVNULL)
@@ -157,8 +165,11 @@ def server(binary, model, ctx, cache, stats, *, mlx=False, idle=None):
                     raise RuntimeError("Model startup timed out")
                 chat(port, key, "Say hello.", 8)
                 stats["load_seconds"] = round(time.monotonic() - start, 2)
-                send = mlx_chat if mlx else chat
-                yield lambda prompt, limit: send(port, key, prompt, limit)
+                if mlx:
+                    yield lambda prompt, limit: mlx_chat(port, key, prompt, limit)
+                else:
+                    # A CPU request may take most of the 810 s monitored session.
+                    yield lambda prompt, limit: chat(port, key, prompt, limit, timeout=815 if mapped else 360)
                 report = output("/usr/bin/footprint", "-p", str(proc.pid))
                 peak = re.search(r"phys_footprint_peak:\s*([^\n]+)", report)
                 stats["peak_footprint"] = peak[1].strip() if peak else None

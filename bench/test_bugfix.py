@@ -8,6 +8,8 @@ import unittest
 from unittest.mock import patch
 
 import bugfix
+import bugfix_batch
+import bugfix_export
 import bugfix_run as runner
 from bugfix_cases import BUGS
 
@@ -74,6 +76,42 @@ class BugFixTests(unittest.TestCase):
         for available, pressure, swap in [(13000, 2, 0), (8000, 1, 0), (14000, 1, 2000)]:
             with self.assertRaises(RuntimeError):
                 runner.capacity(9752076384, False, available, pressure, swap)
+
+    def test_cpu_mappings_keep_weights_file_backed_and_stop_at_low_headroom(self):
+        self.assertIsNone(runner.capacity(9752076384, False, 5120, 1, 3000, mapped_cpu=True))
+        for available, pressure in [(5119, 1), (6000, 2)]:
+            with self.assertRaises(RuntimeError):
+                runner.capacity(9752076384, False, available, pressure, 0, mapped_cpu=True)
+        with self.assertRaises(ValueError):
+            runner.capacity(5179239349, True, 8192, 1, 0, mapped_cpu=True)
+        rt = runner.runtime
+        args = rt.launch_args("llama", "model", 8000, "key", 4096, "q8_0", mapped_cpu=True)
+        for key, value in [("--device", "none"), ("-ngl", "0"), ("--load-mode", "mmap"), ("--lazy-mode", "on")]:
+            self.assertEqual(args[args.index(key) + 1], value)
+        self.assertIn("--no-repack", args)
+        self.assertIn("--no-warmup", args)
+        with patch.object(rt, "memory", return_value=(1, 0)), patch.object(rt, "available_mib", return_value=2047):
+            proc = unittest.mock.Mock()
+            proc.poll.return_value = None
+            done = unittest.mock.Mock()
+            done.wait.return_value = False
+            stats = dict(mapped_cpu=True, swap_start_mib=0, swap_growth_mib=0)
+            rt.watch(proc, done, stats)
+            self.assertIn("2 GiB", stats["stop"])
+            proc.terminate.assert_called_once()
+
+    def test_batch_skips_completed_models_and_rotates_on_deferral(self):
+        paths = dict.fromkeys(bugfix_export.SIZES, ".")
+        with patch.object(runner, "run") as run, patch.object(runner.runtime, "available_mib", return_value=5200):
+            self.assertEqual(bugfix_batch.choose(paths, {"gemma"})[0], "inkling")
+            self.assertEqual(bugfix_batch.choose(paths, {"gemma"}, "inkling")[0], "qwen4")
+            self.assertIsNone(bugfix_batch.choose(paths, set(bugfix_batch.FAMILIES)))
+            run.side_effect = [RuntimeError("Deferred: memory"), None]
+            self.assertEqual(bugfix_batch.choose(paths, set()), ("gemma-gguf", Path("."), True))
+        with tempfile.TemporaryDirectory() as temp, patch.object(runner, "idle", return_value=False), patch.object(runner, "run") as run:
+            with contextlib.redirect_stdout(io.StringIO()):
+                bugfix_batch.tick(Path(temp), paths, False)
+            run.assert_not_called()
 
     def test_engine_requests_have_the_same_budget_and_thinking(self):
         answer = {"choices": [{"message": {"content": fixed(0)}, "finish_reason": "stop"}],
@@ -148,6 +186,15 @@ class BugFixTests(unittest.TestCase):
             self.assertEqual(data["report"]["solved"], 6)
             self.assertEqual(data["report"]["max_tokens"], 2048)
             self.assertEqual(data["report"]["suite"], bugfix.SUITE)
+            dest = home / "public.json"
+            with patch.dict(bugfix_export.SIZES, qwen4=(9752076384, 9752076384)):
+                bugfix_export.export(home / "benchmarks", dest)
+                self.assertEqual(json.loads(dest.read_text()), [data])
+                data["report"]["median_decode_tps"] += 1
+                runner.write(file, data)
+                with self.assertRaises(ValueError):
+                    bugfix_export.export(home / "benchmarks", dest)
+                self.assertNotEqual(json.loads(dest.read_text()), [data])
 
 
 if __name__ == "__main__":

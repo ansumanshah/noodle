@@ -17,6 +17,7 @@ PACKS = {
     "qwen4": "hf.co/unsloth/Qwen4-35B-A3B-GGUF:UD-IQ1_S",
     "inkling": "hf.co/unsloth/Inkling-2-Mini-GGUF:UD-IQ2_XXS",
     "gemma": "gemma4-e4b",
+    "gemma-gguf": "hf.co/unsloth/gemma-4-E4B-it-GGUF:Q4_K_M",
     "glimmer": "hf.co/bartowski/Muse-Glimmer-1.5-30B-GGUF:IQ2_XXS",
     "gemma12": "gemma4-12b",
 }
@@ -32,6 +33,12 @@ def verify_machine():
 
 
 def files(alias, root):
+    if alias == "gemma-gguf":
+        path = root / "model.gguf"
+        size = 4_977_171_584
+        if path.is_symlink() or not path.is_file() or path.stat().st_size != size:
+            raise ValueError("Check Gemma 4 E4B Q4_K_M weights")
+        return [(path, size, "85a896a047553e842f25297ee5b031d64ff30147d9c4af17b1e4b394cd1fab87")]
     folder = Path(__file__).resolve().parents[1] / "Sources/NoodleCLI/Commands/Models"
     name = "ModelCatalog.swift" if alias.startswith("gemma") else "ModelCatalog+Large.swift"
     entry = (folder / name).read_text().split(f'"{PACKS[alias]}": Entry(', 1)[1].split("], license:", 1)[0]
@@ -54,7 +61,14 @@ def idle():
     return bool(values) and min(map(int, values)) >= 900 * 10**9
 
 
-def capacity(size, mlx, available, level, swap):
+def capacity(size, mlx, available, level, swap, *, mapped_cpu=False):
+    if mapped_cpu:
+        if mlx:
+            raise ValueError("Mapped CPU mode requires a GGUF file")
+        # File-backed pages are reclaimable. Keep room for KV, scratch and other apps.
+        if level != 1 or available < 5120:
+            raise RuntimeError(f"Deferred: CPU mmap needs 5120 MiB, have {available} MiB, pressure {level}")
+        return None
     required = (size + 1048575) // 1048576 + 2048
     if level != 1 or available < required or (size >= 6 << 30 and swap > 1024):
         raise RuntimeError(f"Deferred: need {required} MiB, have {available} MiB, pressure {level}, swap {swap:.0f} MiB")
@@ -83,10 +97,10 @@ def aggregate(stats, rows, sessions):
                 swap_growth_mib=max(s["swap_growth_mib"] for s in sessions))
 
 
-def run(alias, root, *, check=False, idle_only=False):
+def run(alias, root, *, check=False, idle_only=False, mapped_cpu=False):
     verify_machine()
     pins = files(alias, root)
-    mlx = alias.startswith("gemma")
+    mlx = alias in ("gemma", "gemma12")
     first, size, _ = pins[0]
     total = sum(n for _, n, _ in pins)
     resident = total if mlx else size
@@ -96,7 +110,7 @@ def run(alias, root, *, check=False, idle_only=False):
     binary = HOME / "models" / exe / version / exe
     if not binary.is_file():
         raise RuntimeError(f"Missing {engine} {version}")
-    capacity(resident, mlx, runtime.available_mib(), *runtime.memory())
+    capacity(resident, mlx, runtime.available_mib(), *runtime.memory(), mapped_cpu=mapped_cpu)
     if check:
         print(alias, "ready for verification and inference")
         return
@@ -115,11 +129,14 @@ def run(alias, root, *, check=False, idle_only=False):
             if sha.hexdigest() != digest:
                 raise ValueError(f"Catalog digest mismatch for {path.name}")
     pressure, swap = runtime.memory()
-    layers = capacity(resident, mlx, runtime.available_mib(), pressure, swap)
+    layers = capacity(resident, mlx, runtime.available_mib(), pressure, swap, mapped_cpu=mapped_cpu)
     stats = dict(model=PACKS[alias], server=version, first_file_bytes=size, context=4096, constrained=False,
                  cache="default" if mlx else "q8_0", thinking=True, cpu_moe=layers, temperature=0, seed=7)
     folder = HOME / "benchmarks"
-    private = folder / "private" / bugfix.SUITE / f"{alias}-{version}-{layers}.json"
+    profile = "mapped-cpu" if mapped_cpu else str(layers)
+    if mapped_cpu:
+        stats["mapped_cpu"] = True
+    private = folder / "private" / bugfix.SUITE / f"{alias}-{version}-{profile}.json"
     rows, sessions = [], []
     if private.exists():
         prior = json.loads(private.read_text())
@@ -129,6 +146,8 @@ def run(alias, root, *, check=False, idle_only=False):
         if idle_only and not idle():
             raise RuntimeError("Deferred: Mac in use")
         session = dict(cpu_moe=layers, swap_start_mib=swap, swap_growth_mib=0)
+        if mapped_cpu:
+            session["mapped_cpu"] = True
         start = time.monotonic()
         with runtime.server(binary, root if mlx else first, 4096, stats["cache"], session,
                             mlx=mlx, idle=idle if idle_only else None) as ask:
@@ -145,7 +164,7 @@ def run(alias, root, *, check=False, idle_only=False):
     day = datetime.date.fromtimestamp(private.stat().st_mtime).isoformat()
     record = dict(CHIP, date=day, engine=engine, report=report, packBytes=total,
                   receipt=dict(logicalID=PACKS[alias], bytes=size))
-    write(folder / "bugfix" / f"{day}-{alias}-{version}-{layers}.json", record)
+    write(folder / "bugfix" / f"{day}-{alias}-{version}-{profile}.json", record)
     print(alias, report["solved"], "solved,", report["first_pass"], "first try")
 
 
@@ -154,17 +173,18 @@ if __name__ == "__main__":
     parser.add_argument("alias", choices=PACKS)
     parser.add_argument("weights", type=Path, help="Folder containing the exact catalog files")
     parser.add_argument("--idle-only", action="store_true")
+    parser.add_argument("--mapped-cpu", action="store_true", help="GGUF only, CPU inference with on-demand file-backed weights")
     parser.add_argument("--check", action="store_true", help="Check files, machine, engine and memory without inference")
     args = parser.parse_args()
     os.umask(0o077)
     try:
         if args.check:
-            run(args.alias, args.weights, check=True)
+            run(args.alias, args.weights, check=True, mapped_cpu=args.mapped_cpu)
         else:
             folder = HOME / "benchmarks/m4"
             folder.mkdir(parents=True, exist_ok=True)
             with (folder / ".lock").open("a") as lock:
                 fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                run(args.alias, args.weights, idle_only=args.idle_only)
+                run(args.alias, args.weights, idle_only=args.idle_only, mapped_cpu=args.mapped_cpu)
     except (RuntimeError, OSError, ValueError) as error:
         raise SystemExit(str(error)) from error
