@@ -1,4 +1,5 @@
 import Foundation
+import NoodleRunners
 import Testing
 
 @testable import NoodleCLI
@@ -10,6 +11,21 @@ struct JSONOutputTests {
     }
 
     private let row = RunnerRepoRow(repo: "o/r", kinds: "linux+macos", mode: "on", lastJob: ("build", nil, "u"))
+
+    @Test func runnerQueueReportsCountsOnlyWhileActive() throws {
+        let demand = RunnerDemand(repo: "o/r", kind: .macos, queued: 2)
+        let item = RunnerQueue(demand, peer: true, started: 1, active: 1, refused: false)
+        func queue(on: Bool) throws -> [[String: Any]] {
+            let doc = runnersStatusJSON(on: on, repos: 1, running: [], awake: false, message: nil, queue: [item])
+            return try #require(try decode(doc)["queue"] as? [[String: Any]])
+        }
+        #expect(try queue(on: false).isEmpty)
+        let row = try #require(try queue(on: true).first)
+        #expect(row["repo"] as? String == "o/r")
+        #expect(row["kind"] as? String == RunnerKind.macos.rawValue)
+        #expect(row["queued"] as? Int == 2)
+        #expect(row["reason"] as? String == "peer")
+    }
 
     @Test func everyDocumentCarriesSchemaVersionAndDecodes() throws {
         let docs: [[String: Any]] = [

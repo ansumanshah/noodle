@@ -8,6 +8,7 @@ import Testing
         let env = await Fixture.loaded()
         PageContentTests.page(RunnersPage(env: env), "runners-overview", route: .runners,
                               shows: ["Running 1 job", "Holding new jobs", "Running now", "acme/web: lint",
+                                      "Queued on GitHub", "acme/ios-app", "New starts on hold",
                                       "runs-on: [self-hosted, noodle]", "noodle-macos"])
     }
 

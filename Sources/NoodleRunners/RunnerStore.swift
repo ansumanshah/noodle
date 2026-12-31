@@ -28,6 +28,7 @@ public struct RunnerLastJob: Codable, Equatable, Sendable {
 
 /// Written only by the helper, read by the CLI and the app.
 public struct RunnerState: Codable, Equatable, Sendable {
+    public var queue: [RunnerQueue]?
     public var message: String?
     /// Why new jobs wait (low disk or memory), nil when the helper takes jobs. Running jobs are never touched.
     public var hold: String?

@@ -3456,6 +3456,9 @@
     "jobs running" : {
 
     },
+    "Jobs queued" : {
+
+    },
     "Jobs show up here once a workflow runs on this Mac. Push a commit to try it." : {
 
     },
@@ -4917,6 +4920,9 @@
 
     },
     "Question" : {
+
+    },
+    "Queued on GitHub" : {
 
     },
     "Quit" : {

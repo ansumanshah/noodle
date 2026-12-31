@@ -157,7 +157,7 @@ private func runnersStatus(json: Bool) {
         let on = runnerStore.helperActive()
         jsonOut(runnersStatusJSON(on: on, repos: runnerStore.repos().count, running: on ? state.running : [], awake: on && state.awake,
                                   message: state.message, hold: on ? state.hold : nil,
-                                  startFailures: on ? RunnerStartFailure.active(state.startFailures) : []))
+                                  startFailures: on ? RunnerStartFailure.active(state.startFailures) : [], queue: state.queue ?? []))
         return
     }
     guard runnerStore.helperActive() else {
@@ -166,6 +166,9 @@ private func runnersStatus(json: Bool) {
     }
     out("Runners on, \(runnerStore.repos().count) repo(s), \(state.running.count) runner(s) alive" + (state.running.isEmpty ? "" : ": " + state.running.joined(separator: ", ")))
     if let hold = state.hold { out(hold) }
+    for item in state.queue ?? [] {
+        out("\(item.repo) · \(item.kind.rawValue) · \(item.queued) queued · \(item.explanation)")
+    }
     for f in RunnerStartFailure.active(state.startFailures) { out(f.line(logDirectory: runnerStore.logDirectory)) }
     if state.awake { out("Keeping this Mac awake while a job runs") }
     if let m = state.message { out(m) }

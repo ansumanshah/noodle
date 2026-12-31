@@ -32,6 +32,7 @@ struct RunnersPage: View {
                     VStack(alignment: .leading, spacing: Space.l) {
                         status.cardSurface(tinted: false)
                         if !state.running.isEmpty { live }
+                        if on, let queue = state.queue, !queue.isEmpty { waiting(queue) }
                         snippets
                     }
                     .padding(Space.page)
@@ -45,6 +46,7 @@ struct RunnersPage: View {
         .motion(Motion.standard, value: list.items)
         .motion(Motion.standard, value: on)
         .motion(Motion.standard, value: state.running)
+        .motion(Motion.standard, value: state.queue)
         .motion(Motion.standard, value: state.hold)
         .motion(Motion.standard, value: state.startFailures)
     }
@@ -55,7 +57,7 @@ struct RunnersPage: View {
                 .font(.title).foregroundStyle(on ? Status.runningInk : Color.secondary)
                 .contentTransition(.symbolEffect(.replace)).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Text(!on ? "Runners are off" : state.running.isEmpty ? "Waiting for jobs" : "Running \(Fmt.count(state.running.count, "job"))")
+                Text(headline)
                     .font(.headline)
                 Group {
                     if let message = state.message {
@@ -80,6 +82,32 @@ struct RunnersPage: View {
                 .labelsHidden().toggleStyle(.tintedSwitch).disabled(list.busy)
         }
         .padding(.vertical, Space.xxs)
+    }
+
+    private var headline: LocalizedStringKey {
+        if !on { return "Runners are off" }
+        if !state.running.isEmpty { return "Running \(Fmt.count(state.running.count, "job"))" }
+        return state.queue?.isEmpty == false ? "Jobs queued" : "Waiting for jobs"
+    }
+
+    private func waiting(_ queue: [RunnerQueue]) -> some View {
+        VStack(alignment: .leading, spacing: Space.s) {
+            Text("Queued on GitHub").font(.headline)
+            VStack(alignment: .leading, spacing: Space.m) {
+                ForEach(queue, id: \.self) { item in
+                    VStack(alignment: .leading, spacing: Space.xxs) {
+                        HStack(spacing: Space.s) {
+                            Text(verbatim: item.repo).lineLimit(1).truncationMode(.middle)
+                            Spacer(minLength: Space.xs)
+                            Text(verbatim: item.kind == .linux ? "Linux" : "macOS")
+                            Text(verbatim: Fmt.count(item.queued, "job")).monospacedDigit()
+                        }
+                        Text(verbatim: item.explanation).font(.callout).foregroundStyle(.secondary)
+                    }
+                }
+            }
+            .cardSurface(tinted: false)
+        }
     }
 
     private var live: some View {

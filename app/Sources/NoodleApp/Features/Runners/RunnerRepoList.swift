@@ -20,7 +20,7 @@ final class RunnerRepoList {
         let nextOn = env.demo ? true : store.helperActive()
         var nextState = env.demo ? Self.demoStateNow : store.state()
         // A helper that died leaves its last live jobs in the file; with no helper nothing is running.
-        if !nextOn { nextState.running = []; nextState.runningRepos = nil }
+        if !nextOn { nextState.running = []; nextState.runningRepos = nil; nextState.queue = nil }
         if nextState != state { state = nextState }
         if nextOn != on { on = nextOn }
         if state.running.count != jobs { jobs = state.running.count }
@@ -69,6 +69,8 @@ final class RunnerRepoList {
             state.lastJobs[record.repo] = RunnerLastJob(name: record.name, url: record.url, conclusion: record.conclusion, at: record.at)
         }
         state.running = ["acme/web: lint"]; state.runningRepos = ["acme/web"]
+        state.queue = [RunnerQueue(RunnerDemand(repo: "acme/ios-app", kind: .macos, queued: 1, blocked: !DemoFlags.healthy),
+                                   peer: true, started: 0, active: 0, refused: false)]
         if !DemoFlags.healthy { state.hold = "Holding new jobs: 8 GB free on the Noodle volume, needs 10 GB" }
         return state
     }

@@ -78,8 +78,9 @@ func runnersListJSON(_ rows: [RunnerRepoRow], hold: String? = nil, startFailures
 }
 
 func runnersStatusJSON(on: Bool, repos: Int, running: [String], awake: Bool, message: String?, hold: String? = nil,
-                       startFailures: [RunnerStartFailure] = []) -> [String: Any] {
+                       startFailures: [RunnerStartFailure] = [], queue: [RunnerQueue] = []) -> [String: Any] {
     ["schemaVersion": 1, "hold": hold as Any? ?? NSNull(), "startFailures": startFailuresJSON(startFailures), "on": on, "repos": repos,
+     "queue": (on ? queue : []).map { ["repo": $0.repo, "kind": $0.kind.rawValue, "queued": $0.queued, "reason": $0.reason.rawValue] as [String: Any] },
      "running": running, "awake": awake, "message": message as Any? ?? NSNull()]
 }
 

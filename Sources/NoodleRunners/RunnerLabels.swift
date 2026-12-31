@@ -68,6 +68,9 @@ public struct RunnerPlanner: Sendable {
     var lastStart: [String: Int] = [:], ticks = 0
     public init() {}
 
+    /// A stale listing must never keep a job waiting beyond the first poll.
+    func firstPoll(_ key: String) -> Bool { previous[key] == nil }
+
     /// `fresh`: none of our runners exists for this repo and kind, so nothing of ours can have taken the job and
     /// there is no reason to wait a poll.
     public mutating func startCount(key: String, queued: Int, covered: Int, alive: Int, kind: RunnerKind, fresh: Bool = false) -> Int {

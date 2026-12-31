@@ -97,10 +97,10 @@ extension RunnersHelper {
         let name = repo.repo
         let stop = shouldStop
         let jobs = try blocking { [api] in try await api.queuedJobs(name, stop: stop) }
-        var queued: [RunnerKind: Int] = [:]
+        var queued: [RunnerKind: [[String]]] = [:]
         for job in jobs {
             if let kind = RunnerLabels.kind(forJobLabels: job.labels, xcodeMajor: xcode), repo.kinds.contains(kind) {
-                queued[kind, default: 0] += 1
+                queued[kind, default: []].append(job.labels)
             } else if let why = RunnerLabels.refusal(forJobLabels: job.labels, repo: repo.repo, macosAllowed: repo.macos, xcodeMajor: xcode) {
                 // Repeated reasons collapse in note(): one line per repo and reason.
                 tick.note(why)
@@ -108,9 +108,11 @@ extension RunnersHelper {
         }
         let mine = children.filter { $0.repo == repo.repo && $0.live }
         let wantsWarm = repo.kinds.contains { k in warm.contains(k) && !mine.contains { $0.kind == k } }
+        var idle: IdleRunners?
         if !queued.isEmpty || !mine.isEmpty || wantsWarm {
-            let idle = try blocking { [api] in try await api.idleRunnerNames(name) }
-            for child in mine { child.idle = idle.contains(child.name) }
+            let available = try blocking { [api] in try await api.idleRunners(name) }
+            idle = available
+            for child in mine { child.idle = available.names.contains(child.name) }
             // A runner nobody gave a job to ends after a while, so it neither lingers nor holds the Mac awake.
             for child in mine where child.idle && RunnerClock.now() - child.started > idleTimeout { _ = try endUnused(child, api: api) }
         }
@@ -119,8 +121,12 @@ extension RunnersHelper {
             let own = mine.filter { $0.kind == kind && $0.live }
             // Cover is only our own live runners: an idle runner of another Mac, or one ended just above, takes nothing.
             let covered = own.filter { $0.idle || RunnerClock.now() - $0.started < RunnerTick.settle }.count
-            var d = RunnerDemand(repo: repo.repo, kind: kind, queued: queued[kind] ?? 0, warm: warm.contains(kind) && own.isEmpty,
+            let waiting = queued[kind] ?? []
+            var d = RunnerDemand(repo: repo.repo, kind: kind, queued: waiting.count, warm: warm.contains(kind) && own.isEmpty,
                                  covered: covered, own: own.count)
+            if own.isEmpty, !waiting.isEmpty {
+                d.matchingPeers = idle?.matching(waiting, kind: kind, excluding: Set(mine.map(\.name))) ?? 0
+            }
             // Held back, but still shown to the planner: its two-poll count starts over and its runners stay.
             if d.queued > 0 || d.warm { d.blocked = blockReason(for: kind, repo: repo, tick) }
             demands.append(d)

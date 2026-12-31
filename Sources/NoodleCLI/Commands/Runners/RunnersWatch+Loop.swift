@@ -46,6 +46,7 @@ final class RunnersHelper {
     var health = RunnerHealthGate()
     var heldText: String?
     var state = RunnerState()
+    private var queue: [RunnerQueue] = []
     var visibility = RunnerVisibility()
     var crashes: RunnerCrashGuard
     var message: String?
@@ -89,6 +90,7 @@ final class RunnersHelper {
 
     /// One pass. False when the helper stopped itself for a rejected sign-in and must not publish or shut down again.
     private func tick() -> Bool {
+        queue.removeAll(keepingCapacity: true)
         tokens.retryIfMissing()
         // The job limit first, so the finished sweep below looks its job up in this tick.
         for child in children where child.live && RunnerClock.now() - child.started > jobTimeout {
@@ -171,6 +173,7 @@ final class RunnersHelper {
             RunnerSlot(name: $0.name, repo: $0.repo, kind: $0.kind, idle: $0.idle, age: RunnerClock.now() - $0.started)
         }
         var plan = RunnerTick.plan(demands, runners: slots, planner: &planner)
+        let requested = plan.starts
         tick.aborted = checkVisibility(&plan, demands: demands, polled: polled, tick)
         _ = RunnerTick.evict(&plan) { e in
             guard !tick.aborted, !self.stopping(), let child = self.children.first(where: { $0.name == e.name }) else { return false }
@@ -179,15 +182,26 @@ final class RunnersHelper {
                 return false
             }
         }
+        var started: [String: Int] = [:]
         for d in demands {
             guard !tick.aborted, let count = plan.starts[d.key], count > 0, polled[d.repo] != nil, !stopping() else { continue }
             let before = children.count
-            defer { if children.count > before { planner.started(key: d.key) } }
+            defer {
+                started[d.key] = children.count - before
+                if children.count > before { planner.started(key: d.key) }
+            }
             do {
                 try startRunners(count, d.kind, repo: d.repo, tick)
             } catch {
                 if failed(error, repo: d.repo, tick) { tick.aborted = true }
             }
+        }
+        guard !tick.aborted, !stopping() else { return }
+        for d in demands where d.queued > 0 {
+            let count = started[d.key] ?? 0
+            let active = children.filter { $0.live && $0.kind == d.kind }.count
+            queue.append(RunnerQueue(d, peer: plan.awaitingPeer.contains(d.key), started: count, active: active,
+                                     refused: count < (requested[d.key] ?? 0) && active < d.kind.cap))
         }
     }
 
@@ -224,8 +238,9 @@ final class RunnersHelper {
         awake.update(activeJobs: children.filter { !$0.idle }.count)
         crashes.expire()
         state.startFailures = crashes.stored
-        let next = state.publishing(message: message, running: children.map(\.name), runningRepos: children.map(\.repo),
+        var next = state.publishing(message: message, running: children.map(\.name), runningRepos: children.map(\.repo),
                                     awake: awake.holding, hold: heldText)
+        next.queue = queue.isEmpty ? nil : queue
         if next != state || !fileManager.fileExists(atPath: runnerStore.directory.appendingPathComponent("state.json").path) {
             state = next
             runnerStore.saveState(state)
@@ -233,6 +248,7 @@ final class RunnersHelper {
     }
 
     private func stopForSignIn() {
+        state.queue = nil
         endAll(children, api: api)
         children = []
         awake.update(activeJobs: 0)
@@ -245,6 +261,7 @@ final class RunnersHelper {
 
     /// The helper's last step: end every runner and leave a clean state.
     private func shutDown() {
+        state.queue = nil
         MacRunnerDownload.shared.cancel()
         endAll(children, api: api)
         awake.update(activeJobs: 0)

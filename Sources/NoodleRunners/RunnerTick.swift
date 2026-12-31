@@ -13,6 +13,7 @@ public struct RunnerDemand: Equatable, Sendable {
     public var covered: Int
     /// Our own live runners of this kind.
     public var own: Int
+    public var matchingPeers = 0
     /// Held back this tick (a hold, the engine down, starts paused, a public repo): nothing starts, the two-poll count
     /// starts over, and its runners stay while it has queued jobs.
     public var blocked: Bool
@@ -42,6 +43,7 @@ public struct RunnerTickPlan: Equatable, Sendable {
     public var evictions: [Eviction] = []
     /// Runners to start, by demand key.
     public var starts: [String: Int] = [:]
+    public var awaitingPeer: Set<String> = []
 }
 
 /// The decision of one helper tick across every repo.
@@ -67,10 +69,13 @@ public enum RunnerTick {
             let queued = mine.enumerated().filter { $0.element.queued > 0 && !$0.element.blocked }
                 .sorted { order($0.offset, $0.element) < order($1.offset, $1.element) }.map(\.element)
             for d in queued {
+                let peers = d.own == 0 && planner.firstPoll(d.key) ? min(d.queued, d.matchingPeers) : 0
+                if peers > 0 { plan.awaitingPeer.insert(d.key) }
+                let covered = d.covered + peers
                 let free = max(0, kind.cap - alive)
                 let theirs = victims.filter { $0.repo != d.repo }
-                let reclaim = min(theirs.count, max(0, d.queued - d.covered - free))
-                let n = planner.startCount(key: d.key, queued: d.queued, covered: d.covered, alive: alive - reclaim, kind: kind,
+                let reclaim = min(theirs.count, max(0, d.queued - covered - free))
+                let n = planner.startCount(key: d.key, queued: d.queued, covered: covered, alive: alive - reclaim, kind: kind,
                                            fresh: d.own == 0)
                 let evict = theirs.prefix(max(0, n - free)).map(\.name)
                 plan.evictions += evict.map { .init(name: $0, forKey: d.key) }

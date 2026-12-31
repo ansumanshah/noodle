@@ -231,10 +231,13 @@ public struct GitHubRunnersAPI: Sendable {
 
     /// Names of our runners that are online and not running a job.
     public func idleRunnerNames(_ repo: String) async throws -> Set<String> {
+        try await idleRunners(repo).names
+    }
+
+    public func idleRunners(_ repo: String) async throws -> IdleRunners {
         // Never conditional: a stale busy flag could end a runner that just took a job.
         let list = try await json(request("/repos/\(repo)/actions/runners?per_page=100"))["runners"] as? [[String: Any]] ?? []
-        return Set(list.filter { $0["status"] as? String == "online" && $0["busy"] as? Bool == false }
-            .compactMap { $0["name"] as? String }.filter { $0.hasPrefix("noodle-") })
+        return IdleRunners(list)
     }
 
     /// The job a finished runner took, found among the newest runs. Nil means GitHub answered and there was none; an error means unknown.

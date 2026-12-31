@@ -6,6 +6,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Added
 
+- In **Runners**, see queued GitHub jobs by repository and platform. Noodle gives matching idle runners a chance to take work before starting another runner on this Mac.
 - In **Database chat**, turn on **On this Mac** to ask Apple Intelligence for a count, total or average across one table. Review the calculation before the database runs it. Your question stays on your Mac.
 - Search for a table by name in **Databases**. Pick a suggested question or follow-up and edit it before sending.
 - Copy one row or all rows from **SQL results** with column headings, or save the full result as CSV.
