@@ -122,7 +122,7 @@ public actor PostgresReader: DataReader {
                 let wrapped = "select row_to_json(noodle)::text from (\(sql)\n) noodle\(aliases) limit \(limit)"
                 var rows: [[JSONValue]] = []
                 for try await text in try await connection.query(PostgresQuery(unsafeSQL: wrapped), logger: Self.logger).decode(String.self) {
-                    guard case .object(let row) = try JSONDecoder().decode(JSONValue.self, from: Data(text.utf8)) else { continue }
+                    guard case .object(let row) = try JSONDecoder().decode(JSONValue.self, from: ExactNumber.quoted(Data(text.utf8))) else { continue }
                     // Every column is named c0, c1 and so on.
                     rows.append((0..<row.count).map { row["c\($0)"] ?? .null })
                 }

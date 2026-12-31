@@ -32,8 +32,11 @@ public struct GitHubJobLog: Sendable {
     public let text: String
     public let offsets: [Int: Int]
     public let failure: Int?
+    /// Only the end of a very long log is kept.
+    public let isCut: Bool
 
-    public init(_ raw: String, steps: [GitHubStep]) {
+    public init(_ raw: String, steps: [GitHubStep], isCut: Bool = false) {
+        self.isCut = isCut
         var lines: [(at: Date, offset: Int)] = []
         var errors: [(at: Date, offset: Int)] = []
         var output = ""
@@ -90,11 +93,39 @@ final class GitHubLogRedirect: NSObject, URLSessionTaskDelegate {
     }
 }
 
+/// The end of a stream, from the start of a line. A failure is nearly always there.
+struct LogTail {
+    let limit: Int
+    private(set) var isCut = false
+    private var data = Data()
+
+    init(limit: Int) { self.limit = limit }
+
+    mutating func append(_ byte: UInt8) {
+        data.append(byte)
+        if data.count >= limit * 2 { trim() }
+    }
+
+    mutating func finish() -> String {
+        if data.count > limit { trim() }
+        guard isCut, let end = data.dropLast().firstIndex(of: UInt8(ascii: "\n")) else { return String(decoding: data, as: UTF8.self) }
+        return String(decoding: data[data.index(after: end)...], as: UTF8.self)
+    }
+
+    private mutating func trim() {
+        data = Data(data.suffix(limit))
+        isCut = true
+    }
+}
+
 extension GitHubRunnersAPI {
+    /// Shown at once. A longer log keeps its end.
+    static let shownLog = 4 << 20
+    private static let mostLog = 256 << 20
+
     func jobLog(_ repo: GitHubRepo, job: GitHubRunJob) async throws -> GitHubJobLog {
         var request = request("/repos/\(repo.name)/actions/jobs/\(job.id)/logs")
         request.httpShouldHandleCookies = false
-        let limit = 2 << 20
         do {
             let (bytes, response) = try await session.bytes(for: request, delegate: GitHubLogRedirect())
             defer { bytes.task.cancel() }
@@ -103,14 +134,16 @@ extension GitHubRunnersAPI {
                 if http.statusCode == 404 || http.statusCode == 410 { throw ServiceProblem("GitHub has no log available for this job.") }
                 throw Self.failure(http)
             }
-            guard response.expectedContentLength <= limit else { throw RunnerAPIError.tooLarge }
-            var data = Data()
+            guard response.expectedContentLength <= Self.mostLog else { throw RunnerAPIError.tooLarge }
+            var tail = LogTail(limit: Self.shownLog), read = 0
             for try await byte in bytes {
-                guard data.count < limit else { throw RunnerAPIError.tooLarge }
-                data.append(byte)
+                read += 1
+                guard read <= Self.mostLog else { throw RunnerAPIError.tooLarge }
+                tail.append(byte)
             }
             try Task.checkCancellation()
-            return GitHubJobLog(String(decoding: data, as: UTF8.self), steps: job.steps)
+            let text = tail.finish()
+            return GitHubJobLog(text, steps: job.steps, isCut: tail.isCut)
         } catch let error as RunnerAPIError { throw error }
         catch let problem as ServiceProblem { throw problem }
         catch { throw RunnerAPIError.network }

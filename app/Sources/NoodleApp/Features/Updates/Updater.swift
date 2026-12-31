@@ -94,12 +94,12 @@ import NoodleCore
         runAutomaticCheck()
     }
 
-    /// The new app carries the new tool pins. Its bundled `noodle` re-fetches only Noodle's own
-    /// out-of-date copies (SHA-256 checked) and never touches tools installed elsewhere.
+    /// The new app carries the new tool pins. Its bundled `noodle` refreshes the `noodle` command and re-fetches
+    /// only Noodle's own out-of-date copies (SHA-256 checked) and never touches tools installed elsewhere.
     private func refreshManagedTools() {
         let cli = Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/noodle")
         guard FileManager.default.isExecutableFile(atPath: cli.path),
-              FileManager.default.fileExists(atPath: Tools.directory(paths).path) else { return }
+              [Tools.directory(paths), paths.root.appendingPathComponent("setup.json")].contains(where: { FileManager.default.fileExists(atPath: $0.path) }) else { return }
         let p = Process()
         p.executableURL = cli
         p.arguments = ["update", "confirm"]

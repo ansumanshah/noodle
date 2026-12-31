@@ -146,7 +146,7 @@ struct ModelOptimizeSheet: View {
                 }
             }
             .monospacedDigit().cardSurface()
-            Text("Noodle chooses the engine and cache at launch. Chat history limits what gets sent with each message. You can change these settings in Chat.")
+            Text("Noodle chooses the engine and cache at launch. You can change these settings in Chat.")
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             if conflict { Text("Stop the running model first.").foregroundStyle(Status.warningInk) }
             HStack {

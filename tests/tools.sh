@@ -215,6 +215,7 @@ case "$1" in
 esac
 LAZYDOCKER
     chmod +x "$fixture/bin/docker"
+    ln -s /usr/bin/true "$fixture/bin/kubectl"
     export PATH="$fixture/bin:/usr/bin:/bin"
     "$noodle" setup --no-start --no-use >"$fixture/setup.out" 2>&1
     for name in compose buildx model; do
@@ -335,6 +336,25 @@ try:
     assert b"v5.8.1" in invoke([str(link), "docker-cli-plugin-metadata"], env)
     assert not (root / "tools/cli-plugins").exists()
     print("ok   finding 3: update refreshes unused stubs and retained pins without a download")
+
+    # The command in ~/.local/bin is replaced after an update even without any plugin stub.
+    directory, env = sandbox("command")
+    receipt_path = pathlib.Path(env["NOODLE_HOME"], "setup.json")
+    receipt = {key: value for key, value in json.loads(receipt_path.read_text()).items() if not key.startswith("link:")}
+    retained = pathlib.Path(env["HOME"], ".local/bin/noodle")
+    retained.write_text("#!/bin/sh\necho old-command\n")
+    receipt["cli-sha256"] = digest(retained)
+    receipt_path.write_text(json.dumps(receipt))
+    helper = directory / "New.app/Contents/Helpers/noodle"
+    helper.parent.mkdir(parents=True)
+    helper.write_bytes(pathlib.Path(noodle).read_bytes())
+    helper.chmod(0o755)
+    invoke([noodle, "update", "confirm", "--app", str(directory / "New.app")], env)
+    assert digest(retained) == digest(helper)
+    retained.write_text("#!/bin/sh\necho mine\n")
+    invoke([noodle, "update", "confirm", "--app", str(directory / "New.app")], env)
+    assert "mine" in retained.read_text()
+    print("ok   update refreshes the noodle command without stubs and leaves a foreign one alone")
 
     # 6: first-use errors preserve the upstream nonzero exit status.
     directory, env = sandbox("exit")

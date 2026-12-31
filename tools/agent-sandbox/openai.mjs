@@ -13,7 +13,7 @@ export const LONG_CONTEXT_TOKENS = 272_000;
 /** One answer, reasoning included. Bounds how far a single request can go past the budget. */
 export const MAX_OUTPUT_TOKENS = 32_000;
 
-/** What Codex 0.179.0 sends, and nothing that starts background work or brings in a stored prompt or an earlier answer. */
+/** What Codex 0.180.0 sends, and nothing that starts background work or brings in a stored prompt or an earlier answer. */
 const FIELDS = new Set(["model", "instructions", "input", "tools", "tool_choice", "parallel_tool_calls", "reasoning", "store", "stream",
   "stream_options", "include", "prompt_cache_key", "text", "max_output_tokens", "service_tier", "client_metadata", "temperature", "top_p", "truncation"]);
 /** Tools the agent runs in its container. Every other type runs at OpenAI, reaches other hosts or is billed apart. */

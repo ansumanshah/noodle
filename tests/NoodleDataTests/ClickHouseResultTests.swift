@@ -42,6 +42,30 @@ import Testing
         #expect(schema.column("orders.status")?.values == nil)
     }
 
+    @Test func longNumbersKeepEveryDigit() async throws {
+        let reader = try reader(#"{"meta":[{"name":"id"},{"name":"said"}],"data":[[18446744073709551615,"a \"18446744073709551615, b"],[-170141183460469231731687303715884105728,null],[12345678901234567.89,1.5],[9223372036854775807,1e20],[0.12345678901234567,[18446744073709551615]]]}"#)
+        let rows = try await reader.run("select 1", limit: 10, zone: "UTC").rows
+        #expect(rows == [
+            [.string("18446744073709551615"), .string("a \"18446744073709551615, b")], [.string("-170141183460469231731687303715884105728"), .null],
+            [.string("12345678901234567.89"), .double(1.5)], [.int(.max), .double(1e20)], [.double(0.12345678901234567), .array([.string("18446744073709551615")])],
+        ])
+    }
+
+    @Test func exactNumbersAreWrittenAndMeasured() {
+        #expect(ExactNumber.value("-42") == .int(-42) && ExactNumber.value("3.50") == .double(3.5) && ExactNumber.value("18446744073709551615") == .string("18446744073709551615"))
+        #expect(TDSType.number(UInt128(UInt64.max), isNegative: true, scale: 0) == .string("-18446744073709551615"))
+        #expect(ExactNumber.measured(.string("18446744073709551615")) == .double(18446744073709551615) && ExactNumber.measured(.string("42")) == .string("42"))
+    }
+
+    @Test func aLongTotalStillDrawsAsANumber() async throws {
+        let reader = try reader(#"{"meta":[{"name":"c0"}],"data":[[18446744073709551615]]}"#)
+        var schema = Shop.schema
+        schema.engine = .clickhouse
+        let ask = AskData(schema: schema, clock: Shop.clock, model: DataModel { _, _ in "" }, reader: reader)
+        let plan = try Shop.plan(#"{"kind":"numbers","title":"Signups","measures":[{"name":"Signups","source":"users","count":"rows"}]}"#)
+        #expect(try await ask.run(plan).rows == [[.double(18446744073709551615)]])
+    }
+
     @Test func nullCellsAndEmptyResultsRemainValid() async throws {
         let values = try reader(#"{"meta":[{"name":"day"},{"name":"sales"}],"data":[["Monday",null],["Tuesday",1]]}"#)
         let result = try await values.run("select 1", limit: 1, zone: "UTC")

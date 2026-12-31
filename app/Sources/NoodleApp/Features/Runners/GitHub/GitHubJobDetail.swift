@@ -65,6 +65,7 @@ struct GitHubJobDetail: View {
             }
             if !job.steps.isEmpty { timeline }
             if let log {
+                if log.isCut { Text("This log is long, so only its end is shown. Open GitHub for all of it.").font(.callout).foregroundStyle(.secondary) }
                 RunnerLogView(text: log.text, jump: selected.flatMap { log.offsets[$0] } ?? log.failure, request: jump)
             } else if let problem {
                 Text(problem).foregroundStyle(.secondary).textSelection(.enabled)

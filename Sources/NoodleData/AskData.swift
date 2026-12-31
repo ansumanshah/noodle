@@ -84,7 +84,8 @@ public struct AskData: Sendable {
         var notes = plan.warnings(clock) + said.all
         if found.count > dataRowLimit { notes.append(String(localized: "Shows the first \(dataRowLimit) rows.")) }
         notes += plan.moneyNotes(schema) + plan.details(schema, sql: query.sql)
-        var answer = DataAnswer(plan: plan, query: query, rows: Array(found.prefix(dataRowLimit)), notes: notes)
+        let rows = found.prefix(dataRowLimit).map { row in zip(query.columns, row).map { $0.isGroup ? $1 : ExactNumber.measured($1) } }
+        var answer = DataAnswer(plan: plan, query: query, rows: rows, notes: notes)
         answer.isCut = found.count > dataRowLimit
         return answer
     }

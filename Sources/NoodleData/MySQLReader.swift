@@ -104,11 +104,11 @@ public actor MySQLReader: DataReader {
             guard buffer != nil else { return .null }
             let data = MySQLData(type: column.columnType, format: row.format, buffer: buffer, isUnsigned: column.flags.contains(.COLUMN_UNSIGNED))
             switch column.columnType {
-            case .tiny, .short, .int24, .long, .longlong, .year: return data.int64.map(JSONValue.int) ?? data.uint64.map { .double(Double($0)) } ?? .null
+            case .tiny, .short, .int24, .long, .longlong, .year: return data.int64.map(JSONValue.int) ?? data.uint64.map { .string(String($0)) } ?? .null
             case .float, .double: return data.double.map(JSONValue.double) ?? .null
             case .newdecimal, .decimal:
                 guard let text = buffer.map({ String(buffer: $0) }) else { return .null }
-                return Int64(text).map(JSONValue.int) ?? Double(text).map(JSONValue.double) ?? .string(text)
+                return ExactNumber.value(text)
             default: return data.string.map(JSONValue.string) ?? .null
             }
         }

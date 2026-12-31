@@ -8,7 +8,7 @@ const servers = [];
 afterEach(() => { while (servers.length) servers.pop().close(); });
 const listen = (s) => new Promise((r) => { servers.push(s); s.listen(0, "127.0.0.1", () => r(s.address().port)); });
 
-/** The shape Codex 0.179.0 sends: its tools are an item of the input. */
+/** The shape Codex 0.180.0 sends: its tools are an item of the input. */
 const request = (more = {}, tools = [{ type: "namespace", name: "functions", tools: [{ type: "custom", name: "exec" }, { type: "function", name: "wait", parameters: { type: "object", properties: { file_id: { type: "string" }, tools: { type: "array" } } } }] }]) => ({
   model: "gpt-6.2-sol", stream: true, store: true, tool_choice: "auto", parallel_tool_calls: false, reasoning: { effort: "low", context: "all_turns" },
   include: ["reasoning.encrypted_content"], prompt_cache_key: "k", text: { verbosity: "low" }, client_metadata: { "x-codex-installation-id": "secret-id" },

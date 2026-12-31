@@ -1,7 +1,6 @@
 import AppKit
 import SwiftUI
 
-/// A single match at a time, even for large logs. Return wraps around to the first match.
 enum LogSearch {
     static func match(in text: String, query: String, after current: NSRange? = nil, backwards: Bool = false) -> NSRange? {
         guard !query.isEmpty else { return nil }

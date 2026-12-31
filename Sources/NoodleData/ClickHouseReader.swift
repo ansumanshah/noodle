@@ -37,7 +37,7 @@ public actor ClickHouseReader: DataReader {
             let said = String(decoding: body.prefix(2000), as: UTF8.self)
             throw refusal(said)
         }
-        guard let found = try? JSONDecoder().decode(JSONValue.self, from: body),
+        guard let found = try? JSONDecoder().decode(JSONValue.self, from: ExactNumber.quoted(body)),
               case .array(let columns)? = found["meta"], !columns.isEmpty,
               case .array(let rows)? = found["data"] else { throw refusal("") }
         let names = columns.compactMap { $0["name"]?.string }

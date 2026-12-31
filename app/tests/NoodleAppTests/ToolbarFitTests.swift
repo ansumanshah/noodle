@@ -72,7 +72,6 @@ extension RenderTests.PageRenderTests {
         }
     }
 
-    /// Count background pixels from either side until the first toolbar control.
     private static func inkInset(_ rep: NSBitmapImageRep, from edge: HorizontalEdge = .leading) -> Int? {
         guard let bg = rep.colorAt(x: 0, y: 0) else { return nil }
         for offset in 0..<rep.pixelsWide {

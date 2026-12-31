@@ -15,6 +15,19 @@ import Testing
         #expect(log.text == "🧪\n##[error]Failed\nClean\n")
     }
 
+    @Test func aLongLogKeepsItsEndFromAWholeLine() {
+        func tail(_ text: String) -> (String, Bool) {
+            var tail = LogTail(limit: 10)
+            for byte in text.utf8 { tail.append(byte) }
+            let kept = tail.finish()
+            return (kept, tail.isCut)
+        }
+        #expect(tail("one\ntwo") == ("one\ntwo", false))
+        #expect(tail("123456789\n") == ("123456789\n", false))
+        #expect(tail("first line\nsecond\nend") == ("end", true))
+        #expect(tail(String(repeating: "long line\n", count: 9) + "é end\n") == ("é end\n", true))
+    }
+
     @Test func onlyApprovedLogRedirectsWithoutCredentials() throws {
         let from = URL(string: "https://api.github.com/repos/o/r/actions/jobs/1/logs")
         let safe = URL(string: "https://example.blob.core.windows.net/log")

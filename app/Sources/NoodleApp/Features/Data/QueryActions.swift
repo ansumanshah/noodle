@@ -2,7 +2,6 @@ import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Copy the selection with its headings or save all returned rows as CSV.
 struct QueryActions: View {
     let store: DataStore
     let console: DataConsole
@@ -54,7 +53,7 @@ struct QueryActions: View {
                     if let output = console.output, output.isCut {
                         panel.message = String(localized: "Only the first \(output.rows.count.formatted()) rows will be saved.")
                     } else if console.selected != nil {
-                        panel.message = String(localized: "The CSV will include all rows in the result, including unselected rows.")
+                        panel.message = String(localized: "The CSV includes unselected rows too.")
                     }
                     try Task.checkCancellation()
                     guard await panel.beginSheetModal(for: window) == .OK, let url = panel.url else { return }

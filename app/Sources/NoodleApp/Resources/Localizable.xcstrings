@@ -1365,7 +1365,7 @@
     "Appearance" : {
 
     },
-    "Apple Intelligence isn’t available on this Mac. Check Apple Intelligence in System Settings." : {
+    "Apple Intelligence isn’t available. Check it in System Settings." : {
 
     },
     "Apple Intelligence suggests a calculation for all rows. You decide whether to run it." : {
@@ -4290,7 +4290,7 @@
     "Noodle checks the files before adding this model to your library." : {
 
     },
-    "Noodle chooses the engine and cache at launch. Chat history limits what gets sent with each message. You can change these settings in Chat." : {
+    "Noodle chooses the engine and cache at launch. You can change these settings in Chat." : {
 
     },
     "Noodle could not open %@." : {
@@ -6438,7 +6438,7 @@
     "The connection dropped before Gemma 4 E2B finished downloading." : {
 
     },
-    "The CSV will include all rows in the result, including unselected rows." : {
+    "The CSV includes unselected rows too." : {
 
     },
     "The data inside is permanently removed." : {
@@ -6795,6 +6795,9 @@
 
     },
     "This license limits how the model may be used. Read it first." : {
+
+    },
+    "This log is long, so only its end is shown. Open GitHub for all of it." : {
 
     },
     "This Mac" : {

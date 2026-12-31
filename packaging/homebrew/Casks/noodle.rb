@@ -19,6 +19,7 @@ cask "noodle" do
   zap trash: [
     "~/.noodle",
     "~/Library/Application Support/Noodle",
+    "~/Library/LaunchAgents/dev.getnoodle.noodled.login.plist",
     "~/Library/LaunchAgents/dev.getnoodle.noodled.plist",
     "~/Library/LaunchAgents/dev.getnoodle.runners.plist",
     "~/Library/Preferences/dev.getnoodle.Noodle.plist",

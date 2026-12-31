@@ -2,8 +2,8 @@ import NoodleData
 import SwiftUI
 
 extension DataSchema.Table {
-    /// Make a complete, editable question locally. Only use column names, never samples or answer rows.
-    /// Prefer another breakdown of the same measure, then try the other calculation.
+    /// Uses column names only, never samples or answer rows.
+    /// Prefer another breakdown of the same measure, then the other calculation.
     func question(after plan: DataPlan? = nil, skipping groups: Set<DataSplit> = [], includeTable: Bool = true) -> String? {
         guard !name.isEmpty, name.count <= 64, name.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "_" || $0 == "." }) else { return nil }
         let previous = plan?.measures.first

@@ -58,7 +58,7 @@ extension TDSType {
             text.insert(".", at: text.index(text.endIndex, offsetBy: -scale))
         }
         if isNegative, digits != 0 { text = "-" + text }
-        return Int64(text).map(JSONValue.int) ?? Double(text).map(JSONValue.double) ?? .string(text)
+        return ExactNumber.value(text)
     }
 
     // MARK: Times

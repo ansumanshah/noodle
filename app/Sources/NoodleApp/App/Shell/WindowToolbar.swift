@@ -18,8 +18,7 @@ struct WindowToolbar: View {
     static let height: CGFloat = 52
     /// The close, minimise and zoom buttons, which the header clears once the sidebar no longer sits under them.
     private static let windowButtons: CGFloat = 90
-    /// Reserve space for page actions so switching pages keeps the mode switcher steady. The last row
-    /// needs only the current controls, even after a wider page or an expanded search.
+    /// Reserved width keeps the mode switcher steady across pages. The last row needs only its own controls.
     @State private var trailingReserve: CGFloat = 0
     /// Search state lives here, not in the row: `ViewThatFits` keeps one copy of each row, so state inside a row is
     /// lost whenever the header changes rows, and opening the search is itself what widens the header.

@@ -1,7 +1,6 @@
 import Foundation
 import NoodleCore
 
-/// Spreadsheet cells for the columns and rows already on screen.
 enum DataCSV {
     enum Format { case csv, clipboard }
 
@@ -35,11 +34,17 @@ enum DataCSV {
         let safe = formula ? "'" + text : text
         if format == .clipboard {
             // A pasted row uses tabs and line breaks to move between cells. Keep embedded ones inside the cell.
-            return safe.replacingOccurrences(of: "\t", with: "\\t")
+            let line = safe.replacingOccurrences(of: "\t", with: "\\t")
                 .replacingOccurrences(of: "\r", with: "\\r")
                 .replacingOccurrences(of: "\n", with: "\\n")
+            // Spreadsheets strip quotes around a pasted cell, which would bring a formula back.
+            return first == "\"" ? quoted(line) : line
         }
         guard safe.rangeOfCharacter(from: separators) != nil else { return safe }
-        return "\"" + safe.replacingOccurrences(of: "\"", with: "\"\"") + "\""
+        return quoted(safe)
+    }
+
+    private static func quoted(_ safe: String) -> String {
+        "\"" + safe.replacingOccurrences(of: "\"", with: "\"\"") + "\""
     }
 }

@@ -55,6 +55,21 @@ import Testing
         #expect(store.jobs?.problem == "no jobs")
     }
 
+    @Test func aFailedRefreshKeepsTheJobsOnScreen() async throws {
+        let shop = try Self.repo("example/shop"), job = GitHubRunJob(id: 7, name: "build", result: .running, seconds: nil)
+        nonisolated(unsafe) var isBroken = false
+        let store = GitHubRunsStore(saved: .init(load: { [] }, save: { _ in }), outside: .init(runs: { _ in [] }, jobs: { _ in
+            if isBroken { throw ServiceProblem("offline") }
+            return [job]
+        }, repos: { [] }))
+        await store.loadJobs(Self.run(shop, 1, 0))
+        isBroken = true
+        await store.loadJobs(Self.run(shop, 1, 0))
+        #expect(store.jobs?.jobs == [job] && store.jobs?.problem == "offline")
+        await store.loadJobs(Self.run(shop, 2, 0))
+        #expect(store.jobs?.jobs.isEmpty == true)
+    }
+
     @Test func argoIsSavedOnlyOnceItAnswers() async throws {
         let secrets = ToolServerSecrets.memory(), app = ArgoApp(namespace: "argocd", name: "web", sync: "Synced", health: "Healthy")
         let store = ArgoStore(secrets: secrets) { if $0.token != "good" { throw ServiceProblem("no", needsSignIn: true) }; return [app] }

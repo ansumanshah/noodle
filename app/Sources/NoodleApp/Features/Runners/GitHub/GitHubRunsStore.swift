@@ -95,7 +95,8 @@ final class GitHubRunsStore {
         let answer: (jobs: [GitHubRunJob], problem: String?)
         do { answer = (try await outside.jobs(run), nil) } catch {
             guard !(error is CancellationError) else { return }
-            answer = ([], error.localizedDescription)
+            // One missed answer must not close the job being read.
+            answer = (jobs?.id == run.id ? jobs?.jobs ?? [] : [], error.localizedDescription)
         }
         guard !Task.isCancelled else { return }
         if jobs?.id != run.id || jobs?.jobs != answer.jobs || jobs?.problem != answer.problem { jobs = (run.id, answer.jobs, answer.problem) }

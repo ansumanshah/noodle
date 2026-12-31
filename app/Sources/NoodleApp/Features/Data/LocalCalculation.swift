@@ -46,7 +46,7 @@ struct LocalCalculation: Sendable {
     func propose(_ question: String) async throws -> DataPlan {
         try Task.checkCancellation()
         guard SystemLanguageModel.default.isAvailable else {
-            throw DataRefusal(String(localized: "Apple Intelligence isn’t available on this Mac. Check Apple Intelligence in System Settings."))
+            throw DataRefusal(String(localized: "Apple Intelligence isn’t available. Check it in System Settings."))
         }
         // A small model can silently discard a date or a filter. Never silently broaden these questions.
         guard question.range(of: #"\b(?:only|where|except|excluding|since|after|before|between|yesterday|today|last|past|this\s+(?:day|week|month|quarter|year)|next|distinct|unique|over|under|above|below)\b|[<>=]"#,

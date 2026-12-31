@@ -8,35 +8,38 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Added
 
-- **For You** refreshes as the local coding test finishes each model. The Mac mini queue now includes OpenFrogNano 4B and Dory 2.0 4B. Dory requires a separate llama.cpp build.
-- The website shows the Models Library and SQL editor in both themes. [Mac mini M4 benchmarks](https://getnoodle.dev/benchmarks/mac-mini-m4-16gb/) separate 2,048-token coding tests from earlier speed measurements and include SQLite timings for 100,000 sample orders.
-- In **Runners**, see queued GitHub jobs by repository and platform. Noodle gives matching idle runners a chance to take work before starting another runner on this Mac.
-- In **Jobs**, follow live output from this Mac and search the log. In **GitHub Runs**, select a job to see its steps and timings. A failed job opens at the error when GitHub provides a matching log line.
+- **For You** refreshes as the coding test finishes each model. The Mac mini queue adds OpenFrogNano 4B and Dory 2.0 4B (Dory needs a separate llama.cpp build).
+- The website shows the Models Library and SQL editor in both themes. [Mac mini M4 benchmarks](https://getnoodle.dev/benchmarks/mac-mini-m4-16gb/) separate 2,048-token coding tests from earlier speed runs and include SQLite timings for 100,000 sample orders.
+- In **Runners**, see queued GitHub jobs by repository and platform. Matching idle runners get first chance before Noodle starts another.
+- In **Jobs**, follow and search live logs from this Mac. **GitHub Runs** shows a job's steps and timings, and a failed job opens at the error when GitHub gives a matching line.
 - In **Database chat**, turn on **On this Mac** to ask Apple Intelligence for a count, total or average across one table. Review the calculation before the database runs it. Your question stays on your Mac.
-- Search for a table by name in **Databases**. Pick a suggested question or follow-up and edit it before sending.
+- Search tables by name in **Databases**. Edit suggested questions and follow-ups before sending.
 - Copy one row or all rows from **SQL results** with column headings, or save the full result as CSV.
-- In **Models**, compare two installed models on the same prompt. They run one at a time, and their replies stay out of chat history.
+- In **Models**, compare two installed models on the same prompt. They run one at a time. Replies stay out of chat history.
 - **For You** recommends models that fit your Mac’s memory budget. Coding picks must solve at least five of six benchmark tasks, including four on the first try.
-- **Auto Optimize** previews memory use and chat settings for your goal. It opens a new chat once the selected model is ready.
+- **Auto Optimize** previews memory use and chat settings for your goal, then opens a new chat when the model is ready.
 - On a 16 GB M4 Mac mini, `bench/daily.py idle` can check one new model and engine combination after 15 minutes without input. Results stay on the Mac until you export them.
-- **Engine startup** settings appear in `noodle status`. Run `noodle startup --login` to start the engine when you sign in to macOS, or `noodle startup --no-login` to turn that off.
+- `noodle status` shows **Engine startup** settings. `noodle startup --login` starts the engine at sign-in; `--no-login` turns that off.
 
 ### Changed
 
 - Updated: Linux 6.18.71, SwiftTerm 1.99.7, GitHub Actions runner 2.339.1, Claude Code 2.1.358 and Codex 0.180.0.
-- **Compose** gives a single project the full workspace. When the diagram is too wide, services wrap into rows and each card lists its dependencies.
+- **Compose** gives a single project the full workspace. Wide diagrams wrap into rows, and cards list dependencies.
 - **Keychain** entries for new connections and tools are labeled **Noodle**. Setup explains what Noodle saves and why.
 
 ### Fixed
 
-- Resizing the terminal while a program prints full rows no longer crashes the app.
+- Resizing a busy terminal no longer crashes the app.
 - A busy shared folder no longer stalls when many requests arrive at once. The fix comes from Linux 6.18.71.
-- **For You** now matches MLX coding results to the full model folder, even when its first file is a small chat template.
-- Selecting a job now keeps its log separate from other jobs with the same name and finish time.
-- Copying database answers preserves large integers and escapes text that spreadsheets could interpret as formulas.
+- **For You** matches MLX coding results to the whole model folder.
+- Jobs with the same name and finish time no longer share a log.
+- Whole numbers too long for 64 bits keep every digit in query results, copies and CSV files from PostgreSQL, MySQL, MariaDB, SQL Server and ClickHouse.
+- Copying database answers escapes text that spreadsheets could interpret as formulas, also when it starts with a quote.
+- Updating Noodle in the app also updates the `noodle` command that setup put in `~/.local/bin`. After `brew upgrade`, run `noodle setup`.
+- `brew uninstall --zap` removes the item that starts the engine at login.
 - Expanding search no longer hides toolbar buttons. Chat and query controls stay visible in narrow database windows.
-- Noodle no longer opens another copy of itself when looking for the command-line tool.
-- When macOS starts the engine on demand, Noodle checks that the data drive is available before opening the engine log.
+- Looking for the command-line tool no longer opens a second copy of Noodle.
+- On-demand engine starts check for the data drive before opening the log.
 
 ## [26.12.11]
 

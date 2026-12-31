@@ -33,4 +33,9 @@ import Testing
         ])
         #expect(csv == "'=1+1,x,y\n-12.5,+3e8,\"a;=1\"\n'@test,'=2+1,\"1,2\"\n")
     }
+
+    @Test func aPastedQuoteCannotHideAFormula() {
+        let text = DataCSV.encode(columns: ["a", "b"], rows: [[.string("\"=1+1\""), .string("5\" pipe")]], format: .clipboard)
+        #expect(text == "a\tb\n\"\"\"=1+1\"\"\"\t5\" pipe\n")
+    }
 }

@@ -208,6 +208,13 @@ func toolsRefreshStale() {
         let link = URL(fileURLWithPath: String(key.dropFirst(5)))
         return LazyToolPlugin.ownsStub(link, name: link.lastPathComponent, paths: paths, receipt: receipt)
     }
+    // The copy in ~/.local/bin comes first on PATH, so it is refreshed even when no plugin uses it.
+    let hasCLI = [(setupBin.appendingPathComponent("noodle"), "cli-sha256"), (paths.root.appendingPathComponent("bin/noodle"), "fallback-cli-sha256")].contains { file, key in
+        receipt[key] != nil && (try? Digest.sha256(file: file)) == receipt[key]
+    }
+    if hasCLI && !hasStubs {
+        do { try setupTerminal(docker: nil, addPath: false) } catch { err("warning: cannot refresh the noodle command: \(error.localizedDescription)") }
+    }
     if hasStubs {
         do {
             let cli = try setupTerminal(docker: nil, addPath: false)
