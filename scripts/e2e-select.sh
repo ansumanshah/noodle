@@ -14,6 +14,7 @@ cd "$(dirname "$0")/.."
 rules=$(cat <<'EOF'
 ^docs/architecture/protocol.md$                                   all
 ^\.github/workflows/ci\.yml$                                      all
+^\.github/actions/                                                all
 ^(docs|website|bench|packaging|\.github)/                         none
 ^[^/]+\.md$|^\.(swiftlint\.yml|gitleaks\.toml|gitignore)$|^hk\.pkl$  none
 ^SOURCE-MANIFEST[.]sha256$|^scripts/(privacy|public_source|publish|publish_channels)[.]py$|^tests/test_(privacy|publish|publish_channels)[.]py$  none
@@ -77,6 +78,7 @@ if [[ ${1:-} == --check ]]; then
   expect "all " tests/NoodleDataTests/ReadOnlyTests.swift guest/src/main.zig
   expect "all " docs/architecture/protocol.md
   expect "all " .github/workflows/ci.yml
+  expect "all " .github/actions/setup/action.yml
   expect "none " .github/workflows/website.yml
   expect "all " Sources/NoodleEngine/Guest/GuestClient.swift
   expect "all " some/new/path

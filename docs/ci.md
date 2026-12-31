@@ -17,9 +17,9 @@ For a source export or release note change, start with `build-queue just ci-rele
 | Job | Recipe | Runs on | Runs when | Time |
 |---|---|---|---|---|
 | Release checks | `just ci-release-checks` | hosted by default, optional Noodle runner on main | always, first | seconds |
-| Engine: build and tests | `just ci-engine` | hosted | engine, guest, scripts or manifests changed | minutes (`--no-parallel` on the hosted three cores) |
-| App: tests | `just ci-app` | hosted | app, its test runner, engine sources or manifests changed, and the render job will not run | minutes; every app test except the render suites |
-| App: rendered pages | `just ci-app-render` | Noodle runner | app, its test runner, engine sources or manifests changed | varies with load, the render suites and every other app test (six test processes, `scripts/test-app-shards.sh`) |
+| Engine: build and tests | `just ci-engine` | hosted | engine, guest, BuildKit adapter, scripts, manifests or the shared job setup changed | minutes (`--no-parallel` on the hosted three cores) |
+| App: tests | `just ci-app` | hosted | app, its test runner, engine sources, manifests or the shared job setup changed, and the render job will not run | minutes; every app test except the render suites |
+| App: rendered pages | `just ci-app-render` | Noodle runner | app, its test runner, engine sources, manifests or the shared job setup changed | varies with load, the render suites and every other app test (six test processes, `scripts/test-app-shards.sh`) |
 | Engine: VM end to end | `just ci-e2e <base>` | Noodle runner | `scripts/e2e-select.sh` picks any e2e area | one area: minutes; everything: about 25 minutes |
 
 Release checks compare Git blobs against the complete source manifest and run Gitleaks on the tree and the commits introduced by the change. Website-only changes follow the same checks. A missing scanner stops the job. The independent export checks cover notices, licences, links, local files and hashes. The job also runs `scripts/ci-changes.sh`, which decides from the changed files which other
@@ -28,7 +28,7 @@ jobs are needed, so documentation changes can skip unrelated builds.
 `scripts/e2e-select.sh <base>` maps changed paths to e2e areas (`tests/e2e/<area>.sh`) with a table of path
 patterns: `HostShares` or `fspoke.zig` to `mounts-and-volumes`, `stream.zig` or `bpf.zig` to `exec` and
 `security-and-limits`, `NoodleModels` to `model-workloads`, and so on. A path no rule matches, shared plumbing
-(containers, guest client, VM, API core), `.github/workflows/ci.yml` or `docs/architecture/protocol.md` runs every area. Other docs, the app and
+(containers, guest client, VM, API core), `.github/workflows/ci.yml`, `.github/actions/` or `docs/architecture/protocol.md` runs every area. Other docs, the app and
 unit tests run none. `scripts/e2e-select.sh --check` verifies the table names real areas.
 
 Every job is one `just` recipe, so `just ci-engine` on a Mac runs exactly what CI runs.

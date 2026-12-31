@@ -35,11 +35,20 @@ cat >"$work/git" <<'SH'
 #!/bin/sh
 case $1 in
     cat-file) exit 0 ;;
-    diff) echo scripts/test-app-shards.sh ;;
+    diff) echo "$CHANGED" ;;
+    ls-files) exit 0 ;;
     *) exit 1 ;;
 esac
 SH
 chmod +x "$work/git"
-(cd "$root" && bash scripts/ci-changes.sh base) >"$work/jobs"
-grep -qx app=true "$work/jobs" || { echo "FAIL: app runner changes must run app CI"; exit 1; }
+needs() { # path, then the job lines it must give
+  (cd "$root" && CHANGED=$1 bash scripts/ci-changes.sh base) >"$work/jobs"
+  local line
+  for line in "${@:2}"; do grep -qx "$line" "$work/jobs" || { echo "FAIL: a change to $1 must give $line"; exit 1; }; done
+}
+needs scripts/test-app-shards.sh app=true
+# Every job uses the shared setup, and only the engine job runs the adapter's Go tests.
+needs .github/actions/setup/action.yml engine=true app=true e2e=true
+needs tools/buildkit-adapter/main.go engine=true app=false e2e=true
+needs docs/ci.md engine=false app=false e2e=false
 echo 'App test groups cover current and new suites once and propagate failures.'
