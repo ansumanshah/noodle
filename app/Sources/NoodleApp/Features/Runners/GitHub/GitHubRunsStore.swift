@@ -84,7 +84,14 @@ final class GitHubRunsStore {
     private func read(_ repos: [GitHubRepo]) async -> [(GitHubRepo, Result<[GitHubRun], any Error>)] {
         let ask = outside.runs
         return await withTaskGroup(of: (GitHubRepo, Result<[GitHubRun], any Error>).self) { group in
-            for repo in repos { group.addTask { do { return (repo, .success(try await ask(repo))) } catch { return (repo, .failure(error)) } } }
+            for repo in repos {
+                group.addTask {
+                    // One return after the do/catch: optimized builds lose the answers otherwise (swiftlang/swift#93118).
+                    let answer: Result<[GitHubRun], any Error>
+                    do { answer = .success(try await ask(repo)) } catch { answer = .failure(error) }
+                    return (repo, answer)
+                }
+            }
             var answers: [(GitHubRepo, Result<[GitHubRun], any Error>)] = []
             for await answer in group { answers.append(answer) }
             return answers

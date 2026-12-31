@@ -32,6 +32,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 ### Fixed
 
 - Resizing a busy terminal no longer crashes the app.
+- **GitHub Runs** shows the runs of the repos you follow. It used to stay on “Loading…”.
 - Stopping a llama.cpp model no longer cuts it off before it saves the open chat.
 - A busy shared folder no longer stalls when many requests arrive at once. The fix comes from Linux 6.18.71.
 - **For You** matches MLX coding results to the whole model folder.
