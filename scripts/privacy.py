@@ -67,11 +67,11 @@ def origin_main():
     return r.stdout.decode().strip() if r.returncode == 0 else ''
 
 
-def check_history(tip, base):
-    # Include intermediate commits and merge resolutions, even for files later deleted.
-    revs = tip if not base or not base.strip('0') else resolve_commit(base) + '..' + tip
-    if not git('rev-list', '--max-count=1', revs):
-        return
+def revisions(tip, base):
+    return tip if not base or not base.strip('0') else resolve_commit(base) + '..' + tip
+
+
+def check_paths(revs):
     raw = git('log', '--format=', '--raw', '-z', '-m', '--root', '--no-renames',
               '--diff-filter=ACMT', '--full-history', revs)
     fields = raw.rstrip(b'\0').split(b'\0') if raw else []
@@ -81,7 +81,17 @@ def check_history(tip, base):
         if meta.split()[1] not in (b'100644', b'100755'):
             raise SystemExit('Outgoing history contains a link or submodule.')
         validate(name.decode())
-    scan('git', '--log-opts=' + revs + ' --full-history -m', '.')
+
+
+def check_history(tip, base, paths_base=None):
+    # Include intermediate commits and merge resolutions, even for files later deleted.
+    # CI passes a nearer base for the file policy: a path already removed cannot be allowed later, a secret can.
+    paths = revisions(tip, paths_base or base)
+    if git('rev-list', '--max-count=1', paths):
+        check_paths(paths)
+    revs = revisions(tip, base)
+    if git('rev-list', '--max-count=1', revs):
+        scan('git', '--log-opts=' + revs + ' --full-history -m', '.')
 
 
 def pre_push():
@@ -157,7 +167,8 @@ def main():
     else:
         tip = git('rev-parse', 'HEAD').decode().strip()
         check_tree(tip)
-        check_history(tip, os.environ.get('NOODLE_PRIVACY_BASE') or origin_main())
+        check_history(tip, os.environ.get('NOODLE_PRIVACY_BASE') or origin_main(),
+                      os.environ.get('NOODLE_PRIVACY_PATHS_BASE'))
         print('Public tree, source manifest and outgoing history verified.')
 
 

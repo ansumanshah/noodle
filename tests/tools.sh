@@ -161,7 +161,7 @@ reuse_case foreign-model "$work/provided/bin"
 ok 'foreign Model config plugin is preserved for manual configuration'
 
 # Only buildx missing: setup defers it until first use.
-if host_has docker-buildx; then echo "skip one-missing case: docker-buildx installed in a fixed location on this machine"
+if host_has docker-buildx; then printf 'SKIP missing-buildx-is-deferred\n  | docker-buildx is installed in a fixed location on this machine\n'
 else
   fake_docker "$work/nobx/bin" 'Docker version 27.0.1, build abc'; fake_plugins "$work/nobx/bin" compose
   reuse_case nobx "$work/nobx/bin"
@@ -179,7 +179,7 @@ if host_has docker; then
   fake_docker "$work/broken/bin" ''; fake_plugins "$work/broken/bin" compose buildx
   reuse_case broken "$work/broken/bin"
   grep -q "using $work/broken/bin/docker" "$work/broken.out" && fail "used a broken docker" || ok "broken docker is not used"
-  echo "skip download assertions for old and broken docker: a real docker is installed in a fixed location on this machine"
+  printf 'SKIP old-and-broken-docker-are-downloaded\n  | a real docker is installed in a fixed location on this machine\n'
 else
   fake_docker "$work/old/bin" 'Docker version 19.03.15, build abc'; fake_plugins "$work/old/bin" compose buildx
   reuse_case old "$work/old/bin"

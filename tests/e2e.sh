@@ -7,7 +7,7 @@
 #
 # Output: one `PASS name`, `FAIL name` or `SKIP name` line per check (failure
 # detail is indented under the FAIL line), then `SUMMARY pass=N fail=N skip=N`.
-# The suite always continues after a failure. Exit status is 1 if any check failed.
+# The suite always continues after a failure. Exit status is 1 if any check failed, 2 when no check matches.
 #
 # Isolation: noodled runs with NOODLE_HOME in a fresh temp dir, the Docker CLI uses
 # a throwaway DOCKER_CONFIG, and ~/.docker is never read or written.
@@ -180,6 +180,14 @@ selected() {
   done
   return 1
 }
+# A run that selects no check proves nothing: a mistyped filter must not pass. A shard may get none of the filtered ones.
+if [ -z "${E2E_SHARD:-}" ]; then
+  any=0
+  for name in $(grep -ho '^t_[a-zA-Z0-9_]*' "${RUN_FILES[@]}" | sed 's/^t_//' | tr _ -); do
+    selected "$name" && { any=1; break; }
+  done
+  [ "$any" = 1 ] || { echo "e2e: no check matches${FILTERS[*]+: ${FILTERS[*]}} (see tests/e2e.sh --list)" >&2; exit 2; }
+fi
 kill_tree() { local c; for c in $(pgrep -P "$1" 2>/dev/null); do kill_tree "$c"; done; kill -KILL "$1" 2>/dev/null; return 0; }
 RESULTS_STAMP=$(date +%Y%m%d-%H%M%S)
 now() { perl -MTime::HiRes=time -e 'printf "%.2f\n", time'; }

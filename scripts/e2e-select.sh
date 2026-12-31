@@ -20,8 +20,8 @@ rules=$(cat <<'EOF'
 ^SOURCE-MANIFEST[.]sha256$|^scripts/(privacy|public_source|publish|publish_channels)[.]py$|^tests/test_(privacy|publish|publish_channels)[.]py$  none
 ^app/                                                             none
 ^tests/(NoodleCoreTests|NoodleEngineTests|NoodleDataTests)/                       none
-^tests/(machines|setup|first-command-start|wake|memory|update|tools|runners|models|cli-status|names|names-host|models-imports|source-preview|app-shards|release-gate|recovery)\.sh$  none
-^scripts/(release|release-gate|ci-changes|e2e-select|gen-notice|gen-cli-docs\.py|preview-source|check-doc-refs|test-app-shards|capture-site-shots|make-app|clean-test-homes)(\.sh)?$  none
+^tests/(machines|setup|first-command-start|wake|memory|update|tools|runners|models|cli-status|names|names-host|models-imports|source-preview|app-shards|release-gate|recovery|ci-base)\.sh$  none
+^scripts/(release|release-gate|ci-base|ci-changes|e2e-select|gen-notice|gen-cli-docs\.py|preview-source|check-doc-refs|test-app-shards|capture-site-shots|make-app|clean-test-homes)(\.sh)?$  none
 ^Sources/Noodle(Machine|RunnerVM)/|^guest/src/machine                        none
 ^Sources/NoodleCLI/Commands/Update/|^Sources/NoodleCLI/Commands/Debug/Bench|^Sources/NoodleCore/Update/  none
 ^Sources/NoodleEngine/HostShares/|^Sources/NoodleCore/HostShare|^guest/src/fspoke\.zig  mounts-and-volumes

@@ -104,9 +104,9 @@ sleep "$IDLE_WAIT"
 row "noodled idle, VM not started" "$(fp_bytes "$DPID")" "$BUDGET_DAEMON"
 
 if [ -z "$DOCKER" ]; then
-  echo "memory: no docker CLI, skipping VM phases (scripts/fetch-tools.sh)"
+  echo "SKIP vm-memory"; echo "  | no docker CLI (scripts/fetch-tools.sh)"
 elif ! "$DOCKER" run --rm "$IMG" true >/dev/null 2>&1; then
-  echo "memory: could not run a container; skipping VM phases"
+  echo "SKIP vm-memory"; echo "  | could not run a container"
 else
   new_vms=$(comm -13 <(echo "$before_vms") <(vm_pids))
   row "noodled, VM awake (just ran a container)" "$(fp_bytes "$DPID")"
@@ -142,7 +142,7 @@ if [ "$APP" != none ] && [ -d "$APP" ]; then
   if kill -0 "$APID" 2>/dev/null; then row "Noodle.app (menu bar only)" "$(fp_bytes "$APID")" "$BUDGET_APP"
   else echo "memory: app did not start"; fi
 else
-  echo "memory: no app bundle at $APP (just app); skipping app"
+  echo "SKIP app-memory"; echo "  | no app bundle at $APP (just app)"
 fi
 
 [ "${MEMORY_ENFORCE:-0}" = 1 ] && [ "$OVER" = 1 ] && exit 1
