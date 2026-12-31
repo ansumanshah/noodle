@@ -10,10 +10,14 @@ final class GitHubRunsStore {
         var runs: @Sendable (GitHubRepo) async throws -> [GitHubRun]
         var jobs: @Sendable (GitHubRun) async throws -> [GitHubRunJob]
         var repos: @Sendable () async throws -> [GitHubRepo]
+        var log: @Sendable (GitHubRepo, GitHubRunJob) async throws -> GitHubJobLog = { _, _ in
+            throw ServiceProblem("No log available.")
+        }
 
         static var live: Outside {
             let reader = GitHubRunsReader()
-            return Outside(runs: { try await reader.runs($0) }, jobs: { try await reader.jobs($0) }, repos: { try await reader.repos() })
+            return Outside(runs: { try await reader.runs($0) }, jobs: { try await reader.jobs($0) }, repos: { try await reader.repos() },
+                           log: { try await reader.log($0, job: $1) })
         }
     }
     /// Where the picked repos are kept.

@@ -39,15 +39,20 @@ extension RunnerStore {
 
     /// The last `maxBytes` of a job's log. Nil for a name that is not a plain file inside the logs directory.
     public func logTail(for job: RunnerJobRecord, maxBytes: Int = 64 << 10) -> String? {
-        let name = job.log
+        logTail(file: job.log, maxBytes: maxBytes)
+    }
+
+    public func logTail(file name: String, maxBytes: Int) -> String? {
+        guard maxBytes > 0 else { return nil }
         guard !name.isEmpty, name != ".", name != "..", !name.contains("/"), !name.contains("\0") else { return nil }
         let url = logDirectory.appendingPathComponent(name).resolvingSymlinksInPath()
         guard url.deletingLastPathComponent().path == logDirectory.resolvingSymlinksInPath().path,
               let handle = try? FileHandle(forReadingFrom: url) else { return nil }
         defer { try? handle.close() }
         guard let size = try? handle.seekToEnd() else { return nil }
-        try? handle.seek(toOffset: size > UInt64(maxBytes) ? size - UInt64(maxBytes) : 0)
-        return String(decoding: (try? handle.readToEnd()) ?? Data(), as: UTF8.self)
+        let count = min(size, UInt64(maxBytes))
+        guard (try? handle.seek(toOffset: size - count)) != nil else { return nil }
+        return String(decoding: (try? handle.read(upToCount: Int(count))) ?? Data(), as: UTF8.self)
     }
 
     /// Keeps the newest `keep` logs (as many as the history holds) within `maxBytes` in total, deleting the oldest.

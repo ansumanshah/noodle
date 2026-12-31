@@ -33,6 +33,18 @@ public actor GitHubRunsReader {
         }
     }
 
+    public func job(_ repo: GitHubRepo, id: Int) async throws -> GitHubRunJob {
+        try await ask(repo.host, about: repo) { api in
+            let result = try await api.json(api.request("/repos/\(repo.name)/actions/jobs/\(id)"))
+            guard let job = GitHubRunJob(result, repo: repo), job.id == id else { throw RunnerAPIError.http(404) }
+            return job
+        }
+    }
+
+    public func log(_ repo: GitHubRepo, job: GitHubRunJob) async throws -> GitHubJobLog {
+        try await ask(repo.host, about: repo) { try await $0.jobLog(repo, job: job) }
+    }
+
     /// The repos someone may read on github.com, the ones pushed to last first.
     public func repos() async throws -> [GitHubRepo] {
         try await ask("github.com", about: nil) { try await $0.repos(adminOnly: false) }.compactMap { GitHubRepo($0.repo) }

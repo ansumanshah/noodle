@@ -146,12 +146,61 @@ extension RenderTests {
             #expect(tint.green > 200, "containers-detail: stopped rows need a green start control (\(tint.green) green pixels): \(r.png.path)")
         }
 
+        @Test func githubFailedStepOpensAtError() async throws {
+            let store = DemoGitHubRuns.store()
+            let run = try #require(store.runs?.first)
+            let job = try #require(store.jobs?.jobs.first { $0.result == .failed })
+            let log = try await store.outside.log(run.repo, job)
+            let offset = try #require(log.failure)
+            #expect((log.text as NSString).substring(from: offset).hasPrefix("##[error]"))
+            #expect(log.offsets[2] == offset)
+            #expect(log.offsets[3] ?? 0 > offset)
+            try await verifyLogScroll()
+            let detail = GitHubJobDetail(repo: run.repo, job: job, visible: true, load: store.outside.log) {}
+            let result = await RenderHarness.render(detail.environment(\.productTone, WorkspaceStyle.runners),
+                                                    name: "runner-timeline", size: CGSize(width: 610, height: 420), dark: true,
+                                                    compositeAppKitControls: false)
+            #expect(result.inkRatio > 0.01)
+            #expect(RenderHarness.tint(result.image).red > 25)
+        }
+
+        /// Check the actual scroll position, including a jump back to a step above the visible area.
+        private func verifyLogScroll() async throws {
+            let prefix = String(repeating: "Build output\n", count: 150)
+            let text = prefix + "Build failed\n" + String(repeating: "Cleanup\n", count: 30)
+            let host = NSHostingView(rootView: RunnerLogView(text: text, jump: prefix.utf16.count))
+            let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 460, height: 280),
+                                  styleMask: .titled, backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            window.contentView = host
+            defer { window.contentView = nil; window.close() }
+            func viewer(_ view: NSView) -> NSTextView? {
+                if let found = view as? NSTextView { return found }
+                for child in view.subviews { if let found = viewer(child) { return found } }
+                return nil
+            }
+            func settle() async throws {
+                for _ in 0..<4 {
+                    host.layoutSubtreeIfNeeded()
+                    try await Task.sleep(for: .milliseconds(25))
+                }
+            }
+            try await settle()
+            let log = try #require(viewer(host))
+            #expect(log.visibleRect.minY > 0)
+            #expect(log.textStorage?.attribute(.backgroundColor, at: prefix.utf16.count, effectiveRange: nil) != nil)
+            host.rootView = RunnerLogView(text: text, jump: 0, request: 1)
+            try await settle()
+            #expect(log.visibleRect.minY == 0)
+        }
+
         @Test func failedRunnerJobAtNarrowWidth() async {
             let env = await Fixture.loaded()
             env.nav.route = .runnerJobs
             env.nav.search = "deploy-preview"
             let result = await RenderHarness.render(RunnerJobsPage(env: env).environment(\.productTone, WorkspaceStyle.runners),
-                                                    name: "runner-job-failure", size: CGSize(width: 740, height: 460), dark: true)
+                                                    name: "runner-job-failure", size: CGSize(width: 740, height: 460), dark: true,
+                                                    compositeAppKitControls: false)
             #expect(result.inkRatio > 0.01)
             #expect(RenderHarness.tint(result.image).red > 25)
         }

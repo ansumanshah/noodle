@@ -4,7 +4,24 @@ import NoodleRunners
 /// What the Runners pages list, worked out from the helper's files and the CLI's cache report. Pure, so tests read it.
 enum RunnerRows {
     /// A stable selection key for a finished job.
-    static func jobID(_ job: RunnerJobRecord) -> String { "\(job.repo)|\(job.name)|\(job.at.timeIntervalSince1970)|\(job.log)" }
+    static func jobID(_ job: RunnerJobRecord) -> String {
+        job.log.isEmpty ? "\(job.repo)|\(job.name)|\(job.at.timeIntervalSince1970)" : job.log
+    }
+
+    struct Live: Identifiable {
+        let name: String
+        let repo: String
+        var id: String { name + ".log" }
+    }
+
+    static func live(_ state: RunnerState, search: String) -> [Live] {
+        let repos = state.runningRepos ?? []
+        return state.running.enumerated().compactMap { index, name in
+            let repo = repos.indices.contains(index) ? repos[index] : ""
+            guard ListFilter.matches(search, repo, name) else { return nil }
+            return Live(name: name, repo: repo)
+        }
+    }
 
     /// The history, newest first, matching the toolbar search by repo or job name.
     static func jobs(_ state: RunnerState, search: String) -> [RunnerJobRecord] {

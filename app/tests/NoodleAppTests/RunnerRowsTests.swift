@@ -28,6 +28,29 @@ import NoodleRunners
         #expect(RunnerRows.jobID(first) != RunnerRows.jobID(second))
     }
 
+    @Test func searchWrapsInBothDirectionsAndHandlesUnicode() throws {
+        let text = "🐛 Error\nnext error"
+        let first = try #require(LogSearch.match(in: text, query: "error"))
+        let last = try #require(LogSearch.match(in: text, query: "error", after: first))
+        #expect(first.location == 3)
+        #expect(last.location > first.location)
+        #expect(LogSearch.match(in: text, query: "error", after: last) == first)
+        #expect(LogSearch.match(in: text, query: "error", after: first, backwards: true) == last)
+        #expect(LogSearch.match(in: text, query: "warning") == nil)
+        #expect(LogSearch.match(in: text, query: "") == nil)
+    }
+
+    @Test func liveLogSelectionSurvivesJobCompletion() throws {
+        var state = RunnerState()
+        state.running = ["noodle-linux-abc"]
+        state.runningRepos = ["acme/web"]
+        let live = try #require(RunnerRows.live(state, search: "web").first)
+        var completed = job("acme/web", "tests", ago: 0)
+        completed.log = "noodle-linux-abc.log"
+        #expect(live.id == RunnerRows.jobID(completed))
+        #expect(RunnerRows.live(state, search: "ios").isEmpty)
+    }
+
     @Test func durationAndLogCap() {
         // "sec" or "secs" depending on the Mac's region.
         #expect(RunnerRows.duration(94).hasPrefix("1 min, 34 sec"))

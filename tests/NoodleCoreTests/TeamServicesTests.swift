@@ -90,6 +90,18 @@ import Testing
         #expect(repo.jobURL("file:///tmp/job") == nil)
     }
 
+    @Test func selectedJobDownloadsJustItsOwnLog() async throws {
+        let repo = try #require(GitHubRepo("owner/repo"))
+        let job = GitHubRunJob(id: 42, name: "build", result: .failed, seconds: 3)
+        let reader = GitHubRunsReader(session: session { request in
+            guard request.url?.path == "/repos/owner/repo/actions/jobs/42/logs" else { return (404, [:], "") }
+            return (200, [:], "2026-01-01T00:00:01Z ##[error]Build failed")
+        }) { _ in nil }
+        let log = try await reader.log(repo, job: job)
+        #expect(log.failure == 0)
+        #expect(log.text.hasPrefix("##[error]"))
+    }
+
     @Test func runsAndJobsSayHowTheyEnded() async throws {
         let repo = try #require(GitHubRepo("owner/repo"))
         let jobs = #"""

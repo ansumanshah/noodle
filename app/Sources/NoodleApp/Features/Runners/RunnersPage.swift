@@ -119,6 +119,11 @@ struct RunnersPage: View {
                         JobGlyph(job: nil, running: true)
                         Text(job)
                     }
+                    .selectableRow(selected: false) {
+                        list.requestedLog = job + ".log"
+                        env.nav.open(.route(.runnerJobs))
+                    }
+                    .help("Show Logs")
                 }
             }
             .cardSurface(tinted: false)

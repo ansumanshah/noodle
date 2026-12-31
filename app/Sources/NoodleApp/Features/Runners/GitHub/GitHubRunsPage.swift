@@ -7,6 +7,7 @@ struct GitHubRunsPage: View {
     var search = ""
     var windowVisible = true
     @State private var selectedID: GitHubRun.ID?
+    @State private var jobID: GitHubRunJob.ID?
     @State private var choosing = false
 
     private struct Watched: Equatable { let repos: [GitHubRepo], isVisible: Bool, isBusy: Bool }
@@ -41,6 +42,7 @@ struct GitHubRunsPage: View {
         }
         .task(id: Followed(id: selected?.id, result: selected?.result, isVisible: windowVisible)) { await followJobs() }
         .onChange(of: rows.first?.id, initial: true) { if selected == nil { selectedID = $1 } }
+        .onChange(of: selectedID) { jobID = nil }
         .motion(Motion.standard, value: selectedID)
         .motion(Motion.standard, value: store.runs)
         .motion(Motion.standard, value: store.problem)
@@ -58,13 +60,16 @@ struct GitHubRunsPage: View {
                 .padding(Space.s)
                 .selectionKeys(rows.map(\.id), selection: $selectedID)
             }
-            .frame(minWidth: BuildsPage.listMinWidth, idealWidth: BuildsPage.listMinWidth + 60)
+            .frame(minWidth: BuildsPage.listMinWidth, idealWidth: RunnerJobMetrics.listWidth, maxWidth: RunnerJobMetrics.listMaxWidth)
             detail.frame(minWidth: BuildsPage.detailMinWidth, maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 
     @ViewBuilder private var detail: some View {
-        if let run = selected {
+        if let run = selected, let jobs = store.jobs, jobs.id == run.id, let job = jobs.jobs.first(where: { $0.id == jobID }) {
+            GitHubJobDetail(repo: run.repo, job: job, visible: windowVisible, load: store.outside.log) { jobID = nil }
+                .id("\(run.id)/\(job.id)")
+        } else if let run = selected {
             ScrollView {
                 VStack(alignment: .leading, spacing: Space.panel) {
                     HStack(spacing: Space.s) {
@@ -96,8 +101,9 @@ struct GitHubRunsPage: View {
             }
             Spacer(minLength: Space.xs)
             if let seconds = job.seconds { Text(RunnerRows.duration(seconds)).font(.callout).foregroundStyle(.secondary).monospacedDigit().fixedSize() }
-            if let url = job.url { Link("Logs", destination: url).font(.callout).fixedSize() }
+            Text("Logs").font(.callout).foregroundStyle(.secondary).fixedSize()
         }
+        .selectableRow(selected: false) { jobID = job.id }
     }
 
     private func followJobs() async {

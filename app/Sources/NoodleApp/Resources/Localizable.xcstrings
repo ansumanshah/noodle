@@ -3650,6 +3650,9 @@
     "Listing packages may download the Syft first." : {
 
     },
+    "Live log" : {
+
+    },
     "LoadBalancer and NodePort services are forwarded to this Mac on these ports%@" : {
 
     },
@@ -4039,6 +4042,9 @@
 
     },
     "newest first" : {
+
+    },
+    "Next match" : {
 
     },
     "Next Terminal Tab" : {
@@ -4841,6 +4847,9 @@
     "Preview what’s sent" : {
 
     },
+    "Previous match" : {
+
+    },
     "Previous result" : {
 
     },
@@ -5327,6 +5336,9 @@
 
     },
     "resumes where it was" : {
+
+    },
+    "Retry" : {
 
     },
     "Retry Connection" : {
@@ -5823,6 +5835,9 @@
     "Show Fewer" : {
 
     },
+    "Show GitHub steps and logs" : {
+
+    },
     "Show in Builds" : {
 
     },
@@ -6159,6 +6174,9 @@
 
     },
     "Steps %lld" : {
+
+    },
+    "Steps update here. Open GitHub for live output until the job finishes." : {
 
     },
     "Stop" : {
@@ -7151,6 +7169,9 @@
 
     },
     "Waiting for Noodle" : {
+
+    },
+    "Waiting for output…" : {
 
     },
     "Waiting for the model…" : {

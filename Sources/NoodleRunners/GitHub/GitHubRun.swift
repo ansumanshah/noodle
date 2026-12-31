@@ -78,16 +78,21 @@ public struct GitHubRunJob: Identifiable, Equatable, Sendable {
     /// The step that failed.
     public let failedStep: String?
     public let url: URL?
+    public let steps: [GitHubStep]
 
-    public init(id: Int, name: String, result: BuildResult, seconds: Int?, failedStep: String? = nil, url: URL? = nil) {
+    public init(id: Int, name: String, result: BuildResult, seconds: Int?, failedStep: String? = nil,
+                url: URL? = nil, steps: [GitHubStep] = []) {
         self.id = id; self.name = name; self.result = result; self.seconds = seconds; self.failedStep = failedStep
         self.url = url
+        self.steps = steps
     }
 
     init?(_ job: [String: Any], repo: GitHubRepo) {
         guard let known = GitHubRunnersAPI.job(job) else { return nil }
+        var seen = Set<Int>()
+        let steps = (job["steps"] as? [[String: Any]] ?? []).compactMap(GitHubStep.init).filter { seen.insert($0.id).inserted }
         self.init(id: known.id, name: known.name, result: BuildResult(status: known.status, conclusion: known.conclusion),
-                  seconds: known.seconds, failedStep: known.failedStep, url: repo.jobURL(known.url))
+                  seconds: known.seconds, failedStep: known.failedStep, url: repo.jobURL(known.url), steps: steps)
     }
 }
 

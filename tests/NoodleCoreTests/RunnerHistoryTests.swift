@@ -42,6 +42,24 @@ private func job(_ n: Int, log: String = "noodle-linux-a.log") -> RunnerJobRecor
         #expect(try decoder.decode(RunnerJobRecord.self, from: encoder.encode(record)) == record)
     }
 
+    @Test func liveLogSeesNewLinesAndRotationWithinLimit() throws {
+        let store = try tempStore()
+        let file = "noodle-linux-demo.log"
+        let url = store.logDirectory.appendingPathComponent(file)
+        defer { try? FileManager.default.removeItem(at: store.directory) }
+        #expect(store.logTail(file: file, maxBytes: 5) == nil)
+        try Data("first".utf8).write(to: url)
+        #expect(store.logTail(file: file, maxBytes: 5) == "first")
+        let handle = try FileHandle(forWritingTo: url)
+        try handle.seekToEnd()
+        try handle.write(contentsOf: Data(" next".utf8))
+        try handle.close()
+        #expect(store.logTail(file: file, maxBytes: 5) == " next")
+        try Data("new".utf8).write(to: url, options: .atomic)
+        #expect(store.logTail(file: file, maxBytes: 5) == "new")
+        #expect(store.logTail(file: file, maxBytes: -1) == nil)
+    }
+
     @Test func logTailStaysInsideTheLogsFolder() throws {
         let store = try tempStore()
         defer { try? FileManager.default.removeItem(at: store.directory) }

@@ -5,6 +5,7 @@ import NoodleRunners
 /// The repo list and helper state shared by the Runners pages and the sidebar, so none reads the files while drawing.
 @MainActor @Observable
 final class RunnerRepoList {
+    var requestedLog: String?
     private(set) var items: [RunnerRepo] = []
     /// What the helper last wrote: live jobs, last jobs per repo, history.
     private(set) var state = RunnerState()
