@@ -82,7 +82,7 @@ final class RunnerRepoList {
             return """
             Starting \(job.name)
             \(step)
-            Broken link in docs/index.md → /guide/install
+            Broken link on the documentation homepage → /guide/install
             Process exited with code 1
             """
         }
