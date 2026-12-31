@@ -37,7 +37,10 @@ import NoodleData
                 .map { [.string(week), .string($0.0), .int($0.1[i])] }
         })
 
-    static let store: DataStore = arrange(.row, in: make(weekly, asked: "new users by week on each platform"))
+    static let store: DataStore = {
+        if DemoFlags.has("--demo-data=query") { return workspace(.query) }
+        return arrange(.row, in: make(weekly, asked: "new users by week on each platform"))
+    }()
     /// The real one, and the copy on this Mac.
     static let connections = DataConnections(demo: [store, arrange(.row, in: make(nil, at: "postgres://reader@localhost/plume_dev"))])
 

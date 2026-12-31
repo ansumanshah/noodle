@@ -5,8 +5,17 @@ import NoodleModels
 struct ModelsPage: View {
     // Route changes must not interrupt a download, server start, or conversation.
     private static var liveStore: ModelsPageStore?
-    private static let demoStore = ModelsPageStore(
-        demo: true, demoState: DemoFlags.modelsState ?? (DemoFlags.empty ? .available : .installed))
+    private static let demoStore: ModelsPageStore = {
+        let store = ModelsPageStore(demo: true, demoState: DemoFlags.modelsState ?? (DemoFlags.empty ? .available : .installed))
+        if DemoFlags.has("--demo-models=library") {
+            store.showDemoCatalog([
+                LocalModel(id: "gemma4-e4b", name: "Gemma 4 E4B · 4-bit", bytes: 5_179_239_349, installed: true, downloadable: true, backend: .mlx),
+                LocalModel(id: "hf.co/LiquidAI/LFM3-1.7B-GGUF:Q4_K_M", name: "LFM3 1.7B · Q4_K_M", bytes: 1_099_627_808, installed: true, downloadable: true),
+                LocalModel(id: "qwen3.5-2b", name: "Qwen 3.5 2B · 4-bit", bytes: 1_749_079_691, installed: true, downloadable: true, backend: .mlx),
+            ])
+        }
+        return store
+    }()
 
     /// The one store the pages and the sidebar card share. The live one loads chat history, so it is made on first use.
     static func sharedStore(demo: Bool) -> ModelsPageStore {

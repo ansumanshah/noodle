@@ -6,7 +6,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-app=build/Noodle.app/Contents/MacOS/Noodle
+app=${NOODLE_CAPTURE_APP:-build/Noodle.app/Contents/MacOS/Noodle}
 out=website/public/media
 work=$(mktemp -d)
 pid=''
@@ -34,8 +34,8 @@ swiftc -O -o "$work/winid" "$work/winid.swift" 2>/dev/null
 args_for() {
   case $1 in
     containers) echo "--demo --demo-healthy --open-container=shop-api-1" ;;
-    models) echo "--demo --demo-healthy --open-route=chat --demo-models=running" ;;
-    data) echo "--demo --demo-healthy --open-route=data --demo-sidebar=hidden" ;;
+    models) echo "--demo --demo-healthy --open-route=library --demo-models=library" ;;
+    data) echo "--demo --demo-healthy --open-route=tables --demo-data=query" ;;
     stores) echo "--demo --demo-healthy --open-container=minio" ;;
     runners) echo "--demo --demo-healthy --open-route=runners" ;;
     overview) echo "--demo --demo-healthy --open-route=overview" ;;

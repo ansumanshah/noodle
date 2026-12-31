@@ -55,6 +55,9 @@ struct ModelForYouView: View {
                 }
             }
             .cardSurface()
+            .onAppear {
+                if store.demo && DemoFlags.has("--demo-models=library") { goal = .everyday }
+            }
             .motion(value: goal)
             .sheet(isPresented: $comparing) {
                 ModelCompareSheet(store: store, models: choices, benchmarks: benchmarks, memory: memory,
