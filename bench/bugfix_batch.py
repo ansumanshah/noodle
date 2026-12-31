@@ -5,13 +5,14 @@ import fcntl
 import io
 import json
 import os
+import sys
 from pathlib import Path
 import time
 
 import bugfix_export
 import bugfix_run as runner
 
-FAMILIES = ("gemma", "inkling", "qwen4")
+FAMILIES = ("frog", "dory", "gemma", "inkling", "qwen4")
 
 
 def completed(folder):
@@ -39,9 +40,9 @@ def choose(paths, done, previous=None):
             try:
                 with contextlib.redirect_stdout(io.StringIO()):
                     runner.run(alias, root, check=True, mapped_cpu=mapped)
-            except RuntimeError as error:
+            except (RuntimeError, OSError, ValueError) as error:
                 if not str(error).startswith("Deferred:"):
-                    raise
+                    print(f"{alias} unavailable: {error}", file=sys.stderr)
                 continue
             return alias, root, mapped
     return None

@@ -118,8 +118,14 @@ struct ModelBenchmarks: Equatable, Sendable {
             let r = report
             let mlx = engine == "mlx-serve" && r.cache == "default"
             let bytes = packBytes ?? receipt.bytes
+            let dory = r.model == LlamaServer.doryID
+            let cache = dory ? "f16" : "q8_0"
+            if dory || r.model == LlamaServer.frogID {
+                guard bugFix, engine == "llama.cpp", bytes == receipt.bytes,
+                      bytes == (dory ? 2_693_927_648 : 2_736_583_328), r.cpuMoe != 99 else { return nil }
+            }
             guard hardware == "Mac16,10", chip == "Apple M4", memory == 16 << 30,
-                  (engine == "llama.cpp" && r.server == LlamaServer.version)
+                  (engine == "llama.cpp" && r.server == (dory ? LlamaServer.doryVersion : LlamaServer.version))
                     || (engine == "mlx-serve" && r.server == MLXServeRuntime.version),
                   receipt.logicalID == r.model,
                   receipt.bytes > 0, r.firstFileBytes == receipt.bytes, bytes >= receipt.bytes,
@@ -138,10 +144,10 @@ struct ModelBenchmarks: Equatable, Sendable {
                     // Match the library model against the size of the complete pinned folder.
                     guard r.cpuMoe == nil, r.mappedCpu != true else { return nil }
                 } else if r.mappedCpu == true {
-                    guard engine == "llama.cpp", r.cache == "q8_0", r.cpuMoe == nil else { return nil }
+                    guard engine == "llama.cpp", r.cache == cache, r.cpuMoe == nil else { return nil }
                     setup += " · CPU mmap"
                 } else {
-                    guard engine == "llama.cpp", r.cache == "q8_0", let layers = r.cpuMoe, layers == 0 || layers == 99 else { return nil }
+                    guard engine == "llama.cpp", r.cache == cache, let layers = r.cpuMoe, layers == 0 || layers == 99 else { return nil }
                     setup += layers == 0 ? " · GPU" : " · CPU MoE"
                 }
             } else if r.suite != nil || r.maxTokens != nil {
@@ -182,6 +188,9 @@ struct ModelBenchmarks: Equatable, Sendable {
                     && $0.date == run.date && $0.result.setup == run.result.setup
             }
             data.runs.append(run)
+        }
+        if LlamaServer.doryExecutable(in: home.appending(path: "models")) == nil {
+            data.runs.removeAll { $0.model == LlamaServer.doryID }
         }
         return data
     }

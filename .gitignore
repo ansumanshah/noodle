@@ -123,6 +123,8 @@ kubeconfig
 !/bench/bugfix_run.py
 !/bench/bugfix_export.py
 !/bench/bugfix_batch.py
+!/bench/bugfix_publish.py
+!/bench/bugfix_idle.py
 !/bench/bugfix_runtime.py
 !/bench/test_bugfix.py
 !/docs/architecture/engine-api.md

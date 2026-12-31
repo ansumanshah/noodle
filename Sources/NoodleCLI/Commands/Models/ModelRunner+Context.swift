@@ -84,7 +84,7 @@ extension ModelRunner {
     /// The context `model` starts with when memory is not short.
     func normalContext(for model: String) throws -> Int {
         let file = try store.path(for: model), total = ProcessInfo.processInfo.physicalMemory
-        guard LlamaServer.handles(file) else { return MLXServeLaunch.contextTokens(for: try store.backend(for: model), physicalMemory: total) }
+        guard LlamaServer.handles(file, model: model) else { return MLXServeLaunch.contextTokens(for: try store.backend(for: model), physicalMemory: total) }
         return LlamaServer.contextTokens(physicalMemory: total, architecture: LlamaServer.architecture(ofGGUF: file),
                                          kvBytesPerToken: LlamaServer.kvBytesPerToken(ofGGUF: file))
     }

@@ -24,6 +24,7 @@ enum ModelCatalog {
         /// Links the pack's own license file at the pinned revision, else the standard text.
         var terms: ModelLicense? {
             guard !license.isEmpty else { return nil }
+            if license == "OpenMDW-1.1" { return ModelLicense(id: license, url: URL(string: "https://openmdw.ai/license/1-1/")) }
             let file = files.first { $0.name == "LICENSE" || $0.name == "LICENSE.md" }
             // One that is no standard license has no page at SPDX, so it is read where the weights come from.
             let name = file?.name ?? (license.hasPrefix("LicenseRef-") ? "LICENSE" : nil)

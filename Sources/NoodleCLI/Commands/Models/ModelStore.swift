@@ -71,6 +71,7 @@ struct ModelStore {
         addExternalModels(to: &byID, library: includeCatalog)
         if includeCatalog {
             for (id, pin) in ModelCatalog.entries where byID[id] == nil && ProcessInfo.processInfo.physicalMemory >= pin.minimumMemory {
+                if id == LlamaServer.doryID, LlamaServer.doryExecutable(in: directory) == nil { continue }
                 byID[id] = LocalModel(id: id, name: pin.name, bytes: pin.bytes, installed: false, downloadable: true, backend: pin.backend,
                                       kind: pin.kind, residentBytes: pin.residentBytes)
             }

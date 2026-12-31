@@ -6,8 +6,11 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { ModelMeasurements, ShortRepairs } from '../src/components/product/ModelMeasurements';
 
-test('Coding lists the three requested families and never promotes the speed test', () => {
+test('Coding lists the five requested families and never promotes the speed test', () => {
   const table = renderToStaticMarkup(createElement(ModelMeasurements));
+  expect(models).toHaveLength(5);
+  expect(table).toContain('Dory 2.0 4B');
+  expect(table).toContain('OpenFrogNano 4B');
   for (const model of models) expect(table).toContain(model.name);
   expect(table).toContain('2,048 tokens');
   expect(table).not.toContain('m4-coding.json');

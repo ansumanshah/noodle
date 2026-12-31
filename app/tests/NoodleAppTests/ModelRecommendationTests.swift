@@ -101,6 +101,24 @@ import Testing
         }
         #expect(pick(0)?.model.id == model.id)
         #expect(pick(1 << 30) == nil)
+
+        let dory = LocalModel(id: LlamaServer.doryID, name: "Dory", bytes: 2_693_927_648, installed: false, downloadable: true)
+        let report = raw.replacingOccurrences(of: "fixture", with: dory.id)
+            .replacingOccurrences(of: "9752076384", with: String(dory.bytes))
+            .replacingOccurrences(of: "21272334624", with: String(dory.bytes))
+            .replacingOccurrences(of: "q8_0", with: "f16")
+        try Data(report.replacingOccurrences(of: "b13494", with: LlamaServer.doryVersion).utf8).write(to: file)
+        let withoutServer = await ModelBenchmarks.load(home: root)
+        #expect(withoutServer.coding(dory).isEmpty)
+        let server = root.appending(path: "models/llama-dory/dory-c7a20095/llama-server")
+        try FileManager.default.createDirectory(at: server.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data().write(to: server)
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: server.path)
+        let valid = await ModelBenchmarks.load(home: root)
+        #expect(valid.coding(dory).first?.qualifiesForCoding == true)
+        try Data(report.utf8).write(to: file)
+        let wrongBuild = await ModelBenchmarks.load(home: root)
+        #expect(wrongBuild.coding(dory).isEmpty)
     }
 
     @Test func codingMatchesTheWholeMLXPackAndSeparatesCPUProfiles() async throws {

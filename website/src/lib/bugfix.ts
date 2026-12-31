@@ -23,6 +23,8 @@ export const repairs: RepairRun[] = JSON.parse(readFileSync(
 ));
 
 export const models = [
+  { name: 'OpenFrogNano 4B', packs: { 'hf.co/bartowski/Tiiny_OpenFrogNano-4B-GGUF:Q4_K_M': 'Q4_K_M' } },
+  { name: 'Dory 2.0 4B', packs: { 'hf.co/niruai/NVIDIA-Nemotron-Labs-Dory2.0-4B-GGUF:Q4_K_M': 'Q4_K_M' } },
   { name: 'Gemma 4 E4B', packs: { 'gemma4-e4b': 'MLX 4-bit', 'hf.co/unsloth/gemma-4-E4B-it-GGUF:Q4_K_M': 'Q4_K_M' } },
   { name: 'Inkling 2 Mini', packs: { 'hf.co/unsloth/Inkling-2-Mini-GGUF:UD-IQ2_XXS': 'UD-IQ2_XXS' } },
   { name: 'Qwen 4 35B-A3B', packs: { 'hf.co/unsloth/Qwen4-35B-A3B-GGUF:UD-IQ1_S': 'UD-IQ1_S' } },
@@ -34,7 +36,7 @@ export function profile(run: RepairRun) {
   if (!model) throw new Error('Unknown coding benchmark pack');
   const packs: Record<string, string | undefined> = model.packs;
   const device = r.mapped_cpu ? 'CPU mmap' : r.cpu_moe === null ? 'MLX' : r.cpu_moe === 0 ? 'GPU' : 'CPU MoE';
-  return { name: model.name, setup: [packs[r.model], run.engine + ' ' + r.server, device].join(' · ') };
+  return { name: model.name, setup: [packs[r.model], run.engine + ' ' + r.server, device, r.cache].join(' · ') };
 }
 
 export function qualifies(report: Pick<RepairRun['report'], 'solved' | 'first_pass'>) {

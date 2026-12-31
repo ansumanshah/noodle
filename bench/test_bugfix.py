@@ -10,6 +10,8 @@ from unittest.mock import patch
 import bugfix
 import bugfix_batch
 import bugfix_export
+import bugfix_idle
+import bugfix_publish
 import bugfix_run as runner
 from bugfix_cases import BUGS
 
@@ -103,11 +105,16 @@ class BugFixTests(unittest.TestCase):
     def test_batch_skips_completed_models_and_rotates_on_deferral(self):
         paths = dict.fromkeys(bugfix_export.SIZES, ".")
         with patch.object(runner, "run") as run, patch.object(runner.runtime, "available_mib", return_value=5200):
-            self.assertEqual(bugfix_batch.choose(paths, {"gemma"})[0], "inkling")
+            self.assertEqual(bugfix_batch.choose(paths, set())[0], "frog")
+            self.assertEqual(bugfix_batch.choose(paths, set(), "frog")[0], "dory")
+            self.assertEqual(bugfix_batch.choose(paths, {"frog", "dory", "gemma"})[0], "inkling")
             self.assertEqual(bugfix_batch.choose(paths, {"gemma"}, "inkling")[0], "qwen4")
             self.assertIsNone(bugfix_batch.choose(paths, set(bugfix_batch.FAMILIES)))
             run.side_effect = [RuntimeError("Deferred: memory"), None]
-            self.assertEqual(bugfix_batch.choose(paths, set()), ("gemma-gguf", Path("."), True))
+            self.assertEqual(bugfix_batch.choose(paths, {"frog", "dory"}), ("gemma-gguf", Path("."), True))
+            run.side_effect = [ValueError("missing file"), RuntimeError("missing fork"), None]
+            with contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(bugfix_batch.choose(paths, {"frog"})[0], "gemma")
         with tempfile.TemporaryDirectory() as temp, patch.object(runner, "idle", return_value=False), patch.object(runner, "run") as run:
             with contextlib.redirect_stdout(io.StringIO()):
                 bugfix_batch.tick(Path(temp), paths, False)
@@ -148,6 +155,75 @@ class BugFixTests(unittest.TestCase):
                 runner.run("gemma", root)
             server.assert_not_called()
             self.assertFalse((home / "benchmarks").exists())
+
+    def test_compact_packs_and_replay(self):
+        for alias, version, cache in (("frog", "b13494", "q8_0"), ("dory", "dory-c7a20095", "f16")):
+            with self.subTest(alias=alias), tempfile.TemporaryDirectory() as temp, contextlib.ExitStack() as stack:
+                home = Path(temp)
+                binary = home / "models" / ("llama-dory" if alias == "dory" else "llama-server") / version / "llama-server"
+                binary.parent.mkdir(parents=True)
+                binary.touch()
+                args = runner.runtime.launch_args(binary, "weights", 12345, "key", 4096, cache)
+                self.assertEqual("--override-kv" in args, alias == "dory")
+                self.assertEqual(args[args.index("--cache-type-v") + 1], cache)
+                pins = [(binary, bugfix_export.SIZES[alias][0], runner.hashlib.sha256(b"").hexdigest())]
+                stack.enter_context(contextlib.redirect_stdout(io.StringIO()))
+                stack.enter_context(patch.object(runner, "HOME", home))
+                stack.enter_context(patch.object(runner, "verify_machine"))
+                stack.enter_context(patch.object(runner, "files", return_value=pins))
+                stack.enter_context(patch.object(runner.runtime, "memory", return_value=(1, 0)))
+                stack.enter_context(patch.object(runner.runtime, "available_mib", return_value=4800))
+
+                @contextlib.contextmanager
+                def server(exe, model, ctx, kv, session, **kwargs):
+                    self.assertEqual((exe, kv, session["cpu_moe"]), (binary, cache, 0))
+                    calls = iter(range(6))
+                    yield lambda prompt, limit: (fixed(next(calls)), METRICS)
+                    session["peak_footprint"] = "2.1 GB"
+
+                stack.enter_context(patch.object(runner.runtime, "server", server))
+                runner.run(alias, home)
+                folder = home / "benchmarks"
+                self.assertEqual(bugfix_batch.completed(folder), {alias})
+                self.assertTrue(bugfix_idle.pending(folder, home))
+                summary, = (folder / "bugfix").glob("*.json")
+                report = json.loads(summary.read_text())
+                self.assertEqual(report["report"]["server"], version)
+                report["report"]["cache"] = "invalid"
+                runner.write(summary, report)
+                with self.assertRaises(ValueError):
+                    bugfix_batch.completed(folder)
+
+    def test_publication_retries_without_rebuilding_or_replacing_a_newer_site(self):
+        with tempfile.TemporaryDirectory() as temp, contextlib.ExitStack() as stack:
+            worker = Path(temp)
+            source = worker / "publication"
+            rows = [{"fixture": 1}]
+            site = source / "website"
+            runner.write(source / bugfix_publish.RESOURCE, rows)
+            runner.write(worker / "m4-bugfix.json", rows)
+            runner.write(site / "out" / bugfix_publish.DATA, rows)
+            runner.write(site / "public" / bugfix_publish.FEED, [])
+            stack.enter_context(patch.object(bugfix_export, "export"))
+            build = stack.enter_context(patch.object(bugfix_publish, "build"))
+            run = stack.enter_context(patch.object(bugfix_publish, "run"))
+            stack.enter_context(patch.object(runner, "idle", return_value=True))
+            stack.enter_context(patch.object(runner.runtime, "memory", return_value=(1, 0)))
+            current = stack.enter_context(patch.object(bugfix_publish, "current"))
+            live = stack.enter_context(patch.object(bugfix_publish, "live", return_value=b"[]"))
+            cfg = dict(deployment="baseline", commit="a" * 40)
+            current.return_value = dict(Id="changed")
+            with self.assertRaisesRegex(ValueError, "deployment changed"):
+                bugfix_publish.publish(worker, worker, cfg)
+            run.assert_not_called()
+            self.assertTrue(bugfix_idle.pending(worker, worker))
+            current.side_effect = [dict(Id="baseline"), dict(Id="baseline"), dict(Id="next", Source="aaaaaaa")]
+            live.side_effect = [b"[]", b"[]", json.dumps(rows).encode()]
+            self.assertTrue(bugfix_publish.publish(worker, worker, cfg))
+            self.assertFalse(bugfix_idle.pending(worker, worker))
+            self.assertTrue(bugfix_publish.publish(worker, worker, cfg))
+            build.assert_called_once()
+            run.assert_called_once()
 
     def test_private_checkpoint_and_summary(self):
         seen = []

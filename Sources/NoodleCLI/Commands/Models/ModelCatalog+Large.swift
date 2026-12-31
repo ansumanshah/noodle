@@ -2,6 +2,18 @@ import NoodleModels
 
 extension ModelCatalog {
     static let largeEntries: [String: Entry] = [
+        "hf.co/bartowski/Tiiny_OpenFrogNano-4B-GGUF:Q4_K_M": Entry(name: "OpenFrogNano 4B · Q4_K_M", backend: .llamaCPP,
+            baseURL: "https://huggingface.co/bartowski/Tiiny_OpenFrogNano-4B-GGUF/resolve/fda227e0ccd4001a834356b3fa1503e922532ed0/",
+            files: [
+                File(name: "Tiiny_OpenFrogNano-4B-Q4_K_M.gguf", bytes: 2_736_583_328,
+                     sha256: "sha256:f7768dcff3b1ae2db82f111a6d3495a63f0b06811c902ddd1e3f2d3f52717745"),
+            ], license: "Apache-2.0"),
+        "hf.co/niruai/NVIDIA-Nemotron-Labs-Dory2.0-4B-GGUF:Q4_K_M": Entry(name: "Dory 2.0 4B · Q4_K_M", backend: .llamaCPP,
+            baseURL: "https://huggingface.co/niruai/NVIDIA-Nemotron-Labs-Dory2.0-4B-GGUF/resolve/6f16393cbbf5ad26a29b52dbc61e57852aaeac87/",
+            files: [
+                File(name: "Dory2.0-4B-Q4_K_M.gguf", bytes: 2_693_927_648,
+                     sha256: "sha256:33983d7eaee7fb9617af05f98b6cad81e636153d6cb4bd12c90c115f014ddd99"),
+            ], license: "OpenMDW-1.1"),
         // Needs 24 GB or more; 16 GB Macs see it as too big. Community license: free under $10M yearly revenue.
         "ltx-2.5-video": Entry(name: "LTX 2.5 · video with sound", backend: .mlx,
             baseURL: "https://huggingface.co/ddalcu/LTX-2.5-MLX-Serve-4bit/resolve/e8f8c97cd6e4ff9c997e0d382c027ad9b61776bb/",

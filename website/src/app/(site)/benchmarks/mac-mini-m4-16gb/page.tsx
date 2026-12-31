@@ -7,7 +7,7 @@ import { siteConfig } from '@/lib/site';
 
 const path = '/benchmarks/mac-mini-m4-16gb/';
 const title = 'Mac mini M4 16 GB benchmarks for local models and SQLite';
-const description = 'See how Noodle tests Qwen 4, Inkling 2 Mini and Gemma 4 on six Python bug fixes with 2,048 tokens per attempt. Explore SQLite timings on a 16 GB Mac mini M4.';
+const description = 'Compare Dory 2.0 4B, OpenFrogNano 4B, Qwen 4, Inkling 2 Mini and Gemma 4 on six Python fixes with 2,048 tokens per attempt on a 16 GB Mac mini M4.';
 
 export const metadata: Metadata = {
   title, description, alternates: { canonical: path },
@@ -30,7 +30,7 @@ export default function Page() {
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify({ '@context': 'https://schema.org', '@graph': datasets }).replace(/</g, '\\u003c') }} />
       <header className="shell pt-16 md:pt-24">
-        <p className="eyebrow">Noodle benchmarks · December 2026</p>
+        <p className="eyebrow">Noodle benchmarks · Apple silicon</p>
         <h1 className="display mt-4 max-w-[19ch] text-balance text-[clamp(2.5rem,6vw,4.6rem)]">Mac mini M4 benchmarks with 16 GB of memory</h1>
         <p className="mt-5 max-w-2xl text-lg leading-relaxed text-muted">Check which models pass unit tests, inspect earlier speed measurements and see how long a local SQLite query took.</p>
         <nav aria-label="Benchmarks" className="mt-6 flex flex-wrap gap-6 font-medium">
@@ -44,6 +44,7 @@ export default function Page() {
         <div className="mt-3 max-w-3xl space-y-3 leading-relaxed text-muted">
           <p>The tasks cover invoice tax, interrupted downloads, capped charges, missing samples, model memory estimates and expiring requests. Each prompt includes a failing function and one test. The grader checks five more cases and allows one retry with feedback.</p>
           <p>We request thinking, a 4,096-token context and up to 2,048 tokens per answer including reasoning. A fix must pass all six checks. Interrupted runs have no score. Only full results replayed through the grader appear here.</p>
+          <p>Dory 2.0 uses <a className="underline" href="https://github.com/shan18/llama.cpp/tree/c7a2009584dce855eb7dece379010e89f1ceb521">a separate llama.cpp build</a> with two loops and an F16 cache. OpenFrogNano uses llama.cpp b13494 with a Q8 cache. Both use Q4_K_M weights.</p>
           <p>In the results file, 1 means a first-attempt pass, 2 means a pass on retry and 0 means unresolved. <a className="underline" href={'https://github.com/' + siteConfig.repo + '/blob/main/bench/models-README.md#unit-tested-bug-fixes'}>Reproduce the coding test</a>.</p>
         </div>
       </section>

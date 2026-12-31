@@ -6,6 +6,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Added
 
+- **For You** refreshes as the local coding test finishes each model. The Mac mini queue now includes OpenFrogNano 4B and Dory 2.0 4B. Dory requires a separate llama.cpp build.
 - The website shows the Models Library and SQL editor in both themes. [Mac mini M4 benchmarks](https://getnoodle.dev/benchmarks/mac-mini-m4-16gb/) separate 2,048-token coding tests from earlier speed measurements and include SQLite timings for 100,000 sample orders.
 - In **Runners**, see queued GitHub jobs by repository and platform. Noodle gives matching idle runners a chance to take work before starting another runner on this Mac.
 - In **Jobs**, follow live output from this Mac and search the log. In **GitHub Runs**, select a job to see its steps and timings. A failed job opens at the error when GitHub provides a matching log line.

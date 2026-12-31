@@ -23,7 +23,7 @@ const intro = `# Noodle
 - [Memory fit estimates](${siteConfig.origin}/models/fit/) · Estimates do not establish coding quality.
 - [Database guide](${siteConfig.origin}/docs/models/data.md) · Connections, SQL, privacy and previews of CSV export and Apple Intelligence.
 - [Mac mini M4, 16 GB](${siteConfig.origin}/benchmarks/mac-mini-m4-16gb/) · Methods and limitations.
-- [Coding selection test](${siteConfig.origin}/benchmarks/mac-mini-m4-16gb/#models) · Qwen 4, Inkling 2 Mini and Gemma 4. Six functions, 2,048 tokens per attempt. ${repairs.length ? '[Verified runs](' + siteConfig.origin + '/data/m4-bugfix.json)' : 'No complete runs published yet.'}
+- [Coding selection test](${siteConfig.origin}/benchmarks/mac-mini-m4-16gb/#models) · Dory 2.0 4B, OpenFrogNano 4B, Qwen 4, Inkling 2 Mini and Gemma 4. Six functions, 2,048 tokens per attempt. ${repairs.length ? '[Verified runs](' + siteConfig.origin + '/data/m4-bugfix.json)' : 'No complete runs published yet.'}
 - [Earlier short repair results](${siteConfig.origin}/data/m4-coding.json) · 128-token attempts. Excluded from Coding recommendations.
 - [SQLite timings](${siteConfig.origin}/data/m4-sqlite.json) · Local sample orders, no AI or network.
 

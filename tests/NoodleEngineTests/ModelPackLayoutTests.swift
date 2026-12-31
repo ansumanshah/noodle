@@ -134,6 +134,23 @@ import NoodleModels
         #expect(try ModelCatalog.huggingFaceReceipt("hf.co/unsloth/Qwen4-35B-A3B-GGUF:UD-IQ1_S")?.projector == nil)
     }
 
+    @Test func compactCodingPacksUsePinnedReceiptsAndOnlyOfferDoryWithItsEngine() throws {
+        let (store, root) = try store(); defer { try? FileManager.default.removeItem(at: root) }
+        #expect(try ModelCatalog.huggingFaceReceipt(LlamaServer.doryID)?.totalBytes == 2_693_927_648)
+        #expect(try ModelCatalog.huggingFaceReceipt(LlamaServer.frogID)?.totalBytes == 2_736_583_328)
+        let ids = store.list(includeCatalog: true).map(\.id)
+        #expect(ids.contains(LlamaServer.frogID))
+        #expect(!ids.contains(LlamaServer.doryID))
+        let bin = root.appending(path: "llama-dory/dory-c7a20095/llama-server")
+        try FileManager.default.createDirectory(at: bin.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data().write(to: bin)
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: bin.path)
+        #expect(store.list(includeCatalog: true).contains { $0.id == LlamaServer.doryID })
+        let args = LlamaServer.arguments(executable: bin.path, model: (root, "dory"), endpoint: ("localhost", 8092),
+                                         keyFile: root, cpuMoELayers: 0, architecture: "dory2")
+        #expect(args.contains("4096") && args.contains("f16") && args.contains("--override-kv"))
+    }
+
     @Test func everyCatalogModelSaysItsLicenseAndLimits() throws {
         for (id, entry) in ModelCatalog.entries {
             let terms = try #require(entry.terms, "\(id) has no license")

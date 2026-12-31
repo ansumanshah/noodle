@@ -14,6 +14,8 @@ import bugfix
 import bugfix_runtime as runtime
 
 PACKS = {
+    "frog": "hf.co/bartowski/Tiiny_OpenFrogNano-4B-GGUF:Q4_K_M",
+    "dory": "hf.co/niruai/NVIDIA-Nemotron-Labs-Dory2.0-4B-GGUF:Q4_K_M",
     "qwen4": "hf.co/unsloth/Qwen4-35B-A3B-GGUF:UD-IQ1_S",
     "inkling": "hf.co/unsloth/Inkling-2-Mini-GGUF:UD-IQ2_XXS",
     "gemma": "gemma4-e4b",
@@ -23,6 +25,14 @@ PACKS = {
 }
 HOME = Path(os.environ.get("NOODLE_HOME", Path.home() / ".noodle"))
 CHIP = dict(hardware="Mac16,10", chip="Apple M4", memory=16 << 30)
+
+
+def engine_settings(alias):
+    if alias in ("gemma", "gemma12"):
+        return "26.12.6", "default"
+    if alias == "dory":
+        return "dory-c7a20095", "f16"
+    return "b13494", "q8_0"
 
 
 def verify_machine():
@@ -104,10 +114,10 @@ def run(alias, root, *, check=False, idle_only=False, mapped_cpu=False):
     first, size, _ = pins[0]
     total = sum(n for _, n, _ in pins)
     resident = total if mlx else size
-    version = "26.12.6" if mlx else "b13494"
+    version, cache = engine_settings(alias)
     engine = "mlx-serve" if mlx else "llama.cpp"
     exe = "mlx-serve" if mlx else "llama-server"
-    binary = HOME / "models" / exe / version / exe
+    binary = HOME / "models" / ("llama-dory" if alias == "dory" else exe) / version / exe
     if not binary.is_file():
         raise RuntimeError(f"Missing {engine} {version}")
     capacity(resident, mlx, runtime.available_mib(), *runtime.memory(), mapped_cpu=mapped_cpu)
@@ -130,8 +140,10 @@ def run(alias, root, *, check=False, idle_only=False, mapped_cpu=False):
                 raise ValueError(f"Catalog digest mismatch for {path.name}")
     pressure, swap = runtime.memory()
     layers = capacity(resident, mlx, runtime.available_mib(), pressure, swap, mapped_cpu=mapped_cpu)
+    if alias in ("frog", "dory") and not mapped_cpu:
+        layers = 0  # Dense weights have no experts to offload.
     stats = dict(model=PACKS[alias], server=version, first_file_bytes=size, context=4096, constrained=False,
-                 cache="default" if mlx else "q8_0", thinking=True, cpu_moe=layers, temperature=0, seed=7)
+                 cache=cache, thinking=True, cpu_moe=layers, temperature=0, seed=7)
     folder = HOME / "benchmarks"
     profile = "mapped-cpu" if mapped_cpu else str(layers)
     if mapped_cpu:

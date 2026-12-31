@@ -4,6 +4,16 @@ import NoodleCore
 /// Upstream llama.cpp's `llama-server`, used only for GGUF architectures the pinned mlx-serve cannot run (ADR 0025).
 /// Installed through `MLXServeRuntime` with its own pin. Delete this engine once mlx-serve runs them.
 public enum LlamaServer {
+    public static let doryID = "hf.co/niruai/NVIDIA-Nemotron-Labs-Dory2.0-4B-GGUF:Q4_K_M"
+    public static let frogID = "hf.co/bartowski/Tiiny_OpenFrogNano-4B-GGUF:Q4_K_M"
+    public static let doryVersion = "dory-c7a20095"
+
+    /// Only present on hosts with the separately built Dory fork. Never fetch it as an upstream release.
+    public static func doryExecutable(in directory: URL) -> URL? {
+        let binary = directory.appending(path: "llama-dory").appending(path: doryVersion).appending(path: "llama-server")
+        return FileManager.default.isExecutableFile(atPath: binary.path) ? binary : nil
+    }
+
     public static let version = "b13494"
     public static let pin = MLXServeRuntime.Pin(
         version: version,
@@ -20,9 +30,10 @@ public enum LlamaServer {
 
     /// Whether `weights` run on llama.cpp: an architecture mlx-serve cannot run, or a GGUF whose cache there would not fit.
     /// Everything else stays on mlx-serve.
-    public static func handles(_ weights: URL, physicalMemory: UInt64 = ProcessInfo.processInfo.physicalMemory) -> Bool {
+    public static func handles(_ weights: URL, physicalMemory: UInt64 = ProcessInfo.processInfo.physicalMemory, model: String? = nil) -> Bool {
         // Ollama stores GGUF weights as blobs with no extension.
         guard ["gguf", ""].contains(weights.pathExtension), let architecture = architecture(ofGGUF: weights) else { return false }
+        if architecture == "dory2" || model == frogID { return true }
         if architectures.contains(architecture) || projector(beside: weights) != nil { return true }
         return !mlxServeFits(weights, physicalMemory: physicalMemory)
     }
@@ -211,6 +222,7 @@ public enum LlamaServer {
     /// A model with a known `kvBytesPerToken` that mlx-serve could not hold (small, with a big cache) gets 32K at any size
     /// when its q8_0 cache for 32K, 17/32 of F16, is within an eighth of RAM (a 0.6B model: 2.0 GB at 16 GB), else 8K.
     public static func contextTokens(physicalMemory: UInt64, architecture: String? = nil, kvBytesPerToken: UInt64? = nil) -> Int {
+        if architecture == "dory2" { return 4096 }
         if architecture == "qwen4exp" { return physicalMemory >= 48 << 30 ? 131_072 : 32768 }
         if physicalMemory >= 24 << 30 { return 32768 }
         if let kvBytesPerToken, !architectures.contains(architecture ?? "") {
@@ -253,11 +265,16 @@ public enum LlamaServer {
                                  physicalMemory: UInt64 = 16 << 30, architecture: String? = nil,
                                  parallel: Int? = nil, kvBytesPerToken: UInt64? = nil, contextTokens window: Int? = nil,
                                  projector: URL? = nil) -> [String] {
-        [executable, "-m", model.url.path, "--alias", model.alias,
+        let dory = architecture == "dory2"
+        let cache = dory ? "f16" : "q8_0"
+        let overrides = dory ? ["--no-context-shift", "--reasoning", "on", "--override-kv",
+                                 "dory2.num_loops=int:2,dory2.recurrent_kv_cache_mode=str:per_loop"] : []
+        return [executable, "-m", model.url.path, "--alias", model.alias,
          "--host", network ? "0.0.0.0" : endpoint.host, "--port", String(endpoint.port), "--api-key-file", keyFile.path,
          "-c", String(window ?? contextTokens(physicalMemory: physicalMemory, architecture: architecture, kvBytesPerToken: kvBytesPerToken)),
          "-ngl", "999", "-fa", "on", "--jinja", "-ot", "per_layer_token_embd=CPU",
-         "--load-mode", "mmap", "--cache-type-k", "q8_0", "--cache-type-v", "q8_0", "--cache-ram", "1024"]
+         "--load-mode", "mmap", "--cache-type-k", cache, "--cache-type-v", cache, "--cache-ram", "1024"]
+            + overrides
             + (idleSeconds.map { ["--sleep-idle-seconds", String($0)] } ?? [])
             + (parallel.map { ["-np", String($0), "--kv-unified"] } ?? [])
             + (multiTokenPrediction ? ["--spec-type", "draft-mtp"] : [])

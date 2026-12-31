@@ -13,7 +13,10 @@ extension ModelRunner {
         }
         try store.checkWeights(modelFile)
         let backend = try store.backend(for: model)
-        let llama = LlamaServer.handles(modelFile)
+        let llama = LlamaServer.handles(modelFile, model: model)
+        let dory = llama && LlamaServer.architecture(ofGGUF: modelFile) == "dory2"
+        let customServer = dory ? LlamaServer.doryExecutable(in: store.directory) : nil
+        if dory && customServer == nil { throw CLIError("Dory requires the separate llama.cpp build \(LlamaServer.doryVersion).") }
         if llama, LlamaServer.needsLargeMac(modelFile), LlamaServer.cpuMoELayers(physicalMemory: ProcessInfo.processInfo.physicalMemory) == nil {
             throw CLIError(LlamaServer.tooLittleMemory)
         }
@@ -46,8 +49,9 @@ extension ModelRunner {
                 }
                 return (current, false)
             }
+            let server = try customServer ?? ModelMLXRuntime.executable(store: store, pin: llama ? LlamaServer.pin : MLXServeRuntime.pin)
             var config = Session(id: UUID().uuidString, model: model, host: host, port: port,
-                                 executable: try ModelMLXRuntime.executable(store: store, pin: llama ? LlamaServer.pin : MLXServeRuntime.pin).path,
+                                 executable: server.path,
                                  backend: backend)
             config.created = Date()
             config.contextTokens = smallContext

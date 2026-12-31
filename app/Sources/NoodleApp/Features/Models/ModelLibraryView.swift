@@ -71,10 +71,26 @@ struct ModelLibraryView: View {
             .task {
                 // Opening the library again picks up what other apps downloaded since; the page loads it the first time.
                 if store.hasLoaded { await store.refreshWhenIdle() }
-                await refreshAdvice()
+                await followBenchmarks()
             }
             .pageSummary(Fmt.count(store.models.count, "model"))
         }
+    }
+
+    /// The worker atomically renames each completed report. Watch only while the library is open.
+    private func followBenchmarks() async {
+        guard let home = store.chat.home else { return await refreshAdvice() }
+        let folder = home.appending(path: "benchmarks/bugfix")
+        let fd = open(folder.path, O_EVTONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
+        guard fd >= 0 else { return await refreshAdvice() }
+        let (changes, continuation) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
+        let source = DispatchSource.makeFileSystemObjectSource(fileDescriptor: fd, eventMask: .write, queue: .main)
+        source.setEventHandler { continuation.yield(()) }
+        source.setCancelHandler { close(fd) }
+        source.resume()
+        defer { source.cancel() }
+        await refreshAdvice()
+        for await _ in changes { await refreshAdvice() }
     }
 
     private func refreshAdvice() async {

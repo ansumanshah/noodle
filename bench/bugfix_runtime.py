@@ -36,6 +36,9 @@ def launch_args(binary, model, port, key, ctx, cache, *, mapped_cpu=False):
     placement = (["--device", "none", "-ngl", "0", "--no-repack", "--no-warmup", "--lazy-mode", "on",
                   "--no-kv-offload", "--no-op-offload", "-t", "4", "-b", "64", "-ub", "32"]
                  if mapped_cpu else ["-ngl", "999", "-b", "256", "-ub", "128", "-ot", "per_layer_token_embd=CPU"])
+    if Path(binary).parent.name == "dory-c7a20095":
+        placement += ["--no-context-shift", "--reasoning", "on", "--override-kv",
+                      "dory2.num_loops=int:2,dory2.recurrent_kv_cache_mode=str:per_loop"]
     return [str(binary), "-m", str(model), "--alias", "coding", "--host", "127.0.0.1",
             "--port", str(port), "--api-key-file", str(key), "-c", str(ctx), "-np", "1",
             *placement, "-fa", "on", "--jinja", "--load-mode", "mmap",
