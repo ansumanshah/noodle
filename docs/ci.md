@@ -26,9 +26,23 @@ Release checks compare Git blobs against the complete source manifest and run Gi
 jobs are needed, so documentation changes can skip unrelated builds.
 
 A pull request is compared with its base. A push to `main` is compared with the last successful `ci` push run
-that the new commit contains (`scripts/ci-base.sh`), so a change from a red or cancelled run is checked again
-until a run passes. When there is no such run, or the lookup fails, every job runs and the secret scan reads the
-pushed commits.
+that the new commit contains and whose VM job ran (`scripts/ci-base.sh`), so a change from a red, cancelled or
+partly skipped run is checked again until a run passes. When there is no such run, every job runs. When the runs
+cannot be read, the job fails: rerun it.
+
+On a push, the secret scan reads every commit since that run, or the whole history when there is none. The link
+and file path policy reads only the pushed commits, so removing a bad file is enough to pass again.
+
+A secret stays in the scanned history after the file is fixed, and the run stays red. Revoke the secret first.
+Then, only for a revoked secret or a false positive, add the commit that holds it to `.gitleaks.toml` and push:
+
+```toml
+[[allowlists]]
+description = "Why this commit is safe to skip"
+commits = ["<full commit hash>"]
+```
+
+A false positive that is still in the files needs a `paths` or `regexes` entry instead, like the ones already there.
 
 `scripts/e2e-select.sh <base>` maps changed paths to e2e areas (`tests/e2e/<area>.sh`) with a table of path
 patterns: `HostShares` or `fspoke.zig` to `mounts-and-volumes`, `stream.zig` or `bpf.zig` to `exec` and

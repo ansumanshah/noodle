@@ -11,12 +11,20 @@ fail() { echo "FAIL $1" >&2; exit 1; }
 tree=$work/tree stub=$work/bin
 mkdir -p "$tree/scripts" "$tree/Sources" "$stub"
 cp "$root/scripts/ci-base.sh" "$root/scripts/ci-changes.sh" "$root/scripts/e2e-select.sh" "$tree/scripts/"
-# STUB_RUNS holds the head commits of the successful runs, newest first. STUB_FAIL=1 is a failed lookup.
+# STUB_RUNS holds the head commits of the successful runs, newest first; the run id is the commit. STUB_SKIPPED lists
+# those whose VM job was skipped. STUB_FAIL=list or view is that lookup failing.
 cat >"$stub/gh" <<'SH'
 #!/bin/sh
-[ "${STUB_FAIL:-0}" = 1 ] && exit 1
-case "$*" in *"--workflow ci.yml --branch main --event push --status success"*) ;; *) exit 2 ;; esac
-for sha in $STUB_RUNS; do echo "$sha"; done
+case "$1 $2" in
+  "run list")
+    [ "${STUB_FAIL:-}" = list ] && exit 1
+    case "$*" in *"--workflow ci.yml --branch main --event push --status success"*) ;; *) exit 2 ;; esac
+    for sha in $STUB_RUNS; do echo "$sha $sha"; done ;;
+  "run view")
+    [ "${STUB_FAIL:-}" = view ] && exit 1
+    case " ${STUB_SKIPPED:-} " in *" $3 "*) echo skipped ;; *) echo success ;; esac ;;
+  *) exit 2 ;;
+esac
 SH
 chmod +x "$stub/gh"
 g() { git -C "$tree" -c user.name=t -c user.email=t@example.invalid -c commit.gpgsign=false "$@"; }
@@ -38,10 +46,18 @@ ok "a docs-only push after a broken one still checks the broken change"
 ok "runs outside this history, and of this same commit, are passed over"
 [[ $(STUB_RUNS="$broken $green" base) == "sha=$broken" ]] || fail "the newest successful run wins"
 ok "the newest successful run wins"
-for case in "STUB_RUNS=" "STUB_RUNS=$other" "STUB_FAIL=1"; do
-  [[ $(export "$case"; base) == "sha=" ]] || fail "$case must give no base"
+[[ $(STUB_RUNS="$broken $green" STUB_SKIPPED=$broken base) == "sha=$green" ]] || fail "a run without the VM job is no base"
+ok "a run whose VM job was skipped is passed over"
+grep -q 'name: "Engine: VM end to end"' "$root/.github/workflows/ci.yml" || fail "ci.yml no longer has the VM job this looks for"
+for runs in "" "$other"; do
+  [[ $(STUB_RUNS=$runs base) == "sha=" ]] || fail "runs '$runs' must give no base"
 done
 jobs=$(cd "$tree" && bash scripts/ci-changes.sh "")
 [[ $jobs == $'engine=true\napp=true\ne2e=true' ]] || fail "no base runs every job"
-ok "no successful run, or a failed lookup, runs everything"
+ok "no earlier successful run runs everything"
+for step in list view; do
+  if out=$(STUB_RUNS="$green" STUB_FAIL=$step base); then fail "a failed run $step must fail the job"; fi
+  [[ -z $out ]] || fail "a failed run $step must print no base"
+done
+ok "a failed lookup fails the job"
 echo "ci-base: $pass passed"

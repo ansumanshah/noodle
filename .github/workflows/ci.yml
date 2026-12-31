@@ -57,8 +57,11 @@ jobs:
         run: scripts/ci-changes.sh "${{ github.event.pull_request.base.sha || steps.base.outputs.sha }}" >> "$GITHUB_OUTPUT"
       - name: Notices, secret scan and source export
         env:
-          # With no successful run, scan at least the pushed commits (an empty value would compare with this push itself).
-          NOODLE_PRIVACY_BASE: ${{ github.event.pull_request.base.sha || steps.base.outputs.sha || github.event.before }}
+          # Secrets are scanned since the last run that passed, or through all history (zeros; an empty value would
+          # compare with this push itself). File paths are checked in the pushed commits only, so that a bad path
+          # removed by a later push does not fail every run after it.
+          NOODLE_PRIVACY_BASE: ${{ github.event.pull_request.base.sha || steps.base.outputs.sha || '0000000000000000000000000000000000000000' }}
+          NOODLE_PRIVACY_PATHS_BASE: ${{ github.event_name == 'push' && github.event.before || '' }}
         run: $QUEUE_TEST just ci-release-checks
 
   engine:

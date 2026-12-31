@@ -148,6 +148,23 @@ class PrivacyTests(unittest.TestCase):
         self.git('push', 'origin', 'main', ok=False)
         self.assertEqual(self.git('rev-parse', 'origin/main'), self.env['NOODLE_PRIVACY_BASE'])
 
+    def test_a_nearer_path_base_forgets_removed_files_but_not_secrets(self):
+        (self.repo / '.env').write_text('fixture')
+        self.git('add', '-f', '.env')
+        self.git('commit', '-qm', 'unreviewed')
+        self.git('rm', '-q', '.env')
+        self.git('commit', '-qm', 'deleted')
+        self.policy('check', ok=False)
+        nearer = dict(self.env, NOODLE_PRIVACY_PATHS_BASE=self.git('rev-parse', 'HEAD'))
+        self.policy('check', env=nearer)
+        page = self.repo / 'README.md'
+        for text in ('NONPUBLIC-' + '12345', 'clean'):
+            page.write_text(text)
+            self.pin()
+            self.git('commit', '-qm', 'page')
+        nearer['NOODLE_PRIVACY_PATHS_BASE'] = self.git('rev-parse', 'HEAD')
+        self.policy('check', env=nearer, ok=False)
+
     def test_website_secret_in_intermediate_commit_fails_scan(self):
         (self.repo / 'website').mkdir()
         page = self.repo / 'website/page.ts'
