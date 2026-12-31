@@ -8,10 +8,20 @@ import NoodleModels
 extension RunnerFixture {
     static let serverScript = #"""
     #!/usr/bin/python3
-    import http.server, json, os, pathlib, sys, threading, time
+    import http.server, json, os, pathlib, signal, sys, threading, time
     args = sys.argv
     test_home = pathlib.Path(os.environ['NOODLE_HOME'])
     with open(test_home / 'starts', 'a') as starts: starts.write(str(os.getpid()) + '\n')
+    # A byte per signal, because Python runs its handler once for two that arrive together.
+    signal_read, signal_write = os.pipe()
+    os.set_blocking(signal_write, False)
+    signal.set_wakeup_fd(signal_write)
+    def finish():
+        # Half a second to finish, as a real server takes to save its chats.
+        time.sleep(0.5)
+        (test_home / 'stop-signals').write_text(str(len(os.read(signal_read, 16))))
+        os._exit(0)
+    signal.signal(signal.SIGTERM, lambda number, frame: threading.Thread(target=finish).start())
     def crash_on_request():
         while True:
             if (test_home / 'crash-now').exists():

@@ -26,6 +26,22 @@ private func modelPin(_ id: String, pin: Bool, store: ModelStore) throws {
         + " Applies the next time the model starts.")
 }
 
+/// `noodle model cache [--clear]`: the size of the prompts saved on disk, or deletes them.
+private func modelCache(clear: Bool, store: ModelStore, runner: ModelRunner) throws -> String {
+    guard clear else {
+        let bytes = ModelPromptCache.directories(in: store.directory).reduce(Int64(0)) { $0 + StorageUsage.allocatedBytes(of: $1, linkedOnce: true) }
+        return bytes == 0 ? "No saved prompts" : "\(ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)) of saved prompts"
+    }
+    return try store.withLock("operation") {
+        try store.withLock("launch") {
+            // A session without a process is one that is starting. A server saves its open chats when it stops.
+            guard runner.readSession() == nil else { throw CLIError("Stop the model first: noodle model stop") }
+            try ModelPromptCache.clear(in: store.directory)
+            return "Saved prompts deleted"
+        }
+    }
+}
+
 private func printModelJSON(_ value: some Encodable) { out(jsonLine(encoding: value)) }
 
 private func modelList(_ args: [String], store: ModelStore) {
@@ -204,6 +220,8 @@ func cmdModel(_ args: [String]) {
             try modelTailscale(on: args[2] == "on", store: store, runner: runner)
         case _ where args.first == "profile":
             try cmdModelProfile(Array(args.dropFirst()), store: store)
+        case ["cache"], ["cache", "--clear"]:
+            out(try modelCache(clear: args.count == 2, store: store, runner: runner))
         case ["logs"]:
             try modelLogs(runner)
         default:

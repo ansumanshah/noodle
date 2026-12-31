@@ -264,7 +264,7 @@ public enum LlamaServer {
                                  multiTokenPrediction: Bool = false, network: Bool = false,
                                  physicalMemory: UInt64 = 16 << 30, architecture: String? = nil,
                                  parallel: Int? = nil, kvBytesPerToken: UInt64? = nil, contextTokens window: Int? = nil,
-                                 projector: URL? = nil) -> [String] {
+                                 projector: URL? = nil, diskCache: [String] = []) -> [String] {
         let dory = architecture == "dory2"
         let cache = dory ? "f16" : "q8_0"
         let overrides = dory ? ["--no-context-shift", "--reasoning", "on", "--override-kv",
@@ -282,6 +282,7 @@ public enum LlamaServer {
             // LFM3-Audio's model card: temperature 0 for text. How its voice is sampled is in the file.
             + (projector.map { ["--mmproj", $0.path, "--temp", "0"] } ?? [])
             + checkpoints(architecture: architecture)
+            + diskCache
             + ["--n-cpu-moe", String(cpuMoELayers)]
     }
 

@@ -29,6 +29,18 @@ noodle model location --reset      # back to the default
 
 If the drive is not connected, Settings says so. Connect it or choose another folder.
 
+## Saved prompts
+
+Models keep what they have read on this Mac, so a long chat or a coding agent picks up quickly after a restart. These files can include text from chats you deleted. Only your Mac account can open them. For models that run on llama.cpp, Noodle keeps up to 8 GB and removes the oldest first.
+
+```sh
+noodle model cache           # how much is saved
+noodle model stop
+noodle model cache --clear   # delete it
+```
+
+In the app, unload the model, then press **Clear Saved Prompts…**.
+
 ## Use from other devices
 
 Off by default, so only this Mac can reach your models. Turn on "Allow other devices to use my models" and the app shows an address and a key. Another device on your network can then chat with the models on this Mac, and the prompts run here.

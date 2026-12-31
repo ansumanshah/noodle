@@ -97,6 +97,8 @@ extension ModelRunner {
     }
 
     func launch(_ id: String) throws {
+        // The server inherits this, so the prompts it saves on disk are readable by this user only.
+        umask(0o077)
         let (session, arguments) = try store.withLock("launch") { () -> (Session, [String]) in
             guard var session = readSession(), session.id == id, session.process == nil,
                   let identity = ProcessIdentity.read(getpid()) else {

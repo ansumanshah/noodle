@@ -75,6 +75,7 @@ expect 2 model run some-model --bogus
 expect 2 model keep-alive banana
 expect 2 model run some-model --keep-alive banana
 expect 2 model location --bad
+expect 2 model cache --bad
 expect 2 model pull --bad
 expect 2 model pull hf.co/malformed
 expect 2 model serve some-model --workloads 8.8.8.8

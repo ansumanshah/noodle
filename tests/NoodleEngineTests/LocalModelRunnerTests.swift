@@ -103,6 +103,15 @@ struct LocalModelRunnerTests {
         #expect(fixture.eventually { kill(runtime, 0) != 0 })
     }
 
+    /// llama.cpp saves its open chats on the first signal and quits at once on a second.
+    @Test func stopSignalsTheRuntimeOnce() throws {
+        let fixture = try RunnerFixture()
+        defer { fixture.cleanUp() }
+        try fixture.serve(keepAlive: "5m")
+        #expect(fixture.command(["stop"]).code == 0)
+        #expect(try String(contentsOf: fixture.home.appendingPathComponent("stop-signals"), encoding: .utf8) == "1")
+    }
+
     @Test func terminateDuringBackoffExitsPromptly() throws {
         let fixture = try RunnerFixture()
         defer { fixture.cleanUp() }

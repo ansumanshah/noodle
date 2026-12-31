@@ -26,6 +26,7 @@ extension RenderTests {
             ("settings-docker", CGSize(width: 710, height: 1000), nil, { AnyView(DockerSettings(env: $0)) }),
             ("settings-import", CGSize(width: 710, height: 480), nil, { AnyView(ImportSettings(env: $0)) }),
             ("settings-diagnostics", CGSize(width: 710, height: 480), nil, { AnyView(DiagnosticsSettings(env: $0)) }),
+            ("settings-models", CGSize(width: 710, height: 900), nil, { AnyView(ModelSettings(env: $0)) }),
             ("settings-resources", settings, nil, { AnyView(ResourcesSettings(env: $0)) }),
             ("settings-sharing", settings, nil, { AnyView(SharingSettings(env: $0)) }),
             ("settings-appearance", settings, nil, { _ in AnyView(AppearanceSettings()) }),

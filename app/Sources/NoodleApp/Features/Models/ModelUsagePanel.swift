@@ -56,7 +56,7 @@ struct ModelUsagePanel: View {
             } else { header("Cache", String(localized: "No reply yet"), level: .normal) }
             if let saved = cache.saved { cacheNote(saved) }
             if let disk = cache.disk {
-                cacheNote(disk).help("Chats that MLX models have read stay on disk, so they can be picked up again later")
+                cacheNote(disk).help("Chats that models have read stay on disk, so they can be picked up again later. Clear them in Settings, Models.")
             }
         }
     }

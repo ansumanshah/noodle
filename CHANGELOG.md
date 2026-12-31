@@ -21,6 +21,8 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - On a 16 GB M4 Mac mini, `bench/daily.py idle` can check one new model and engine combination after 15 minutes without input. Results stay on the Mac until you export them.
 - `noodle status` shows **Engine startup** settings. `noodle startup --login` starts the engine at sign-in; `--no-login` turns that off.
 
+- Models on llama.cpp save long prompts to disk, so a chat or coding agent resumes faster after a restart. `noodle model cache` shows the size of saved prompts, and `--clear` deletes them. Settings has the same button.
+
 ### Changed
 
 - Updated: Linux 6.18.71, SwiftTerm 1.99.7, GitHub Actions runner 2.339.1, Claude Code 2.1.358 and Codex 0.180.0.
@@ -30,6 +32,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 ### Fixed
 
 - Resizing a busy terminal no longer crashes the app.
+- Stopping a llama.cpp model no longer cuts it off before it saves the open chat.
 - A busy shared folder no longer stalls when many requests arrive at once. The fix comes from Linux 6.18.71.
 - **For You** matches MLX coding results to the whole model folder.
 - Jobs with the same name and finish time no longer share a log.

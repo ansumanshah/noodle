@@ -61,14 +61,14 @@ struct ModelUsageLive: View {
     /// Walks the cache folder when the panel opens and after a reply, not on the 2 s timer. The runtime writes a chat
     /// out after it has answered, so it looks once more a few seconds later.
     private func measureCache() async {
-        guard !env.demo, store.status.backend == .mlx else { cacheBytes = nil; return }
+        guard !env.demo else { cacheBytes = nil; return }
         guard env.sync.windowVisible, store.activity != .prompt else { return }
-        let folder = MLXServeLaunch.cacheDirectory(in: env.paths.root.appendingPathComponent("models"))
+        let folders = ModelPromptCache.directories(in: env.paths.root.appendingPathComponent("models"))
         for wait in [Duration.zero, .seconds(5)] {
             try? await Task.sleep(for: wait)
             guard !Task.isCancelled else { return }
             // Chats that begin the same share files on disk through hard links.
-            let bytes = await Task.detached { StorageUsage.allocatedBytes(of: folder, linkedOnce: true) }.value
+            let bytes = await Task.detached { folders.reduce(Int64(0)) { $0 + StorageUsage.allocatedBytes(of: $1, linkedOnce: true) } }.value
             guard !Task.isCancelled else { return }
             cacheBytes = bytes
         }

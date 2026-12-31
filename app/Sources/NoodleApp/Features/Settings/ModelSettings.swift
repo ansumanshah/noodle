@@ -15,6 +15,8 @@ struct ModelSettings: View {
     @State private var parallel = 0
     @State private var network: ModelNetworkAccess
     @State private var showPhone = false
+    @State private var savedPrompts: Int64 = 0
+    @State private var confirmingClear = false
 
     init(env: AppEnvironment) {
         self.env = env
@@ -70,6 +72,18 @@ struct ModelSettings: View {
             }
             .disabled(env.demo || busy)
             Section {
+                LabeledContent("On disk") { Text(savedPrompts == 0 ? String(localized: "None") : Fmt.bytes(Int(clamping: savedPrompts))).monospacedDigit() }
+                Button("Clear Saved Prompts…") { confirmingClear = true }.disabled(savedPrompts == 0)
+            } header: {
+                Text("Saved prompts")
+            } footer: {
+                Text("""
+                    Models keep what they have read on this Mac, so a long chat picks up quickly after a restart. This can include \
+                    text from chats you deleted. Unload the model before you clear it.
+                    """)
+            }
+            .disabled(env.demo || busy)
+            Section {
                 Toggle("Allow other devices to use my models", isOn: Binding(get: { network.on }, set: { value in
                     Task { await network.set(value) }
                 }))
@@ -96,7 +110,15 @@ struct ModelSettings: View {
         }
         .formStyle(.grouped)
         .sheet(isPresented: $showPhone) { ModelPhoneSheet(load: { await ModelPhoneLink.current(tailscale: $0) }) }
+        .confirmationDialog("Clear saved prompts?", isPresented: $confirmingClear, titleVisibility: .visible) {
+            Button("Clear Saved Prompts", role: .destructive) {
+                Task { await run(["model", "cache", "--clear"]); await measureSavedPrompts() }
+            }
+        } message: {
+            Text("Models read long chats again the next time. Your chats stay in place.")
+        }
         .onAppear(perform: load)
+        .task { await measureSavedPrompts() }
     }
 
     private func copyRow(_ title: LocalizedStringKey, _ value: String, secret: Bool = false) -> some View {
@@ -118,6 +140,11 @@ struct ModelSettings: View {
         keepAlive = ModelKeepAliveSetting.savedText(root: env.paths.root) ?? "5m"
         parallel = ModelParallelSetting.saved(root: env.paths.root) ?? 0
         missing = ModelLocation.unavailable(root: env.paths.root) != nil
+    }
+
+    private func measureSavedPrompts() async {
+        let folders = env.demo ? [] : ModelPromptCache.directories(in: env.paths.root.appendingPathComponent("models"))
+        savedPrompts = await Task.detached { folders.reduce(Int64(0)) { $0 + StorageUsage.allocatedBytes(of: $1, linkedOnce: true) } }.value
     }
 
     private func choose() {

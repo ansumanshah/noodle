@@ -169,6 +169,7 @@ let commandList: [CLICommand] = [
     c("model", "endpoint", "base URL and API key", "", ["--json"], json: true),
     c("model", "rm", "delete a model", "<id>"),
     c("model", "logs", "model runtime logs"),
+    c("model", "cache", "show the size of prompts saved on disk, or delete them", "", ["--clear"]),
     c("model", "location", "show or move the models folder", "[folder]", ["--reset"]),
     c("model", "pin", "keep a model loaded; idle unload skips it", "<id>", []),
     c("model", "unpin", "let a model idle-unload again", "<id>", []),

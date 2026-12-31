@@ -180,6 +180,19 @@ tensor list. Under memory pressure or with an unreadable size it is the tier: 99
 Context (`-c`, shared by llama-server's slots): Qwen 4 32K, 128K from 48 GB. Inkling 2 16K at 16 GB,
 32K from 24 GB. Both KV caches are q8_0.
 
+### Prompts saved on disk by llama.cpp
+
+`--cache-disk <home>/models/llama-cache --cache-disk-max-size <MiB>`: a tenth of free space, 2 to 8 GB, and off below
+10 GB free (`ModelPromptCache`). The folder is 0700 and `_exec` sets umask 077, because b13494 writes the files with
+the default mode (fixed upstream in 35700). llama.cpp removes damaged files and the oldest over the limit. Prompts under
+1,024 tokens are not saved. Not used for Dory or voice models. `noodle model cache --clear` empties this folder and the
+mlx-serve one, and refuses while a server runs, since a server saves its open chats when it stops.
+Stop signals the supervisor only, which passes it on once: b13494 quits without saving on a second signal.
+
+Measured on an M4 with 16 GB (2026-12-31, one run each, same answers), first reply after a restart: OpenFrogNano 4B
+Q4_K_M, 3,310 tokens through Noodle, 11.7 s and 2.3 s from disk (206 MB). Qwen 4 UD-IQ1_S with experts on the CPU, 1,558
+tokens on llama-server alone, 83 s and 14.5 s (273 MB).
+
 ### Prompt reuse on llama.cpp
 
 From the b13007 source, not yet measured. Paths are in llama.cpp at that tag. The pin is now b13494: the flags

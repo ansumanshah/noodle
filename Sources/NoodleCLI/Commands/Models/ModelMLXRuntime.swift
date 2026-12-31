@@ -53,6 +53,9 @@ enum ModelMLXRuntime {
                                                     expertBytes: experts) ?? (LlamaServer.needsLargeMac(model) ? nil : 0) else {
             throw CLIError(LlamaServer.tooLittleMemory)
         }
+        // Dory runs a separate build without the flag, and a voice model's prompts are unmeasured.
+        let diskCache = LlamaServer.architecture(ofGGUF: model) == "dory2" || projector != nil
+            ? [] : ModelPromptCache.llamaArguments(in: store.directory)
         return (LlamaServer.arguments(executable: session.executable, model: (url: model, alias: MLXServeLaunch.modelID(session.model)),
                                      endpoint: (host: session.host, port: session.port),
                                      keyFile: ModelAPIKey.keyFile(in: store.directory), cpuMoELayers: layers,
@@ -64,7 +67,7 @@ enum ModelMLXRuntime {
                                      physicalMemory: memory, architecture: LlamaServer.architecture(ofGGUF: model),
                                      parallel: ModelParallelSetting.saved(root: store.directory.deletingLastPathComponent()),
                                      kvBytesPerToken: LlamaServer.kvBytesPerToken(ofGGUF: model),
-                                     contextTokens: session.contextTokens, projector: projector),
+                                     contextTokens: session.contextTokens, projector: projector, diskCache: diskCache),
                 experts.count, weights)
     }
 

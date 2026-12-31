@@ -154,7 +154,8 @@ extension ModelRunner {
                     }
                 }
                 let target = session.ownsProcessGroup == true ? -process.pid : process.pid
-                if kill(target, SIGTERM) != 0, errno != ESRCH { throw modelPOSIXError() }
+                // Only the supervisor, which passes it on: a second signal makes llama.cpp quit without saving its chats.
+                if kill(process.pid, SIGTERM) != 0, errno != ESRCH { throw modelPOSIXError() }
                 let gone: () -> Bool = { !process.isLive && (target > 0 || kill(target, 0) != 0) }
                 if !waitFor(gone, seconds: 60) {
                     // A hung runtime ignores SIGTERM; escalate so Stop always works.
