@@ -3,10 +3,10 @@ import type { FaqItem } from './faq';
 // Copy for /data/. Every store below was started on Noodle and answered a request.
 
 export const dataFacts = [
-  { title: 'Start with data you know', text: 'Connect to a running database in Noodle, open a SQLite file or import connection settings from DataGrip or DBeaver. You can also try a sample project.' },
-  { title: 'Search tables and save results', text: 'Find a table by name or run a read-only query. Copy one row or the result with headings. Save CSV includes all returned rows, even when one is selected.' },
-  { title: 'Ask Apple Intelligence', text: 'In table chat, choose “On this Mac” to count rows, total a column or find an average. Review the calculation before you run it. Requires Apple Intelligence on this Mac.' },
-  { title: 'Check the chart', text: 'Edit a suggested question or follow-up before sending it to Claude. Check the metric, dates, grouping and filters underneath the question. On SQL databases, use Copy SQL to inspect the query.' },
+  { title: 'Start with data you know', text: 'Connect to a database running in Noodle, open a SQLite file, import from DataGrip or DBeaver, or try the sample.' },
+  { title: 'Search tables and save results', text: 'Find a table by name or run a read-only query. Copy a row or the result with headings. Save CSV includes all returned rows.' },
+  { title: 'Ask Apple Intelligence', text: 'In table chat, choose “On this Mac” to count, total or average. Review the calculation before you run it. Requires Apple Intelligence on this Mac.' },
+  { title: 'Check the chart', text: 'Check the metric, dates, grouping and filters under the question. On SQL databases, Copy SQL shows the query.' },
   { title: 'Review a question before sending', text: 'Preview what’s sent shows your question, table and column details and sample values that may go to Anthropic. Noodle does not include query result rows in that request.' },
   { title: 'Use a read-only login', text: 'Noodle limits queries to reads. Database engines enforce different safeguards, and server functions can have side effects. Give the connection only the permissions it needs.' },
 ];

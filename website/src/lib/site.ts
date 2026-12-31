@@ -21,7 +21,7 @@ export const siteConfig = {
   release: {
     version: '27.1.1',
     /** Feed metadata only (releases.xml); never rendered. */
-    date: '2027-01-01',
+    date: '2026-12-31',
     url: 'https://github.com/ansumanshah/noodle/releases/download/v27.1.1/Noodle-27.1.1.dmg',
     notes: 'https://github.com/ansumanshah/noodle/releases/tag/v27.1.1',
   },

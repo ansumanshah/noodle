@@ -40,7 +40,7 @@ export const pages: Record<ProductPage['id'], ProductPage> = {
     id: 'models',
     eyebrow: 'Noodle Models',
     title: 'Find a local model that fits your Mac.',
-    lede: 'Run MLX and GGUF models on Apple silicon. Compare replies to your own prompt and preview memory use before starting a chat.',
+    lede: 'Run MLX and GGUF models on Apple silicon. Compare replies and preview memory use before a chat.',
     caption: 'Library · Choose a goal, compare installed models and review chat settings.',
     alt: 'Noodle Models Library showing an Everyday recommendation, Compare and Auto Optimize with sample models.',
     stats: [
@@ -48,7 +48,7 @@ export const pages: Record<ProductPage['id'], ProductPage> = {
       { value: 'Offline', label: 'local chat after download', source: 'Use an installed model without network tools' },
     ],
     best: 'Choose by the work you do.',
-    bestText: 'Open Models → Library. Try the same task on two models before you decide which one to keep running.',
+    bestText: 'Open Models → Library and try one task on two models.',
     cases: [
       { title: 'For You', text: 'Choose Coding, Everyday, Speed or Low Memory. Noodle accounts for running containers and leaves Coding empty when no model passes enough unit tests.' },
       { title: 'Compare two replies', text: 'Stop the active server, pick two installed models and press Run Both. They run one at a time. Review the answers and timings without adding a chat to your history.' },
@@ -57,7 +57,7 @@ export const pages: Record<ProductPage['id'], ProductPage> = {
       { title: 'Import compatible weights', text: 'Choose a GGUF file, an MLX folder or a supported Hugging Face repository.', code: 'noodle model pull hf.co/<org>/<repo>' },
       { title: 'Chat with pictures, video and audio', text: 'Drop an image, video or audio clip into the message box, if the model supports it.' },
       { title: 'Ask from anywhere', text: 'Control-Option-Space opens a question box over any app. Shortcuts and Spotlight work too.' },
-      { title: 'Create images, speech and clips', text: 'Images, speech and short videos, generated on this Mac.' },
+      { title: 'Create images, speech and clips', text: 'All generated on this Mac.' },
       { title: 'Control memory and disk location', text: 'Unload after 30 seconds, 5 minutes or 1 hour. Keep downloads on an external drive.', code: 'noodle model location /Volumes/Fast/models' },
       { title: 'Share on your local network', text: 'Off by default. Devices on your network need your API key.', code: 'noodle model network on' },
     ],

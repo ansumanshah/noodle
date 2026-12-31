@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
-# The diff base for a push: the head of the newest successful `ci` push run on this branch that HEAD contains and
-# whose VM job ran, so commits from a red, cancelled or partly skipped run stay in the change until they are checked.
-# Prints `sha=<commit>` (for $GITHUB_OUTPUT), empty when there is no such run: the callers then check everything.
-# A failed lookup exits 1, so the job can be rerun instead of checking less than it should.
+# The diff base for a push: the newest successful `ci` push run on this branch that HEAD contains and whose VM job ran,
+# so commits from red, cancelled or partly skipped runs are still checked. Prints `sha=<commit>` (for $GITHUB_OUTPUT),
+# empty if none: callers then check everything. A failed lookup exits 1 so the job is rerun, not checked less.
 # Usage: scripts/ci-base.sh <branch>. Needs gh with GH_TOKEN (actions: read) and a full clone.
 set -uo pipefail
 head=$(git rev-parse HEAD) || exit 1

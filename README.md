@@ -40,7 +40,7 @@ If Homebrew asks you to trust the tap, [review it](https://github.com/ansumansha
 
 ## Run Redis
 
-Use a new Terminal window after app setup. These commands keep your current Docker context. Noodle pulls the image on first use and prints a free port on `127.0.0.1`. If you already have a container called `noodle-demo`, use a different name throughout.
+Use a new Terminal window after app setup. These commands keep your current Docker context and print a free port on `127.0.0.1`. If `noodle-demo` is taken, use another name throughout.
 
 ```sh
 noodle setup --no-use
@@ -50,7 +50,7 @@ noodle container exec noodle-demo -- redis-cli PING
 
 Look for **`PONG`**. Open **Containers → noodle-demo** to see its port and logs. You can also run `docker --context noodle ps` with the standard Docker CLI.
 
-When you're done, remove the demo container you created.
+Then remove the demo container.
 
 ```sh
 noodle container rm noodle-demo --yes
@@ -64,9 +64,7 @@ By default, Noodle waits for a Docker connection after login. Run `noodle status
 
 For persistent services, `noodle startup --login` runs `noodle start` once when you sign in to macOS. Keep the data disk available at login. Use `noodle startup --no-login` to turn this off. Both commands leave the current engine and Docker socket settings alone.
 
-On engine restart, eligible containers resume according to their restart policies. Compose checks `depends_on: condition: service_healthy` during `docker compose up`. Engine recovery can start services together. If a client gets a connection refusal, compare `docker --context noodle compose ps` with `docker --context noodle compose logs --timestamps` in the project directory. Have the client retry until the dependency is ready, with a bounded backoff.
-
-Noodle fits a workflow where you run services and inspect their data on the same Mac. Keep a database editor for changes to rows or schemas. For an Intel Mac, [Docker Desktop](https://docs.docker.com/desktop/setup/install/mac-install/) offers an Intel build.
+On engine restart, containers resume by their restart policies. Compose checks `depends_on: condition: service_healthy` only during `docker compose up`, so recovery can start services together. If a client gets a connection refusal, compare `docker --context noodle compose ps` with `docker --context noodle compose logs --timestamps` in the project directory. Have the client retry with a bounded backoff.
 
 ## What's inside
 
@@ -129,7 +127,7 @@ Noodle needs no root and edits no system files (no `/etc/resolver`, no `/etc/hos
 
 ## Components
 
-See the [architecture overview](docs/architecture/overview.md) for how these components fit together.
+See the [architecture overview](docs/architecture/overview.md).
 
 | Component | What it is |
 |---|---|

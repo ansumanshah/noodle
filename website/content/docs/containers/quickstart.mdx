@@ -22,7 +22,7 @@ noodle container exec noodle-demo -- redis-cli PING
 
 Look for **`PONG`**. In the app, select **Containers → noodle-demo** to inspect its port and logs. If the name is already in use, choose a new name for the run, exec and removal commands.
 
-When you’re done, remove only the container you just created.
+Then remove the demo container.
 
 ```sh
 noodle container rm noodle-demo --yes
@@ -50,7 +50,7 @@ Run this from a folder with a `compose.yaml` or `docker-compose.yml` file.
 
 ### One stack per git worktree
 
-Two worktrees of the same repository running the same compose file would collide on names, volumes and ports. In each worktree, run this once beside the compose file, then use Compose as usual:
+Worktrees running the same compose file collide on names, volumes and ports. Run this once beside the compose file in each:
 
 ```sh
 noodle stacks isolate --remap-ports
