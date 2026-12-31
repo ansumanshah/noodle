@@ -118,6 +118,7 @@ if [[ -n ${build_app:-} ]]; then
 fi
 cp "$root/NOTICE" "$app/Contents/Resources/NOTICE"
 cp "$root/app/Sources/NoodleApp/Resources/apps.json" "$app/Contents/Resources/apps.json"
+cp "$root/app/Sources/NoodleApp/Resources/m4-bugfix.json" "$app/Contents/Resources/m4-bugfix.json"
 cp "$root/LICENSE" "$app/Contents/Resources/LICENSE"
 # `noodle agent build` builds the coding sandbox from these.
 mkdir -p "$app/Contents/Resources/agent-sandbox"

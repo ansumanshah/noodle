@@ -219,6 +219,7 @@ Use Python 3.11+ on a base M4 Mac mini with 16 GB. Supply the folder containing 
 | `qwen4` | Qwen 4 35B-A3B UD-IQ1_S | llama.cpp b13494 |
 | `inkling` | Inkling 2 Mini UD-IQ2_XXS | llama.cpp b13494 |
 | `gemma` | Gemma 4 E4B 4-bit | mlx-serve 26.12.6 |
+| `gemma-gguf` | Gemma 4 E4B Q4_K_M | llama.cpp b13494 |
 | `glimmer` | Muse Glimmer 1.5 30B IQ2_XXS | llama.cpp b13494 |
 | `gemma12` | Gemma 4 12B 4-bit, optional | mlx-serve 26.12.6 |
 
@@ -230,6 +231,12 @@ python3 -B bench/bugfix_run.py qwen4 "$QWEN4_DIR"
 
 `--check` verifies the host, engine path, file sizes and memory admission. Run one model at a time. Add `--idle-only` for a background invocation after 15 minutes without input. It stops on input, memory pressure or more than 192 MiB of system swap growth. A slow run can take several invocations. Rerun the same command to resume clean checkpoints. CPU expert placement and GPU placement have separate checkpoints. The runner requires normal pressure, 2 GiB of headroom over resident weights, and at most 1 GiB of existing swap for packs with at least 6 GiB resident.
 
-Answers stay under `benchmarks/private/python-bugfix-v1` in the Noodle home. Only after replaying every graded answer does the runner atomically write a summary under `benchmarks/bugfix`. The six outcome codes mean unresolved (0), passed immediately (1), or passed on retry (2). Neither directory feeds the website publisher. Open or refresh the Models library to load new summaries.
+The optional `--mapped-cpu` profile runs GGUF on four CPU threads with file-backed weights, lazy reads, no repacking or GPU offload, and batches of 64 split into 32-token microbatches. It requires 5 GiB available at launch. Unlike a resident load it can run with existing swap. The monitor stops it below 2 GiB available, on pressure, or above 192 MiB of swap growth. Disk reads can dominate latency. Each placement has separate checkpoints. For `gemma-gguf`, supply the folder with Noodle’s `model.gguf` from [the pinned Unsloth revision](https://huggingface.co/unsloth/gemma-4-E4B-it-GGUF/blob/bfc15c382204943c3a8fff0c750b94ae2364d7a3/gemma-4-E4B-it-Q4_K_M.gguf).
+
+Answers stay under `benchmarks/private/python-bugfix-v1` in the Noodle home. Only after replaying every graded answer does the runner atomically write a summary under `benchmarks/bugfix`. The six outcome codes mean unresolved (0), passed immediately (1), or passed on retry (2). Open or refresh the Models library to load new summaries.
+
+For an idle job, pass a private JSON object mapping `gemma`, `gemma-gguf`, `inkling` and `qwen4` to their absolute pack directories. Run `python3 -B bench/bugfix_batch.py "$CONFIG"` from a scheduler. Each invocation waits for the next scheduled run if the Mac has seen input in the last 15 minutes. It resumes one unfinished family, rotates after each attempt and stops scheduling inference once all three have completed. A completed Gemma variant counts only for its own weights in the app. The batch writes `benchmarks/bugfix-status.json` and a local, replayed `benchmarks/m4-bugfix.json`. It never edits a checkout or sends results over the network.
+
+Run `python3 -B bench/bugfix_export.py` from a source checkout to replay the completed summaries and update `app/Sources/NoodleApp/Resources/m4-bugfix.json`. Review the file before committing. The app bundles this file and the static website exports the same data at `/data/m4-bugfix.json`. An empty array means there are no published runs.
 
 A pick must fit beside running containers and solve at least five fixes with four on the first attempt. Rank by fixes, first attempts, installation, decode speed and estimated memory in that order. A qualifying downloadable model appears in All. On this Mac only considers installed models. Auto Optimize requests thinking, 2,048 reply tokens and no tools. Noodle still chooses placement at launch according to available memory.

@@ -107,3 +107,16 @@ Mac mini M4, 16 GiB, macOS 27.3.1, llama.cpp b13494, [coding runner](../../bench
 Both unconstrained runs solved only the interval intersection. Extra function definitions and truncated reasoning failed the single-expression contract. The q8_0 run used 46 MB less peak process memory with the same score. Speed differences this small are inconclusive. The Mac already had about 2.9 GiB in swap. Qwen 4 failed admission before launch, so there is no fresh Qwen speed or coding score.
 
 To repeat these rows, run `python3 -B bench/coding.py lfm --unconstrained` then add `--cache f16`. The initial Nanbeige 4.3 3B load needed 4,713 MiB available and found 4,419 MiB. Later, memory pressure blocked the constrained-output comparison, free-form ask example and Nanbeige retry. No scores are assigned to skipped runs. The separate existing-engine client was checked against a synthetic loopback server.
+
+## Unit-tested repairs on a busy Mac mini (2026-12-31)
+
+Mac mini M4, 16 GiB, macOS 27.3.1. The [2,048-token test](../../bench/models-README.md#unit-tested-bug-fixes) uses six Python functions and six checks per function. These attempts used exclusive build slots. Other apps remained open. No session completed all six functions.
+
+| Pack | Configuration | Observation |
+|---|---|---|
+| Gemma 4 E4B 4-bit | mlx-serve 26.12.6, MLX | Deferred before launch. The runner measured 3,276 MiB available against a 6,988 MiB requirement. |
+| Gemma 4 E4B Q4_K_M | llama.cpp b13494, CPU mmap | Memory pressure reached level 2. The monitor stopped the server with 0 MiB of swap growth. |
+| Inkling 2 Mini UD-IQ2_XXS | llama.cpp b13494, CPU mmap | The eight-token warm-up decoded at 2.20 tok/s. Memory pressure reached level 2 during the first repair. The monitor stopped the server with 0 MiB of swap growth. |
+| Qwen 4 35B-A3B UD-IQ1_S | llama.cpp b13494, CPU mmap | Deferred before launch at pressure level 2 with 3,635 MiB available. |
+
+The first two CPU trials reserved 3 GiB at launch. After both pressure stops, the CPU profile requires 5 GiB available at launch and checks the 2 GiB reserve while running. A warm-up cannot establish task throughput. These observations describe one machine under load and carry no weight in For You.

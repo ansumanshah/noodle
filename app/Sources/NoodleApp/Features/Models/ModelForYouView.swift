@@ -47,7 +47,7 @@ struct ModelForYouView: View {
                 } else if goal == .coding {
                     VStack(alignment: .leading, spacing: Space.xxs) {
                         Text("No coding pick yet").font(.headline)
-                        Text("A model must fit in memory and pass unit tests for 5 of 6 fixes, including 4 on the first try.")
+                        Text("Each fix gets 2,048 tokens per attempt. A model must fit and solve 5 of 6 fixes, including 4 on the first try.")
                             .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     }
                 } else {

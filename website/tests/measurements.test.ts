@@ -1,6 +1,44 @@
 import { expect, test } from 'bun:test';
 import coding from '../public/data/m4-coding.json';
 import sql from '../public/data/m4-sqlite.json';
+import { models, profile, qualifies, repairs } from '../src/lib/bugfix';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { ModelMeasurements, ShortRepairs } from '../src/components/product/ModelMeasurements';
+
+test('Coding lists the three requested families and never promotes the speed test', () => {
+  const table = renderToStaticMarkup(createElement(ModelMeasurements));
+  for (const model of models) expect(table).toContain(model.name);
+  expect(table).toContain('2,048 tokens');
+  expect(table).not.toContain('m4-coding.json');
+  expect(table).not.toContain('128 tokens');
+  expect(table).not.toContain('LFM3');
+  const earlier = renderToStaticMarkup(createElement(ShortRepairs));
+  expect(earlier).toContain('<details');
+  expect(earlier).toContain('128 tokens');
+  expect(earlier).not.toContain(' open=');
+  expect(table.includes('m4-bugfix.json')).toBe(repairs.length > 0);
+});
+
+test('coding results use six verified outcomes and both recommendation thresholds', () => {
+  expect(qualifies({ solved: 6, first_pass: 3 })).toBe(false);
+  expect(qualifies({ solved: 4, first_pass: 4 })).toBe(false);
+  expect(qualifies({ solved: 5, first_pass: 4 })).toBe(true);
+  for (const run of repairs) {
+    const r = run.report;
+    expect(run).toMatchObject({ hardware: 'Mac16,10', memory: 16 * 1024 ** 3, chip: 'Apple M4' });
+    expect(r).toMatchObject({ model: run.receipt.logicalID, suite: 'python-bugfix-v1', max_tokens: 2048,
+      context: 4096, total: 6, thinking: true, temperature: 0, seed: 7, constrained: false });
+    expect(r.outcomes).toHaveLength(6);
+    expect(r.outcomes.every((n) => [0, 1, 2].includes(n))).toBe(true);
+    expect(r.outcomes.filter(Boolean)).toHaveLength(r.solved);
+    expect(r.outcomes.filter((n) => n === 1)).toHaveLength(r.first_pass);
+    expect(r.median_decode_tps).toBeGreaterThan(0);
+    expect(r.swap_growth_mib).toBeLessThanOrEqual(192);
+    expect(profile(run).setup).toContain(run.engine);
+    expect(JSON.stringify(run)).not.toMatch(/"answer"|"prompt"|\/Users\/|\/Volumes\//);
+  }
+});
 
 test('published SQLite statistics match the 30 recorded queries', () => {
   expect(sql).toMatchObject({ warmups: 5, rows: 100_000, groups: 10 });

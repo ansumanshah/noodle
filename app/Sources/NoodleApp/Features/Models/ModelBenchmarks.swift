@@ -97,7 +97,7 @@ struct ModelBenchmarks: Equatable, Sendable {
             let stop: String?
             let suite: String?
             let maxTokens, seed, cpuMoe: Int?
-            let thinking: Bool?
+            let thinking, mappedCpu: Bool?
             let temperature, seconds: Double?
             let outcomes: [Int]?
 
@@ -134,7 +134,12 @@ struct ModelBenchmarks: Equatable, Sendable {
             if bugFix {
                 guard r.verifiedBugFix, packBytes != nil, r.medianDecodeTps < 10000 else { return nil }
                 if mlx {
-                    guard r.cpuMoe == nil, bytes == receipt.bytes else { return nil }
+                    // The MLX receipt identifies the first file (often the chat template).
+                    // Match the library model against the size of the complete pinned folder.
+                    guard r.cpuMoe == nil, r.mappedCpu != true else { return nil }
+                } else if r.mappedCpu == true {
+                    guard engine == "llama.cpp", r.cache == "q8_0", r.cpuMoe == nil else { return nil }
+                    setup += " · CPU mmap"
                 } else {
                     guard engine == "llama.cpp", r.cache == "q8_0", let layers = r.cpuMoe, layers == 0 || layers == 99 else { return nil }
                     setup += layers == 0 ? " · GPU" : " · CPU MoE"
@@ -159,6 +164,12 @@ struct ModelBenchmarks: Equatable, Sendable {
         }
         let decoder = JSONDecoder()
         decoder.keyDecodingStrategy = .convertFromSnakeCase
+        if let url = Bundle.main.url(forResource: "m4-bugfix", withExtension: "json")
+            ?? Bundle.module.url(forResource: "m4-bugfix", withExtension: "json"),
+           let bytes = try? Data(contentsOf: url),
+           let published = try? decoder.decode([Record].self, from: bytes) {
+            data.runs += published.compactMap { $0.run(bugFix: true) }
+        }
         for file in files {
             if Task.isCancelled { break }
             guard let info = try? file.resourceValues(forKeys: keys), info.isRegularFile == true,

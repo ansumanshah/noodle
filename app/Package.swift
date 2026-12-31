@@ -22,7 +22,8 @@ let package = Package(
             .product(name: "NoodleAgent", package: "Noodle"),
             .product(name: "NoodleData", package: "Noodle"),
             .product(name: "SwiftTerm", package: "SwiftTerm"),
-        ], resources: [.process("Resources/Localizable.xcstrings"), .process("Resources/apps.json")]),
+        ], resources: [.process("Resources/Localizable.xcstrings"), .process("Resources/apps.json"),
+                       .process("Resources/m4-bugfix.json")]),
         .testTarget(name: "NoodleAppTests", dependencies: [
             "NoodleApp",
             .product(name: "NoodleCore", package: "Noodle"),

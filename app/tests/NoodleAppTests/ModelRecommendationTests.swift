@@ -103,6 +103,39 @@ import Testing
         #expect(pick(1 << 30) == nil)
     }
 
+    @Test func codingMatchesTheWholeMLXPackAndSeparatesCPUProfiles() async throws {
+        let home = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        let directory = home.appending(path: "benchmarks/bugfix")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: home) }
+        let raw = """
+        {"date":"2027-01-02","hardware":"Mac16,10","memory":17179869184,"chip":"Apple M4","engine":"mlx-serve",
+        "receipt":{"logicalID":"fixture","bytes":17336},"packBytes":5179239349,
+        "report":{"model":"fixture","server":"26.12.6","cache":"default","context":4096,"total":6,"first_pass":4,
+        "solved":5,"first_file_bytes":17336,"median_decode_tps":31.2,"swap_growth_mib":0,"constrained":false,
+        "peak_footprint":"1.5 GB","suite":"python-bugfix-v1","max_tokens":2048,"outcomes":[1,2,1,1,0,1],
+        "thinking":true,"seed":7,"temperature":0,"seconds":70.2,"cpu_moe":null}}
+        """
+        let file = directory.appending(path: "2027-01-02-fixture.json")
+        try Data(raw.utf8).write(to: file)
+        let mlx = LocalModel(id: "fixture", name: "MLX", bytes: Self.gemma.bytes, installed: true, downloadable: false, backend: .mlx)
+        let tiny = LocalModel(id: "fixture", name: "Partial", bytes: 17336, installed: true, downloadable: false, backend: .mlx)
+        let data = await ModelBenchmarks.load(home: home)
+        #expect(data.coding(mlx).first?.qualifiesForCoding == true)
+        #expect(data.coding(tiny).isEmpty)
+        let cpu = raw.replacingOccurrences(of: "mlx-serve", with: "llama.cpp")
+            .replacingOccurrences(of: "26.12.6", with: "b13494").replacingOccurrences(of: "default", with: "q8_0")
+            .replacingOccurrences(of: #""cpu_moe":null"#, with: #""cpu_moe":null,"mapped_cpu":true"#)
+        let gguf = LocalModel(id: "fixture", name: "GGUF", bytes: Self.gemma.bytes, installed: true, downloadable: false)
+        try Data(cpu.utf8).write(to: file)
+        let mapped = await ModelBenchmarks.load(home: home)
+        #expect(mapped.coding(gguf).first?.setup.contains("CPU mmap") == true)
+        #expect(mapped.coding(mlx).isEmpty)
+        try Data(cpu.replacingOccurrences(of: "null", with: "99").utf8).write(to: file)
+        let invalid = await ModelBenchmarks.load(home: home)
+        #expect(invalid.coding(gguf).isEmpty)
+    }
+
     @Test func noScoreForOtherWeightsAndNoUnsafePick() {
         let other = LocalModel(id: Self.liquid.id, name: "LFM", bytes: 11, installed: true, downloadable: true)
         let gguf = LocalModel(id: Self.gemma.id, name: "Gemma", bytes: 10, installed: true, downloadable: true)
