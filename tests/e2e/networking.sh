@@ -42,6 +42,31 @@ t_network_alias_resolves_to_the_container() {
   wait_for 20 d exec e2e-alc wget -qO- http://api
   eq "$(d exec e2e-alc wget -qO- http://api)" hi
 }
+# The name has to be there before the process is: some programs look themselves up once, and quit when that fails.
+# Starts overlap, because a busy guest is what made the gap long enough to lose.
+t_network_container_finds_its_own_alias_as_its_first_act() {
+  local w; for w in 1 2 3 4 5; do d network create --internal "e2e-self$w" >/dev/null; done
+  for w in 1 2 3 4 5; do
+    (for _ in $(seq 1 20); do
+      d run --rm --network "e2e-self$w" --network-alias self "$IMG" sh -c 'nslookup -type=a self. 2>&1 | grep -qE "^Address: [0-9.]+$" && echo found || echo missing'
+    done) >"$E2E_BASE/self$w" 2>&1 &
+  done
+  wait
+  eq "$(cat "$E2E_BASE"/self[1-5] | sort | uniq -c | tr -s ' ')" " 100 found"
+}
+# The new container starts while the old one, which had its address, is still being removed.
+take_over() { d run -d --name "$1" --network e2e-take --ip 172.31.21.9 "$IMG" sleep 60 || { d rm -f "$1"; return 1; }; }
+t_network_container_that_takes_over_an_address_keeps_its_name() {
+  d network create --subnet 172.31.21.0/24 e2e-take >/dev/null
+  local i; for i in $(seq 1 15); do
+    d run -d --rm --name "e2e-old$i" --network e2e-take --ip 172.31.21.9 "$IMG" sleep 60 >/dev/null
+    d kill "e2e-old$i" >/dev/null
+    wait_for 5 take_over "e2e-new$i"
+    sleep 0.1
+    has "$(d exec "e2e-new$i" nslookup -type=a "e2e-new$i." 2>&1)" "Address: 172.31.21.9"
+    d rm -f "e2e-new$i" >/dev/null
+  done
+}
 t_network_connect_and_disconnect_a_running_container() {
   d network create e2e-n4 >/dev/null
   sleeper e2e-cd

@@ -54,6 +54,7 @@ extension Engine {
                 c.error = "\(error)"
                 containers[id] = c
             }
+            for n in Set((containers[id]?.endpoints ?? [:]).values.map(\.networkID)) { if let net = networks[n] { await syncDNS(net) } }
             scheduleSave(); refreshBusy()
             if let e = error as? EngineError { throw e }
             if let g = error as? GuestError { throw EngineError.internalError("\(g.message)") }
@@ -127,6 +128,8 @@ extension Engine {
         }
         spec.layers = image.layers.reversed().map(\.digest)
         let (op, args) = try GuestRequests.create(container: id, spec: spec)
+        // Before the process runs: it may look up its own name at once.
+        for n in Set(c.endpoints.values.map(\.networkID)) { if let net = networks[n] { await syncDNS(net) } }
         // One round trip when the guest does not hold the container yet and nothing has to run in between.
         let started = try await createInGuest(image, usedCache: usedLayerCache, op, args, thenStart: secondary.isEmpty, in: rt)
         rt.containers.insert(id)
@@ -140,10 +143,9 @@ extension Engine {
         c.oomKilled = false; c.exitCode = 0
         containers[id] = c
         // The state change and its event stay together. A container that joins this one's network namespace may
-        // start during the DNS sync below, and its start event must not come first.
+        // start right after this returns, and its start event must not come first.
         emit("container", "start", id: id, attributes: containerAttributes(c))
         startHealth(id)
-        for n in Set(c.endpoints.values.map(\.networkID)) { if let net = networks[n] { await syncDNS(net) } }
         scheduleSave(); refreshBusy()
     }
 

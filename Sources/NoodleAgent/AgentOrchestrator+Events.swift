@@ -46,6 +46,7 @@ extension AgentOrchestrator {
                 meta?.note = "Claude Code reported apiKeySource \(source.isEmpty ? "none" : source), expected \(Self.expectedKeySource); stopped"
                 if stopReason == nil { stopReason = .failed }
             case .text(let text): lastMessage = text
+            case .gatewayError(let message): proxyError = message
             case .result(let subtype, let isError, let cost, _, let summary):
                 if config.local, isError, summary.hasPrefix("Prompt is too long") {
                     meta?.note = "The task needed to read more at once than \(config.model) can hold. Try a smaller task, or a larger model."

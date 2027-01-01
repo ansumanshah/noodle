@@ -13,14 +13,19 @@ extension Engine {
         rt.nets.insert(n.id)
     }
 
-    /// Push the DNS records for every running container on the network (names, aliases, short id).
+    /// Push the DNS records for every running or starting container on the network (names, aliases, short id). A starting
+    /// one counts once it has an address, so its process finds its own name from the first instruction, as with Docker.
     /// Each VM only gets the containers it runs: names resolve inside one VM.
     func syncDNS(_ n: NetworkRecord) async {
         // The default bridge has no name resolution, the same as Docker's: only links reach names there.
         guard n.driver == "bridge", !n.builtin else { return }
+        // One at a time: each call replaces the whole list, so an older list must not arrive last.
+        let key = "dns:" + n.id
+        await lock(key)
+        defer { unlock(key) }
         for rt in runtimes where rt.nets.contains(n.id) {
             var records: [JSONValue] = []
-            for c in containersOn(n) where runtime(for: c) === rt {
+            for c in containers.values where (c.isRunningLike || starting.contains(c.id)) && runtime(for: c) === rt {
                 guard let e = c.endpoints[n.name], !e.ip.isEmpty || e.ip6 != nil else { continue }
                 var names = Set([c.name, c.shortID] + e.aliases)
                 if !c.config.Hostname.isEmpty { names.insert(c.config.Hostname) }
@@ -31,7 +36,7 @@ extension Engine {
                     records.append(.object(record))
                 }
             }
-            _ = try? await rt.guest.call(GuestOp.dnsSet, ["network": .string(n.name), "records": .array(records)])
+            _ = try? await rt.guest.call(GuestOp.dnsSet, ["network": .string(n.name), "records": .array(records)], boot: false)
         }
     }
 

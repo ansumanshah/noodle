@@ -1944,7 +1944,8 @@ pub fn remove(id: []const u8) Fail!void {
         if (other.used and other.state == .running and other.netns == c.netns) shared_netns = true;
     }
     for (&c.nets) |*cn| if (cn.used) {
-        // A container that runs now may have taken an address this one had: its names stay.
+        // A container that runs now may have taken an address this one had: its names stay. Once this one has started,
+        // the host clears its names when it ends, and one about to start may already have the address.
         const name = cn.name[0..cn.nlen];
         var ip = cn.ip;
         var ip6 = cn.ip6;
@@ -1953,7 +1954,7 @@ pub fn remove(id: []const u8) Fail!void {
             if (slots.holds(&other.nets, name, "ip", ip)) ip = null;
             if (slots.holds(&other.nets, name, "ip6", ip6)) ip6 = null;
         }
-        if (net.findNet(name)) |n| net.removeRecordsFor(n, ip, ip6);
+        if (!c.nets_old) if (net.findNet(name)) |n| net.removeRecordsFor(n, ip, ip6);
         // Private namespace teardown deletes its veths; explicit deletion waits on kernel RCU.
         if (cn.attached and shared_netns) net.deleteLinkByName(cn.host_if[0..cn.hlen]);
     };

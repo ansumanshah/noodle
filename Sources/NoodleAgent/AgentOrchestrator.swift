@@ -23,6 +23,8 @@ public final class AgentOrchestrator: @unchecked Sendable {
     var stopReason: AgentRunStatus?
     var eventsHandle: FileHandle?
     var lastMessage: String?
+    /// The proxy's own reason when it stops before it is ready.
+    var proxyError: String?
 
     public init(config: AgentRunConfig, docker: DockerCLI, store: AgentRunStore, keySource: AgentKeySource?, git: String = "/usr/bin/git", noodle: String = "") {
         self.config = config
@@ -189,7 +191,11 @@ public final class AgentOrchestrator: @unchecked Sendable {
         while Date() < deadline {
             if lock.withLock({ proxyReady }) { return }
             try checkCancelled()
-            if !proxy.isRunning { throw AgentError.docker("the proxy container exited before it was ready") }
+            if !proxy.isRunning {
+                proxy.wait()  // for its last line
+                let reason = lock.withLock { proxyError }.map { ": \($0)" } ?? ""
+                throw AgentError.docker("the proxy container exited before it was ready\(reason)")
+            }
             Thread.sleep(forTimeInterval: 0.05)
         }
         throw AgentError.docker("the proxy container was not ready after \(Int(proxyReadyTimeout))s")
