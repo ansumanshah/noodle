@@ -9,7 +9,7 @@ Call a model on your Mac through an OpenAI-compatible API at `http://models.nood
 noodle model endpoint
 ```
 
-Every model request needs the key, which stays the same until `noodle model key --rotate` replaces it. One model is active at a time. The context is 32,768 tokens when the server starts with an MLX model and 4,096 with a GGUF model; stop the server to change it.
+Every model request needs the key, which stays the same until `noodle model key --rotate` replaces it. One model is active at a time. The context is 32,768 tokens for an MLX model, or 16,384 when memory is short. A GGUF model gets 4,096 to 131,072, depending on the model and your memory; `contextTokens` in `noodle model status --json` shows it.
 
 ## Endpoints
 
@@ -90,6 +90,6 @@ NOODLE_API_KEY=$(noodle model key) codex --profile noodle
 
 Your own agent settings are not changed. The Claude Code file holds the server key and is readable by your user only; the Codex file holds no key. A shell that already exports `ANTHROPIC_BASE_URL` overrides the Claude Code file.
 
-Use an MLX model for agents. An agent sends 15,000 to 25,000 tokens of instructions before your first word, which does not fit the 4,096-token GGUF context. Your own plugins and connectors can push it past the MLX limit too.
+An agent sends 15,000 to 25,000 tokens of instructions before your first word, so use a model that reports a context of at least 32,768. MLX models do unless memory is short. Your own plugins and connectors can push it past that too.
 
 Chats in the app's Models section are stored on this Mac. Past 30 conversations, the oldest unpinned chat is deleted.

@@ -66,7 +66,7 @@ export const pages: Record<ProductPage['id'], ProductPage> = {
       { q: 'Can I compare models on a 16 GB Mac?', a: 'Yes, if each model fits individually. Noodle starts and stops one comparison session at a time. The two sets of weights do not need to fit together.', link: { href: '/benchmarks/mac-mini-m4-16gb/', label: 'Mac mini M4 measurements' } },
       ...plainFaq,
       { q: 'How do my own apps use it?', a: 'noodle model endpoint prints a URL, a model ID and a key. Any OpenAI or Anthropic client works.' },
-      { q: 'Can other devices use my models?', a: 'Only if you turn it on. Every request needs your key, and the connection is plain HTTP, so use a network you trust.' },
+      { q: 'Can other devices use my models?', a: 'Only if you turn it on. Every request needs your key, and others on the network can read plain HTTP. Use the HTTPS address Noodle also offers, or a network you trust.' },
     ],
   },
   containers: {

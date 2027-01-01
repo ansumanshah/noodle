@@ -110,7 +110,7 @@ noodle help --json        # every command as JSON
 | `noodle diagnostics [--list] [-o FILE] [--output FILE] [--json]` | write a scrubbed archive (`--json`) |
 | `noodle migrate-disk [--dry-run]` | back up and convert an old data disk |
 | `noodle import <source> [--list] [--images] [--volumes] [--containers] [--all] [--only a,b] [--on-conflict skip\|overwrite\|rename] [--retries N] [--dry-run] [--json]` | copy from another engine (`--json`) |
-| `noodle try [folder] [-f FILE] [--file FILE] [--from SOURCE] [--timeout SECONDS] [--yes] [--json]` | try a Compose project (`--json`) |
+| `noodle try [folder] [-f FILE] [--file FILE] [--from SOURCE] [--timeout SECONDS] [--yes] [--json]` | try a Compose project (`--json`, asks first; `--yes` skips) |
 | `noodle agent build [--codex]` | build the sandbox image, for Claude Code or for Codex |
 | `noodle agent run <folder> --task TEXT [--interactive] [--task-file FILE] [--local MODEL] [--budget USD] [--timeout DUR] [--model ID] [--effort LEVEL] [--cpus N] [--memory SIZE] [--allow-host NAME] [--no-registries] [--no-project-settings] [--keep] [--allow-large-budget] [--json]` | run a task on a copy of a folder, or work there with Claude Code (`--json`) |
 | `noodle agent allow [SITE] [--project FOLDER] [--remove]` | allow one site for every run on a project, or list what is allowed |
@@ -187,7 +187,7 @@ noodle help --json        # every command as JSON
 - **start** and **stop** control the engine now. After a stop, the next Docker connection starts it again. If `noodle status` reports manual startup after an app update, run the app's newer CLI, `/Applications/Noodle.app/Contents/Helpers/noodle setup --no-use`. It refreshes the terminal copy and keeps your Docker context.
 - **startup**: `noodle startup --login` starts the engine at each macOS sign-in, `noodle startup --no-login` turns that off. Container restart policies decide which services resume.
 - **uninstall**: keeps data unless you pass `--delete-data`.
-- **model**: `noodle model network [on|off|--json]` controls whether other devices can use your models. GGUF `run` and `serve` accept `--keep-alive`; `serve` also accepts `--port` and `--workloads`. `run` reads prompts from piped standard input.
+- **model**: `noodle model network [on|off|--json]` controls whether other devices can use your models. `run` and `serve` accept `--keep-alive`; `serve` also accepts `--port`, `--workloads` and `--min-context`. `run` reads prompts from piped standard input.
 - **import**: copies from a Docker context, a Unix socket or a running `podman` machine. Stop volume writers before copying.
 - **share**: `remove --restart` ends access for the privileged VM and the Kubernetes node now, not at their next restart.
 - **runners**: `clean` frees disk tier by tier and never asks; it exits 1 if a deletion failed.
@@ -241,8 +241,8 @@ Every `noodle` group uses the same codes.
 | `3` | the engine is not running or not reachable |
 {/* cli-exit-codes:end */}
 
-- A declined confirmation and a timeout also exit 1.
-- A command that needs a confirmation but has no terminal exits 2: pass `--yes` (`-y`, `-f` and `--force` also work).
+- A declined confirmation and a timeout also exit 1. `noodle try` exits 0 when you decline.
+- A command that needs a confirmation but has no terminal exits 2: pass `--yes`. `-y`, `-f` and `--force` also work, except that `noodle try` reads `-f` as a Compose file and has no `--force`.
 - `noodle kubernetes status --json` always exits 0 and reports the state in the document.
 - A command that runs `docker`, `kubectl` or `noodle-machine` exits 127 when that program is missing and 126 when it cannot be run.
 - `noodle machine shell` exits 255 when it loses the connection to the machine.

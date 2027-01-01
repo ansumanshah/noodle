@@ -87,6 +87,7 @@ Noodle downloads these files only on demand. Pinned tools and images are checked
 | Docker Model CLI 1.2.10 (Docker's registry) | first `docker model` | not measured |
 | kubectl 1.37.4 (`dl.k8s.io`) | setup, when no `kubectl` is on your PATH | not measured |
 | act 0.2.99 (`github.com/nektos/act`) | `noodle tools install act` | not listed |
+| actionlint 1.7.12 (`github.com/rhysd/actionlint`), ShellCheck 0.12.0 (`github.com/koalaman/shellcheck`) | first `noodle workflows check` | not measured |
 | BuildKit v0.35.2 image (`moby/buildkit`) | first native build | not measured |
 | Grype 0.124.0, Syft 1.58.0 (`github.com/anchore`) | first `scan` or `sbom` | not measured |
 | Vulnerability database | first `scan` | about 3.2 GB on disk |
@@ -104,7 +105,7 @@ noodle tools remove
 ```
 
 - Files go to `~/.noodle/tools` (or `$NOODLE_HOME/tools`). Setup links plugins into `~/.docker/cli-plugins` (or `$DOCKER_CONFIG/cli-plugins`) only when that name is free, so Docker Desktop's links and your own binaries are preserved.
-- A bare `noodle tools install` skips `kubectl` and `act`. Both are linked into `~/.local/bin` when the name is free; `--no-link` skips the link for `act`.
+- A bare `noodle tools install` skips `kubectl`, `act`, actionlint and ShellCheck. Name one to download it and link it into `~/.local/bin` when the name is free. `--no-link` makes no links at all.
 - `noodle tools remove` deletes `~/.noodle/tools`, including BuildKit support, and only the links Noodle made.
 - `noodle uninstall` removes Noodle's links and keeps downloaded tools. `noodle uninstall --delete-data --yes` deletes them along with all other Noodle data.
 - `NOODLE_TOOLS_MIRROR` replaces the download host; the SHA-256 pins still apply.

@@ -46,7 +46,7 @@ Three choices, all about not running anything that does not need to run:
 - **The daemon has no timers.** `noodled` waits on its socket. Nothing in it fires on a schedule while it is idle.
 - **No process per container.** Containers live inside the one VM. The Mac sees no extra process for each one.
 
-Asleep, the daemon holds 6.6 to 7.1 MB of physical memory and the VM helper holds nothing. The next `docker run` boots the VM again in about 137 ms, so you do not have to remember to start it.
+Asleep, the daemon holds 4.9 to 6.5 MB of physical memory and the VM helper holds nothing. The next `docker run` boots the VM again in about 137 ms, so you do not have to remember to start it.
 
 The waking cost is not hidden either. A `docker run` after an idle minute took 260 ms through the docker CLI, and about 100 ms of that is macOS starting the docker binary itself after sitting idle.
 

@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 export default function Page() {
   return (
     <>
-      <PageSchema path="/apps/" name="All four apps" description={intro.description} />
+      <PageSchema path="/apps/" name="All four apps" description={intro.description} aboutNoodle={false} />
       <AppsPage self="noodle" />
     </>
   )

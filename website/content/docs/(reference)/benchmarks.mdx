@@ -66,13 +66,13 @@ One M4 Mac mini, every engine at 4 vCPUs and 2048 MiB, one engine up at a time, 
 | `docker build`, cached | 124.13 ms | 445.02 ms | 243.67 ms | 136.37 ms | 139.90 ms | 486.66 ms | tie |
 | amd64 `docker run` | 18.37 ms | 59.89 ms | 138.66 ms | 130.95 ms | 129.37 ms | 117.23 ms | Noodle, 3.3× |
 | Idle wakeups | 0/s | 15.94/s | 15.56/s | 14.35/s | 13.91/s | 49.95/s | Noodle |
-| Network, one iperf stream | 3.08 Gbit/s | 38.01 Gbit/s | 36.18 Gbit/s | 2.80 Gbit/s | 4.24 Gbit/s | 1.40 Gbit/s | tie |
+| Network, one iperf stream | 3.08 Gbit/s | 38.01 Gbit/s | 36.18 Gbit/s | 2.80 Gbit/s | 4.24 Gbit/s | 1.40 Gbit/s | tie, Kiri and OrbStack |
 
 Only Noodle and OrbStack put their VM to sleep. A `docker run` after an idle minute took 260 ms on Noodle and 301 ms on OrbStack through the CLI; the dedicated wake test, which leaves out the CLI's own start, measures 137 ms on Noodle.
 
-Noodle loses on bind-mount file reads and small-file creates against OrbStack (Apple's virtiofs server costs four host round trips per create), on `--network none` and exec latency against Kiri by 6 to 29 percent on rows under 15 ms, and on raw network throughput against Kiri and OrbStack. Every row, with the rule's verdict, is in the [raw data](/data/engines.json).
+Noodle loses on bind-mount file reads and small-file creates against OrbStack (Apple's virtiofs server costs four host round trips per create), on `--network none` and exec latency against Kiri by 6 to 29 percent on rows under 15 ms, and on raw network throughput against Kiri and OrbStack. The [raw data](/data/engines.json) holds the median of each engine's passes; this table pools the passes, so its figures differ by a few percent.
 
-Idle, after its VM slept, Noodle's daemon used 6.5 to 7.1 MB of physical memory and nothing else stayed resident ([raw samples](/data/daemon-footprint.json)).
+Idle, after its VM slept, Noodle's daemon used 4.9 to 6.5 MB of physical memory and nothing else stayed resident ([raw samples](/data/daemon-footprint.json)).
 
 <span id="daily-work"></span>
 

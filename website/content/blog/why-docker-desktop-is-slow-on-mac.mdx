@@ -45,7 +45,7 @@ Ten idle Alpine containers, host memory counted with macOS `footprint` across th
 
 An idle wakeup is the CPU leaving a low-power state because a process asked it to. With no containers running, Docker Desktop's processes woke the CPU 14.35 times a second. Noodle's woke it zero times, because its VM goes to sleep and the daemon has no timers. The [idle wakeups post](/blog/idle-wakeups-docker-mac/) shows how to measure this yourself.
 
-Asleep, Noodle's daemon holds 6.6 to 7.1 MB. The next `docker run` wakes the VM in about 137 ms.
+Asleep, Noodle's daemon holds 4.9 to 6.5 MB. The next `docker run` wakes the VM in about 137 ms.
 
 ## File sharing is not the whole story
 

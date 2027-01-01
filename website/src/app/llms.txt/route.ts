@@ -10,7 +10,7 @@ const intro = `# Noodle
 > ${siteConfig.description} Apache-2.0, Apple silicon, macOS 26 or later.
 
 - Install: \`brew install --cask ansumanshah/tap/noodle\`, or the DMG from ${siteConfig.release.notes} (version ${siteConfig.release.version}, macOS 26 or later)
-- Try a Compose project without moving anything: \`noodle setup --no-use\`, then \`noodle try\` in its folder. It compares a copy with the current Docker engine and removes the copy
+- Try a Compose project without moving anything: \`noodle setup --no-use\`, then \`noodle try\` in its folder. It compares a copy with the current Docker engine and removes the copy. It asks first: a service that sends mail or calls other systems does so in the copy too, so pass \`--yes\` only after the user agrees
 - Source: https://github.com/${siteConfig.repo}
 - Models: MLX and GGUF behind an OpenAI and Anthropic compatible endpoint on localhost (\`noodle model run qwen3.5-4b\`, \`noodle model endpoint\`)
 - Containers: the \`docker\` CLI, Compose and Buildx work against Noodle's Docker Engine API. [Options that differ](${siteConfig.origin}/docs/containers/migrating.md)

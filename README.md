@@ -101,7 +101,7 @@ An M4 Mac mini, every engine at 4 CPUs and 2 GiB, one engine at a time, with the
 | CPU wakeups while idle | **0/s** | 14/s | 16/s | 14/s | 50/s |
 | Network, one stream | 3.1 Gbit/s | 2.8 Gbit/s | **36 Gbit/s** | 4.2 Gbit/s | 1.4 Gbit/s |
 
-Where Noodle loses: OrbStack is faster on files in mounted folders, `npm install` included. Kiri is slightly faster at `docker exec` and at containers without a network. Ollama writes replies about 1.3× faster with a small model and uses about half the memory.
+Where Noodle loses: OrbStack is faster on files in mounted folders, `npm install` included. Kiri is slightly faster at `docker exec` and at containers without a network. With the same small GGUF model, Ollama writes replies about 1.3× faster and uses about half the memory.
 
 Measured with Noodle 26.11.8, Docker Desktop's engine 29.9.3, OrbStack's 29.8.2, Colima's 29.5.2 and Podman 6.2.1. The 7 MB is the engine process after its VM sleeps, from a [separate run](https://getnoodle.dev/data/daemon-footprint.json). Read [every result and the method](https://getnoodle.dev/docs/benchmarks/), or [run it yourself](bench/README.md).
 

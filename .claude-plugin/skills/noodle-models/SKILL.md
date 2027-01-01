@@ -33,7 +33,7 @@ noodle model serve qwen3.5-4b
 noodle model endpoint --json
 ```
 
-`endpoint` gives the base URL, the model ID and the API key. Read them from there every time; the base URL is usually `http://models.noodle.local/v1` and falls back to another port when port 80 is taken. One model is active at a time, so `serve` replaces the running one. The context is 4,096 tokens.
+`endpoint` gives the base URL, the model ID and the API key. Read them from there every time; the base URL is usually `http://models.noodle.local/v1` and falls back to another port when port 80 is taken. One model is active at a time, so `serve` replaces the running one. The context depends on the model and the memory: read `contextTokens` in `noodle model status --json`.
 
 Done when `noodle model status --json` shows `"phase":"ready"` and a request with the key returns 200.
 

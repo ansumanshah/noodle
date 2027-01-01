@@ -268,7 +268,7 @@ export const comparePages: ComparePage[] = [
     lede: 'Rancher Desktop puts Docker or containerd and Kubernetes in an Electron app on three platforms. Noodle does Docker and k3s on Apple silicon only, in a SwiftUI app.',
     points: [
       { title: 'docker run in 14.7 ms', text: 'Warm, through the docker CLI, on an M4 Mac mini.' },
-      { title: 'About 7 MB when idle', text: 'With the VM asleep the daemon holds 6.5 to 7.1 MB and never wakes the CPU.' },
+      { title: 'About 7 MB when idle', text: 'With the VM asleep the daemon holds 4.9 to 6.5 MB and never wakes the CPU.' },
       { title: 'k3s when you ask', text: 'noodle kubernetes start runs a single-node cluster on the same engine. Off by default.' },
       { title: 'Plus local models and CI', text: 'The same app runs AI models and GitHub Actions runners. Ignore those tabs if you only want containers.' },
     ],

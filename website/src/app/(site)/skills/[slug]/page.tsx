@@ -40,7 +40,7 @@ export default async function SkillDetailPage({
 
   return (
     <>
-      <PageSchema path={`/skills/${skill.slug}/`} name={skill.heading} description={skill.seoDescription} type="TechArticle" parents={[{ name: 'Skills', path: '/skills/' }]} extra={{ dateModified: skillsUpdated }} />
+      <PageSchema path={`/skills/${skill.slug}/`} name={skill.heading} description={skill.seoDescription} type="TechArticle" aboutNoodle={skill.requiresNoodle} parents={[{ name: 'Skills', path: '/skills/' }]} extra={{ dateModified: skillsUpdated }} />
       <article className={`tone-${skill.tone}`}>
         <div className="wash py-12 md:py-16">
           <div className="shell max-w-3xl">

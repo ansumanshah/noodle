@@ -8,7 +8,9 @@ import { PageSchema } from '@/components/site/PageSchema';
 
 const path = '/benchmarks/mac-mini-m4-16gb/';
 const title = 'Mac mini M4 16 GB benchmarks for local models and SQLite';
-const description = 'Compare Dory 2.0 4B, OpenFrogNano 4B, Qwen 4, Inkling 2 Mini and Gemma 4 on six Python fixes with 2,048 tokens per attempt on a 16 GB Mac mini M4.';
+const description = repairs.length
+  ? 'Compare Dory 2.0 4B, OpenFrogNano 4B, Qwen 4, Inkling 2 Mini and Gemma 4 on six Python fixes with 2,048 tokens per attempt on a 16 GB Mac mini M4.'
+  : 'Short coding repairs by local models and a timed SQLite query on a 16 GB Mac mini M4, with the method for a longer Python bug-fix test.';
 
 export const metadata: Metadata = {
   title, description, alternates: { canonical: path },

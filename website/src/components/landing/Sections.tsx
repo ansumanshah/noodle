@@ -90,7 +90,7 @@ export function TryProject() {
     <section aria-labelledby="try-title" className="shell mt-20 md:mt-24">
       <h2 id="try-title" className="display text-balance text-[clamp(2rem,4.4vw,3rem)]">Try your own project</h2>
       <p className="mt-3 max-w-[60ch] text-muted">
-        Keep your project running on your current Docker engine, then run this in its folder. Noodle starts a copy, compares the state of each service and removes the copy. Your containers, volumes and files stay as they are.
+        Keep your project running on your current Docker engine, then run this in its folder. Noodle starts a copy, compares the state of each service and removes the copy. Your containers, volumes and files stay as they are. A service that sends mail or calls other systems does so in the copy too.
       </p>
       <Command command="noodle try" className="mt-6 w-full max-w-[27rem]" />
       <Link href="/docs/containers/migrating/" className="mt-4 inline-flex items-center gap-1 text-sm font-medium text-[var(--accent-ink)] hover:underline">

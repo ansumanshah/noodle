@@ -28,7 +28,7 @@ Two details worth knowing. The Claude Code file holds the server key and only yo
 
 ## Why MLX
 
-An agent sends 15,000 to 25,000 tokens of instructions before your first word: tool descriptions, rules, the files it has read. That fits in the 32,768-token context Noodle gives MLX models. It does not fit in the 4,096-token context of a GGUF model. Plugins and connectors in your own agent setup add to the prompt and can push it past even the larger limit.
+An agent sends 15,000 to 25,000 tokens of instructions before your first word: tool descriptions, rules, the files it has read. That fits in the 32,768-token context Noodle gives MLX models when memory allows. A GGUF model gets between 4,096 and 131,072, depending on the model and your memory, so check before you pick one. Plugins and connectors in your own agent setup add to the prompt and can push it past even the larger limit.
 
 ## How slow is it?
 

@@ -69,6 +69,8 @@ export interface PageFacts {
   parents?: Crumb[];
   /** Links this page lists, for index pages. */
   items?: Crumb[];
+  /** False on pages that are not about Noodle alone. */
+  aboutNoodle?: boolean;
   faq?: FaqItem[] | { q: string; a: string }[];
   /** Extra properties for the page node, such as datePublished. */
   extra?: Node;
@@ -76,7 +78,7 @@ export interface PageFacts {
 
 const isArticle = (type: string) => type.endsWith('Article') || type === 'BlogPosting';
 
-export function pageGraph({ path, name, description, type = 'WebPage', parents = [], items, faq, extra }: PageFacts): Node {
+export function pageGraph({ path, name, description, type = 'WebPage', parents = [], items, aboutNoodle = true, faq, extra }: PageFacts): Node {
   const url = at(path);
   const trail = [{ name: 'Home', path: '/' }, ...parents, { name, path }];
   const page: Node = {
@@ -87,7 +89,7 @@ export function pageGraph({ path, name, description, type = 'WebPage', parents =
     description,
     inLanguage: 'en',
     isPartOf: { '@id': ids.site },
-    about: { '@id': ids.app },
+    ...(aboutNoodle ? { about: { '@id': ids.app } } : {}),
     publisher: { '@id': ids.publisher },
     ...(isArticle(type) ? { mainEntityOfPage: url, author: { '@type': 'Person', name: siteConfig.author }, isAccessibleForFree: true } : {}),
     ...(items ? { mainEntity: { '@type': 'ItemList', itemListElement: items.map((item, i) => ({ '@type': 'ListItem', position: i + 1, name: item.name, url: at(item.path) })) } } : {}),

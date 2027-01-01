@@ -1,3 +1,4 @@
+import { siteConfig } from '@/lib/site';
 import Link from 'next/link';
 import type { Metadata } from 'next';
 import { Bars } from '@/components/ui/Bars';
@@ -36,7 +37,8 @@ export default function ResourceBenchmarks() {
           mainEntity: {
             '@type': 'Dataset',
             name: 'Ten containers on one Mac mini M4: memory, CPU and warm start',
-            description: 'Host memory, host CPU and warm start times for Noodle and other Mac container engines, three Linux boots per engine.',
+            description: 'Host memory, host CPU and warm start times for Noodle and OrbStack, three Linux boots per engine.',
+            creator: { '@type': 'Person', name: siteConfig.author },
             license: 'https://www.apache.org/licenses/LICENSE-2.0',
             distribution: { '@type': 'DataDownload', encodingFormat: 'application/json', contentUrl: 'https://getnoodle.dev/data/fresh-boot-resources.json' },
           },
