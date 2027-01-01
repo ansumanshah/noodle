@@ -4,6 +4,10 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+### Fixed
+
+- In **Jobs**, a job that ends while the page is open shows its result instead of staying on “Live log”.
+
 ## [27.1.1]
 
 ### Added

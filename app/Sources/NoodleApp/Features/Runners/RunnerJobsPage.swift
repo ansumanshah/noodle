@@ -23,23 +23,7 @@ struct RunnerJobsPage: View {
             } else {
                 HSplitView {
                     ScrollView {
-                        LazyVStack(spacing: Space.xxs) {
-                            ForEach(live) { runner in
-                                HStack(spacing: Space.s) {
-                                    JobGlyph(job: nil, running: true)
-                                    VStack(alignment: .leading, spacing: Space.xxs) {
-                                        Text(runner.repo.isEmpty ? runner.name : runner.repo).lineLimit(1)
-                                        Text("Live log").font(.callout).foregroundStyle(.secondary)
-                                    }
-                                }
-                                .selectableRow(selected: selectedID == runner.id) { selectedID = runner.id }
-                            }
-                            ForEach(rows.map { (id: RunnerRows.jobID($0), job: $0) }, id: \.id) { id, job in
-                                row(job).selectableRow(selected: selectedID == id) { selectedID = id }
-                            }
-                        }
-                        .padding(Space.s)
-                        .selectionKeys(ids, selection: $selectedID)
+                        RunnerJobList(live: live, done: rows, selectedID: $selectedID)
                     }
                     .frame(minWidth: BuildsPage.listMinWidth, idealWidth: RunnerJobMetrics.listWidth, maxWidth: RunnerJobMetrics.listMaxWidth)
                     detail.frame(minWidth: BuildsPage.detailMinWidth, maxWidth: .infinity, maxHeight: .infinity)
@@ -56,6 +40,63 @@ struct RunnerJobsPage: View {
         .motion(Motion.standard, value: selectedID)
     }
 
+    @ViewBuilder private var detail: some View {
+        if let runner = live.first(where: { $0.id == selectedID }) {
+            LiveRunnerLog(env: env, runner: runner).id(runner.id)
+        } else if let job = selected {
+            RunnerJobDetail(env: env, job: job).id(RunnerRows.jobID(job))
+        } else {
+            EmptyState(symbol: "list.bullet.rectangle", title: String(localized: "Select a job"), message: "", compact: true)
+        }
+    }
+}
+
+/// Live runners, then finished jobs. One `ForEach`: a job keeps its ID when it ends, and a lazy stack with a second
+/// `ForEach` for finished jobs went on showing its live row.
+struct RunnerJobList: View {
+    let live: [RunnerRows.Live]
+    let done: [RunnerJobRecord]
+    @Binding var selectedID: String?
+
+    private enum Row: Identifiable {
+        case live(RunnerRows.Live), done(RunnerJobRecord)
+
+        var id: String {
+            switch self {
+            case .live(let runner): runner.id
+            case .done(let job): RunnerRows.jobID(job)
+            }
+        }
+    }
+
+    private var rows: [Row] { live.map(Row.live) + done.map(Row.done) }
+
+    var body: some View {
+        LazyVStack(spacing: Space.xxs) {
+            ForEach(rows) { item in
+                Group {
+                    switch item {
+                    case .live(let runner): liveRow(runner)
+                    case .done(let job): row(job)
+                    }
+                }
+                .selectableRow(selected: selectedID == item.id) { selectedID = item.id }
+            }
+        }
+        .padding(Space.s)
+        .selectionKeys(rows.map(\.id), selection: $selectedID)
+    }
+
+    private func liveRow(_ runner: RunnerRows.Live) -> some View {
+        HStack(spacing: Space.s) {
+            JobGlyph(job: nil, running: true)
+            VStack(alignment: .leading, spacing: Space.xxs) {
+                Text(runner.repo.isEmpty ? runner.name : runner.repo).lineLimit(1)
+                Text("Live log").font(.callout).foregroundStyle(.secondary)
+            }
+        }
+    }
+
     private func row(_ job: RunnerJobRecord) -> some View {
         HStack(spacing: Space.s) {
             JobGlyph(job: RunnerLastJob(name: job.name, url: job.url, conclusion: job.conclusion, at: job.at), running: false)
@@ -69,16 +110,6 @@ struct RunnerJobsPage: View {
                 Text(RunnerRows.duration(job.seconds)).monospacedDigit()
             }
             .font(.callout).foregroundStyle(.secondary).lineLimit(1)
-        }
-    }
-
-    @ViewBuilder private var detail: some View {
-        if let runner = live.first(where: { $0.id == selectedID }) {
-            LiveRunnerLog(env: env, runner: runner).id(runner.id)
-        } else if let job = selected {
-            RunnerJobDetail(env: env, job: job).id(RunnerRows.jobID(job))
-        } else {
-            EmptyState(symbol: "list.bullet.rectangle", title: String(localized: "Select a job"), message: "", compact: true)
         }
     }
 }

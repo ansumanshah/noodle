@@ -2,6 +2,7 @@ import AppKit
 import SwiftUI
 import Testing
 @testable import NoodleApp
+import NoodleRunners
 
 /// Every suite that draws pixels sits in here, so they run one at a time (renders share the process appearance) and
 /// `swift test --skip RenderTests` (`just test-app-fast`) leaves them all out. PNGs land in `app/.build/render/`.
@@ -195,6 +196,41 @@ extension RenderTests {
             #expect(log.visibleRect.minY == 0)
         }
 
+        /// A job that ends while the page is open must look the same as on a page opened afterwards, not stay "Live log".
+        @Test func finishedJobLeavesTheLiveRows() async throws {
+            let size = CGSize(width: 320, height: 200)
+            func window(_ jobs: ShownJobs) -> NSWindow {
+                let window = NSWindow(contentRect: CGRect(origin: .zero, size: size), styleMask: [.titled], backing: .buffered, defer: false)
+                window.isReleasedWhenClosed = false
+                window.appearance = NSAppearance(named: .aqua)
+                window.contentView = NSHostingView(rootView: ShownJobList(jobs: jobs))
+                window.setContentSize(size)
+                return window
+            }
+            func picture(_ window: NSWindow, _ name: String) async throws -> Data {
+                let host = try #require(window.contentView as? NSHostingView<ShownJobList>)
+                try await Task.sleep(for: .milliseconds(400))
+                let rep = RenderHarness.capture(host, size: size, dark: false, compositeAppKitControls: false, scale: 1)
+                try rep.representation(using: .png, properties: [:])?.write(to: RenderHarness.outputDir.appendingPathComponent("jobs-\(name).png"))
+                return rep.bitmapBytes
+            }
+            try FileManager.default.createDirectory(at: RenderHarness.outputDir, withIntermediateDirectories: true)
+            let jobs = ShownJobs(), page = window(jobs)
+            defer { page.close() }
+            let before = try await picture(page, "live")
+            jobs.done = jobs.live.map {
+                RunnerJobRecord(repo: $0.repo, name: "unit tests", url: "", conclusion: "success", at: .now.addingTimeInterval(-3_600),
+                                kind: .macos, seconds: 94, log: $0.id)
+            }
+            jobs.live = []
+            let after = try await picture(page, "ended")
+            let reopened = window(jobs)
+            defer { reopened.close() }
+            let fresh = try await picture(reopened, "reopened")
+            #expect(RenderHarness.changedPixels(before, fresh) > 300)
+            #expect(RenderHarness.changedPixels(after, fresh) < 50, "the finished jobs still show their live rows")
+        }
+
         @Test func failedRunnerJobAtNarrowWidth() async {
             let env = await Fixture.loaded()
             env.nav.route = .runnerJobs
@@ -217,4 +253,16 @@ extension RenderTests {
             #expect(green > 400, "runners-overview: the on switch must stay green (\(green) green pixels): \(r.png.path)")
         }
     }
+}
+
+/// The Jobs list with data a test can change while it is shown.
+@MainActor @Observable private final class ShownJobs {
+    var live = [RunnerRows.Live(name: "noodle-macos-1", repo: "acme/web"), .init(name: "noodle-macos-2", repo: "acme/web")]
+    var done: [RunnerJobRecord] = []
+}
+
+private struct ShownJobList: View {
+    let jobs: ShownJobs
+    @State private var selectedID: String?
+    var body: some View { ScrollView { RunnerJobList(live: jobs.live, done: jobs.done, selectedID: $selectedID) }.environment(\.productTone, WorkspaceStyle.runners) }
 }
