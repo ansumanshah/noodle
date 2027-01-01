@@ -228,11 +228,15 @@ struct ModelStore {
         }
     }
 
-    func stage<T>(_ action: (URL) throws -> T) throws -> T {
-        // Never create a missing custom folder: an unplugged drive would put the weights on the startup disk.
+    /// Never create a missing custom folder: an unplugged drive would put the weights on the startup disk.
+    func requireWeightsFolder() throws {
         if let customWeights, !files.fileExists(atPath: customWeights.path) {
             throw CLIError("the model folder \(customWeights.path) is not available. Connect its drive or change it with 'noodle model location'")
         }
+    }
+
+    func stage<T>(_ action: (URL) throws -> T) throws -> T {
+        try requireWeightsFolder()
         let staging = scratch.appendingPathComponent(".stage-\(UUID().uuidString)", isDirectory: true)
         try files.createDirectory(at: staging, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
         defer { try? files.removeItem(at: staging) }

@@ -212,6 +212,8 @@ func cmdModel(_ args: [String]) {
             out(try modelKeepAliveCommand(args.count == 2 ? args[1] : nil))
         case _ where args.first == "parallel" && args.count <= 2:
             out(try modelParallel(Array(args.dropFirst()), root: paths.root))
+        case _ where args.first == "splash":
+            if let text = try modelSplash(Array(args.dropFirst()), store: store, root: paths.root, report: emitModelPullProgress) { out(text) }
         case ["key"], ["key", "--rotate"]:
             try modelKey(args, store: store, runner: runner)
         case ["network"], ["network", "--json"], ["network", "on"], ["network", "off"]:
@@ -270,7 +272,9 @@ private func modelIDCommand(_ args: [String], store: ModelStore, runner: ModelRu
         }
         out("Installed \(args[2])")
     case "rm" where args.count == 2:
+        let companion = (try? store.path(for: id)).flatMap(ModelSplash.companion(forModelAt:))
         try store.withLock("operation") { try runner.remove(id) }
+        if let companion { try? store.withLock("splash") { try store.removeSplashCompanion(companion) } }
         out("Removed \(id)")
     case "serve":
         let (options, chosen) = try modelMinContextOption(Array(args.dropFirst(2)))

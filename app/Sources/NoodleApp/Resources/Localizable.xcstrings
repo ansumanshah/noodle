@@ -50119,6 +50119,40 @@
         }
       }
     },
+    "Needs a companion model. License: %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "需要配套模型。许可证：%@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Precisa de um modelo complementar. Licença: %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "補助モデルが必要です。ライセンス: %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Braucht ein Begleitmodell. Lizenz: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Necesita un modelo complementario. Licencia: %@"
+          }
+        }
+      }
+    },
     "Needs a search model" : {
       "localizations" : {
         "zh-Hans" : {
@@ -54473,6 +54507,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ninguna de tus carpetas"
+          }
+        }
+      }
+    },
+    "None of your models run on Splash. It runs the MLX versions of Qwen 4 35B, Qwen3.8 27B, Qwen3.6 35B and Muse Glimmer 1.5 30B." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的模型都不支持 Splash。它可运行 Qwen 4 35B、Qwen3.8 27B、Qwen3.6 35B 和 Muse Glimmer 1.5 30B 的 MLX 版本。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhum dos seus modelos funciona com o Splash. Ele executa as versões MLX de Qwen 4 35B, Qwen3.8 27B, Qwen3.6 35B e Muse Glimmer 1.5 30B."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Splash で動くモデルがありません。対応しているのは Qwen 4 35B、Qwen3.8 27B、Qwen3.6 35B、Muse Glimmer 1.5 30B の MLX 版です。"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keines deiner Modelle läuft mit Splash. Es unterstützt die MLX-Versionen von Qwen 4 35B, Qwen3.8 27B, Qwen3.6 35B und Muse Glimmer 1.5 30B."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ninguno de tus modelos funciona con Splash. Ejecuta las versiones MLX de Qwen 4 35B, Qwen3.8 27B, Qwen3.6 35B y Muse Glimmer 1.5 30B."
           }
         }
       }
@@ -64381,6 +64449,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Leyendo…"
+          }
+        }
+      }
+    },
+    "Reads long prompts faster on some big models. Apps that ask those models for JSON, forced tool calls or embeddings get an error while this is on. Applies the next time a model starts." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "让部分大模型更快读取长提示词。开启后，向这些模型请求 JSON、强制工具调用或嵌入的 App 会收到错误。下次启动模型时生效。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lê prompts longos mais rápido em alguns modelos grandes. Com isto ativado, apps que pedem JSON, chamadas de ferramenta obrigatórias ou embeddings a esses modelos recebem um erro. Vale a partir da próxima vez que um modelo iniciar."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一部の大きなモデルで長いプロンプトを速く読み込みます。オンの間、これらのモデルに JSON、強制ツール呼び出し、埋め込みを求めるアプリはエラーになります。次にモデルを起動したときから有効です。"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liest lange Prompts bei einigen großen Modellen schneller. Solange dies aktiv ist, erhalten Apps einen Fehler, die von diesen Modellen JSON, erzwungene Werkzeugaufrufe oder Embeddings anfordern. Gilt ab dem nächsten Start eines Modells."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lee más rápido los prompts largos en algunos modelos grandes. Mientras está activado, las apps que piden a esos modelos JSON, llamadas obligatorias a herramientas o embeddings reciben un error. Se aplica la próxima vez que se inicie un modelo."
           }
         }
       }
@@ -76777,6 +76879,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Límite de gasto alcanzado"
+          }
+        }
+      }
+    },
+    "Splash" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Splash"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Splash"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Splash"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Splash"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Splash"
           }
         }
       }
@@ -93809,6 +93945,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Usar Noodle desde otras apps"
+          }
+        }
+      }
+    },
+    "Use Splash for models that support it" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "对支持的模型使用 Splash"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar o Splash em modelos compatíveis"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "対応するモデルで Splash を使う"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Splash für Modelle verwenden, die es unterstützen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar Splash con los modelos compatibles"
           }
         }
       }

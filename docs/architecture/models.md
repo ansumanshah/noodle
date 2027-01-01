@@ -122,7 +122,7 @@ mlx-serve --model-dir <home>/models/mlx-home/models \
   --model-dir <home>/models/mlx-home/huggingface --serve --host <host> --port <port> \
   --api-key-env NOODLE_MODEL_API_KEY --api-key-strict \
   --prefix-cache-mem <RAM/32, 256 MB to 2 GB> --prefix-cache-disk <10% of free space, 2 to 32 GB> \
-  --llama-cache-entries 1 --ctx-size <32768; 16384 for GGUF below 16 GB> --no-plugins --log-file off \
+  --llama-cache-entries 1 --ctx-size <32768; 16384 for GGUF below 16 GB> --allow-origins "*" [--no-splash] --no-plugins --log-file off \
   [--idle-evict-secs <keep-alive seconds>]
 ```
 
@@ -252,6 +252,16 @@ A value is passed as `-np N` (llama-server) or `--max-concurrent N` (mlx-serve).
 launch argument, so it applies the next time a model server starts. It affects llama-server
 (with `--kv-unified`, which an explicit `-np` would otherwise turn off, cutting each slot to n_ctx/N)
 and MLX models; GGUF models served inside mlx-serve are not affected.
+
+## Splash
+
+`noodle model splash [on | off | get <model> | --json]` (Settings > Models > Splash) saves `models/splash.json`, off by
+default. Off passes `--no-splash`. Splash answers a request for JSON mode, forced tool calls, embeddings, penalties or a
+reasoning limit with an error that says to turn it off. It runs on M3 or newer with macOS 26.4, and Noodle offers it from
+32 GB (`ModelSplash.Mac`). Only four families have a companion seen loading upstream; each is pinned by revision and
+SHA-256 in `ModelSplash.companions`, stored in `<models folder>/.splash/<repo>` and linked into
+`mlx-home/.mlx-serve/drafters`, where mlx-serve looks. Without its companion a model stays on MLX. The companion is not in
+Noodle's own memory estimate; `--max-resident-mem` covers it. No speed measured here: the test Mac has 16 GB.
 
 ## Idle eviction and stop
 

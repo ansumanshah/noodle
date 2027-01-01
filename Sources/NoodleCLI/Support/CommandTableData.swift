@@ -177,6 +177,7 @@ let commandList: [CLICommand] = [
     c("model", "profile", "named sampling, thinking and system-prompt setups for a model", "add <name> --model <id> | list | rm <name>",
       ["--temperature N", "--top-p N", "--top-k N", "--min-p N", "--thinking on|off", "--system TEXT", "--json"]),
     c("model", "parallel", "show or set how many requests a model serves at once", "[1-16]", ["--reset"]),
+    c("model", "splash", "show or set the faster engine for some big MLX models, on Macs with 32 GB or more", "[on|off|get <model>|rm <model>]", ["--json"], json: true),
     c("model", "key", "print the API key", "", ["--rotate"]),
     c("model", "network", "show or set LAN access, or share through Tailscale", "[on|off|--json|tailscale on|off]", json: true),
     c("names", "list", "names the engine serves (same as `noodle names`)", "", ["--json"], json: true),

@@ -114,13 +114,17 @@ extension ModelsPageStore {
 
     func download(_ command: Command,
                   onProgress: @MainActor (LocalModelPullProgress) -> Void) async throws -> CLI.Result {
+        try await Self.streamDownload(["model"] + command.arguments, timeout: command.timeout, onProgress: onProgress)
+    }
+
+    /// Runs a `--progress-json` download and passes on its progress. Cancelling the task stops it.
+    static func streamDownload(_ arguments: [String], timeout: TimeInterval,
+                               onProgress: @MainActor (LocalModelPullProgress) -> Void) async throws -> CLI.Result {
         guard let executable = CLI.locate() else {
             throw ModelPageError(message: String(localized: "The noodle command line tool was not found."))
         }
         let (events, continuation) = AsyncStream<LocalModelPullProgress>.makeStream(bufferingPolicy: .bufferingNewest(1))
-        let arguments = ["model"] + command.arguments
         let environment = ProcessInfo.processInfo.environment
-        let timeout = command.timeout
         async let result: CLI.Result = {
             defer { continuation.finish() }
             return await CLI.stream(executable: executable.path, arguments, environment: environment, timeout: timeout) { line in

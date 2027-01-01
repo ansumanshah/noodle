@@ -677,6 +677,27 @@ Source: https://huggingface.co/ddalcu/LTX-2.5-MLX-Serve-4bit
 Use: On-demand text-to-video model for Models > Create; listed as too big on 16 GB Macs
 Note: Not open source. LTX-2 Community License: free for entities under 10 million USD yearly revenue, larger companies need a paid license except for non-commercial use. LICENSE.md ships in the pack.
 
+splash-qwen4-35b c57d1bbcaafd9d1f76926faeec721d46328d4272
+Licence: Apache-2.0
+Source: https://huggingface.co/incoai/Qwen4-35B-A3B-DFlash2
+Use: Optional companion model for the Splash engine, downloaded only when asked for
+
+splash-qwen3.8-27b d66211060e653c1629d7570274dc1460eff0a71f
+Licence: Apache-2.0
+Source: https://huggingface.co/incoai/Qwen3.8-27B-DFlash2
+Use: Optional companion model for the Splash engine, downloaded only when asked for
+
+splash-qwen3.6-35b 16e70c84c925519c27cbb3b5874709d081820ce6
+Licence: Apache-2.0
+Source: https://huggingface.co/incoai/Qwen3.6-35B-A3B-DFlash2
+Use: Optional companion model for the Splash engine, downloaded only when asked for
+
+splash-muse-glimmer-30b f8417c127ef82fd30337acd210ea2a89c9f9f65c
+Licence: Apache-2.0
+Source: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-assistant
+Use: Optional companion model for the Splash engine, downloaded only when asked for
+Note: Also carries Meta's Muse Glimmer usage policy (USAGE_POLICY.md in the repository).
+
 
 Website (getnoodle.dev)
 

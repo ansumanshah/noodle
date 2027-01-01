@@ -35,6 +35,7 @@ enum ModelMLXRuntime {
         for model in store.list(includeCatalog: false) {
             _ = try MLXServeLaunch.modelLink(id: model.id, weights: store.path(for: model.id), in: store.directory)
         }
+        try ModelSplash.link(weights: store.weights, models: store.directory)
     }
 
     /// Also returns how many layers have experts and the mapped weight bytes, for status.
@@ -90,7 +91,9 @@ enum ModelMLXRuntime {
                                         contextTokens: session.contextTokens,
                                         // Never above the GPU working set, the runtime's own default cap.
                                         maxResidentBytes: modelBudgetEnforced
-                                            ? min(ModelMemoryBudget.bytes(totalMemory: total), total / 3 * 2) : nil)
+                                            ? min(ModelMemoryBudget.bytes(totalMemory: total), total / 3 * 2) : nil,
+                                        splash: ModelSplash.Mac.current.runsSplash
+                                            && ModelSplash.enabled(root: store.directory.deletingLastPathComponent()))
     }
 
     /// Call right before exec, after anything in this process has read the real HOME.

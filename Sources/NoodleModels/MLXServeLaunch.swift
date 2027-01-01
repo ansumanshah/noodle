@@ -96,7 +96,7 @@ public enum MLXServeLaunch {
                                  idleEvictSeconds: UInt32?, physicalMemory: UInt64, network: Bool = false,
                                  backend: LocalModelBackend = .llamaCPP, freeDiskBytes: UInt64 = 20 << 30,
                                  parallel: Int? = nil, contextTokens window: Int? = nil,
-                                 maxResidentBytes: UInt64? = nil) -> [String] {
+                                 maxResidentBytes: UInt64? = nil, splash: Bool = false) -> [String] {
         var arguments = [executable] + modelDirectories.flatMap { ["--model-dir", $0.path] } + ["--serve",
                          // The runtime binds all interfaces unless told otherwise. Network access is the only wildcard bind;
                          // the key flags below stay on either way, so a non-loopback peer always needs the key.
@@ -113,6 +113,7 @@ public enum MLXServeLaunch {
                          // The memory guard reads requests_running from /metrics.json before it unloads.
                          "--metrics"]
         if kvQuantizes(physicalMemory: physicalMemory) { arguments += ["--kv-quant", "8", "--llama-kv-quant", "q8"] }
+        if !splash { arguments.append("--no-splash") }
         if let maxResidentBytes { arguments += ["--max-resident-mem", "\(maxResidentBytes >> 20)MB"] }
         if let parallel { arguments += ["--max-concurrent", String(parallel)] }
         if let idleEvictSeconds, idleEvictSeconds > 0 {

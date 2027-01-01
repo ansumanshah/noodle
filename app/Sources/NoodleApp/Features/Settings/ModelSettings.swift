@@ -71,6 +71,7 @@ struct ModelSettings: View {
                 Text("Memory")
             }
             .disabled(env.demo || busy)
+            SplashSettingsLive(demo: env.demo)
             Section {
                 LabeledContent("On disk") { Text(savedPrompts == 0 ? String(localized: "None") : Fmt.bytes(Int(clamping: savedPrompts))).monospacedDigit() }
                 Button("Clear Saved Prompts…") { confirmingClear = true }.disabled(savedPrompts == 0)

@@ -53,6 +53,9 @@ import Testing
         #expect(!list.contains("--model"))
         #expect(value(after: "--llama-cache-entries", in: list) == "1")
         #expect(list.contains("--no-plugins"))
+        #expect(list.contains("--no-splash"))
+        // Any page may ask, but only with the key.
+        #expect(list.argument(after: "--allow-origins") == "*" && list.contains("--api-key-strict"))
         #expect(list.contains("--metrics"))
         #expect(value(after: "--log-file", in: list) == "off")
         #expect(!list.contains("--no-prevent-sleep"))

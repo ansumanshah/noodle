@@ -64,6 +64,7 @@ noodle help --json        # every command as JSON
 | `noodle model keep-alive [duration] [--reset]` | show or set the idle unload time |
 | `noodle model profile add <name> --model <id> \| list \| rm <name> [--temperature N] [--top-p N] [--top-k N] [--min-p N] [--thinking on\|off] [--system TEXT] [--json]` | named sampling, thinking and system-prompt setups for a model |
 | `noodle model parallel [1-16] [--reset]` | show or set how many requests a model serves at once |
+| `noodle model splash [on\|off\|get <model>\|rm <model>] [--json]` | show or set the faster engine for some big MLX models, on Macs with 32 GB or more (`--json`) |
 | `noodle model key [--rotate]` | print the API key |
 | `noodle model network [on\|off\|--json\|tailscale on\|off]` | show or set LAN access, or share through Tailscale (`--json`) |
 | `noodle names list [--json]` | names the engine serves (same as `noodle names`) (`--json`) |
