@@ -5,7 +5,8 @@
 <h1 align="center">Noodle</h1>
 
 <p align="center">
-Run Docker containers, chat with local models, explore databases and host GitHub Actions jobs in one native Mac app.
+Run Docker containers, local AI models, databases and GitHub Actions jobs in one native Mac app.<br>
+<code>docker run</code> in 14.7 ms. The engine uses about 7 MB while idle. Free at work. <a href="#measured-on-one-mac">How it was measured</a>.
 </p>
 
 <p align="center">
@@ -16,7 +17,7 @@ Run Docker containers, chat with local models, explore databases and host GitHub
 </p>
 
 <p align="center">
-  <a href="https://getnoodle.dev/docs/">Documentation</a> · <a href="docs/architecture/overview.md">Architecture</a> · <a href="https://github.com/ansumanshah/noodle/releases">Releases</a> · <a href="README.zh-CN.md">简体中文</a>
+  <a href="#install">Install</a> · <a href="https://getnoodle.dev/docs/">Documentation</a> · <a href="#commands">Commands</a> · <a href="docs/architecture/overview.md">Architecture</a> · <a href="https://github.com/ansumanshah/noodle/releases">Releases</a> · <a href="README.zh-CN.md">简体中文</a>
 </p>
 
 <picture>
@@ -37,6 +38,19 @@ brew install --cask ansumanshah/tap/noodle
 ```
 
 If Homebrew asks you to trust the tap, [review it](https://github.com/ansumanshah/homebrew-tap), run `brew trust ansumanshah/tap` if you trust it, then repeat the install.
+
+## Try it on your own project
+
+Already use another Docker engine? Keep it running, open a folder that has a Compose file and run:
+
+```sh
+noodle setup --no-use
+noodle try
+```
+
+Noodle starts a copy of the project with its own name, free ports and empty volumes, then tells you which services behave the same as on your current engine. It removes the copy afterwards and leaves your containers, volumes and files alone. A service that sends mail or calls other systems still does so in the copy.
+
+When you want to move, `noodle import` copies images, volumes and stopped containers. See [Migrating](https://getnoodle.dev/docs/containers/migrating/).
 
 ## Run Redis
 
@@ -75,7 +89,42 @@ On engine restart, containers resume by their restart policies. Compose checks `
 - **Runners.** Run single-use GitHub Actions runners in Linux containers or on macOS. Linux jobs can access the Docker socket. macOS jobs enabled for a repository run as your Mac user by default, with a disposable VM mode available experimentally. See [Runner security](https://getnoodle.dev/docs/runners/security/).
 - **Development environments.** Start a repository's `devcontainer.json`, isolate Compose stacks across Git worktrees, or run a macOS machine with snapshots and suspend. Guest desktop and other MCP tools are described in the [architecture overview](docs/architecture/overview.md#0028-mcp-server).
 
-For measured startup, build and idle behavior, see the [benchmarks](https://getnoodle.dev/docs/benchmarks/) and the [benchmark harness](bench/README.md).
+### Measured on one Mac
+
+An M4 Mac mini, every engine at 4 CPUs and 2 GiB, one engine at a time, with the same `docker` CLI.
+
+| | Noodle | Docker Desktop | OrbStack | Colima | Podman |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `docker run --rm` | **14.7 ms** | 124 ms | 170 ms | 124 ms | 86 ms |
+| `docker build`, no cache | **196 ms** | 404 ms | 679 ms | 412 ms | 576 ms |
+| Engine start from cold | **0.34 s** | 2.8 s | 2.5 s | 10.8 s | 9.4 s |
+| CPU wakeups while idle | **0/s** | 14/s | 16/s | 14/s | 50/s |
+| Network, one stream | 3.1 Gbit/s | 2.8 Gbit/s | **36 Gbit/s** | 4.2 Gbit/s | 1.4 Gbit/s |
+
+Where Noodle loses: OrbStack is faster on files in mounted folders, `npm install` included. Kiri is slightly faster at `docker exec` and at containers without a network. Ollama writes replies about 1.3× faster with a small model.
+
+Measured with Noodle 26.11.8, Docker Desktop's engine 29.9.3, OrbStack's 29.8.2, Colima's 29.5.2 and Podman 6.2.1. Read [every result and the method](https://getnoodle.dev/docs/benchmarks/), or [run it yourself](bench/README.md).
+
+### Commands
+
+Your `docker`, `docker compose` and `docker buildx` commands work as they are. These are Noodle's own:
+
+| Command | What it does |
+| --- | --- |
+| `noodle try` | Runs a copy of a Compose project and compares it with your current engine |
+| `noodle import orbstack` | Copies images, volumes and stopped containers from another engine |
+| `noodle link <container>` | Puts a container on a public HTTPS address, with an optional password |
+| `noodle stacks isolate` | Gives each Git worktree its own Compose stack |
+| `noodle agent run . --task "…"` | Runs Claude Code or Codex on a copy of a folder, then shows you the patch |
+| `noodle model run <model>` | Runs a local model |
+| `noodle runners add owner/repo` | Takes GitHub Actions jobs on this Mac |
+| `noodle machine create dev` | Makes a Linux machine, with snapshots and clones |
+| `noodle kubernetes start` | Starts a one-node Kubernetes cluster |
+| `noodle database query <name> "<sql>"` | Runs read-only SQL on a database in a container |
+| `noodle scan nginx` | Checks an image for known vulnerabilities |
+| `noodle doctor --fix` | Finds and repairs setup problems |
+
+`noodle help` lists the rest. `noodle help --json` prints the list for scripts and agents.
 
 ### Local names
 
@@ -157,6 +206,8 @@ just app       # ad-hoc signed build/Noodle.app
 Checks: `just test-unit` (Swift, Zig, ShellCheck, no VM), `just test-app`, `just e2e` (real Docker CLI against an isolated daemon). The website is in [website/](website/README.md).
 
 ## Contributing & License
+
+If Noodle is useful to you, a star helps other people find it. Found something that works on Docker and not here? [Open an issue](https://github.com/ansumanshah/noodle/issues/new/choose) with the command you ran.
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md). Report vulnerabilities via [SECURITY.md](SECURITY.md). Release history is in [CHANGELOG.md](CHANGELOG.md).
 

@@ -3,7 +3,7 @@ import { Faq } from '@/components/site/Faq';
 import { plainFaq } from '@/lib/faq';
 import { siteConfig } from '@/lib/site';
 import { Hero } from '@/components/landing/Hero';
-import { FirstSteps, GetNoodle } from '@/components/landing/Sections';
+import { FirstSteps, GetNoodle, Measured, TryProject } from '@/components/landing/Sections';
 
 export const metadata: Metadata = {
   title: { absolute: 'Noodle for Mac · Containers, databases, local models and runners' },
@@ -32,6 +32,8 @@ export default function Home() {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }} />
       <Hero />
       <FirstSteps />
+      <TryProject />
+      <Measured />
       <Faq items={plainFaq} className="mt-20 md:mt-24" />
       <GetNoodle />
     </>
