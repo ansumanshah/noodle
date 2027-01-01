@@ -16,6 +16,9 @@ import NoodleRunners
         #expect(RunnerRows.jobs(state, search: "").map(\.name) == ["test", "build", "lint"])
         #expect(RunnerRows.jobs(state, search: "web").map(\.name) == ["test", "lint"])
         #expect(RunnerRows.jobs(state, search: "build").map(\.repo) == ["acme/ios"])
+        state.history?[0].log = "noodle-linux-7.log"
+        #expect(RunnerRows.jobs(state, search: "linux-7").map(\.name) == ["test"])
+        #expect(RunnerRows.jobs(state, search: ".log").isEmpty)
         let history = try #require(state.history)
         #expect(Set(history.map(RunnerRows.jobID)).count == 3)
     }

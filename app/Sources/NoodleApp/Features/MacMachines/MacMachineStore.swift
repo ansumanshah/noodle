@@ -59,7 +59,7 @@ final class MacMachineStore: NSObject, @preconcurrency VZVirtualMachineDelegate 
         }
         if profile != nil { return hasSavedState ? String(localized: "Suspended") : String(localized: "Off") }
         if files != nil { return error == nil ? String(localized: "Saved") : String(localized: "Unavailable") }
-        return String(localized: "Set up")
+        return String(localized: "Not set up")
     }
 
     func setWindowVisible(_ visible: Bool) {

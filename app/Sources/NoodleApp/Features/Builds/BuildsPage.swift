@@ -12,7 +12,7 @@ struct BuildsPage: View {
     private var rows: [AppBuildRecord] {
         let query = env.nav.search
         return store.records.filter {
-            ListFilter.matches(query, $0.title, $0.id, $0.status)
+            ListFilter.matches(query, $0.title, $0.id, $0.status, buildStatusText($0.status))
         }
     }
 

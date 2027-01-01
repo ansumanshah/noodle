@@ -9,7 +9,7 @@ import Testing
     private static let catalogs = [AppSources.root.appending(path: "Resources/Localizable.xcstrings"),
                                    app.appending(path: "Resources/InfoPlist.xcstrings")]
     /// The root package's folders whose words the app shows.
-    private static let packageFolders = ["NoodleCore/Setup", "NoodleData", "NoodleModels"].map {
+    private static let packageFolders = ["NoodleCore", "NoodleData", "NoodleModels"].map {
         app.deletingLastPathComponent().appending(path: "Sources/\($0)")
     }
 
@@ -37,9 +37,10 @@ import Testing
     @Test func codeKeysAreInTheCatalog() throws {
         let keys = Set(try Self.strings(Self.catalogs[0]).keys)
         let pattern = try Regex(#"String\(localized: "((?:[^"\\]|\\.)*)"\)"#)
-        let shared = try Self.packageFolders.flatMap {
-            try FileManager.default.contentsOfDirectory(at: $0, includingPropertiesForKeys: nil).filter { $0.pathExtension == "swift" }
+        let shared = try Self.packageFolders.flatMap { folder in
+            try FileManager.default.subpathsOfDirectory(atPath: folder.path).filter { $0.hasSuffix(".swift") }.map { folder.appending(path: $0) }
         }
+        #expect(shared.contains { $0.lastPathComponent == "BrowserSignIn.swift" })
         var missing: [String] = []
         for file in AppSources.swiftFiles + shared {
             let text = try String(contentsOf: file, encoding: .utf8)

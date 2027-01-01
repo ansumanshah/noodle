@@ -224,7 +224,7 @@ let commandList: [CLICommand] = [
     c("migrate-disk", nil, "back up and convert an old data disk", "", ["--dry-run"]),
     c("import", nil, "copy from another engine", "<source>", ["--list", "--images", "--volumes", "--containers", "--all", "--only a,b",
         "--on-conflict skip|overwrite|rename", "--retries N", "--dry-run", "--json"], json: true),
-    c("try", nil, "try a Compose project", "[folder]", ["-f FILE", "--file FILE", "--from SOURCE", "--timeout SECONDS", "--yes", "--json"], json: true),
+    c("try", nil, "try a Compose project", "[folder]", ["-f FILE", "--file FILE", "--from SOURCE", "--timeout SECONDS", "--yes", "--json"], json: true, prompts: true),
     c("agent", "build", "build the sandbox image, for Claude Code or for Codex", "", ["--codex"]),
     c("agent", "run", "run a task on a copy of a folder, or work there with Claude Code", "<folder> --task TEXT", ["--interactive", "--task-file FILE", "--local MODEL", "--budget USD", "--timeout DUR",
         "--model ID", "--effort LEVEL", "--cpus N", "--memory SIZE", "--allow-host NAME", "--no-registries", "--no-project-settings",

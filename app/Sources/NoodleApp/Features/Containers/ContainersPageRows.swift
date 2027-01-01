@@ -163,7 +163,7 @@ struct ContainerMenu: View {
                 }
                 if !c.openablePorts.isEmpty {
                     ForEach(c.openablePorts) { p in
-                        Button("Open localhost:\(p.publicPort ?? 0)", systemImage: "arrow.up.forward.square") { if let u = p.url { NSWorkspace.shared.open(u) } }
+                        Button("Open localhost:\(String(p.publicPort ?? 0))", systemImage: "arrow.up.forward.square") { if let u = p.url { NSWorkspace.shared.open(u) } }
                     }
                 }
                 Button("Open in Terminal", systemImage: "terminal") { ContainerActions.openInTerminal(env: env, id: c.id) }

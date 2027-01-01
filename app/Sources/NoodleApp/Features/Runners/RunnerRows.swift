@@ -23,9 +23,9 @@ enum RunnerRows {
         }
     }
 
-    /// The history, newest first, matching the toolbar search by repo or job name.
+    /// The history, newest first, matching the toolbar search by repo, job or runner name, so a job found by its runner stays when it ends.
     static func jobs(_ state: RunnerState, search: String) -> [RunnerJobRecord] {
-        (state.history ?? []).filter { ListFilter.matches(search, $0.repo, $0.name) }
+        (state.history ?? []).filter { ListFilter.matches(search, $0.repo, $0.name, ($0.log as NSString).deletingPathExtension) }
     }
 
     /// The Overview's hold line: only while the helper runs, since a stopped helper holds nothing.
@@ -35,11 +35,11 @@ enum RunnerRows {
         let linuxLead = "Holding new Linux jobs: "
         if hold.hasPrefix(linuxLead) {
             hold.removeFirst(linuxLead.count)
-            return String(localized: "Holding new Linux jobs: \(hold)")
+            return String(localized: "Holding new Linux jobs: \(RunnerNotes.shown(hold))")
         }
         let lead = "Holding new jobs: "
         if hold.hasPrefix(lead) { hold.removeFirst(lead.count) }
-        return String(localized: "Holding new jobs: \(hold)")
+        return String(localized: "Holding new jobs: \(RunnerNotes.shown(hold))")
     }
 
     /// Why runners fail to start, newest first, only while the helper runs.

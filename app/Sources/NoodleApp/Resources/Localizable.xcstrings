@@ -1313,7 +1313,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ のアプリ"
+            "value" : "アプリ %@ 個"
           }
         },
         "de" : {
@@ -1421,7 +1421,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ のビルド"
+            "value" : "ビルド %@ 件"
           }
         },
         "de" : {
@@ -2483,31 +2483,31 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ 也称为 “%@”。"
+            "value" : "%@ 按“%@”计算。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ é conhecido como “%@”."
+            "value" : "%@ se baseia em “%@”."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ の呼び名は “%@” です。"
+            "value" : "%@ は「%@」を基準にしています。"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ heißt auch „%@“."
+            "value" : "%@ richtet sich nach „%@“."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ se conoce como “%@”."
+            "value" : "%@ se basa en “%@”."
           }
         }
       }
@@ -2699,7 +2699,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Verificações auxiliares de %@ · %@"
+            "value" : "%@ verificações auxiliares · %@"
           }
         },
         "ja" : {
@@ -2717,7 +2717,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ comprobaciones de ayudantes · %@"
+            "value" : "%@ pruebas auxiliares · %@"
           }
         }
       }
@@ -2813,7 +2813,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ のイメージ"
+            "value" : "イメージ %@ 個"
           }
         },
         "de" : {
@@ -4343,7 +4343,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ のジョブ"
+            "value" : "ジョブ %@ 件"
           }
         },
         "de" : {
@@ -4525,7 +4525,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ 少于 %@。"
+            "value" : "比%2$@少 %1$@。"
           }
         },
         "pt-BR" : {
@@ -4537,7 +4537,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ は %@ より少なくなっています。"
+            "value" : "%2$@より %1$@ 少なくなっています。"
           }
         },
         "de" : {
@@ -4673,7 +4673,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ のモデル"
+            "value" : "モデル %@ 個"
           }
         },
         "de" : {
@@ -4701,7 +4701,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ 多于 %@。"
+            "value" : "比%2$@多 %1$@。"
           }
         },
         "pt-BR" : {
@@ -4713,7 +4713,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ は %@ より多くなっています。"
+            "value" : "%2$@より %1$@ 多くなっています。"
           }
         },
         "de" : {
@@ -4815,7 +4815,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ のネットワーク"
+            "value" : "ネットワーク %@ 個"
           }
         },
         "de" : {
@@ -5031,7 +5031,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ の Pod"
+            "value" : "Pod %@ 個"
           }
         },
         "de" : {
@@ -5173,7 +5173,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ のプロジェクト"
+            "value" : "プロジェクト %@ 件"
           }
         },
         "de" : {
@@ -5275,7 +5275,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ のリポジトリ"
+            "value" : "リポジトリ %@ 件"
           }
         },
         "de" : {
@@ -5689,7 +5689,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ resolveu · %lld na primeira tentativa"
+            "value" : "%@ resolvidos · %lld na primeira tentativa"
           }
         },
         "ja" : {
@@ -6007,13 +6007,13 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ concluído →"
+            "value" : "%@ em uso →"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ を使用中 →"
+            "value" : "%@ は使用中 →"
           }
         },
         "de" : {
@@ -6025,7 +6025,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ tomado →"
+            "value" : "%@ ocupado →"
           }
         }
       }
@@ -6183,7 +6183,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ のタグなしイメージ"
+            "value" : "タグなしイメージ %@ 個"
           }
         },
         "de" : {
@@ -10960,7 +10960,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已固定的模型不会因闲置而卸载。只有内存严重不足时，Noodle 才会将其卸载。"
+            "value" : "已固定的模型不会因闲置而移出内存。只有内存严重不足时，Noodle 才会将其移出。"
           }
         },
         "pt-BR" : {
@@ -10984,7 +10984,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Un modelo fijado nunca se descarga por estar inactivo. Noodle solo lo descarga cuando la memoria está en estado crítico."
+            "value" : "Un modelo fijado nunca se quita de la memoria por estar inactivo. Noodle solo lo quita cuando la memoria está en estado crítico."
           }
         }
       }
@@ -12660,7 +12660,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "代理：在其副本中写入文件"
+            "value" : "Agent：在其副本中写入文件"
           }
         },
         "pt-BR" : {
@@ -13074,7 +13074,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "允许 %@ 访问此文件夹"
+            "value" : "允许此文件夹访问 %@"
           }
         },
         "pt-BR" : {
@@ -13086,7 +13086,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "このフォルダで %@ を許可"
+            "value" : "このフォルダから %@ への接続を許可"
           }
         },
         "de" : {
@@ -13754,7 +13754,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "未使用的模型在此时长后会卸载。下次请求时会再次加载。"
+            "value" : "未使用的模型在此时长后会移出内存。下次请求时会再次加载。"
           }
         },
         "pt-BR" : {
@@ -13778,7 +13778,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Un modelo sin uso se descarga tras este tiempo. La siguiente petición lo vuelve a cargar."
+            "value" : "Un modelo sin uso se quita de la memoria tras este tiempo. La siguiente petición lo vuelve a cargar."
           }
         }
       }
@@ -14712,7 +14712,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "CPU do worker da VM da Apple. 100% equivale a um núcleo do hospedeiro."
+            "value" : "CPU do worker da VM da Apple. 100% equivale a um núcleo do host."
           }
         },
         "ja" : {
@@ -14798,7 +14798,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Volver a aplicar %lld archivos."
+            "value" : "Se volvieron a aplicar %lld archivos."
           }
         }
       }
@@ -14866,7 +14866,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Volver a aplicar 1 archivo."
+            "value" : "Se volvió a aplicar 1 archivo."
           }
         }
       }
@@ -18696,7 +18696,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "通过代理"
+            "value" : "由 Agent 执行"
           }
         },
         "pt-BR" : {
@@ -23591,7 +23591,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "たたむ"
+            "value" : "折りたたみ済み"
           }
         },
         "de" : {
@@ -30773,7 +30773,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "供命令和代理使用的数据库"
+            "value" : "供命令和 Agent 使用的数据库"
           }
         },
         "pt-BR" : {
@@ -32859,7 +32859,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ディスクの空き容量"
+            "value" : "ディスク容量"
           }
         },
         "de" : {
@@ -40014,7 +40014,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Comprobaciones de ayudantes"
+            "value" : "Pruebas auxiliares"
           }
         }
       }
@@ -40592,7 +40592,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Memória do hospedeiro"
+            "value" : "Memória do host"
           }
         },
         "ja" : {
@@ -42088,7 +42088,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在应用中包含 %@"
+            "value" : "“应用”时包含 %@"
           }
         },
         "pt-BR" : {
@@ -45222,7 +45222,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "不填写此值"
+            "value" : "去掉此值"
           }
         },
         "pt-BR" : {
@@ -45246,7 +45246,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Deja este valor vacío"
+            "value" : "Omitir este valor"
           }
         }
       }
@@ -45262,7 +45262,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "排除 %lld 个 %@ 值中的列表或其他类型的值。"
+            "value" : "已排除 %1$lld 个属于列表或其他类型的 %2$@ 值。"
           }
         },
         "pt-BR" : {
@@ -45302,7 +45302,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "排除 %lld 个 %@ 值中不是数字的值。"
+            "value" : "已排除 %1$lld 个不是数字的 %2$@ 值。"
           }
         },
         "pt-BR" : {
@@ -45342,7 +45342,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "排除 %lld 个 %@ 值中与其他时间格式不同的值。"
+            "value" : "已排除 %1$lld 个与其他时间格式不同的 %2$@ 值。"
           }
         },
         "pt-BR" : {
@@ -47117,36 +47117,36 @@
         }
       }
     },
-    "localhost:%lld" : {
+    "localhost:%@" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "localhost:%lld"
+            "value" : "localhost:%@"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "localhost:%lld"
+            "value" : "localhost:%@"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "localhost:%lld"
+            "value" : "localhost:%@"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "localhost:%lld"
+            "value" : "localhost:%@"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "localhost:%lld"
+            "value" : "localhost:%@"
           }
         }
       }
@@ -47764,7 +47764,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mac mini M4 · 16 GB. La codificación permite un reintento. Las comprobaciones de ayudantes usan prompts distintos. Los picos de proceso no incluyen los pesos mapeados que se pueden recuperar."
+            "value" : "Mac mini M4 · 16 GB. La codificación permite un reintento. Las pruebas auxiliares usan prompts distintos. Los picos de proceso no incluyen los pesos mapeados que se pueden recuperar."
           }
         }
       }
@@ -49662,7 +49662,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "模型会保留它们在这台 Mac 上读取过的内容，因此长聊天在重新启动后能快速恢复。这可能包括你已删除的聊天中的文本。清除前请先卸载模型。"
+            "value" : "模型会保留它们在这台 Mac 上读取过的内容，因此长聊天在重新启动后能快速恢复。这可能包括你已删除的聊天中的文本。清除前请先将模型移出内存。"
           }
         },
         "pt-BR" : {
@@ -50906,7 +50906,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "绝不允许代理运行命令"
+            "value" : "绝不允许 Agent 运行命令"
           }
         },
         "pt-BR" : {
@@ -50940,7 +50940,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "永不卸载"
+            "value" : "始终保留在内存中"
           }
         },
         "pt-BR" : {
@@ -50964,7 +50964,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No descargar nunca"
+            "value" : "No quitar nunca de la memoria"
           }
         }
       }
@@ -55196,7 +55196,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Noodle 找不到此项目的 compose 文件，因此“启动”和“拉取”已停用。"
+            "value" : "Noodle 找不到此项目的 compose 文件，因此“创建并启动”和“拉取”已停用。"
           }
         },
         "pt-BR" : {
@@ -55208,13 +55208,13 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Noodle でこのプロジェクトの Compose ファイルが見つからないため、「起動」と「プル」は無効です。"
+            "value" : "Noodle でこのプロジェクトの Compose ファイルが見つからないため、「作成して起動」と「プル」は無効です。"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Noodle findet die Compose-Datei dieses Projekts nicht, daher sind Starten und Laden deaktiviert."
+            "value" : "Noodle findet die Compose-Datei dieses Projekts nicht, daher sind Hochfahren und Laden deaktiviert."
           }
         },
         "es" : {
@@ -60043,36 +60043,36 @@
         }
       }
     },
-    "Open localhost:%lld" : {
+    "Open localhost:%@" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "打开 localhost:%lld"
+            "value" : "打开 localhost:%@"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Abrir localhost:%lld"
+            "value" : "Abrir localhost:%@"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "localhost:%lld を開く"
+            "value" : "localhost:%@ を開く"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "localhost:%lld öffnen"
+            "value" : "localhost:%@ öffnen"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Abrir localhost:%lld"
+            "value" : "Abrir localhost:%@"
           }
         }
       }
@@ -60966,7 +60966,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "超过"
+            "value" : "在"
           }
         },
         "pt-BR" : {
@@ -60990,7 +60990,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "sobre"
+            "value" : "durante"
           }
         }
       }
@@ -63716,7 +63716,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld Dateien wieder in den ursprünglichen Zustand versetzen."
+            "value" : "%lld Dateien in den ursprünglichen Zustand zurückversetzt."
           }
         },
         "es" : {
@@ -63750,7 +63750,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "1 Datei wieder in den ursprünglichen Zustand versetzen."
+            "value" : "1 Datei in den ursprünglichen Zustand zurückversetzt."
           }
         },
         "es" : {
@@ -65128,7 +65128,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Listos"
+            "value" : "Listo"
           }
         }
       }
@@ -67536,7 +67536,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Idioma da solicitação"
+            "value" : "Linguagem da solicitação"
           }
         },
         "ja" : {
@@ -71878,7 +71878,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cache de varredura limpo. O histórico de varreduras foi mantido. A próxima varredura vai baixar o banco de dados de novo."
+            "value" : "Cache de verificação limpo. O histórico de verificações foi mantido. A próxima verificação vai baixar o banco de dados de novo."
           }
         },
         "ja" : {
@@ -73624,13 +73624,13 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Configurada"
+            "value" : "Configurado"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "セットアップ"
+            "value" : "セットアップ済み"
           }
         },
         "de" : {
@@ -73642,7 +73642,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Configurar"
+            "value" : "Configurado"
           }
         }
       }
@@ -76010,25 +76010,25 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mostra o maior %lld."
+            "value" : "Mostra os %lld maiores."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "最大の %lld を表示します。"
+            "value" : "上位 %lld 件を表示します。"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zeigt den höchsten %lld."
+            "value" : "Zeigt die %lld höchsten."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Muestra el máximo, %lld."
+            "value" : "Muestra los %lld más altos."
           }
         }
       }
@@ -76044,25 +76044,25 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mostra o menor %lld."
+            "value" : "Mostra os %lld menores."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "最小の %lld を表示します。"
+            "value" : "下位 %lld 件を表示します。"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zeigt den niedrigsten %lld."
+            "value" : "Zeigt die %lld niedrigsten."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Muestra el mínimo, %lld."
+            "value" : "Muestra los %lld más bajos."
           }
         }
       }
@@ -80130,7 +80130,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "停止时间"
+            "value" : "最长运行时间"
           }
         },
         "pt-BR" : {
@@ -81712,7 +81712,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "一時停止中"
+            "value" : "一時停止しています"
           }
         },
         "de" : {
@@ -83264,7 +83264,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "代理有未应用的更改"
+            "value" : "Agent 有你尚未应用的更改"
           }
         },
         "pt-BR" : {
@@ -83298,7 +83298,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "代理在 Linux 容器内处理此文件夹的副本。只有按下“应用”后，你的文件夹才会改变。"
+            "value" : "Agent 在 Linux 容器内处理此文件夹的副本。只有按下“应用”后，你的文件夹才会改变。"
           }
         },
         "pt-BR" : {
@@ -86036,7 +86036,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "模型无法回答。请检查 Runner 后重试。"
+            "value" : "模型无法回答。请检查模型运行程序后重试。"
           }
         },
         "pt-BR" : {
@@ -88978,7 +88978,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Não existe um banco de dados chamado %@ em %@, ou este login pode não usá-lo."
+            "value" : "Não existe um banco de dados chamado %@ em %@, ou este login não tem permissão para usá-lo."
           }
         },
         "ja" : {
@@ -88996,7 +88996,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No hay ninguna base de datos llamada %@ en %@, o este inicio de sesión puede no usarla."
+            "value" : "No hay ninguna base de datos llamada %@ en %@, o este inicio de sesión no tiene permiso para usarla."
           }
         }
       }
@@ -89250,19 +89250,19 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ 中没有可读取的内容，或此登录可能无权查看。"
+            "value" : "%@ 中没有可读取的内容，或此登录无权查看。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Não há nada para ler em %@, ou este login pode não ver isso."
+            "value" : "Não há nada para ler em %@, ou este login não tem permissão para ver."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ に読み取れるものがありません。または、このログインでは表示できない可能性があります。"
+            "value" : "%@ に読み取れるものがないか、このログインには表示する権限がありません。"
           }
         },
         "de" : {
@@ -89274,7 +89274,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No hay nada que leer en %@, o este inicio de sesión puede no verlo."
+            "value" : "No hay nada que leer en %@, o este inicio de sesión no tiene permiso para verlo."
           }
         }
       }
@@ -91166,7 +91166,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "这将从这台 Mac 上移除该对话，以及代理所做的未应用更改。你自己的文件夹不会受影响。"
+            "value" : "这将从这台 Mac 上移除该对话，以及 Agent 所做但你尚未应用的更改。你自己的文件夹不会受影响。"
           }
         },
         "pt-BR" : {
@@ -93614,7 +93614,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "立即卸载"
+            "value" : "立即移出内存"
           }
         },
         "pt-BR" : {
@@ -93638,7 +93638,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Descargar ahora"
+            "value" : "Quitar de la memoria ahora"
           }
         }
       }
@@ -93920,7 +93920,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "启动"
+            "value" : "创建并启动"
           }
         },
         "pt-BR" : {
@@ -93932,13 +93932,13 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "起動"
+            "value" : "作成して起動"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Starten"
+            "value" : "Hochfahren"
           }
         },
         "es" : {
@@ -94940,7 +94940,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "要允许 %@ 使用此工具吗？"
+            "value" : "要使用来自 %@ 的这个工具吗？"
           }
         },
         "pt-BR" : {
@@ -94952,7 +94952,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ からこのツールを使用しますか？"
+            "value" : "%@ のこのツールを使用しますか？"
           }
         },
         "de" : {
@@ -94964,7 +94964,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "¿Usar esta herramienta desde %@?"
+            "value" : "¿Usar esta herramienta de %@?"
           }
         }
       }
@@ -96476,7 +96476,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "聊天和代理可以无需询问即可执行的操作，以及绝不可执行的操作。未列出的内容仍会照常询问。"
+            "value" : "聊天和 Agent 无需询问即可执行的操作，以及绝不可执行的操作。未列出的内容仍会照常询问。"
           }
         },
         "pt-BR" : {

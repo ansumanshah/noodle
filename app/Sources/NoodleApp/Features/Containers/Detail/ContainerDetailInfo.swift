@@ -119,7 +119,7 @@ struct PortRow: View {
                 .buttonStyle(.link)
                 .help("Open \(url.absoluteString)")
             } else {
-                Text(port.publicPort == nil ? "not published" : "localhost:\(port.publicPort ?? 0)").foregroundStyle(.tertiary)
+                Text(port.publicPort == nil ? "not published" : "localhost:\(String(port.publicPort ?? 0))").foregroundStyle(.tertiary)
             }
         } label: {
             Text(verbatim: "\(port.privatePort)/\(port.type)").font(.body.monospaced()).unhyphenated()
