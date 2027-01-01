@@ -119,7 +119,7 @@ jobs:
     needs: release-checks
     if: needs.release-checks.outputs.e2e == 'true' && vars.NOODLE_RUNNER == 'on' && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: [self-hosted, noodle-macos]
-    timeout-minutes: 120
+    timeout-minutes: ${{ vars.NOODLE_RUNNER == 'on' && 180 || 120 }} # includes up to two hours waiting for a busy Mac
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

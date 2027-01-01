@@ -41,7 +41,7 @@ fault_setup() { # slot
   d push -q "$src:1" >/dev/null
   d rmi "$src:1" >/dev/null
   FCTRL=$WORK/fault-$1.ctl; FLOG=$WORK/fault-$1.log; echo pass >"$FCTRL"; : >"$FLOG"
-  python3 "$(dirname "$SELF")/fault-registry.py" --listen "$pp" --upstream "127.0.0.1:$up" --log "$FLOG" --control "$FCTRL" >"$WORK/fault-$1.out" 2>&1 &
+  python3 "$(dirname "$SELF")/fault-registry.py" --listen "$pp" --upstream "127.0.0.1:$up" --log "$FLOG" --control "$FCTRL" --partials "$NOODLE_HOME/partial" >"$WORK/fault-$1.out" 2>&1 &
   FPID=$!
   trap 'kill $FPID 2>/dev/null; true' EXIT
   wait_for 10 curl -s -o /dev/null --max-time 2 "http://127.0.0.1:$pp/v2/"

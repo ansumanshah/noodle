@@ -223,10 +223,13 @@ extension RenderTests {
                                 kind: .macos, seconds: 94, log: $0.id)
             }
             jobs.live = []
-            let after = try await picture(page, "ended")
             let reopened = window(jobs)
             defer { reopened.close() }
             let fresh = try await picture(reopened, "reopened")
+            // A busy Mac can take a while to redraw, so look again until the page matches.
+            var after = try await picture(page, "ended")
+            let deadline = ContinuousClock.now + .seconds(5)
+            while RenderHarness.changedPixels(after, fresh) >= 50, ContinuousClock.now < deadline { after = try await picture(page, "ended") }
             #expect(RenderHarness.changedPixels(before, fresh) > 300)
             #expect(RenderHarness.changedPixels(after, fresh) < 50, "the finished jobs still show their live rows")
         }

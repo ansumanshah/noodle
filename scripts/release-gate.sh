@@ -86,8 +86,8 @@ kernel() { local was=0 rc; container system status >/dev/null 2>&1 && was=1
   scripts/build-kernel.sh; rc=$?
   [[ $was == 1 ]] || container system stop; return "$rc"; }
 vm_build() {
-  # Without Apple's container tool, take the saved kernel; build-kernel.sh says what is missing when there is none.
-  if ! scripts/build-kernel.sh --check && ! command -v container >/dev/null; then scripts/build-kernel.sh || return; fi
+  # A saved kernel first: with Apple's container tool hidden, build-kernel.sh copies one or stops. Without the tool that is final.
+  if ! scripts/build-kernel.sh --check && ! PATH=/usr/bin:/bin:/usr/sbin:/sbin scripts/build-kernel.sh && ! command -v container >/dev/null; then return 1; fi
   if ! scripts/build-kernel.sh --check; then echo "kernel key changed: rebuilding build/kernel/vmlinux"; BUILD_QUEUE_STALL=0 BUILD_QUEUE_MAX_HOLD=0 solo bash -c "$(declare -f kernel); kernel" || return; fi
   slot just daemon machine tools
 }
@@ -170,8 +170,9 @@ vm_pool() {
 failed=0
 if [[ $dry == 1 || ${GATE_VM_POOL:-0} == 1 ]]; then vm_pool || failed=1
 elif want vm-machines || want vm-e2e-any || [[ " ${STEPS:-}" == *" vm-"* ]]; then
-  BUILD_QUEUE_STALL=0 BUILD_QUEUE_SOLO_MAX_HOLD=3600 solo /usr/bin/lockf -k "${NOODLE_VM_LOCK:-/tmp/noodle-vm.lock}" \
-    env NOODLE_VM_LOCK_HELD=1 GATE_VM_POOL=1 "$0" || failed=1
+  # The VM lock first, then build-queue, like the CI jobs: the other order lets the two wait for each other.
+  BUILD_QUEUE_STALL=0 BUILD_QUEUE_SOLO_MAX_HOLD=3600 /usr/bin/lockf -k "${NOODLE_VM_LOCK:-/tmp/noodle-vm.lock}" \
+    env NOODLE_VM_LOCK_HELD=1 bash -c "$(declare -f solo); solo env GATE_VM_POOL=1 \"\$0\"" "$0" || failed=1
 fi
 [[ ${GATE_VM_POOL:-0} == 1 ]] && exit "$failed"
 joined || failed=1

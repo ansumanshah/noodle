@@ -117,7 +117,12 @@ bare() { NOODLE_VM_LOCK=$work/lock PATH="$stub:/usr/bin:/bin" GATE_FRESH=1 STEPS
 grep -qx 'no saved kernel' "$tree/build/gate/vm-build.log" && [[ ! -s $tree/ran ]] || fail "a missing kernel must say why and build nothing"
 touch "$tree/build/saved-kernel"; bare || fail "a saved kernel must be used"
 grep -qx 'just daemon machine tools' "$tree/ran" || fail "the build goes on with the saved kernel"
-ok "a changed kernel comes from the saved ones when it cannot be built here"
+# With the container tool installed the saved kernel still comes first, and its service is left alone.
+rm "$tree/build/kernel-ready"; printf '#!/bin/sh\necho "$@" >>"%s"\nexit 1\n' "$work/container-calls" >"$stub/container"; chmod +x "$stub/container"
+bare || fail "a saved kernel must be used when the container tool is installed"
+[[ ! -e $work/container-calls ]] || fail "a saved kernel must not start the container service"
+rm "$stub/container"
+ok "a changed kernel comes from the saved ones first"
 
 # Stop the model fixture before it can install anything.
 mkdir "$work/vault"

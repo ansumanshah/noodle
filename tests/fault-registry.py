@@ -17,6 +17,7 @@ Only blobs of at least BIG bytes are touched, so manifests and config blobs alwa
 """
 import argparse
 import http.client
+import os
 import socket
 import sys
 import threading
@@ -26,6 +27,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 BIG = 1_000_000
 DROP_AFTER = 200_000
 SETTLE = 0.2  # seconds before the cut: an instant one can reach the client before the bytes do
+ARRIVE = 10  # longest wait, in seconds, for the client to save some of them
 FORWARD = ("Content-Type", "Docker-Content-Digest", "Content-Range", "Accept-Ranges", "Docker-Distribution-Api-Version", "WWW-Authenticate", "ETag")
 
 
@@ -36,6 +38,7 @@ class Handler(BaseHTTPRequestHandler):
     control = ""
     lock = threading.Lock()
     dropped = set()
+    partials = ""
 
     def log_message(self, *a):
         pass
@@ -69,11 +72,20 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(length))
         self.end_headers()
 
-    def drop(self):
+    def saved(self):
+        try:
+            return os.path.getsize(os.path.join(self.partials, self.path.rsplit(":", 1)[1] + ".part"))
+        except OSError:
+            return 0
+
+    def drop(self, had):
         self.close_connection = True
         try:
             self.wfile.flush()
             time.sleep(SETTLE)
+            deadline = time.monotonic() + ARRIVE
+            while self.partials and self.saved() <= had and time.monotonic() < deadline:
+                time.sleep(0.02)
             self.connection.shutdown(socket.SHUT_RDWR)
         except OSError:
             pass
@@ -98,10 +110,11 @@ class Handler(BaseHTTPRequestHandler):
             cut = big and (mode == "drop-always" or (mode == "drop-once" and self.path not in self.dropped and not ranged))
             if cut:
                 self.dropped.add(self.path)
+                had = self.saved()
                 self.reply(resp, status, length)
                 self.wfile.write(resp.read(min(DROP_AFTER, length)))
                 self.note(status, "dropped after %d bytes" % min(DROP_AFTER, length))
-                self.drop()
+                self.drop(had)
                 return
             body = resp.read() if self.command != "HEAD" else b""
             self.reply(resp, status, length if self.command != "HEAD" else int(resp.getheader("Content-Length") or 0))
@@ -122,8 +135,9 @@ def main():
     ap.add_argument("--upstream", required=True)
     ap.add_argument("--log", required=True)
     ap.add_argument("--control", required=True)
+    ap.add_argument("--partials", default="", help="folder of unfinished downloads; a cut waits until bytes arrive there")
     a = ap.parse_args()
-    Handler.upstream, Handler.log_path, Handler.control = a.upstream, a.log, a.control
+    Handler.upstream, Handler.log_path, Handler.control, Handler.partials = a.upstream, a.log, a.control, a.partials
     srv = ThreadingHTTPServer(("127.0.0.1", a.listen), Handler)
     srv.daemon_threads = True
     print("listening", a.listen, flush=True)
