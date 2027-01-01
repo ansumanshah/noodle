@@ -7,7 +7,6 @@ import { sections, siteConfig } from '@/lib/site';
 import { HeroCopy } from './HeroCopy';
 import { HeroScreens } from './HeroScreens';
 import { PaperHero } from './PaperHero';
-import { SecondaryLinks } from './Sections';
 
 export function GithubButton() {
   return (
@@ -47,9 +46,14 @@ export function Hero() {
             </p>
             <HeroCopy />
             <div className="mt-7 flex flex-col items-center gap-2 md:items-start">
-              <DownloadButton />
+              <div className="flex flex-wrap items-center justify-center gap-3 md:justify-start">
+                <DownloadButton />
+                <GithubButton />
+              </div>
               <p className="text-xs text-muted">Apple silicon · macOS 26 or later · Free and open source</p>
-              <SecondaryLinks className="mt-1 justify-center md:justify-start" />
+              <Link href="/docs/install/" className="mt-1 text-xs text-muted underline underline-offset-2 hover:text-ink">
+                Install with Homebrew
+              </Link>
             </div>
           </div>
         </section>

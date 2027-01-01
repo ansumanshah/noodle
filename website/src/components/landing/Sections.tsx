@@ -57,6 +57,49 @@ export function FirstSteps() {
   );
 }
 
+// Noodle's own figures. Speed and wakeups: the six-engine run. Memory: daemon-footprint.json, a separate run.
+// Other engines' figures stay on the benchmarks page.
+const figures = [
+  { value: '14.7 ms', label: 'docker run' },
+  { value: '0.34 s', label: 'engine start from cold' },
+  { value: '7 MB', label: 'engine memory, VM asleep' },
+  { value: '0', label: 'CPU wakeups while idle' },
+];
+
+export function Measured() {
+  return (
+    <section aria-labelledby="measured-title" className="shell mt-20 md:mt-24">
+      <h2 id="measured-title" className="display text-balance text-[clamp(2rem,4.4vw,3rem)]">Measured on a Mac mini</h2>
+      <dl className="mt-8 grid grid-cols-2 gap-x-6 gap-y-8 md:grid-cols-4">
+        {figures.map((figure) => (
+          <div key={figure.label} className="flex flex-col-reverse justify-end">
+            <dt className="mt-1 text-sm text-muted">{figure.label}</dt>
+            <dd className="text-3xl font-semibold tabular-nums">{figure.value}</dd>
+          </div>
+        ))}
+      </dl>
+      <Link href="/docs/benchmarks/#engines" className="mt-6 inline-flex items-center gap-1 text-sm font-medium text-[var(--accent-ink)] hover:underline">
+        Six engines compared, including where Noodle loses <span aria-hidden="true">→</span>
+      </Link>
+    </section>
+  );
+}
+
+export function TryProject() {
+  return (
+    <section aria-labelledby="try-title" className="shell mt-20 md:mt-24">
+      <h2 id="try-title" className="display text-balance text-[clamp(2rem,4.4vw,3rem)]">Try your own project</h2>
+      <p className="mt-3 max-w-[60ch] text-muted">
+        Keep your project running on your current Docker engine, then run this in its folder. Noodle starts a copy, compares the state of each service and removes the copy. Your containers, volumes and files stay as they are.
+      </p>
+      <Command command="noodle try" className="mt-6 w-full max-w-[27rem]" />
+      <Link href="/docs/containers/migrating/" className="mt-4 inline-flex items-center gap-1 text-sm font-medium text-[var(--accent-ink)] hover:underline">
+        Move from another engine <span aria-hidden="true">→</span>
+      </Link>
+    </section>
+  );
+}
+
 export function GetNoodle() {
   return (
     <section aria-labelledby="install-title" className="shell mt-20 text-center md:mt-24">

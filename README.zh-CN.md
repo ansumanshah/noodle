@@ -35,6 +35,17 @@ brew install --cask ansumanshah/tap/noodle
 
 若 Homebrew 要求信任第三方 tap，请先查看 [tap 源码](https://github.com/ansumanshah/homebrew-tap)，确认后运行 `brew trust ansumanshah/tap`，再重新安装。
 
+## 用自己的项目试一试
+
+已经在用其他 Docker 引擎？让项目在原引擎上继续运行，在其 Compose 文件所在的文件夹中执行：
+
+```sh
+noodle setup --no-use
+noodle try
+```
+
+Noodle 会启动一份项目副本，使用独立名称、空闲端口和空数据卷，与当前引擎逐个比较服务的状态，结束后删除副本。您的容器、数据卷和文件不会改变。如果服务会发送邮件或调用其他系统，副本中同样会执行。
+
 ## 运行第一个容器
 
 在应用中完成设置后，请打开新的终端窗口。以下命令保留当前 Docker 上下文，在本机分配一个空闲端口并启动 Redis。若已有名为 `noodle-demo` 的容器，请将下文中的名称全部换成一个新名称。
