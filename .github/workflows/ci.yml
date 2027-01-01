@@ -62,7 +62,8 @@ jobs:
           # removed by a later push does not fail every run after it.
           NOODLE_PRIVACY_BASE: ${{ github.event.pull_request.base.sha || steps.base.outputs.sha || '0000000000000000000000000000000000000000' }}
           NOODLE_PRIVACY_PATHS_BASE: ${{ github.event_name == 'push' && github.event.before || '' }}
-        run: $QUEUE_TEST just ci-release-checks
+        # Seconds of script checks: no build, VM or timing test, so nothing here waits for this Mac's locks.
+        run: just ci-release-checks
 
   engine:
     name: "Engine: build and tests"
@@ -70,7 +71,7 @@ jobs:
     if: needs.release-checks.outputs.engine == 'true'
     # Repository variable NOODLE_HOSTED_JOBS=noodle moves this job from GitHub's Mac to a Noodle runner (pushes and same-repo PRs only).
     runs-on: ${{ (vars.NOODLE_HOSTED_JOBS == 'noodle' && vars.NOODLE_RUNNER == 'on' && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)) && fromJSON('["self-hosted","noodle-macos"]') || 'macos-26' }}
-    timeout-minutes: 60
+    timeout-minutes: ${{ vars.NOODLE_RUNNER == 'on' && 150 || 60 }} # includes up to two hours waiting for a busy Mac
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup
@@ -89,7 +90,7 @@ jobs:
     if: needs.release-checks.outputs.app == 'true' && !(vars.NOODLE_RUNNER == 'on' && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository))
     # Repository variable NOODLE_HOSTED_JOBS=noodle moves this job from GitHub's Mac to a Noodle runner (pushes and same-repo PRs only).
     runs-on: ${{ (vars.NOODLE_HOSTED_JOBS == 'noodle' && vars.NOODLE_RUNNER == 'on' && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)) && fromJSON('["self-hosted","noodle-macos"]') || 'macos-26' }}
-    timeout-minutes: 60
+    timeout-minutes: ${{ vars.NOODLE_RUNNER == 'on' && 150 || 60 }} # includes up to two hours waiting for a busy Mac
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup
@@ -104,7 +105,7 @@ jobs:
     needs: release-checks
     if: needs.release-checks.outputs.app == 'true' && vars.NOODLE_RUNNER == 'on' && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: [self-hosted, noodle-macos]
-    timeout-minutes: 60
+    timeout-minutes: ${{ vars.NOODLE_RUNNER == 'on' && 150 || 60 }} # includes up to two hours waiting for a busy Mac
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup

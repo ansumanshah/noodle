@@ -125,6 +125,7 @@ On the Noodle runner (`.github/actions/setup`):
 - Engine tests run in parallel there; `--no-parallel` is for the hosted runners' three cores.
 - The E2E job builds under the engine folder's lock, then runs the e2e areas without it.
 - The render job waits for the VM lock E2E holds (`/tmp/noodle-vm.lock`), then runs alone under `build-queue`.
+  A job waits up to two hours for a busy Mac before it fails. `Release checks` runs at once, without either lock.
   The E2E job runs the release gate's build and e2e steps, which take the build-queue slots and the VM lock
   themselves.
 

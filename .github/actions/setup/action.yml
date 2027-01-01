@@ -61,7 +61,7 @@ runs:
         # Its locks are kept under HOME, a scratch folder here: point it at the real one, or the job queues only against itself.
         if [ -x "$queue" ]; then
           dirname "$queue" >> "$GITHUB_PATH"; echo "BUILD_QUEUE_STATE_DIR=$real/.local/state/build-queue" >> "$GITHUB_ENV"
-          queue="$queue --solo --timeout 3000"
+          queue="$queue --solo --timeout 7200"
         else queue=""; fi
         echo "QUEUE_TEST=$locks /usr/bin/lockf -k /tmp/noodle-vm.lock $queue" >> "$GITHUB_ENV"
 
