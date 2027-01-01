@@ -1,9 +1,9 @@
 ---
 title: Labels
-description: Which runs-on lines Noodle picks up, and which it leaves alone.
+description: The runs-on labels Noodle Runners picks up for Linux and macOS jobs, how many run at once and what is not supported.
 ---
 
-GitHub gives a job to a runner that has every label in its `runs-on` list. Noodle only claims a job whose labels fit one of its runner kinds and include `noodle` or `noodle-macos`. Other self-hosted jobs are left alone.
+Use `runs-on: [self-hosted, noodle]` for Linux and `[self-hosted, noodle-macos]` for macOS. GitHub gives a job to a runner that has every label in its `runs-on` list. Noodle only claims a job whose labels fit one of its runner kinds and include `noodle` or `noodle-macos`. Other self-hosted jobs are left alone.
 
 | Kind | Labels the runner has | Example `runs-on` |
 | --- | --- | --- |

@@ -1,9 +1,9 @@
 ---
 title: Noodle Runners
-description: Run your GitHub Actions jobs on your own Mac. Each job gets a fresh runner that is removed when it ends.
+description: Run GitHub Actions jobs on your own Mac with Noodle Runners. Each job gets a single-use runner, removed when it ends.
 ---
 
-Change one line in a workflow and its jobs run on your Mac instead of a GitHub-hosted machine:
+Noodle Runners runs your GitHub Actions jobs on your own Mac. Change one line in a workflow and its jobs run on your Mac instead of a GitHub-hosted machine:
 
 ```yaml
 jobs:
@@ -11,19 +11,24 @@ jobs:
     runs-on: [self-hosted, noodle]
 ```
 
-Noodle Runners uses GitHub's official runner, one single-use runner per job. When GitHub queues a job that asks for `noodle`, Noodle registers a runner, the job runs, and the runner is unregistered and deleted.
+Each job that asks for `noodle` gets its own single-use runner, GitHub's official one, which is unregistered and deleted afterwards.
+
+## How jobs run
 
 - **Linux jobs** run in a container on Noodle's engine, arm64.
 - **macOS jobs** are enabled per repository and run as your Mac user by default. [Disposable macOS VMs](/docs/runners/macos-vm/) are an experimental option.
 - **Nothing runs while idle.** With runners off there is no process, no timer and no network traffic. With runners on, the helper asks GitHub about each added repo every 10 seconds, and after a job one runner per repo and kind stays registered for 5 minutes, so the next push can skip registration.
-- **Care for the Mac.** Before it starts a runner, the helper checks free disk on the volume holding the Noodle home and the system's memory pressure. Below 10 GB free, or when the Mac reports critical memory pressure, it starts no new runner and the job stays queued on GitHub. A job already running is never stopped. It resumes by itself once there is 15 GB free and memory is back to normal. `noodle runners status` and `noodle runners list` show a line such as `Holding new jobs: 6 GB free on the Noodle volume, needs 10 GB`.
-- **Shared capacity.** When this Mac has no runner for a repo and platform, Noodle checks for other idle Noodle runners registered with that repo. Each matching runner gets one poll (usually 10 seconds) to take one job. This Mac can start runners for the remaining jobs immediately. If a job stays queued, local starts resume under the usual limits. GitHub assigns the jobs.
-- **Queue status.** The Runners overview and `noodle runners status` show queued jobs by repo and platform. Check whether a runner is starting, another runner is available, or a local limit is holding up a start. The JSON output includes a `queue` array.
+- **Disk and memory limits.** Before it starts a runner, the helper checks free disk on the volume holding the Noodle home, and memory pressure. Below 10 GB free, or when the Mac reports critical memory pressure, it starts no new runner and the job stays queued on GitHub. A job already running is never stopped. It resumes by itself once there is 15 GB free and memory is back to normal. `noodle runners status` and `noodle runners list` show a line such as `Holding new jobs: 6 GB free on the Noodle volume, needs 10 GB`.
+- **Shared capacity.** When this Mac has no runner for a repo and platform, each other idle Noodle runner registered with that repo gets one poll (usually 10 seconds) to take one job. This Mac can start runners for the remaining jobs immediately. If a job stays queued, local starts resume under the usual limits. GitHub assigns the jobs.
+- **Toolchains stay installed.** Each repo keeps one cache volume holding `~/.cache` (with the runner tool cache), `.bun`, `.cargo`, `.rustup`, `.npm`, `.gradle`, `.m2`, `.nuget`, `.deno` and `.local`, so `setup-*` steps are near instant on the next job.
+- **Your Mac stays awake** while a job runs, and sleeps normally once the last one ends.
+
+## Watch jobs and logs
+
+- **Queue status.** The Runners overview and `noodle runners status` show queued jobs by repo and platform, and whether a runner is starting, another is available or a local limit is holding up a start. The JSON output includes a `queue` array.
 - **Live output on this Mac.** Select a runner in **Running now** or **Jobs**. Noodle reads the last 64 KB of its local runner log once a second while the window is visible. Turn off **Follow** to read earlier lines. A finished job shows up to 400 lines or 32 KB of this local log, whichever comes first.
 - **Workflow steps.** Choose **Show GitHub steps and logs** on a finished job, or select a job in **GitHub Runs**. During a run, Noodle updates the steps and **Open on GitHub** shows live workflow output. After the job ends, Noodle reads the log into memory on demand using your GitHub access. A very long log shows its last 4 MB. If GitHub no longer has the log, use **Open on GitHub**.
 - **Find a failure.** Select a timed step to jump to its output. A failed step opens at its first error marker or the start of its output. Steps without a matching timestamp have no jump target. Use **Find in logs** and press Return to cycle through matches.
-- **Toolchains stay installed.** Each repo keeps one cache volume. `~/.cache` (with the runner tool cache inside it) and `.bun`, `.cargo`, `.rustup`, `.npm`, `.gradle`, `.m2`, `.nuget`, `.deno` and `.local` live there, so `setup-*` steps are near instant on the next job.
-- **Your Mac stays awake** while a job runs, and sleeps normally once the last one ends.
 
 <Callout type="warn" title="Private repos by default">
 On a public repo, a pull request from a fork can start a job on your Mac. Noodle refuses public repos unless you pass `--allow-public`. Read [Security](/docs/runners/security/) first.

@@ -1,9 +1,9 @@
 ---
 title: "Compose stacks per worktree"
-description: "Run the same Compose file in several git worktrees at once without name or port clashes."
+description: "Run the same Compose file in several git worktrees at once with noodle stacks, without name or port clashes."
 ---
 
-Two git worktrees of one repository often run the same `compose.yaml`. Their stacks then fight over the project name, container names, volumes and published host ports. `noodle stacks` gives each worktree its own stack without changing the compose file.
+`noodle stacks` gives each git worktree its own Compose stack without changing the compose file. Without it, worktrees running the same `compose.yaml` clash over project name, container names, volumes and published host ports.
 
 ## Isolate a worktree
 

@@ -1,10 +1,11 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import type { Metadata } from 'next';
+import { PageSchema } from '@/components/site/PageSchema';
 
 export const metadata: Metadata = {
   title: 'Licences',
-  description: 'Third-party software in Noodle and the Linux kernel source offer.',
+  description: 'Licences of the third-party software in Noodle, and how to get the source of its Linux kernel.',
   alternates: { canonical: '/licenses/' },
 };
 
@@ -43,6 +44,7 @@ WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 export default function Licences() {
   return (
     <div className="shell max-w-4xl py-14 md:py-20">
+      <PageSchema path="/licenses/" name="Licences" description={metadata.description!} />
       <h1 className="display text-[clamp(2.2rem,5vw,3.4rem)]">Licences</h1>
       <p className="mt-4 text-lg text-muted">
         Noodle&apos;s engine, CLI, Mac app and website source are licensed under Apache-2.0. Copyright 2026 Ansuman Shah. Third-party components retain their own licences, including tools downloaded on demand.

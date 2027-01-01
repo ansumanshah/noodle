@@ -10,11 +10,13 @@ const intro = `# Noodle
 > ${siteConfig.description} Apache-2.0, Apple silicon, macOS 26 or later.
 
 - Install: \`brew install --cask ansumanshah/tap/noodle\`, or the DMG from ${siteConfig.release.notes} (version ${siteConfig.release.version}, macOS 26 or later)
+- Try a Compose project without moving anything: \`noodle setup --no-use\`, then \`noodle try\` in its folder. It compares a copy with the current Docker engine and removes the copy
 - Source: https://github.com/${siteConfig.repo}
 - Models: MLX and GGUF behind an OpenAI and Anthropic compatible endpoint on localhost (\`noodle model run qwen3.5-4b\`, \`noodle model endpoint\`)
-- Containers: the \`docker\` CLI, Compose and Buildx work unchanged against Noodle's Docker Engine API
+- Containers: the \`docker\` CLI, Compose and Buildx work against Noodle's Docker Engine API. [Options that differ](${siteConfig.origin}/docs/containers/migrating.md)
 - Databases: SQL and table browsing work without AI. With On this Mac, Apple Intelligence proposes a calculation locally. The connected database executes the approved query. Claude can receive the question, schema details and samples.
 - Runners: change \`runs-on\` and GitHub Actions jobs run on this Mac in throwaway Linux containers, or on macOS when opted in
+- MCP server: \`noodle mcp install --client claude-code|codex|cursor\`. Web page and approved-folder tools; \`--containers\` and \`--databases\` add more. [Guide](${siteConfig.origin}/docs/models/mcp.md)
 - Agent skills: /skills/ (SKILL.md workflows for Claude Code, Codex, Gemini CLI, Cursor and Noodle) · /.well-known/agent-skills/index.json · Full docs as one file: /llms-full.txt
 
 ## Models, databases and measurements

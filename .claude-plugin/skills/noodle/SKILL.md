@@ -5,7 +5,7 @@ description: Drive Noodle on a Mac from the command line. Use when a task needs 
 
 # Noodle
 
-Noodle is one Mac app with three parts: containers (the Docker Engine API), local models (an OpenAI-compatible endpoint) and runners (GitHub Actions jobs on this Mac). Everything is reachable through the `noodle` CLI, the standard `docker` CLI and plain HTTP. There is no MCP server.
+Noodle is one Mac app with four parts: containers (the Docker Engine API), databases (read-only SQL), local models (an OpenAI-compatible endpoint) and runners (GitHub Actions jobs on this Mac). Everything is reachable through the `noodle` CLI, the standard `docker` CLI and plain HTTP. `noodle mcp` is an MCP server with web page and approved-folder tools; container and database tools are opt-in.
 
 ## 1. Check state
 

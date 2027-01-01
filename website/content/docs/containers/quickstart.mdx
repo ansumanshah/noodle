@@ -1,11 +1,13 @@
 ---
 title: "Run your first container"
-description: "Start Redis, check the response and remove the container. Try Docker and Compose on Noodle without switching your default engine."
+description: "Start Redis on Noodle, check it responds and remove it. Then try Docker and Compose without switching your default engine."
 ---
+
+Run your first container on Noodle with `noodle container run`, without switching your default Docker engine.
 
 ## 1. Start Noodle
 
-[Install Noodle](/docs/install/) first. If you finished Containers setup in the app, open a new Terminal window and skip to step 2. After a Homebrew install, run this to keep your existing Docker context.
+[Install Noodle](/docs/install/) first. If you finished Containers setup in the app, open a new Terminal window and skip to step 2. After a Homebrew install, run this, which keeps your existing Docker context.
 
 ```sh
 noodle setup --no-use
@@ -13,7 +15,7 @@ noodle setup --no-use
 
 ## 2. Run Redis
 
-Noodle downloads the Redis image on first use, starts the container and waits for port 6379 to accept connections. It prints a free local port, so another project can keep using port 6379 on your Mac.
+Noodle downloads the Redis image on first use and waits for port 6379 to accept connections. It prints a free local port, so port 6379 on your Mac stays available to other projects.
 
 ```sh
 noodle container run redis:8-alpine --name noodle-demo --port 6379
@@ -22,7 +24,7 @@ noodle container exec noodle-demo -- redis-cli PING
 
 Look for **`PONG`**. In the app, select **Containers → noodle-demo** to inspect its port and logs. If the name is already in use, choose a new name for the run, exec and removal commands.
 
-Then remove the demo container.
+Remove the demo container.
 
 ```sh
 noodle container rm noodle-demo --yes
@@ -30,7 +32,7 @@ noodle container rm noodle-demo --yes
 
 ### Try the Docker CLI
 
-The standard Docker CLI works with Noodle too. The explicit context below targets Noodle for one command and leaves your default engine alone.
+This context flag targets Noodle for one command and leaves your default engine alone.
 
 ```sh
 docker --context noodle run --rm alpine echo hello

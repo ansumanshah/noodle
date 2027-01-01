@@ -1,54 +1,53 @@
 ---
 title: Sandbox and limits
-description: What the agent container can reach, where the model key is kept, and how Noodle limits spend.
+description: "What the Noodle Agent container can reach, where the model key is kept, and how Noodle limits resources and spend."
 ---
 
 <Callout type="info" title="Also in the app">
-The **Tasks** page under Models runs the same thing with buttons: choose a folder, write the task, set a spending limit, then review and apply.
+The **Tasks** page under Models does this with buttons.
 </Callout>
 
-Tasks runs Claude Code for Claude and local models, and Codex for OpenAI models. Both use the same container and folder-copy workflow.
+The Noodle Agent sandbox limits the agent's files, network, model key and spend. The limits are the same for Claude Code, which runs Claude and local models, and Codex, which runs OpenAI models.
 
-| What Noodle protects | How |
+| What | How Noodle protects it |
 | --- | --- |
-| Your project files | The agent works on a copy with a read-only `.git`. Your live folder changes when you apply the patch. |
-| Model key | The proxy receives the API key over stdin. The agent container gets a placeholder. |
-| Spend | A gateway and a host watchdog enforce limits outside the agent. Headless Claude Code also has its own cap. |
-| Network access | The agent can reach only the proxy. The model provider receives model requests, and package downloads use the allow list. The Linux VM enforces the proxy's network destinations. |
-| Cleanup | The CLI removes the containers, network and copy at the end of a run. After a CLI crash, the next run removes leftover containers and networks. You can remove a leftover copy with `noodle agent rm`. |
+| Your project files | The agent works on a copy with a read-only `.git`. Your folder changes only when you apply the patch. |
+| Model key | Only the proxy gets the API key, over stdin. The agent container gets a placeholder. |
+| Cleanup | A run's containers, network and copy are removed when it ends. After a CLI crash, the next run removes leftover containers and networks, and `noodle agent rm` removes a leftover copy. |
 
-## Network
+## What the agent can reach on the network
 
-The agent container is attached only to an `--internal` network, so it has no route out. A second container from the same image runs the proxy and joins both networks. It serves:
+The agent container has no route out. A second container runs the proxy, which offers:
 
-- An HTTP CONNECT proxy on port 3128, for HTTPS to an exact-hostname allow list. The TLS server name must match the host that was asked for. The default list is read-only package hosts: PyPI (`pypi.org`, `files.pythonhosted.org`) and the crates.io index and downloads. Every denial is logged as an event.
-- A read-only npm registry on port 4873. It passes `GET` and `HEAD` to `registry.npmjs.org` and refuses everything else, so nothing can be published or logged in to. The agent's npm points at it.
-- A model gateway on port 8080. It forwards Claude Code requests to Anthropic's Messages API and Codex requests to OpenAI's Responses API. The gateway replaces the client's credentials, meters usage and refuses provider-hosted tools and media URLs.
+| Port | What it passes |
+| --- | --- |
+| 3128 | HTTPS to an exact-hostname allow list. The TLS server name must match. The default is read-only package hosts: PyPI (`pypi.org`, `files.pythonhosted.org`) and the crates.io index and downloads. Every denial is logged as an event. |
+| 4873 | Read-only npm: `GET` and `HEAD` to `registry.npmjs.org`. Publishing and login are refused. |
+| 8080 | Model requests to Anthropic's Messages API or OpenAI's Responses API. The gateway adds the key, meters usage and refuses provider-hosted tools and media URLs. |
 
-With `--local`, the gateway forwards to one address on your Mac instead: Noodle's model route, which runs a model and does nothing else. The path of that route holds a secret, which the proxy gets over stdin and the agent never sees. The Linux VM closes every other port on your Mac to both containers, and the agent cannot reach even that one directly.
+With `--local`, model requests go to Noodle's model route on your Mac instead, at a secret path the agent never sees. Every other port on your Mac is closed to both containers.
 
-The Linux VM enforces this too, inside each container's own network namespace. The agent may send only to the proxy's three ports. The proxy may send only to the addresses Noodle resolved for its hosts when the run started, on port 443. A bug in the proxy therefore cannot open a path anywhere else.
+The Linux VM enforces these rules outside the containers. The agent may send only to the proxy's three ports. The proxy may send only to the addresses its hosts resolved to when the run started, on port 443.
 
-Hosts that accept uploads on the same name, such as `crates.io` and the Go module proxy, which fetches from any server a request names, are left off the default list. Add one with `--allow-host` when a task needs it, knowing it is a way out for data. `--no-registries` closes all of them.
+Hosts that accept uploads, such as `crates.io`, and the Go module proxy, which fetches from any server a request names, are not on the default list. `--allow-host` adds one, but it is a way out for data. `--no-registries` closes all package registries.
 
-## Caps
+## Resource and spend limits
 
 | Container | CPUs | Memory | Processes | Hardening |
 | --- | --- | --- | --- | --- |
 | Agent | 2 | 2 GiB | 512 | All capabilities dropped, `no-new-privileges`, read-only root filesystem, tmpfs for `/tmp` and the home folder |
 | Proxy | 0.5 | 128 MiB | 64 | Same, with no mounts |
 
-Only one run can use the sandbox at a time. The gateway stops taking requests when spending plus the amount reserved for in-flight requests reaches the budget. In-flight requests can still finish above it. The host watchdog stops a run on a breach or timeout. Headless Claude Code also receives `--max-budget-usd`. The gateway refuses a cloud model missing from its price table.
+Only one run can use the sandbox at a time. The gateway, which the agent cannot change, stops taking requests when spending plus the amount reserved for in-flight requests reaches the budget, but in-flight requests can still finish above it. The gateway refuses a cloud model missing from its price table. A watchdog on your Mac stops a run that breaks its budget or time limit.
 
-## Interactive sessions
+## Limits in interactive sessions
 
-`--interactive` opens Claude Code with the same containers, network rules and resource caps.
+`--interactive` opens Claude Code with the same containers, network rules, budget and resource caps.
 
-- Claude Code's own budget flag works only for tasks, so the gateway and the host watchdog hold the budget.
-- You cannot sign in to a Claude plan. `/login` is turned off, and the session does not start if `claude.ai` or `claude.com` is on the allow list. Model calls always use the key held by the gateway, or your local model.
-- What runs in the container writes straight to your terminal, as with `docker run -it`. A task's output has its control sequences removed first; a session's does not.
+- You cannot sign in to a Claude plan, and the session does not start if `claude.ai` or `claude.com` is on the allow list.
+- What runs in the container writes straight to your terminal, control sequences included, as with `docker run -it`. A task's output has them removed first.
 
-## Compared with a git worktree
+## Noodle Agent or a git worktree
 
 | | Worktree on the Mac | Noodle Agent |
 | --- | --- | --- |

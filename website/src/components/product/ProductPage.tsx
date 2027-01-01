@@ -14,7 +14,8 @@ import { RunnersCost } from '@/components/product/RunnersCost';
 import { Reveal } from '@/components/ui/Reveal';
 import { shot } from '@/lib/media';
 import { pages } from '@/lib/product-pages';
-import { product } from '@/lib/site';
+import { product, siteConfig } from '@/lib/site';
+import { PageSchema } from '@/components/site/PageSchema';
 
 // One page per product: promise and proof, live screen, best use cases, architecture diagram, FAQ, CTA.
 export function ProductPage({ id }: { id: keyof typeof pages }) {
@@ -23,6 +24,7 @@ export function ProductPage({ id }: { id: keyof typeof pages }) {
   const s = shot(id);
   return (
     <div className={`tone-${id}`}>
+      <PageSchema path={`/${id}/`} name={p.name} description={c.lede} faq={c.faq} extra={{ primaryImageOfPage: { '@type': 'ImageObject', contentUrl: new URL(`/media/${id}-light.webp`, siteConfig.origin).href } }} />
       <div className="wash py-14 md:py-20">
         <header className="shell text-center">
           <p className="inline-flex items-center gap-2 text-sm font-semibold text-[var(--p-ink)]">
@@ -37,7 +39,7 @@ export function ProductPage({ id }: { id: keyof typeof pages }) {
             <DownloadButton />
             <GithubButton />
           </div>
-          {id === 'models' && <ProductDetails id={id} title={c.title} description={c.lede} />}
+          {id === 'models' && <ProductDetails id={id} />}
           <Stats id={id} stats={c.stats} className="mt-10" />
         </header>
         <Reveal className="shell mt-12 max-w-[1080px]">

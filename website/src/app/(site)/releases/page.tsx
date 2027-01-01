@@ -3,10 +3,11 @@ import type { Metadata } from 'next';
 import { DownloadButton } from '@/components/site/DownloadButton';
 import { Mark } from '@/components/ui/Mark';
 import { siteConfig } from '@/lib/site';
+import { PageSchema } from '@/components/site/PageSchema';
 
 export const metadata: Metadata = {
   title: 'Releases',
-  description: 'Release notes and Mac downloads for Noodle.',
+  description: 'What changed in each version of Noodle for Mac, with the download for the current release.',
   alternates: { canonical: '/releases/' },
 };
 
@@ -21,6 +22,7 @@ export default function Releases() {
   const { version: v, url, notes } = siteConfig.release;
   return (
     <div className="shell py-14 md:py-20">
+      <PageSchema path="/releases/" name="Releases" description={metadata.description!} />
       <header className="flex flex-wrap items-center justify-between gap-6">
         <div className="max-w-xl">
           <p className="eyebrow">Noodle for Mac</p>

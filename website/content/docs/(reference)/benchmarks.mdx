@@ -1,21 +1,17 @@
 ---
 title: "Benchmarks"
-description: "Read Noodle’s benchmark methodology, test setup and recorded performance data."
+description: "Noodle's benchmark method and raw results on one Mac: container startup, builds, bind mounts and models, losses included."
 ---
 
-These are measurements from Noodle running on one Mac.
+Noodle's measured startup, build, file, network and model performance on one Mac, including the tests it loses. Compare six engines under [Same Mac, six engines](#engines).
 
-See the [ten-container CPU and memory comparison](/benchmarks/resources/) for host resource use while containers are idle.
+Related results:
 
-For [local models and SQLite on a 16 GB Mac mini M4](/benchmarks/mac-mini-m4-16gb/), check progress on six unit-tested bug fixes, compare earlier decode speeds or inspect 30 timings for the same read-only query. Only the [2,048-token test](/docs/models/compare/#how-coding-picks-work) counts for Coding in For You.
+- [Ten-container CPU and memory comparison](/benchmarks/resources/): host resource use while containers are idle.
+- [Local models and SQLite on a 16 GB Mac mini M4](/benchmarks/mac-mini-m4-16gb/): six unit-tested bug fixes, earlier decode speeds and 30 timings of one read-only query. Only the [2,048-token test](/docs/models/compare/#how-coding-picks-work) counts for Coding in For You.
+- [Raw fresh-boot samples](/data/fresh-boot-resources.json): three distinct Linux boots per engine, with boot IDs. Each pass measures macOS physical footprint for the engine and VM helper while ten Alpine containers run. Warm startup is timed after those containers are removed. The earlier five-engine results are shown separately.
 
-The fresh-boot comparison uses three distinct Linux boots per engine. Each
-pass measures macOS physical footprint for the engine and VM helper while
-ten Alpine containers are running. Warm startup is timed after those
-containers are removed. The [raw fresh-boot samples](/data/fresh-boot-resources.json)
-include the boot IDs. The earlier five-engine results are shown separately.
-
-## Method
+## How Noodle is measured
 
 - Run one engine at a time on the same Mac. Record the build, client version, image, CPU count, memory limit and system load.
 - Measure warm container startup through the Docker CLI and directly through the Docker API. Keep bridge and `--network none` separate.
@@ -82,7 +78,7 @@ Idle, after its VM slept, Noodle's daemon used 6.5 to 7.1 MB of physical memory 
 
 ## Daily work, three engines
 
-The same rules, run again on the release build against the two engines closest on the table above: Noodle, Kiri and OrbStack at 4 vCPUs and 2 GiB, three passes each. Storage rows are operations or MB per second, higher is better; the rest are p50 times. The Mac ran other builds during these passes, so ties are common.
+The same rules, rerun on the release build with the two closest engines: Noodle, Kiri and OrbStack at 4 vCPUs and 2 GiB, three passes each. Storage rows are operations or MB per second, higher is better; the rest are p50 times. The Mac ran other builds during these passes, so ties are common.
 
 | Test | Noodle | Kiri | OrbStack | Result |
 | --- | ---: | ---: | ---: | --- |

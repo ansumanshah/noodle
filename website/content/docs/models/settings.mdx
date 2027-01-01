@@ -1,13 +1,13 @@
 ---
 title: Model Settings
-description: How long a model stays in memory, where models are stored and how to let other devices use them.
+description: Set Noodle model keep-alive, the model folder, saved prompts, and network access from your phone or other devices.
 ---
 
-Open Settings in the app and choose Models. Every setting here has a command too.
+Set how long a model stays in memory, where models are stored and whether other devices can use them, in **Settings > Models** or with `noodle model`.
 
 ## Keep a model loaded
 
-Pick how long a model stays in memory after you last used it: 30 seconds, 5 minutes, 1 hour or keep loaded. The default is 5 minutes. When time is up the model unloads and gives its memory back, and the next request loads it again. Unload Now does it right away.
+A model unloads 5 minutes after you last used it, and the next request loads it again. Change that time with:
 
 ```sh
 noodle model keep-alive          # show the saved choice
@@ -15,11 +15,11 @@ noodle model keep-alive 1h       # save a new one
 noodle model keep-alive --reset  # back to 5m
 ```
 
-A new choice applies the next time a model starts. A model that is running keeps its current setting until you unload it. The command also takes durations such as `250ms` or `1h30m`, `0` to unload after one idle second, and any negative value to stay loaded. See [idle sleep](/docs/models/catalog/#idle-sleep).
+The new time applies the next time a model starts. Durations such as `250ms` or `1h30m` work, `0` unloads after one idle second, and a negative value keeps the model loaded. See [idle sleep](/docs/models/catalog/#idle-sleep).
 
 ## Model folder
 
-New downloads and imports go to the folder you choose, including a folder on an external drive. Models you already installed stay where they are.
+New downloads and imports go to the folder you choose. Models you already installed stay where they are.
 
 ```sh
 noodle model location               # print the folder
@@ -27,11 +27,9 @@ noodle model location /Volumes/Fast/models
 noodle model location --reset      # back to the default
 ```
 
-If the drive is not connected, Settings says so. Connect it or choose another folder.
-
 ## Saved prompts
 
-Models keep what they have read on this Mac, so a long chat or a coding agent picks up quickly after a restart. These files can include text from chats you deleted. Only your Mac account can open them. For models that run on llama.cpp, Noodle keeps up to 8 GB and removes the oldest first.
+Noodle saves what models have read, so long chats resume quickly after a restart. These files can include text from chats you deleted. Only your Mac account can open them. For models that run on llama.cpp, Noodle keeps up to 8 GB and removes the oldest first.
 
 ```sh
 noodle model cache           # how much is saved
@@ -39,11 +37,9 @@ noodle model stop
 noodle model cache --clear   # delete it
 ```
 
-In the app, unload the model, then press **Clear Saved Prompts…**.
-
 ## Use from other devices
 
-Off by default, so only this Mac can reach your models. Turn on "Allow other devices to use my models" and the app shows an address and a key. Another device on your network can then chat with the models on this Mac, and the prompts run here.
+Only this Mac can reach your models by default. To let devices on your network use them, turn on **Allow other devices to use my models** or run:
 
 ```sh
 noodle model network on
@@ -52,28 +48,28 @@ noodle model key              # print the key
 noodle model key --rotate     # make a new key, the old one stops working
 ```
 
-Every request needs the key. Turning access on or rotating the key restarts a running model. The plain HTTP address can be read by anyone watching the network, so use it only on a network you trust. Details are in [Security](/docs/security/#models-network).
+Every request needs the key. Turning access on or rotating the key restarts a running model. Anyone watching the network can read plain HTTP traffic, so use it only on a network you trust. See [Security](/docs/security/#models-network).
 
 ### Chat from your phone
 
-With access on and a model running, press **Chat on Your Phone…** and scan the code with your phone's camera. A chat page opens in its browser, and the model on this Mac answers. Both devices need to be on the same network.
+With access on and a model running, press **Chat on Your Phone…** and scan the code with a phone on the same network. A chat page opens in its browser.
 
-The first time, the phone does not trust this Mac. Press **Send Certificate…** and send the file to the phone. On an iPhone, install it in Settings, General, VPN & Device Management, then turn it on in General, About, Certificate Trust Settings.
+The code contains your key, so anyone who scans it can use your models until you press **New Key**. The page keeps the key in the phone's browser and does not save chats.
+
+The first time, press **Send Certificate…** and send the file to the phone. On an iPhone, install it in Settings, General, VPN & Device Management, then turn it on in General, About, Certificate Trust Settings.
 
 #### Use Tailscale
 
-With [Tailscale](https://tailscale.com) on this Mac and your phone, turn on **Use Tailscale** in the same window. The code then works away from home, and there is no certificate to send. Turn on HTTPS certificates once in the [Tailscale admin console](https://login.tailscale.com/admin/dns) first. Tailscale lists the Mac's Tailscale name in public certificate logs when it makes the certificate.
+With [Tailscale](https://tailscale.com) on this Mac and your phone, the code also works away from home, with no certificate to send. Turn on HTTPS certificates once in the [Tailscale admin console](https://login.tailscale.com/admin/dns), then turn on **Use Tailscale** in the **Chat on Your Phone…** window or run `noodle model network tailscale on` (`off` stops it).
 
-Only devices your Tailscale network allows can reach the page, and they still need the key. `noodle model network tailscale on` and `off` do the same from a terminal.
-
-The code contains your key, so anyone who scans it can use your models until you press **New Key**. The page keeps the key in the phone's browser. It does not save chats.
+Only devices your Tailscale network allows can reach the page, and they still need the key. Tailscale lists the Mac's Tailscale name in public certificate logs.
 
 ### Use HTTPS
 
-With access on, the model server also answers over HTTPS on the next port up, 11346 by default. `noodle model network` prints the HTTPS address and the path of a certificate file. Copy that file to the other device and trust it there once. Noodle does not trust it for you, on this Mac or any other.
+With network access on, the model server also answers over HTTPS on the next port up, 11346 by default. `noodle model network` prints the address and the path of a certificate file. Copy that file to the other device and trust it there once. Noodle does not trust it for you.
 
-The certificate covers this Mac's `.local` name and its current private IPv4 address, and the file cannot vouch for any other site. If you rename the Mac, Noodle makes a new file and you trust that one instead. HTTPS is set up when the model server starts, so restart the server after joining a different network.
+The certificate covers only this Mac's `.local` name and its current private IPv4 address. Restart the model server after joining a different network. If you rename the Mac, trust the new file Noodle makes.
 
 ## Open chat from anywhere
 
-Control-Option-Space opens a small question box over any app, and Command-Return continues in Models chat. Noodle also adds two actions to Shortcuts and Spotlight: Ask Noodle, which takes a prompt and returns the answer, and Open Noodle Chat.
+Control-Option-Space opens a small question box over any app. Shortcuts and Spotlight have two actions, Ask Noodle and Open Noodle Chat.

@@ -1,31 +1,43 @@
 ---
 title: Agent Quickstart
-description: Build the sandbox image, run a task against a folder and apply the patch.
+description: "Build the Noodle Agent sandbox image, run Claude Code or Codex on a copy of a folder, then review and apply the patch."
 ---
 
 <Callout type="info" title="Also in the app">
-The **Tasks** page under Models runs the same thing with buttons: choose a folder, write the task, set a spending limit, then review and apply.
+The **Tasks** page under Models does this with buttons.
 </Callout>
 
-You need Noodle [installed](/docs/install/) with the daemon running, and an Anthropic API key. With [a model on this Mac](#use-a-model-on-this-mac) you need no key.
+Build the sandbox image, run a task on a folder, then review and apply the patch:
+
+```sh
+noodle agent build
+noodle agent run ~/code/shop --task "Fix the failing checkout test"
+noodle agent diff <id>
+noodle agent apply <id>
+```
+
+You need Noodle [installed](/docs/install/) with the daemon running, and an Anthropic API key, an OpenAI API key or [a model on this Mac](#use-a-model-on-this-mac).
 
 ## 1. Give it the key
 
-Noodle looks for the key in this order:
+For Claude Code, Noodle looks for an Anthropic key in this order:
 
-1. `NOODLE_AGENT_KEY_COMMAND`, a command that prints the key. It is split on spaces and run without a shell, so it suits any secret manager.
+1. `NOODLE_AGENT_KEY_COMMAND`, a command that prints the key. It is split on spaces and run without a shell.
 2. `ANTHROPIC_API_KEY` in the shell that runs `noodle agent run`.
 3. `fnox get ANTHROPIC_CREDITS_KEY`.
+
+For Codex, Noodle reads only `OPENAI_API_KEY`.
 
 The key goes to the sandbox's gateway over stdin. It is never written to the image, a container's environment, `docker inspect`, a log or a run record.
 
 ## 2. Build the image
 
 ```sh
-noodle agent build
+noodle agent build           # Claude Code
+noodle agent build --codex   # Codex
 ```
 
-This builds `noodle-agent-sandbox` locally from a pinned Node base image and a committed lockfile. It is about 400 MB, built once. No Anthropic-licensed code ships in Noodle itself.
+Build each image once. The Claude Code image is about 400 MB.
 
 ## 3. Run a task
 
@@ -33,20 +45,26 @@ This builds `noodle-agent-sandbox` locally from a pinned Node base image and a c
 noodle agent run ~/code/shop --task "Fix the failing checkout test" --budget 2 --timeout 30m
 ```
 
-Use `--task-file` for a longer brief. The run streams what the agent does. Press Ctrl-C to cancel: the container, the proxy and the copy are removed on every exit path.
+OpenAI models run in Codex, all others in Claude Code:
+
+```sh
+noodle agent run ~/code/shop --task "Fix the failing checkout test" --model gpt-6.2-sol
+```
+
+Use `--task-file` for a longer brief.
 
 | Option | Default | Notes |
 | --- | --- | --- |
-| `--budget <usd>` | 1.00 | Hard cap. Above 20 needs `--allow-large-budget`. |
-| `--interactive` | off | Opens Claude Code in your terminal. `--task` is then optional. |
-| `--timeout <dur>` | 20m | Wall-clock cap such as `90s`, `20m`, `1h`. 4h with `--interactive`, which is also the maximum. |
-| `--model <id>` | `claude-opus-5-6` | Run `noodle agent help` for the priced list. Opus 5.6 needs 30-day data retention on your API organization, unless Anthropic has approved it for zero retention. If requests are refused for that, use `claude-opus-5-5`. |
-| `--local <model>` | none | Uses a model installed on this Mac instead of Anthropic. |
+| `--budget <usd>` | 1.00 | Above 20 needs `--allow-large-budget`. |
+| `--interactive` | off | [Opens Claude Code in your terminal](#work-in-the-terminal-yourself). Not available with Codex. |
+| `--timeout <dur>` | 20m | Such as `90s` or `1h`. 1h with `--local`, 4h with `--interactive`. The maximum is 4h. |
+| `--model <id>` | `claude-opus-5-6` | `noodle agent help` lists priced models. Opus 5.6 needs 30-day data retention on your API organization, unless Anthropic has approved it for zero retention. If requests are refused for that, use `claude-opus-5-5`. |
+| `--local <model>` | none | Uses a model on this Mac instead. |
 | `--effort <level>` | medium | `low`, `medium`, `high`, `xhigh`, `max`. |
 | `--cpus <n>`, `--memory <size>` | 2, 2g | Capped at 4 CPUs and 6g. |
-| `--allow-host <name>` | none | Adds one exact HTTPS host to the egress list. Repeatable. For every run on a project, use `noodle agent allow`. |
+| `--allow-host <name>` | none | Allows one exact HTTPS host. Repeatable. `noodle agent allow` covers every run on a project. |
 | `--no-registries` | off | Drops the default package registries, npm included. |
-| `--no-project-settings` | off | Ignores the project's `.claude` settings and `CLAUDE.md`. |
+| `--no-project-settings` | off | Ignores the project's `.claude` settings, `CLAUDE.md` and `AGENTS.md`. |
 | `--keep` | off | Keeps the copied workspace after the run. |
 | `--json` | off | Prints events as NDJSON. |
 
@@ -56,9 +74,9 @@ Use `--task-file` for a longer brief. The run streams what the agent does. Press
 noodle agent run ~/code/shop --task "Fix the failing checkout test" --local qwen3.5-4b
 ```
 
-This is free, needs no key, and sends nothing to Anthropic. `noodle model catalog` lists the names. The time limit is one hour unless you set another, and it cannot be combined with `--model`, `--budget` or `--effort`. The model has to hold at least 16,384 tokens at once; Noodle checks that before the task starts.
+A local model is free, needs no key and sends nothing to Anthropic. It needs a context of at least 16,384 tokens. `--local` cannot be combined with `--model`, `--budget` or `--effort`.
 
-Expect less than from Claude, and note that Anthropic does not support Claude Code with other models. In our three trials on a small JavaScript project, Qwen 3.5 4B on a 16 GB Mac fixed two bugs in about a minute and split a file into modules with a small command in under two. The third, a new function with tests, took almost four minutes and got the empty list wrong. Give it one small, clear task and read the patch.
+Anthropic does not support Claude Code with other models. Give a local model one small, clear task and read the patch.
 
 ### Work in the terminal yourself
 
@@ -66,19 +84,12 @@ Expect less than from Claude, and note that Anthropic does not support Claude Co
 noodle agent run ~/code/shop --interactive
 ```
 
-This opens Claude Code in your terminal, inside the same sandbox and on the same kind of copy. Type `/exit` to leave. Noodle then prints what it spent, how many files changed and which sites were blocked, and you review and apply the patch as below. Add `--task` to send a first message, or `--local <model>` to use a model on this Mac.
+`--interactive` opens Claude Code in the same sandbox, on a copy of the folder. Type `/exit` to leave, then review the patch. `--task` is optional and sends a first message.
 
-- It uses your API key or a local model. A Claude Pro or Max plan does not work here: `/login` is turned off and no login is copied in.
-- The budget is $1.00 unless you set `--budget`, and the time limit is 4 hours. When either runs out the session closes, and you still get the patch.
-- Ctrl-C goes to Claude Code. Ctrl-Z does not suspend the session: Claude Code comes straight back. Closing the terminal window ends the session and removes the containers and the copy. The patch is kept.
-- It needs a real terminal, so it cannot be piped or combined with `--json`.
+- It uses your API key or a local model. A Claude Pro or Max plan does not work here.
+- The session closes when the budget ($1.00 by default) or the time limit runs out, or when you close the terminal window. The patch is kept.
+- It cannot be piped or combined with `--json`.
 
 ## 4. Review and apply
 
-```sh
-noodle agent list
-noodle agent diff <id>
-noodle agent apply <id>
-```
-
-See [Review and apply](/docs/agent/review/) for what `apply` checks.
+`noodle agent list` shows the run IDs. See [Review and apply](/docs/agent/review/) for what `apply` checks and how to undo it.

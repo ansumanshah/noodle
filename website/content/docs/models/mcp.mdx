@@ -1,9 +1,9 @@
 ---
 title: Use Noodle from your agent
-description: Give Claude Code, Codex or Cursor web, folder and guest desktop tools, with opt-in container and database access.
+description: Run noodle mcp to give Claude Code, Codex or Cursor web, folder and guest desktop tools, plus opt-in containers.
 ---
 
-`noodle mcp` is an MCP server. Your agent starts it and talks to it over stdin and stdout, so it opens no port and runs only while the agent does.
+`noodle mcp` is an MCP server that gives Claude Code, Codex or Cursor web and folder reading, plus containers and databases if you turn them on. Your agent starts it over stdin and stdout, so it opens no port.
 
 ## Add it
 
@@ -13,20 +13,22 @@ noodle mcp install --client codex        # adds [mcp_servers.noodle] to ~/.codex
 noodle mcp install --client claude-code  # prints the `claude mcp add` command to run
 ```
 
-Restart the agent afterwards. Noodle changes only its own `noodle` entry: other servers and settings stay as they are. The first time it changes a file, your original is kept beside it as `<name>.noodle-backup`. A config that is a symlink is changed where it points, so dotfile managers keep working. Add `--remove` to take the entry out again. If you edited Noodle's block in the Codex config, Noodle leaves the file alone and asks you to remove the block by hand.
-
-For Claude Code, Noodle prints `claude mcp add --scope user noodle -- <path to noodle> mcp` instead of editing `~/.claude.json`, because running Claude Code sessions rewrite that file.
+Restart the agent afterwards. Add `--remove` to take the entry out again. Noodle changes only its own entry, and keeps your original file beside it as `<name>.noodle-backup`.
 
 ## Tools
 
-| Tool | What it does |
-| --- | --- |
-| `read_web_page` | reads the text of a public https page |
-| `list_folder` | lists a folder |
-| `read_file` | reads a text file up to 1 MB, or returns a png, jpg, gif or webp image up to 5 MB as image content |
-| `search_folder` | finds lines containing some text, case-insensitive |
+| Tool | What it does | Available |
+| --- | --- | --- |
+| `read_web_page` | reads the text of a public https page | always |
+| `list_folder` | lists a folder | always |
+| `read_file` | reads a text file up to 1 MB, or a png, jpg, gif or webp image up to 5 MB | always |
+| `search_folder` | finds lines containing some text | always |
+| `machine_tree`, `machine_screenshot` | read an app's accessibility tree or the display inside a machine | when a machine offers its desktop |
+| `machine_click`, `machine_type`, `machine_key`, `machine_scroll` | click, type, press keys and scroll inside the machine | with `--machines` |
+| `container_*` | [run test containers](#containers) | with `--containers` |
+| `database_*` | [read databases](#databases) | with `--databases` |
 
-These web and folder tools are read-only. When a guest offers a desktop, plain `noodle mcp` also provides its accessibility tree and screenshots. Add `--machines` to enable input inside the guest. See [Computer use](/docs/containers/computer-use/).
+The tools available without a flag are read-only. See [Computer use](/docs/containers/computer-use/) for the machine tools.
 
 <span id="containers"></span>
 
@@ -36,7 +38,7 @@ These web and folder tools are read-only. When a guest offers a desktop, plain `
 noodle mcp install --client cursor --containers   # or start the server as `noodle mcp --containers`
 ```
 
-This adds `container_list`, `container_run`, `container_exec`, `container_logs` and `container_remove`, so an agent can start a test Redis or Postgres, load data and remove it. They are off otherwise. Installing again without `--containers` turns them off.
+This adds `container_list`, `container_run`, `container_exec`, `container_logs` and `container_remove`. Installing again without `--containers` turns them off.
 
 - Ports are published on 127.0.0.1 only. The tools cannot mount your folders, run privileged, use the host network or add capabilities.
 - `container_exec` and `container_remove` work only on containers these tools made.
@@ -51,19 +53,18 @@ This adds `container_list`, `container_run`, `container_exec`, `container_logs` 
 noodle mcp install --client cursor --databases   # add --containers too if you want both
 ```
 
-This adds `database_list`, `database_tables` and `database_query` for supported database containers in Noodle. The tools take a container name from `database_list` and use the login discovered from that container's configuration.
+This adds `database_list`, `database_tables` and `database_query` for supported database containers in Noodle. The container must publish its database port and have login settings Noodle can read. Connections saved in the app are not available.
 
-- A container must publish a supported database port and provide recognizable login settings. Saved app connections are outside this feature.
-- Credentials stay bound to the selected container. If it stops, disappears or is replaced, the connection fails without retrying against the published host port.
+- Noodle uses the login only for the selected container. If that container stops or is replaced, the connection fails.
 - Queries use the database's read controls where available. A privileged database account can still call functions with side effects. Use a read-only account and keep the tools off for untrusted agents.
-- The agent receives table metadata and result rows. A query returns at most 1,000 rows.
-- The [managed database policy](/docs/company-macs/#settings-you-can-force) applies to every read. If access is revoked during a read, the tool withholds the schema, results and detailed database error. `noodle database history` shows the database opening records.
+- The agent receives table metadata and result rows, at most 1,000 rows per query.
+- The [managed database policy](/docs/company-macs/#settings-you-can-force) applies to every read. If access is revoked during a read, the result is withheld. `noodle database history` shows which databases were opened.
 
-The same works in a terminal: `noodle database list`, `noodle database tables shop-db`, `noodle database query shop-db "select count(*) from users"`.
+In a terminal, use `noodle database list`, `tables` and `query`.
 
 ## Which folders it can read
 
-None, until you add one. Agents have their own list, separate from the folders you share with containers:
+`noodle mcp` can read no folders until you add one. This list is separate from the folders you share with containers:
 
 ```sh
 noodle mcp folders add ~/Code/my-project
@@ -71,8 +72,8 @@ noodle mcp folders list
 noodle mcp folders rm ~/Code/my-project
 ```
 
-Your home folder itself and `/` can't be added. The list is read on every call, so a removed folder is refused right away. `..` and links that lead out of a folder are refused, and a folder that is later replaced by a link stops being readable. `search_folder` stops after 5,000 files, 200 MB or 200 matches and says so.
+Your home folder itself and `/` can't be added. A removed folder is refused right away, and so are `..` and links that lead out of a folder. `search_folder` stops after 5,000 files, 200 MB or 200 matches and says so.
 
 ## Web pages
 
-`read_web_page` reads https pages only. It refuses local and private addresses (`localhost`, `10.x`, `192.168.x`, `.local` and others), including names that resolve to one and redirects that lead to one.
+`read_web_page` reads https pages only. It refuses local and private addresses (`localhost`, `10.x`, `192.168.x`, `.local` and others), including names and redirects that lead to one.

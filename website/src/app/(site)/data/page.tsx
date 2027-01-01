@@ -9,11 +9,12 @@ import { dataFacts, dataFaq, stores } from '@/lib/data-page';
 import { shot } from '@/lib/media';
 import { ProductDetails } from '@/components/product/ProductDetails';
 import { SQLiteMeasurement } from '@/components/product/SQLiteMeasurement';
+import { PageSchema } from '@/components/site/PageSchema';
 
 const lede = 'Browse PostgreSQL, MySQL and SQLite on your Mac. Run read-only SQL, export results to CSV or review a calculation suggested by Apple Intelligence.';
 
 export const metadata: Metadata = {
-  title: 'Read-only SQL client for Mac · PostgreSQL, MySQL and SQLite',
+  title: 'Read-only SQL client for Mac: Postgres, MySQL, SQLite',
   description: lede,
   alternates: { canonical: '/data/' },
   openGraph: { url: '/data/' },
@@ -22,6 +23,7 @@ export const metadata: Metadata = {
 export default function Page() {
   return (
     <>
+      <PageSchema path="/data/" name="Noodle Databases" description={lede} faq={dataFaq} />
       <div className="tone-data wash py-14 md:py-20">
         <header className="shell text-center">
           <p className="eyebrow">Databases</p>
@@ -31,7 +33,7 @@ export default function Page() {
             <DownloadButton />
             <Link href="/docs/models/data/" className="inline-flex h-control items-center rounded-panel border border-line px-4 text-sm font-medium">Connect a database →</Link>
           </div>
-          <ProductDetails id="data" title="Explore your database" description={lede} />
+          <ProductDetails id="data" />
         </header>
         <Reveal className="shell mt-12 max-w-[1080px]">
           <Screenshot shot={shot('data')} alt="A read-only SQL query grouping sample payments by country, with revenue results and Copy Table and Save CSV controls." priority />

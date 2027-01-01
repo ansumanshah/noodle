@@ -4,6 +4,7 @@ import { Bars } from '@/components/ui/Bars';
 import { EngineCharts } from '@/components/bench/EngineCharts';
 import fresh from '../../../../../public/data/fresh-boot-resources.json';
 import run from '../../../../../public/data/engines.json';
+import { PageSchema } from '@/components/site/PageSchema';
 
 export const metadata: Metadata = {
   title: 'Container benchmarks',
@@ -27,6 +28,20 @@ export default function ResourceBenchmarks() {
 
   return (
     <div className="shell py-14 md:py-20">
+      <PageSchema
+        path="/benchmarks/resources/"
+        name="Container benchmarks"
+        description={metadata.description!}
+        extra={{
+          mainEntity: {
+            '@type': 'Dataset',
+            name: 'Ten containers on one Mac mini M4: memory, CPU and warm start',
+            description: 'Host memory, host CPU and warm start times for Noodle and other Mac container engines, three Linux boots per engine.',
+            license: 'https://www.apache.org/licenses/LICENSE-2.0',
+            distribution: { '@type': 'DataDownload', encodingFormat: 'application/json', contentUrl: 'https://getnoodle.dev/data/fresh-boot-resources.json' },
+          },
+        }}
+      />
       <header className="max-w-2xl">
         <p className="eyebrow">Performance</p>
         <h1 className="display mt-4 text-[clamp(2.2rem,5vw,3.4rem)]">Container benchmarks</h1>

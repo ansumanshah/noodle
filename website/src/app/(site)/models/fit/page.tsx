@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { Suspense } from 'react';
 import Link from 'next/link';
 import { FitPicker } from '@/components/product/FitPicker';
+import { PageSchema } from '@/components/site/PageSchema';
 
 export const metadata: Metadata = {
   title: 'Which model fits your Mac',
@@ -12,6 +13,7 @@ export const metadata: Metadata = {
 export default function Page() {
   return (
     <div className="tone-models">
+      <PageSchema path="/models/fit/" name="Which model fits your Mac" description={metadata.description!} parents={[{ name: 'Models', path: '/models/' }]} />
       <div className="wash py-14 md:py-20">
         <header className="shell text-center">
           <h1 className="display mx-auto max-w-[18ch] text-balance text-[clamp(2.4rem,6vw,4.2rem)]">Which model fits your Mac?</h1>

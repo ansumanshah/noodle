@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { comparePages } from '@/lib/compare-pages';
+import { PageSchema } from '@/components/site/PageSchema';
 
 export const metadata: Metadata = {
   title: 'Compare',
@@ -11,6 +12,7 @@ export const metadata: Metadata = {
 export default function Page() {
   return (
     <>
+      <PageSchema path="/compare/" name="Compare" type="CollectionPage" description={metadata.description!} items={comparePages.map((p) => ({ name: p.title, path: `/${p.slug}/` }))} />
       <div className="wash py-14 md:py-20">
         <header className="shell text-center">
           <h1 className="display mx-auto max-w-[18ch] text-balance text-[clamp(2.4rem,6vw,4.2rem)]">Compare</h1>

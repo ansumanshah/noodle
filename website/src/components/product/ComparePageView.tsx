@@ -6,6 +6,7 @@ import { Command } from '@/components/ui/Command';
 import { Reveal } from '@/components/ui/Reveal';
 import type { ComparePage } from '@/lib/compare-pages';
 import { siteConfig } from '@/lib/site';
+import { PageSchema } from '@/components/site/PageSchema';
 
 interface ComparePageViewProps {
   page: ComparePage;
@@ -15,32 +16,10 @@ const link = 'font-medium text-[var(--accent-ink)] hover:underline';
 
 // Search landing page: promise, proof points, steps to switch, when the other tool wins, FAQ, CTA.
 export function ComparePageView({ page: c }: ComparePageViewProps) {
-  const jsonLd = [
-    {
-      '@context': 'https://schema.org',
-      '@type': 'SoftwareApplication',
-      name: 'Noodle',
-      description: c.description,
-      url: new URL(`/${c.slug}/`, siteConfig.origin).href,
-      applicationCategory: 'DeveloperApplication',
-      operatingSystem: 'macOS 26 or later, Apple silicon',
-      license: 'https://www.apache.org/licenses/LICENSE-2.0',
-      offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
-      downloadUrl: siteConfig.release.url,
-      softwareVersion: siteConfig.release.version,
-      sameAs: [`https://github.com/${siteConfig.repo}`],
-      author: { '@type': 'Person', name: siteConfig.author },
-    },
-    {
-      '@context': 'https://schema.org',
-      '@type': 'FAQPage',
-      mainEntity: c.faq.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })),
-    },
-  ];
 
   return (
     <div className={`tone-${c.product}`}>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }} />
+      <PageSchema path={`/${c.slug}/`} name={c.title} description={c.description} parents={[{ name: 'Compare', path: '/compare/' }]} faq={c.faq} />
       <div className="wash py-14 md:py-20">
         <header className="shell text-center">
           <p className="inline-flex items-center gap-2 text-sm font-semibold text-[var(--p-ink)]">

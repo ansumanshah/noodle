@@ -1,11 +1,11 @@
 ---
 title: Workflows
-description: Improve a repo's workflow files, check them for mistakes, and try them on this Mac with mocks.
+description: Use noodle workflows to get fixes for GitHub Actions files, check them for mistakes and run jobs locally with mocks.
 ---
 
-These commands work on a checkout of the repo. In the app, open **Workflows…** on a repo in Runners > Repos and choose its folder.
+Use `noodle workflows` to improve a repo's workflow files, check them for mistakes and try them on this Mac. The commands work on a checkout of the repo. In the app, open **Workflows…** on a repo in Runners > Repos and choose its folder.
 
-## Suggestions
+## Get suggestions
 
 ```sh
 noodle workflows suggest            # every workflow in this repo
@@ -61,10 +61,10 @@ steps:
 services: {postgres: "postgres:17-alpine"}
 ```
 
-`run` executes the job with [act](https://github.com/nektos/act), fetched on first use, against Noodle's engine. The job gets a copy of the checkout without git-ignored files, never the checkout itself. Before it starts, it lists every step as `real`, `mocked` or `skipped`, and it stops if a name the workflow reads has no fake value or a mock matches no step. It prints the same count at the end (steps set to run; one skipped by its own `if:` still counts), so a green local run is never mistaken for a full one. `--event` takes an event name or a payload file.
+`noodle workflows run` executes the job with [act](https://github.com/nektos/act), fetched on first use, against Noodle's engine. The job gets a copy of the checkout without git-ignored files, never the checkout itself. Before it starts, it lists every step as `real`, `mocked` or `skipped`, and it stops if a name the workflow reads has no fake value or a mock matches no step. It prints the same count at the end (steps set to run; one skipped by its own `if:` still counts), so a green local run is never mistaken for a full one. `--event` takes an event name or a payload file.
 
 Run only workflows you trust: the job has open network access, including to services listening on this Mac. A run is refused when a job's container or service mounts volumes or asks for host access (`--privileged`, `-v`, `--mount`, `--network host`, `--device` and similar), when the repo has an `.actrc`, or when a job's steps cannot all be mapped.
 
-Fake values go only into private temporary files for the run, never into command arguments or the output, and the repo's own `.env` is not read. Real secrets are never needed.
+Fake values from the mock file go only into private temporary files for the run, never into command arguments or the output, and the repo's own `.env` is not read. Real secrets are never needed.
 
 A local run cannot reproduce macOS or Windows jobs (they are skipped), GitHub's OIDC tokens, its artifact store, most cache restores, or outside services that no mock stands in for. Service containers run on Noodle as written, or with the image the mock file names. Canned HTTP replies for outside hosts are not supported.

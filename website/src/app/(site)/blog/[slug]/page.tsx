@@ -6,6 +6,7 @@ import { DownloadButton } from '@/components/site/DownloadButton';
 import { getMDXComponents } from '@/components/mdx';
 import { blogSource, formatDate } from '@/lib/source';
 import { siteConfig } from '@/lib/site';
+import { PageSchema } from '@/components/site/PageSchema';
 
 export const dynamicParams = false;
 
@@ -20,7 +21,7 @@ export async function generateMetadata({ params }: PageProps<'/blog/[slug]'>): P
     title: p.data.title,
     description: p.data.description,
     alternates: { canonical: `${p.url}/` },
-    openGraph: { type: 'article', publishedTime: p.data.date },
+    openGraph: { type: 'article', publishedTime: p.data.date, url: `${p.url}/`, images: ['/opengraph-image'] },
   };
 }
 
@@ -28,22 +29,17 @@ export default async function Post({ params }: PageProps<'/blog/[slug]'>) {
   const p = blogSource.getPage([(await params).slug]);
   if (!p) notFound();
   const MDX = p.data.body;
-  const url = new URL(`${p.url}/`, siteConfig.origin).href;
-  const jsonLd = {
-    '@context': 'https://schema.org',
-    '@type': 'Article',
-    headline: p.data.title,
-    description: p.data.description,
-    datePublished: p.data.date,
-    url,
-    mainEntityOfPage: url,
-    author: { '@type': 'Person', name: siteConfig.author },
-    publisher: { '@type': 'Organization', name: siteConfig.name, url: siteConfig.origin },
-  };
 
   return (
     <article className="shell max-w-3xl py-14 md:py-20">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }} />
+      <PageSchema
+        path={`${p.url}/`}
+        name={p.data.title}
+        description={p.data.description ?? ''}
+        type="BlogPosting"
+        parents={[{ name: 'Blog', path: '/blog/' }]}
+        extra={{ datePublished: p.data.date, image: new URL('/opengraph-image', siteConfig.origin).href }}
+      />
       <header>
         <Link href="/blog/" className="eyebrow hover:underline">Blog</Link>
         <h1 className="display mt-4 text-balance text-[clamp(2rem,4.6vw,3rem)]">{p.data.title}</h1>

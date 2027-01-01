@@ -73,7 +73,7 @@
       "seoTitle": "Noodle: Agent Skill",
       "seoDescription": "Drive Noodle on a Mac from the command line. Use when a task needs Docker containers, Compose, a Linux VM, a local AI model or a GitHub Actions job on...",
       "summary": [
-        "Noodle is one Mac app with three parts: containers (the Docker Engine API), local models (an OpenAI-compatible endpoint) and runners (GitHub Actions jobs on this Mac). Everything is reachable through the noodle CLI, the standard docker CLI and plain HTTP. There is no MCP server.",
+        "Noodle is one Mac app with four parts: containers (the Docker Engine API), databases (read-only SQL), local models (an OpenAI-compatible endpoint) and runners (GitHub Actions jobs on this Mac). Everything is reachable through the noodle CLI, the standard docker CLI and plain HTTP. noodle mcp is an MCP server with web page and approved-folder tools; container and database tools are opt-in.",
         "One JSON object with schemaVersion: 1. It never starts anything, so it is safe to poll. Exit 0 means the engine answers; exit 3 means it is down, so run noodle start and check again. paths.socket is the Docker socket. If noodle is not on PATH, run /Applications/Noodle.app/Contents/Helpers/noodle setup --path."
       ],
       "sections": [

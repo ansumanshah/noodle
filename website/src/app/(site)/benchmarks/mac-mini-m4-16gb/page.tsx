@@ -4,6 +4,7 @@ import { ModelMeasurements, ShortRepairs } from '@/components/product/ModelMeasu
 import { repairs } from '@/lib/bugfix';
 import { SQLiteMeasurement } from '@/components/product/SQLiteMeasurement';
 import { siteConfig } from '@/lib/site';
+import { PageSchema } from '@/components/site/PageSchema';
 
 const path = '/benchmarks/mac-mini-m4-16gb/';
 const title = 'Mac mini M4 16 GB benchmarks for local models and SQLite';
@@ -22,13 +23,14 @@ const datasets = [
 ].map(([id, name, summary, file]) => ({
   '@type': 'Dataset', name, description: summary, url: new URL(path + '#' + id, siteConfig.origin).href,
   creator: { '@type': 'Person', name: siteConfig.author },
+  license: 'https://www.apache.org/licenses/LICENSE-2.0',
   distribution: { '@type': 'DataDownload', encodingFormat: 'application/json', contentUrl: new URL('/data/' + file + '.json', siteConfig.origin).href },
 }));
 
 export default function Page() {
   return (
     <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify({ '@context': 'https://schema.org', '@graph': datasets }).replace(/</g, '\\u003c') }} />
+      <PageSchema path={path} name={title} description={description} parents={[{ name: 'Benchmarks', path: '/benchmarks/resources/' }]} extra={{ mainEntity: datasets }} />
       <header className="shell pt-16 md:pt-24">
         <p className="eyebrow">Noodle benchmarks · Apple silicon</p>
         <h1 className="display mt-4 max-w-[19ch] text-balance text-[clamp(2.5rem,6vw,4.6rem)]">Mac mini M4 benchmarks with 16 GB of memory</h1>

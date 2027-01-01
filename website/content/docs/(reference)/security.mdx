@@ -1,9 +1,9 @@
 ---
 title: "Security"
-description: "Understand Noodle’s VM boundary, host sharing, privileged workloads and the checks still pending."
+description: "Noodle's VM boundary, host sharing defaults, privileged containers, network exposure and the checks not yet done."
 ---
 
-This page lists the boundary as built, the defaults, and the checks we ran. It also lists what we have not checked.
+Noodle runs containers inside a Linux VM, separated from your Mac by the hypervisor. This page lists the boundary as built, the defaults, the checks we ran and what we have [not tested](#untested).
 
 <span id="boundary"></span>
 
@@ -32,7 +32,7 @@ A container that asks for `--privileged` or `seccomp=unconfined` runs in a separ
 
 ## Models on your network
 
-The model endpoint listens on this Mac only. `noodle model network on`, or the Network switch in Settings, lets other devices on your local network use it. It is off by default.
+Noodle's model endpoint listens on this Mac only by default. `noodle model network on`, or the Network switch in Settings, lets other devices on your local network use it.
 
 - Every request needs the API key, except `GET /health` and CORS preflight requests. `noodle model key` prints it and `noodle model key --rotate` replaces it, which cuts off every device holding the old one.
 - The HTTP address is not encrypted. Anyone on the same network who can watch traffic can read the prompts and the key. Use the [HTTPS address](/docs/models/settings/#use-https) instead, or turn access on only at home or on a network you trust.
@@ -59,7 +59,7 @@ New data disks are journaled ext4, formatted by upstream `mke2fs` 1.47.4. Noodle
 
 ## What the site counts
 
-The website counts two actions, so we know which models and downloads matter. It sets no cookies, stores no IP address and no ID, and loads no script beyond Cloudflare's cookie-free page analytics.
+The Noodle website counts two actions, so we know which models and downloads matter. It sets no cookies, stores no IP address and no ID, and loads no script beyond Cloudflare's cookie-free page analytics.
 
 - Copying a `noodle model pull` command on the model fit page records the model id, the chip and the memory size picked on that page.
 - Clicking the Mac download, or copying the `brew install` line, records which of the two it was.

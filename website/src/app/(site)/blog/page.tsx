@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import type { Metadata } from 'next';
 import { blogPosts, formatDate } from '@/lib/source';
+import { PageSchema } from '@/components/site/PageSchema';
 
 export const metadata: Metadata = {
   title: 'Blog',
@@ -11,6 +12,7 @@ export const metadata: Metadata = {
 export default function Blog() {
   return (
     <div className="shell max-w-3xl py-14 md:py-20">
+      <PageSchema path="/blog/" name="Blog" type="CollectionPage" description={metadata.description!} items={blogPosts().map((p) => ({ name: p.data.title, path: `${p.url}/` }))} />
       <header>
         <p className="eyebrow">Blog</p>
         <h1 className="display mt-4 text-[clamp(2.2rem,5vw,3.4rem)]">Notes from building Noodle</h1>

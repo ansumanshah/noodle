@@ -1,11 +1,15 @@
 ---
 title: Review and apply
-description: Read the patch and the event log, apply the change to your folder, and clean up run records.
+description: "Read a Noodle Agent patch and event log, apply or undo the change in your folder, and remove the run records you no longer need."
 ---
 
 <Callout type="info" title="Also in the app">
-The **Tasks** page under Models runs the same thing with buttons: choose a folder, write the task, set a spending limit, then review and apply.
+The **Tasks** page under Models does this with buttons.
 </Callout>
+
+Review a run with `noodle agent diff <id>`, then apply it with `noodle agent apply <id>`.
+
+## What a run records
 
 Each run writes a record to `~/.noodle/agent-runs/<id>/`:
 
@@ -28,7 +32,7 @@ noodle agent rm <id>
 
 `apply` checks that the changes fit, then applies them. It never commits. If you edited the same lines since, it refuses and changes nothing. Inside a git repository the change is left staged, except in files with edits you had not staged.
 
-`undo` takes an applied run's changes out again and keeps edits you made elsewhere in the same files. If you changed the same lines since, it refuses and changes nothing. The Tasks page has the same thing as a button. Removing the run's record also removes the way to undo it.
+`undo` removes an applied run's changes and keeps your other edits in the same files. If you changed the same lines since, it refuses and changes nothing. The Tasks page has an undo button. Removing the run's record also removes the way to undo it.
 
 ## What apply refuses
 

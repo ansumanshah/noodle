@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { Command } from '@/components/ui/Command';
 import { siteConfig } from '@/lib/site';
 import { allSkills, getSkill, skillsInGroup, skillsUpdated } from '@/lib/skills';
+import { PageSchema } from '@/components/site/PageSchema';
 
 export function generateStaticParams() {
   return allSkills.map((s) => ({ slug: s.slug }));
@@ -36,36 +37,10 @@ export default async function SkillDetailPage({
   const siblings = skillsInGroup(skill.group).filter((s) => s.slug !== skill.slug);
   const canonicalUrl = `${siteConfig.origin}/skills/${skill.slug}/`;
 
-  const jsonLd = [
-    {
-      '@context': 'https://schema.org',
-      '@type': 'BreadcrumbList',
-      itemListElement: [
-        { '@type': 'ListItem', position: 1, name: 'Home', item: `${siteConfig.origin}/` },
-        { '@type': 'ListItem', position: 2, name: 'Skills', item: `${siteConfig.origin}/skills/` },
-        { '@type': 'ListItem', position: 3, name: skill.heading, item: canonicalUrl },
-      ],
-    },
-    {
-      '@context': 'https://schema.org',
-      '@type': 'TechArticle',
-      headline: skill.heading,
-      description: skill.seoDescription,
-      url: canonicalUrl,
-      dateModified: skillsUpdated,
-      inLanguage: 'en',
-      isAccessibleForFree: true,
-      author: { '@type': 'Person', name: siteConfig.author },
-      publisher: { '@type': 'Organization', name: siteConfig.name, url: siteConfig.origin },
-    },
-  ];
 
   return (
     <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }}
-      />
+      <PageSchema path={`/skills/${skill.slug}/`} name={skill.heading} description={skill.seoDescription} type="TechArticle" parents={[{ name: 'Skills', path: '/skills/' }]} extra={{ dateModified: skillsUpdated }} />
       <article className={`tone-${skill.tone}`}>
         <div className="wash py-12 md:py-16">
           <div className="shell max-w-3xl">

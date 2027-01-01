@@ -7,6 +7,7 @@ import { Mark } from '@/components/ui/Mark';
 import { Provider } from '@/components/provider';
 import type { Metadata } from 'next';
 import { createRelativeLink } from 'fumadocs-ui/mdx';
+import { PageSchema } from '@/components/site/PageSchema';
 
 // The docs sidebar layout is rendered here, not in a layout file, so /docs/ (the docs home)
 // can use the site header instead.
@@ -19,8 +20,13 @@ export default async function Page(props: PageProps<'/docs/[...slug]'>) {
   // fumadocs-mdx 16 loads compiled pages lazily; the table of contents comes with the load.
   const { toc } = await page.data.load();
 
+  // The page that opens this section, such as /docs/containers/, when this is not it.
+  const section = slug.length > 1 ? source.getPage([slug[0]]) : undefined;
+  const parents = [{ name: 'Docs', path: '/docs/' }, ...(section ? [{ name: section.data.title, path: `${section.url}/` }] : [])];
+
   return (
     <Provider>
+    <PageSchema path={`${page.url}/`} name={page.data.title} description={page.data.description ?? ''} type="TechArticle" parents={parents} />
     <DocsLayout
       tree={source.getPageTree()}
       nav={{
@@ -64,6 +70,6 @@ export async function generateMetadata(props: PageProps<'/docs/[...slug]'>): Pro
   return {
     title: page.data.title,
     description: page.data.description,
-    alternates: { canonical: `${page.url}/` },
+    alternates: { canonical: `${page.url}/`, types: { 'text/markdown': `${page.url}.md` } },
   };
 }

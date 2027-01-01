@@ -1,9 +1,15 @@
 ---
 title: "CLI"
-description: "Find Noodle commands for setup, diagnostics, Docker commands, logs and runtime status."
+description: "Every noodle command for setup, containers, models, machines and runners, with exit codes and JSON output for scripts."
 ---
 
-`noodle` manages the runtime, models and runners. Builds, Compose and most Docker commands go to the real `docker` CLI; `noodle container` and `noodle image` cover running a test container without it. Run `noodle help` for the groups, `noodle <group> help` for one group, or `noodle help --json` for the whole table as JSON. A group with no subcommand prints its help and exits 0, the same as `noodle <group> help`. `noodle names`, `proxy` and `link` run their own bare form instead. Each command here is generated from that table.
+`noodle` manages Noodle's runtime, models and runners. Builds, Compose and most Docker commands go to the real `docker` CLI; `noodle container` and `noodle image` run a test container without it.
+
+```sh
+noodle help               # list the groups
+noodle <group> help       # one group
+noodle help --json        # every command as JSON
+```
 
 {/* cli-commands:start */}
 | Command | What it does |
@@ -176,53 +182,54 @@ description: "Find Noodle commands for setup, diagnostics, Docker commands, logs
 
 ## Notes on commands
 
-- **setup**: sets up clients, the Docker context and the LaunchAgent. It selects the Noodle context when no other engine is running; `--use` forces it and `--no-use` never does. `--tools` prefetches plugins.
-- **start** and **stop** control the engine now. With socket activation, a Docker connection starts it again. If `noodle status` reports manual startup after an app update, compare `noodle --version` with `/Applications/Noodle.app/Contents/Helpers/noodle --version`. Run the newer bundled CLI with `setup --no-use` to refresh the terminal copy and agent while keeping your Docker context.
-- **startup** controls the next macOS login. Use `noodle startup --login` to start the engine once when you sign in, or `noodle startup --no-login` to turn that off. Container restart policies determine which services resume. Services that need a database or storage endpoint should retry until it is ready.
-- **uninstall**: removes Noodle-owned setup items. Data is kept unless you pass `--delete-data`.
-- **status**: `noodle status --startup` reports Docker API, VM and guest readiness. See [Status for scripts](#status).
-- **tools**: manages the pinned Docker clients and BuildKit.
-- **model**: `location [<folder>]` or `location --reset` sets where models install. `keep-alive [<duration>]` or `keep-alive --reset` saves how long a model stays loaded. `key [--rotate]` prints or replaces the API key. `network [on]`, `network off` or `network --json` lets other devices use your models. GGUF `run` and `serve` accept `--keep-alive`; `serve` also accepts `--port` and `--workloads`.
-- **proxy**: reads or changes the registry proxy and the optional environment for new containers.
+- **setup**: selects the Noodle context when no other engine is running; `--use` forces it and `--no-use` never does. `--tools` prefetches plugins.
+- **start** and **stop** control the engine now. After a stop, the next Docker connection starts it again. If `noodle status` reports manual startup after an app update, run the app's newer CLI, `/Applications/Noodle.app/Contents/Helpers/noodle setup --no-use`. It refreshes the terminal copy and keeps your Docker context.
+- **startup**: `noodle startup --login` starts the engine at each macOS sign-in, `noodle startup --no-login` turns that off. Container restart policies decide which services resume.
+- **uninstall**: keeps data unless you pass `--delete-data`.
+- **model**: `noodle model network [on|off|--json]` controls whether other devices can use your models. GGUF `run` and `serve` accept `--keep-alive`; `serve` also accepts `--port` and `--workloads`. `run` reads prompts from piped standard input.
 - **import**: copies from a Docker context, a Unix socket or a running `podman` machine. Stop volume writers before copying.
-- **share**: manages approved absolute folders for file binds. `remove --restart` ends access for the privileged VM and the Kubernetes node now, instead of at their next restart.
-- **mcp**: see [Use Noodle from your agent](/docs/models/mcp/).
-- **machine**: see [Machines and raw VMs](/docs/containers/machines/).
-- **pod**: add members with `docker run`, see [noodle pod](/docs/containers/#pod).
-- **runners**: see [Runners](/docs/runners/). `doctor` checks that this Mac is ready, see [Check this Mac](/docs/runners/doctor/). `clean` frees disk tier by tier and never asks; it exits 1 if a deletion failed.
-- **image**, **container**: see [containers without docker](/docs/containers/#without-docker). Use `docker image` and `docker container` for anything they lack.
+- **share**: `remove --restart` ends access for the privileged VM and the Kubernetes node now, not at their next restart.
+- **runners**: `clean` frees disk tier by tier and never asks; it exits 1 if a deletion failed.
 - **logs**: `--raw` disables secret redaction. For a container's logs use `noodle container logs NAME`.
-- **scan**: `--history [IMAGE]` shows scan history and `--clear-cache` clears it.
 
-Set VM CPUs and memory in the app, or in `~/.noodle/vm.json` with `cpus` and `memory_mib`. `NOODLE_HOME` changes that directory; `NOODLE_CPUS` and `NOODLE_MEMORY_MIB` override the file. Set `"host_loopback": false` in the same file to disable the relay at the next daemon start. Set `"publish_address": "127.0.0.1"` there to keep ports published without an address (`-p 8080:80`) off your network; `-p 0.0.0.0:8080:80` still opens one.
+More on [mcp](/docs/models/mcp/), [machine](/docs/containers/machines/), [pod](/docs/containers/#pod), [runners](/docs/runners/), and [image and container](/docs/containers/#without-docker).
+
+<span id="vm-settings"></span>
+
+## Change VM and port settings
+
+Set VM CPUs and memory in the app, or with `cpus` and `memory_mib` in `~/.noodle/vm.json`.
+
+| Setting | Effect |
+| --- | --- |
+| `NOODLE_HOME` | Changes the `~/.noodle` directory. |
+| `NOODLE_CPUS`, `NOODLE_MEMORY_MIB` | Override the file. |
+| `"host_loopback": false` | Stops containers reaching the Mac's loopback, from the next daemon start. |
+| `"publish_address": "127.0.0.1"` | Ports published without an address (`-p 8080:80`) stay off your network. `-p 0.0.0.0:8080:80` still opens one. |
 
 <span id="docker"></span>
 
 ## Docker commands
 
-Noodle does not wrap `docker`. Once Noodle is the default context (setup does this, or run `noodle setup --use` once), plain `docker` commands target it:
+Plain `docker` commands use Noodle once it is the default context; `noodle setup --use` makes it so. `docker --context noodle` works without changing the default.
 
 ```sh
 docker run -d -p 8080:80 nginx
 ```
 
-An unknown `noodle` command points you to `docker --context noodle`, which works without changing the default.
-
-The socket path is printed by `noodle status`.
-
 <span id="logs"></span>
 
 ## Container logs and the Mac
 
-Log rotation follows Docker. `--log-opt max-size=10k --log-opt max-file=3` keeps at most three files per container, `docker logs` reads them in order, `--tail` and `--follow` work across a rotation, and bad values are refused with exit 125. Without the options nothing is rotated. The `local` driver takes the same options.
+Noodle does not rotate container logs unless you ask. `--log-opt max-size=10k --log-opt max-file=3` keeps at most three files per container. The `local` driver takes the same options.
 
-Inside an ordinary container on a non-internal network, `host.docker.internal` and `--add-host name:host-gateway` reach Mac loopback TCP services through a relay by default. Noodle's own loopback listeners are protected. Internal networks, UDP and privileged containers in the workload VM do not use the relay. Setting `host_loopback` to `false` restores NAT-only reach.
+Inside an ordinary container, `host.docker.internal` and `--add-host name:host-gateway` reach TCP services on the Mac's loopback by default, except Noodle's own. Internal networks, UDP and privileged containers cannot. Set `host_loopback` to `false` to turn this off.
 
 <span id="exit-codes"></span>
 
 ## Exit codes
 
-Every group uses the same codes. Usage and unknown-command text goes to stderr.
+Every `noodle` group uses the same codes.
 
 {/* cli-exit-codes:start */}
 | Code | Meaning |
@@ -233,27 +240,30 @@ Every group uses the same codes. Usage and unknown-command text goes to stderr.
 | `3` | the engine is not running or not reachable |
 {/* cli-exit-codes:end */}
 
-A declined confirmation, a timeout and a failed operation all exit 1. A command that needs a confirmation but has no terminal exits 2 and names the flag: pass `--yes` (`-y`, `-f` and `--force` also work). `noodle kubernetes status` and `noodle status` exit 3 when the engine or cluster is not running. The `--json` form of `kubernetes status` always exits 0 and reports the state in the document. `noodle scan --fail-on` exits 2 when a finding meets the threshold.
-
-A few exit codes come from outside Noodle. A command that runs `docker`, `kubectl` or `noodle-machine` exits 127 when that program is missing and 126 when it cannot be run. `noodle machine shell` exits 255 when it loses the connection to the machine. `noodle names trust` and `untrust` exit 1 when the macOS `security` tool fails.
+- A declined confirmation and a timeout also exit 1.
+- A command that needs a confirmation but has no terminal exits 2: pass `--yes` (`-y`, `-f` and `--force` also work).
+- `noodle kubernetes status --json` always exits 0 and reports the state in the document.
+- A command that runs `docker`, `kubectl` or `noodle-machine` exits 127 when that program is missing and 126 when it cannot be run.
+- `noodle machine shell` exits 255 when it loses the connection to the machine.
 
 <span id="json"></span>
 
 ## JSON output
 
-Without `--json`, output is for a person, on the same streams as always. With `--json`, stdout is one JSON document and progress, status chatter and failure messages go to stderr. These commands print a document with `schemaVersion: 1`: `version`, `status`, `status --startup`, `doctor`, `tools status`, `update check`, `update status`, `machine status NAME`, `machine snapshots NAME`, `kubernetes start` and `status`, `runners list`, `status`, `repos`, `check`, `cache`, `doctor`, `clean` and `toolchains`, `diagnostics` and `import`. `machine list`, `model list`, `status`, `endpoint`, `catalog` and `network`, `builds list`, `container ports`, `image layers`, `scan`, `proxy`, `names`, `link` and `pod` take `--json` too but keep the shape they had before, which may be a bare array or a shape the app reads, so they have no `schemaVersion`. An error with `--json` is still a non-zero exit with a message on stderr; there is no JSON error envelope.
+With `--json`, stdout is one JSON document and everything else goes to stderr. An error is a non-zero exit with a message on stderr; there is no JSON error envelope.
 
-`noodle model run` reads prompts from piped standard input and answers on stdout, so it works in a pipe; it never prompts for a confirmation.
+| Output | Commands |
+| --- | --- |
+| Has `schemaVersion: 1` | `version`, `status`, `status --startup`, `doctor`, `tools status`, `update check`, `update status`, `machine status NAME`, `machine snapshots NAME`, `kubernetes start` and `status`, `runners list`, `status`, `repos`, `check`, `cache`, `doctor`, `clean` and `toolchains`, `diagnostics`, `import` |
+| No `schemaVersion`; may be a bare array | `machine list`, `model list`, `status`, `endpoint`, `catalog` and `network`, `builds list`, `container ports`, `image layers`, `scan`, `proxy`, `names`, `link`, `pod` |
 
 <span id="status"></span>
 
 ## Status for scripts
 
-`noodle status --json` prints one JSON object with `schemaVersion: 1` and never starts the daemon or the VM.
+`noodle status --json` never starts the daemon or the VM. It exits 0 when the socket answers, 3 when it does not, and 1 on an encoding error. It prints a valid document in the first two cases.
 
-- `daemon.reachable` is true when the socket answers `/_ping`. It does not say whether the VM is running.
+- `daemon.reachable` is true when the socket answers. It does not say whether the VM is running.
 - `paths.data`, `paths.socket` and `paths.launchAgent` are the resolved paths.
-- `launchAgent.installed` reports the engine plist. `launchAgent.socketConfigured` and `launchAgent.startAtLogin` report the saved settings. macOS must allow background activity for the jobs to run.
+- `launchAgent.installed`, `launchAgent.socketConfigured` and `launchAgent.startAtLogin` report the saved settings. macOS must allow background activity for the jobs to run.
 - `tools.docker.available` and `tools.docker.path` report whether a Docker CLI was found.
-
-It exits 0 when the socket answers, 3 when it does not, and 1 on an encoding error. An unreachable daemon is still a valid snapshot.

@@ -1,9 +1,13 @@
 ---
 title: "Install Noodle on Mac"
-description: "Install with Homebrew or a disk image on Apple silicon, keep your current Docker context and run a first container. Models are optional."
+description: "Install Noodle on an Apple silicon Mac with Homebrew or a disk image, run a first container, and uninstall it cleanly."
 ---
 
-Noodle runs on **Apple silicon with macOS 26 or later**.
+Noodle runs on **Apple silicon with macOS 26 or later**. Install it with Homebrew or a disk image:
+
+```sh
+brew install --cask ansumanshah/tap/noodle
+```
 
 ## Disk image
 
@@ -11,19 +15,15 @@ Noodle runs on **Apple silicon with macOS 26 or later**.
 
 ## Homebrew
 
-```sh
-brew install --cask ansumanshah/tap/noodle
-```
-
 If Homebrew asks you to trust the tap, [review the tap](https://github.com/ansumanshah/homebrew-tap). If you trust it, run `brew trust ansumanshah/tap`, then repeat the install.
 
 <span id="setup"></span>
 
 ## Choose where to start
 
-**In the app**, you can skip the model download and choose **Containers**. Setup asks which engine to use, offers to copy existing Docker data and runs a test container. Look for **Hello from Noodle**. To return later, choose **Noodle → Set Up Noodle…**. Open a new Terminal window after app setup so it picks up the command-line tools.
+**In the app**, choose **Containers** to skip the model download. Setup can copy existing Docker data and runs a test container that prints **Hello from Noodle**. To return later, choose **Noodle → Set Up Noodle…**. Open a new Terminal window after app setup so it picks up the command-line tools.
 
-**In Terminal**, use the following after installing with Homebrew. This starts the engine and creates the `noodle` context without switching your current Docker context.
+**In Terminal**, after a Homebrew install, these commands start the engine and create the `noodle` context without switching your current Docker context.
 
 ```sh
 noodle setup --no-use
@@ -41,7 +41,7 @@ noodle status --startup
 
 ## Requirements
 
-Setup reuses compatible clients already on your Mac. It downloads the Docker CLI and `kubectl` if missing. Compose and Buildx download on first use. Noodle verifies pinned downloads against their checksums. To prepare for offline use, run `noodle setup --no-use --tools` to prefetch the missing clients, then pull the images or download the models you need. See [first-use downloads](/docs/containers/images/#downloads).
+Noodle setup reuses compatible clients already on your Mac. It downloads the Docker CLI and `kubectl` if missing. Compose and Buildx download on first use. Noodle verifies pinned downloads against their checksums. To prepare for offline use, run `noodle setup --no-use --tools` to prefetch the missing clients, then pull the images or download the models you need. See [first-use downloads](/docs/containers/images/#downloads).
 
 Each local model needs additional disk space. See the [catalog](/docs/models/catalog/) before choosing one.
 
@@ -53,15 +53,11 @@ Each local model needs additional disk space. See the [catalog](/docs/models/cat
 
 ## Uninstall
 
-Choose **Noodle > Uninstall Noodle…**, or open **Settings > Diagnostics > Uninstall Noodle…**. It stops Noodle, removes its LaunchAgents, Docker context, owned CLI copies and links, PATH block, socket and setup receipt. If Noodle is selected, the app restores the context saved by app setup when it still exists, otherwise `default`. Data stays unless you check **Also delete containers, images and volumes**, which also deletes downloaded tools and models. Review the result, quit, then move the app to the Trash. The other panes are in [Settings](/docs/settings/).
+Run `noodle uninstall` to remove Noodle and keep your data, or choose **Noodle > Uninstall Noodle…** (also in **Settings > Diagnostics**).
 
-From the terminal:
+The app's uninstall stops Noodle, removes its LaunchAgents, Docker context, owned CLI copies and links, PATH block, socket and setup receipt. If Noodle is selected, the app restores the context saved by app setup when it still exists, otherwise `default`. Data stays unless you check **Also delete containers, images and volumes**, which also deletes downloaded tools and models. Review the result, quit, then move the app to the Trash. The other panes are in [Settings](/docs/settings/).
 
-```sh
-noodle uninstall
-```
-
-This removes Noodle-owned setup items and keeps data. If Noodle was selected, the CLI returns Docker to its default context. To delete Noodle data too, use `noodle uninstall --delete-data --yes`. This deletes every file in the displayed data folder, including files you placed there. Files outside it and keychain trust stay in place.
+`noodle uninstall` removes Noodle-owned setup items and keeps data. If Noodle was selected, the CLI returns Docker to its default context. To delete Noodle data too, use `noodle uninstall --delete-data --yes`. This deletes every file in the displayed data folder, including files you placed there. Files outside it and keychain trust stay in place.
 
 Uninstall before you delete the app. If you delete or move it while the engine runs, the engine sets its LaunchAgent aside when it stops, and `docker` commands say that Noodle is not running. Put the app back and run `noodle start`, or open the app from its new place and set it up again. If the engine was already stopped, `docker` commands can wait without an answer; `~/.local/bin/noodle uninstall` ends that.
 

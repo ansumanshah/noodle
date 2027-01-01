@@ -1,7 +1,9 @@
 ---
 title: Catalog and import
-description: Pull catalog models, Hugging Face GGUF files and local imports, and control how long a GGUF model stays loaded.
+description: Pull Noodle catalog models, import Hugging Face GGUF or local MLX files, and control how long a model stays loaded.
 ---
+
+Download catalog models, public Hugging Face GGUF files or your own local files.
 
 ## Catalog
 
@@ -29,15 +31,24 @@ noodle model list
 
 ## Which chat model for a 16 GB Mac
 
-Qwen 3.5 4B, and the app recommends it there. We ran five candidates on an M4 Mac with 16 GB and picked it by measurement. It passed all 12 of our helper checks and peaked at 3,920 MB, inside the 6 GB we allow so containers keep their share of memory. Qwen 3.5 2B passed 11 of 12 and peaked at 2,406 MB. The 4B model decodes at about 35 tokens per second against 85 for the 2B, and started answering an 860-token prompt in 2.1 s against 0.8 s (time to first token). [Raw results](/data/models-default-pick.json). The 2B stays in the catalog as the small option and is the pick on Macs with less memory.
+Use Qwen 3.5 4B; the app recommends it there. We measured five candidates on a 16 GB M4 Mac:
 
-Every catalog file and runtime download has a pinned SHA-256. Installation is atomic: weights appear only after every checksum passes. An interrupted download starts again on retry. Pause and resume is not implemented.
+| | Qwen 3.5 4B | Qwen 3.5 2B |
+|---|---|---|
+| Helper checks passed | 12 of 12 | 11 of 12 |
+| Peak memory | 3,920 MB | 2,406 MB |
+| Decode speed, tokens per second | about 35 | 85 |
+| Time to first token, 860-token prompt | 2.1 s | 0.8 s |
+
+The 4B stays inside the 6 GB we allow so containers keep their share of memory. The 2B is the small option and the pick on Macs with less memory. [Raw results](/data/models-default-pick.json).
+
+Every catalog file and runtime download has a pinned SHA-256, and weights appear only after every checksum passes. An interrupted download starts over on retry; pause and resume is not implemented.
 
 For scripts, `--progress-json` prints one JSON object per line with `phase`, `receivedBytes` and `totalBytes`. The phases are `downloading`, `verifying` and `installed`.
 
 ## Hugging Face
 
-Public repositories with a single-file GGUF pull directly:
+Pull a public repository with a single-file GGUF directly:
 
 ```sh
 noodle model pull hf.co/bartowski/Llama-3.2-1B-Instruct-GGUF:Q4_K_M
@@ -55,7 +66,7 @@ noodle model import path/to/model.gguf my-gguf
 noodle model import path/to/mlx-folder my-mlx
 ```
 
-Imports copy data into Noodle's store. An MLX folder needs a config, a tokenizer and Safetensors weights, flat. Symlinks, escaping shard references and executable Python files are refused, and Noodle does not enable remote model code. An accepted folder is not a promise that every architecture runs: support depends on the runtime.
+An import copies the data into Noodle's store. An MLX folder needs a config, a tokenizer and Safetensors weights, flat. Symlinks, escaping shard references and executable Python files are refused, and Noodle does not enable remote model code. An accepted folder is not a promise that every architecture runs: support depends on the runtime.
 
 `noodle model rm <id>` removes Noodle's copy and nothing else.
 
@@ -63,7 +74,7 @@ Imports copy data into Noodle's store. An MLX folder needs a config, a tokenizer
 
 ## Idle sleep
 
-Models unload after five idle minutes by default and reload on the next request, which frees the memory they used. The process, port and API key stay the same. Override the policy with `--keep-alive` or `NOODLE_MODEL_KEEP_ALIVE`; the flag wins.
+Models unload after five idle minutes by default, which frees their memory, and reload on the next request. The process, port and API key stay the same. Override the policy with `--keep-alive` or `NOODLE_MODEL_KEEP_ALIVE`; the flag wins.
 
 ```sh
 noodle model serve qwen3.5-4b --keep-alive 1h
@@ -72,4 +83,4 @@ noodle model run qwen3.5-4b "Hello" --keep-alive 0
 
 Durations follow Ollama's convention: `5m`, `1h`, `1h30m`, `250ms`, bare integers as seconds, and any negative value to stay loaded until stopped. Changing the policy of a running model is rejected, so stop it first.
 
-Larger models take longer to reload than small ones.
+Larger models take longer to reload.

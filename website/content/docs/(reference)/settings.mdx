@@ -1,59 +1,60 @@
 ---
 title: "Settings"
-description: "Every pane of the Settings window and its defaults: resources, folders, Docker, network, models, import, appearance, diagnostics and updates."
+description: "Noodle's Settings panes and defaults: resources, file sharing, Docker, network, models, import, diagnostics and updates."
 ---
 
-Open Settings with Command-comma. Panes are listed in the order the window shows them.
+Open Noodle's Settings with Command-comma. These are its panes and defaults.
 
 ## Resources
 
-Sizes for the Linux VM that runs your containers.
+Sizes for the Linux VM that runs your containers. CPU and memory changes apply the next time the VM starts.
 
-- **CPUs.** From 1 up to the CPUs on your Mac. Default: half your CPUs, at least 2 and at most 8.
-- **Memory.** From 512 MiB up to half your RAM, in 256 MiB steps. Default: a quarter of your RAM, between 1 GiB and 4 GiB.
-- **New data disk.** Default 64 GiB. It applies only when Noodle creates a new data disk; an existing disk keeps its size.
-- **Save**, **Save and Restart**, **Revert.** CPU and memory changes apply the next time the VM starts.
+| Setting | Range | Default |
+| --- | --- | --- |
+| **CPUs** | 1 up to the CPUs on your Mac | Half your CPUs, at least 2 and at most 8 |
+| **Memory** | 512 MiB up to half your RAM, in 256 MiB steps | A quarter of your RAM, between 1 GiB and 4 GiB |
+| **New data disk** | | 64 GiB. An existing disk keeps its size. |
 
 ## File Sharing
 
-- **Approved folders.** Mac folders you approve for single-file binds and, when the Kubernetes option below is on, for privileged and Kubernetes containers. An ordinary container can bind any directory without approval. None by default. **Add Folder…** and **Remove** match `noodle share add` and `noodle share remove`. A removed folder affects new containers; stop running ones to end their access.
+- **Approved folders.** Mac folders approved for single-file binds and, with the option below on, for privileged and Kubernetes containers. An ordinary container can bind any directory without approval. None by default. Also `noodle share add` and `noodle share remove`. Removing a folder affects new containers; stop running ones to end their access.
 - **Let Kubernetes use your shared folders.** Lets pods and privileged containers reach the approved folders through `hostPath`. Off until the first `noodle kubernetes start` turns it on. Changing it restarts the workload VM. See [Kubernetes](/docs/containers/#kubernetes).
 
 ## Docker
 
-- **Docker CLI.** Shows where plain `docker` commands go. **Context** and **Switch Context** pick the Docker context. `DOCKER_HOST` or `DOCKER_CONTEXT` set in a shell still wins.
-- **Builder.** Picks the Buildx builder for the current context. It affects `docker buildx build`; plain `docker build` uses the engine's default builder.
-- **Signed-in registries.** Lists the sign-ins found in your Docker configuration, with **Sign Out…** for each. Sign-ins held by a credential helper may not appear.
-- **Sign in.** Opens the token page for GitHub Container Registry or Hugging Face, checks the token you paste and saves it. For GitHub, a switch adds repository access so the token also serves `git clone` and [runners](/docs/runners/). Amazon ECR has no token page, so the pane shows the `aws ecr get-login-password` command to copy.
-- **Build cache.** **Check Cache Usage** and **Clear Unused Cache…** run `buildx du` and `buildx prune` on the engine's default builder. Images and containers stay.
+- **Docker CLI.** Shows and switches the Docker context. `DOCKER_HOST` or `DOCKER_CONTEXT` set in a shell still wins.
+- **Builder.** Applies to `docker buildx build`, not plain `docker build`.
+- **Signed-in registries.** Lists sign-ins from your Docker configuration. Those held by a credential helper may not appear.
+- **Sign in.** Saves a token for GitHub Container Registry or Hugging Face. For GitHub, a switch adds repository access for `git clone` and [runners](/docs/runners/). For Amazon ECR, use `aws ecr get-login-password`.
+- **Build cache.** **Clear Unused Cache…** runs `buildx prune`. Images and containers stay.
 
 ## Network
 
-- **Local names.** Shows `noodle names`. A running container with a web port gets a `.localhost` name. See [networking](/docs/containers/networking/).
-- **Public links.** Lists links made with `noodle link CONTAINER`, with **Copy URL** and **Stop**. Anyone with a link can connect.
-- **Finder view.** **Show Noodle in Finder** keeps Noodle under Locations in Finder, read-only, like `noodle finder show on`. **Open in Finder** mounts the view first if needed. Off by default.
-- **Proxy.** Mode **System** (default), **Custom** or **Off**. Custom takes one `http://`, `socks5://` or `socks5h://` proxy URL and a comma-separated skip list. A SOCKS5 proxy carries pulls, pushes, builds, tool and update downloads and model downloads. Put a login in the URL (`socks5h://user:pass@host:1080`) or leave the password out and Noodle reads it from the Keychain. After its own settings, Noodle reads `ALL_PROXY`, then the macOS SOCKS setting. Containers cannot use SOCKS5 yet, so leave **Pass proxy to new containers** off. `noodle doctor` shows the proxy and tries a connection through it. **Pass proxy to new containers** is off by default. **Test Connection** asks Docker Hub about one small image and downloads nothing. The same settings are available as `noodle proxy`.
+- **Local names.** The `.localhost` names of running containers. See [networking](/docs/containers/networking/).
+- **Public links.** Lists links made with `noodle link CONTAINER` and stops them. Anyone with a link can connect.
+- **Finder view.** Keeps Noodle under Locations in Finder, read-only, like `noodle finder show on`. Off by default.
+- **Proxy.** **System** (default), **Custom** or **Off**, also available as `noodle proxy`. Custom takes one `http://`, `socks5://` or `socks5h://` URL and a comma-separated skip list. Put a login in the URL (`socks5h://user:pass@host:1080`) or leave the password out and Noodle reads it from the Keychain. After its own settings, Noodle reads `ALL_PROXY`, then the macOS SOCKS setting. Containers cannot use SOCKS5 yet, so leave **Pass proxy to new containers** off (the default). `noodle doctor` tries a connection through the proxy.
 
 ## Models
 
-Model folder, how long a model stays loaded (default 5 minutes), **Unload Now**, and the switch that lets other devices use your models (off by default), with its address and key. See [model settings](/docs/models/settings/).
+Model folder, how long a model stays loaded (default 5 minutes), and whether other devices can use your models (off by default). See [model settings](/docs/models/settings/).
 
 ## Import
 
-Copies data from another running engine. Pick the **Source engine**, tick tagged images, volumes and stopped containers, then **Copy to Noodle**. Start the source engine first. Existing names are skipped and the source data stays in place. **Refresh Sources** rescans. The terminal form is `noodle import`; see [migrating](/docs/containers/migrating/).
+Copies tagged images, volumes and stopped containers from another running engine, like `noodle import`. Existing names are skipped and the source stays unchanged. See [migrating](/docs/containers/migrating/).
 
 ## Appearance
 
 - **Terminal theme.** Default GitHub.
 - **Container logs.** Font size 10 to 18 pt (default 12) and **Show timestamps** (on by default).
-- **Launcher.** **Ask a question from any app** opens a small question box with Control-Option-Space. **Change…** records other keys. On by default.
+- **Launcher.** Control-Option-Space opens a small question box from any app. On by default; **Change…** records other keys.
 
 ## Diagnostics
 
-- A log viewer for the engine, the Linux VM and the privileged containers VM, with search and **Refresh**. It shows the latest 200 lines with secrets removed.
-- **Save Report…** writes `Noodle Diagnostics.tar.gz` with logs, settings and versions, secrets removed. Nothing is uploaded. It runs `noodle diagnostics`.
+- The log viewer shows the latest 200 lines, with secrets removed.
+- **Save Report…** saves logs, settings and versions with secrets removed, like `noodle diagnostics`. Nothing is uploaded.
 - **Uninstall Noodle…** See [Install](/docs/install/#uninstall).
 
 ## Updates
 
-Shows the version and status. **Check Now** looks for an update, and **Restart to Update** installs a verified one. **Check for updates automatically** is on by default and checks every six hours while the Noodle window is open. When it is off, only **Check Now** contacts the update server. See [updates](/docs/troubleshooting/#updates).
+**Check for updates automatically** is on by default and checks every six hours while the Noodle window is open. When it is off, only **Check Now** contacts the update server. **Restart to Update** installs a verified update. See [updates](/docs/troubleshooting/#updates).

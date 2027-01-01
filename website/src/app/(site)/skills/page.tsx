@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { Command } from '@/components/ui/Command';
 import { siteConfig } from '@/lib/site';
 import { allSkills, skillGroups, skillsInGroup } from '@/lib/skills';
+import { PageSchema } from '@/components/site/PageSchema';
 
 export const metadata: Metadata = {
   title: 'Agent Skills for Claude Code, Codex & Mac',
@@ -11,41 +12,10 @@ export const metadata: Metadata = {
   alternates: { canonical: '/skills/' },
 };
 
-const jsonLd = [
-  {
-    '@context': 'https://schema.org',
-    '@type': 'CollectionPage',
-    name: 'Agent Skills for Claude Code, Codex & Mac',
-    description: metadata.description,
-    url: `${siteConfig.origin}/skills/`,
-    mainEntity: {
-      '@type': 'ItemList',
-      numberOfItems: allSkills.length,
-      itemListElement: allSkills.map((s, i) => ({
-        '@type': 'ListItem',
-        position: i + 1,
-        name: s.heading,
-        url: `${siteConfig.origin}/skills/${s.slug}/`,
-      })),
-    },
-  },
-  {
-    '@context': 'https://schema.org',
-    '@type': 'BreadcrumbList',
-    itemListElement: [
-      { '@type': 'ListItem', position: 1, name: 'Home', item: `${siteConfig.origin}/` },
-      { '@type': 'ListItem', position: 2, name: 'Skills', item: `${siteConfig.origin}/skills/` },
-    ],
-  },
-];
-
 export default function SkillsPage() {
   return (
     <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }}
-      />
+      <PageSchema path="/skills/" name="Agent Skills for Claude Code, Codex & Mac" type="CollectionPage" description={metadata.description!} items={allSkills.map((s) => ({ name: s.heading, path: `/skills/${s.slug}/` }))} />
       <div className="wash py-14 md:py-20">
         <header className="shell text-center">
           <p className="eyebrow">{allSkills.length} SKILL.md files · Claude Code · Codex · Gemini CLI · Cursor</p>

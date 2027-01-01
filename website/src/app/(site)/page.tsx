@@ -4,32 +4,17 @@ import { plainFaq } from '@/lib/faq';
 import { siteConfig } from '@/lib/site';
 import { Hero } from '@/components/landing/Hero';
 import { FirstSteps, GetNoodle, Measured, TryProject } from '@/components/landing/Sections';
+import { PageSchema } from '@/components/site/PageSchema';
 
 export const metadata: Metadata = {
   title: { absolute: 'Noodle for Mac · Containers, databases, local models and runners' },
   alternates: { canonical: '/' },
 };
 
-const jsonLd = {
-  '@context': 'https://schema.org',
-  '@type': 'SoftwareApplication',
-  name: 'Noodle',
-  description: siteConfig.description,
-  url: siteConfig.origin,
-  applicationCategory: 'DeveloperApplication',
-  operatingSystem: 'macOS 26 or later, Apple silicon',
-  license: 'https://www.apache.org/licenses/LICENSE-2.0',
-  offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
-  downloadUrl: siteConfig.release.url,
-  softwareVersion: siteConfig.release.version,
-  sameAs: [`https://github.com/${siteConfig.repo}`],
-  author: { '@type': 'Person', name: siteConfig.author },
-};
-
 export default function Home() {
   return (
     <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }} />
+      <PageSchema path="/" name="Noodle for Mac" description={siteConfig.description} faq={plainFaq} />
       <Hero />
       <FirstSteps />
       <TryProject />

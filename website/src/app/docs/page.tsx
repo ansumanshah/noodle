@@ -7,6 +7,7 @@ import { Provider } from '@/components/provider';
 import { Mark } from '@/components/ui/Mark';
 import { Reveal } from '@/components/ui/Reveal';
 import { commonPaths, products, type SectionId } from '@/lib/site';
+import { PageSchema } from '@/components/site/PageSchema';
 
 export const metadata: Metadata = {
   title: 'Docs',
@@ -25,6 +26,7 @@ export default function DocsHome() {
   return (
     <Provider>
     <Shell searchSlot={<ProvidedSearch />}>
+      <PageSchema path="/docs/" name="Noodle Docs" type="CollectionPage" description={metadata.description!} items={commonPaths.map((link) => ({ name: link.label, path: link.href }))} />
       <div className="shell py-16 md:py-24">
         <div className="mx-auto max-w-2xl text-center">
           <h1 className="display flex items-center justify-center gap-3 text-[clamp(2.4rem,6vw,3.6rem)]">
