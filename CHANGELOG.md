@@ -10,6 +10,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Changed
 
+- OpenFrogNano rewrites files you paste into the chat faster, because it reuses the parts that stay the same. In our test on a 16 GB M4, ten code edits took 68 seconds, down from 120.
 - Updated: llama.cpp 1.3.0 (build b13865), mlx-serve 27.1.1 and SwiftTerm 1.99.8. Noodle downloads the new engines the next time you start a model.
 
 ### Fixed

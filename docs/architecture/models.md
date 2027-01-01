@@ -193,6 +193,19 @@ Measured on an M4 with 16 GB (2026-12-31, one run each, same answers), first rep
 Q4_K_M, 3,310 tokens through Noodle, 11.7 s and 2.3 s from disk (206 MB). Qwen 4 UD-IQ1_S with experts on the CPU, 1,558
 tokens on llama-server alone, 83 s and 14.5 s (273 MB).
 
+### Reusing repeated text on llama.cpp
+
+`--spec-type ngram-mod` guesses the next words from text already in the chat and throws wrong guesses away. Measured on a
+16 GB M4 (2027-01-01) with OpenFrogNano Q4_K_M and ten code rewrites of one file, each scored by running the result:
+7 of 10 right with and without it, 119.9 s without and 68.4 s with it (1.1 to 3.3 times as fast per rewrite). The first
+five ran on llama.cpp b13494, the rest on b13865. Other builds were running on the Mac at the time. It is on only for that
+architecture (`LlamaServer.repeatsText`), and multi-token prediction wins where both apply.
+
+Qwen 4 stays without it: with all experts on the CPU, the same edit took 32.9 s with it and 33.7-37.5 s without, the answer was
+identical, and a story was written slightly slower. Two more options were measured on Qwen 4 the same day and left out. Prompt
+batches of 1,024 and 2,048 read a 2,124-token prompt at 52.7 and 70.3 tok/s, against 51.0-55.4 at the default 512 and up to
+118 in other runs, so the gain is within the noise. `--moe-cache-fit` pushed the Mac into memory pressure and was stopped.
+
 ### Prompt reuse on llama.cpp
 
 From the b13007 source, not yet measured. Paths are in llama.cpp at that tag. The pin was b13494 then: the flags

@@ -313,6 +313,17 @@ import Testing
         }
     }
 
+    @Test func repeatedTextIsReusedOnlyWhereMeasured() {
+        func args(_ architecture: String?, mtp: Bool = false, projector: URL? = nil) -> [String] {
+            LlamaServer.arguments(executable: "x", model: (url: URL(fileURLWithPath: "/m.gguf"), alias: "a"), endpoint: (host: "127.0.0.1", port: 1),
+                                  keyFile: URL(fileURLWithPath: "/k"), cpuMoELayers: 0, multiTokenPrediction: mtp, architecture: architecture, projector: projector)
+        }
+        #expect(args("qwen35").argument(after: "--spec-type") == "ngram-mod")
+        #expect(args("qwen35", mtp: true).argument(after: "--spec-type") == "draft-mtp")
+        #expect(!args("qwen35", projector: URL(fileURLWithPath: "/p.gguf")).contains("--spec-type"))
+        #expect(!args("qwen4exp").contains("--spec-type") && !args(nil).contains("--spec-type"))
+    }
+
     @Test func keepAliveBecomesTheIdleSleep() throws {
         func args(_ keepAlive: String) throws -> [String] {
             LlamaServer.arguments(executable: "x", model: (url: URL(fileURLWithPath: "/m.gguf"), alias: "a"), endpoint: (host: "127.0.0.1", port: 1),

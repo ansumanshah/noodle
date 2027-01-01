@@ -277,7 +277,8 @@ public enum LlamaServer {
             + overrides
             + (idleSeconds.map { ["--sleep-idle-seconds", String($0)] } ?? [])
             + (parallel.map { ["-np", String($0), "--kv-unified"] } ?? [])
-            + (multiTokenPrediction ? ["--spec-type", "draft-mtp"] : [])
+            + (multiTokenPrediction ? ["--spec-type", "draft-mtp"]
+               : projector == nil && architecture.map(repeatsText.contains) == true ? ["--spec-type", "ngram-mod"] : [])
             + sampling(architecture: architecture)
             // LFM3-Audio's model card: temperature 0 for text. How its voice is sampled is in the file.
             + (projector.map { ["--mmproj", $0.path, "--temp", "0"] } ?? [])
@@ -285,6 +286,10 @@ public enum LlamaServer {
             + diskCache
             + ["--n-cpu-moe", String(cpuMoELayers)]
     }
+
+    /// Guesses the next words from text already in the chat, so rewriting a file goes faster; a wrong guess is thrown away.
+    /// Only architectures measured with it (docs/architecture/models.md).
+    static let repeatsText: Set<String> = ["qwen35"]
 
     // shortcut: reads 64 KiB, so it stops at the tokenizer arrays; writers put general.architecture first, so it is found before any.
     /// Reads `general.architecture` from a GGUF header.
