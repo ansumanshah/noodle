@@ -118,7 +118,9 @@ struct ModelRunner {
         guard let base = URL(string: "http://\(session.host):\(session.port)"),
               let data = try? request("props", session: session, at: base, timeout: 2),
               let asleep = LlamaServer.isSleeping(props: data) else { return nil }
-        return asleep ? session.mappedWeightBytes.map(LlamaServer.memoryForAllOnGPU(asleepWithModelBytes:)) : session.allOnGPUBytes
+        // Also before it sleeps: llama.cpp lets go of the GPU part after a few idle minutes.
+        let released = asleep || LlamaServer.mayHaveReleasedGPU(lastActivity: logModified(), now: Date())
+        return released ? session.mappedWeightBytes.map(LlamaServer.memoryForAllOnGPU(asleepWithModelBytes:)) : session.allOnGPUBytes
     }
 
     /// llama-server is ready only once loaded. mlx-serve answers while it still loads, so its log decides.

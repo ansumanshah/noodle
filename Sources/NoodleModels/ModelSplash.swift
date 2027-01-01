@@ -59,16 +59,19 @@ public enum ModelSplash {
         /// Where mlx-serve looks for it: `<HOME>/.mlx-serve/drafters/<repo>`.
         public let repo: String
         public let revision: String
-        public let terms: String
+        public let license: String
+        /// Meta's usage policy applies too.
+        public let metaPolicy: Bool
         public let files: [File]
         public var bytes: UInt64 { files.reduce(0) { $0 + $1.bytes } }
 
         public func url(_ file: File) -> String { "https://huggingface.co/\(repo)/resolve/\(revision)/\(file.name)" }
 
-        init(_ repo: String, _ revision: String, terms: String = "Apache-2.0", config: (UInt64, String), weights: (UInt64, String)) {
+        init(_ repo: String, _ revision: String, license: String = "Apache-2.0", metaPolicy: Bool = false, config: (UInt64, String), weights: (UInt64, String)) {
             self.repo = repo
             self.revision = revision
-            self.terms = terms
+            self.license = license
+            self.metaPolicy = metaPolicy
             files = [File(name: "config.json", bytes: config.0, sha256: "sha256:" + config.1),
                      File(name: "model.safetensors", bytes: weights.0, sha256: "sha256:" + weights.1)]
         }
@@ -88,7 +91,7 @@ public enum ModelSplash {
         weights: (1_052_513_456, "d1f16c0ff85afbe6166fabfae998af3ec16fa11da87da4391b5e0e0a7c796a4d"))
     public static let museGlimmer = Companion(
         "meta-models/Muse-Glimmer-1.5-30B-assistant", "f8417c127ef82fd30337acd210ea2a89c9f9f65c",
-        terms: "Apache-2.0, with Meta's usage policy",
+        metaPolicy: true,
         config: (1173, "95cc5118840ab82671bce4f68b05d670b27794a1c7eedc4fdfe15e39a404f92c"),
         weights: (5_544_328_424, "8efd4ed1bdafd9f0b606a58a5c6d7fe36ae56cc0b64989140a0c5f1a8cbeecfa"))
     public static let companions = [qwen4, qwen38, qwen36, museGlimmer]
@@ -146,15 +149,17 @@ public struct ModelSplashStatus: Codable, Equatable, Sendable {
         public let id: String
         public let name: String
         public let companion: String
-        public let terms: String
+        public let license: String
+        public let metaPolicy: Bool
         public let bytes: UInt64
         public let ready: Bool
 
-        public init(id: String, name: String, companion: String, terms: String, bytes: UInt64, ready: Bool) {
+        public init(id: String, name: String, companion: String, license: String, metaPolicy: Bool = false, bytes: UInt64, ready: Bool) {
             self.id = id
             self.name = name
             self.companion = companion
-            self.terms = terms
+            self.license = license
+            self.metaPolicy = metaPolicy
             self.bytes = bytes
             self.ready = ready
         }

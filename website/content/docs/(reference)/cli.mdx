@@ -47,7 +47,7 @@ noodle help --json        # every command as JSON
 | `noodle model run <id> [prompt] [--keep-alive DURATION]` | chat with a model; reads the prompt from stdin when none is given |
 | `noodle model serve <id> [--port PORT] [--workloads IPV4] [--keep-alive DURATION] [--min-context TOKENS]` | serve a model over HTTP |
 | `noodle memory budget [--json]` | memory left for models beside running containers (`--json`) |
-| `noodle memory reclaim [--idle] [--dry-run] [--json]` | unload an idle model and sleep the idle VM; --dry-run shows what it would free (`--json`) |
+| `noodle memory reclaim [--idle] [--keep-model] [--only-model NAME] [--dry-run] [--json]` | unload an idle model and sleep the idle VM; --dry-run shows what it would free (`--json`) |
 | `noodle disk autoprune [DAYS\|off]` | remove images no container has used for DAYS days; `off` stops it, no argument shows the setting |
 | `noodle disk reclaim [--json]` | shrink the Linux disk file after images, containers or volumes were removed (`--json`) |
 | `noodle storage show [--json]` | the data folder and what uses it: images, containers, volumes, models, unused data (`--json`) |

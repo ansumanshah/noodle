@@ -282,6 +282,11 @@ import Testing
         #expect(try #require(layers(asleep - 1)) > 0)
         #expect(LlamaServer.isSleeping(props: Data(#"{"is_sleeping":true,"model_path":"m"}"#.utf8)) == true)
         #expect(LlamaServer.isSleeping(props: Data("{}".utf8)) == nil)
+        // Idle for a few minutes counts as asleep: llama.cpp has let go of the GPU part by then.
+        let now = Date()
+        #expect(!LlamaServer.mayHaveReleasedGPU(lastActivity: now.addingTimeInterval(-60), now: now))
+        #expect(LlamaServer.mayHaveReleasedGPU(lastActivity: now.addingTimeInterval(-180), now: now))
+        #expect(LlamaServer.mayHaveReleasedGPU(lastActivity: nil, now: now))
         #expect(need(99) == need(40))
         #expect(need(0) == nil)
         // The 2-bit file is over the GPU's share of a 16 GB Mac, so no amount of free memory helps.

@@ -39,6 +39,10 @@ public struct LocalModel: Codable, Identifiable, Sendable {
     public var unsupported: String?
     /// What the context cache takes, for an installed GGUF whose header says. Absent in older output.
     public var contextCost: ModelContextCost?
+    /// Splash's companion model, loaded beside this one. Set only when the next start uses it.
+    public var companionBytes: UInt64?
+    /// What a start loads.
+    public var loadedBytes: UInt64 { bytes + (companionBytes ?? 0) }
     /// Set for catalog models. Absent for other models, other apps' copies and older output.
     public var license: ModelLicense?
 

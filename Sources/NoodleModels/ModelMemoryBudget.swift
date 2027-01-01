@@ -31,11 +31,11 @@ public enum ModelMemoryBudget {
     /// `chosen`, a context size a person asked to keep. The cache only ever shrinks the context: a model whose weights
     /// fit with the 15% margin is never called too big because of it.
     public static func plan(_ model: LocalModel, free: UInt64, keeping chosen: Int? = nil) -> Plan {
-        guard let cost = model.contextCost else { return Plan(need: need(modelBytes: model.bytes), window: nil, reduced: false) }
+        guard let cost = model.contextCost else { return Plan(need: need(modelBytes: model.loadedBytes), window: nil, reduced: false) }
         let plans = cost.windows(keeping: chosen).map {
-            Plan(need: need(modelBytes: model.bytes, cacheBytes: cost.bytes(window: $0)), window: $0, reduced: $0 < cost.window)
+            Plan(need: need(modelBytes: model.loadedBytes, cacheBytes: cost.bytes(window: $0)), window: $0, reduced: $0 < cost.window)
         }
-        let smallest = plans[plans.count - 1], withoutCache = need(modelBytes: model.bytes)
+        let smallest = plans[plans.count - 1], withoutCache = need(modelBytes: model.loadedBytes)
         return plans.first { $0.need <= free }
             ?? (withoutCache <= free ? Plan(need: withoutCache, window: smallest.window, reduced: smallest.reduced) : smallest)
     }

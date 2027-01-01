@@ -22,6 +22,10 @@ struct FreeMemoryPlan: Decodable, Equatable {
 
     private enum CodingKeys: String, CodingKey { case model, modelBytes, modelBusy, modelPinned, vmBytes, containers, containerIDs }
 
+    /// The panel says so before it is pressed, and nothing else is unloaded.
+    var unloadsModel: Bool { model != nil && !modelBusy && !modelPinned }
+    /// Names the model, so one loaded after the person agreed stays.
+    var modelArguments: [String] { if let model, unloadsModel { ["--only-model", model] } else { ["--keep-model"] } }
     /// Freed without stopping anything in use.
     var now: UInt64 { (modelBusy || modelPinned ? 0 : modelBytes ?? 0) + (containers.isEmpty ? vmBytes ?? 0 : 0) }
     /// Freed when the running containers are stopped too; 0 when none keeps the VM awake.
@@ -79,7 +83,8 @@ struct FreeMemoryLive: View {
 
     /// Stops exactly the containers the person agreed to. Returns why not, or nil when all of them stopped.
     static func stop(_ agreed: [String], in containers: ContainersModel) async -> String? {
-        try? await containers.refresh()
+        // An old list could match what was agreed while something else runs.
+        do { try await containers.refresh() } catch { return String(localized: "Couldn’t free memory: \(error.localizedDescription)") }
         let running = containers.items.filter(\.isRunning)
         guard Set(running.map(\.id)) == Set(agreed) else {
             return String(localized: "Other containers are running now. Nothing was stopped. Check the list and try again.")
@@ -88,21 +93,24 @@ struct FreeMemoryLive: View {
         var problem: String?
         containers.actionError = nil
         for project in Set(running.compactMap(\.project)).sorted() {
-            await containers.perform(.stop, project: project)
+            await containers.perform(.stop, project: project, only: Set(agreed))
             problem = problem ?? containers.actionError
         }
         containers.actionError = nil
         await containers.perform(.stop, ids: running.filter { $0.project == nil }.map(\.id))
         problem = problem ?? containers.actionError
+        // One with another action under way is skipped without an error.
+        let left = containers.items.filter { $0.isRunning && agreed.contains($0.id) }.map(\.name)
+        if problem == nil, !left.isEmpty { problem = left.joined(separator: ", ") }
         return problem.map { String(localized: "Couldn’t stop every container: \($0)") }
     }
 
     /// Returns what happened, in plain words.
-    private func free(stopping agreed: [String]?) async -> String {
+    private func free(_ agreed: FreeMemoryPlan, stopping: Bool) async -> String {
         guard !env.demo else { return String(localized: "Nothing is freed in the demo.") }
-        if let agreed, let problem = await Self.stop(agreed, in: env.containers) { return problem }
+        if stopping, let problem = await Self.stop(agreed.containerIDs, in: env.containers) { return problem }
         let before = ModelMemoryWatchdog.availableMemory()
-        let result = await CLI.run(["memory", "reclaim", "--json"], timeout: 90)
+        let result = await CLI.run(["memory", "reclaim", "--json"] + agreed.modelArguments, timeout: 90)
         struct Reply: Decodable { var freedBytes: UInt64? }
         guard result.code == 0, let reply = try? JSONDecoder().decode(Reply.self, from: Data(result.output.utf8)) else {
             return String(localized: "Couldn’t free memory: \(result.output.trimmingCharacters(in: .whitespacesAndNewlines))")
@@ -123,8 +131,8 @@ struct FreeMemoryPanel: View {
     var failed = false
     let total: UInt64
     let used: UInt64
-    /// IDs of the containers to stop first, nil for none.
-    let free: ([String]?) async -> String
+    /// The plan as it was shown, and whether to stop its containers first.
+    let free: (FreeMemoryPlan, Bool) async -> String
     @State private var working = false
     /// The plan the person is confirming, kept as shown while new readings arrive.
     @State var confirming: FreeMemoryPlan?
@@ -180,16 +188,21 @@ struct FreeMemoryPanel: View {
 
     @ViewBuilder private func actions(_ plan: FreeMemoryPlan) -> some View {
         if let confirming {
-            caption(String(localized: "This stops \(confirming.containers.joined(separator: ", ")). Nothing is deleted."))
+            let names = confirming.containers.joined(separator: ", ")
+            if let model = confirming.model, confirming.unloadsModel {
+                caption(String(localized: "This stops \(names) and unloads \(model). Nothing is deleted."))
+            } else {
+                caption(String(localized: "This stops \(names). Nothing is deleted."))
+            }
             HStack(spacing: Space.s) {
-                Button("Stop Containers") { run(stopping: confirming.containerIDs) }.tint(Status.stopped)
+                Button("Stop Containers") { run(confirming, stopping: true) }.tint(Status.stopped)
                 Button("Cancel") { self.confirming = nil }
             }
             .buttonStyle(.neutralAction).controlSize(.small).disabled(working)
         } else {
             VStack(alignment: .leading, spacing: Space.xs) {
                 if plan.now > 0 {
-                    Button("Free \(Self.size(plan.now))") { run(stopping: nil) }
+                    Button("Free \(Self.size(plan.now))") { run(plan, stopping: false) }
                         .help("Unloads the idle model and puts the Linux VM to sleep. The VM wakes when needed. Start the model again in Models.")
                 }
                 if plan.withContainers > 0 {
@@ -200,11 +213,11 @@ struct FreeMemoryPanel: View {
         }
     }
 
-    private func run(stopping agreed: [String]?) {
+    private func run(_ agreed: FreeMemoryPlan, stopping: Bool) {
         working = true
         note = nil
         Task {
-            let result = await free(agreed)
+            let result = await free(agreed, stopping)
             note = result
             working = false
             confirming = nil

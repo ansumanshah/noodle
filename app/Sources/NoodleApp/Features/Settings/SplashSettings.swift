@@ -51,7 +51,13 @@ struct SplashSettings: View {
                 }
             } label: {
                 Text(model.name)
-                Text(model.ready ? "Ready" : "Needs a companion model. License: \(model.terms)")
+                if model.ready {
+                    Text("Ready")
+                } else if model.metaPolicy {
+                    Text("Needs a companion model. License: \(model.license), with Meta’s usage policy")
+                } else {
+                    Text("Needs a companion model. License: \(model.license)")
+                }
             }
         }
     }

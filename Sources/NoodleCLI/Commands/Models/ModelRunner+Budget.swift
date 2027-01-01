@@ -55,7 +55,7 @@ extension ModelRunner {
             err("\(model.name) is loaded with a smaller context (\(window) tokens) to fit this Mac's memory budget")
             return window
         }
-        let small = ModelMemoryBudget.smallerContextNeed(modelBytes: model.bytes)
+        let small = ModelMemoryBudget.smallerContextNeed(modelBytes: model.loadedBytes)
         let half = MLXServeLaunch.contextTokens(for: model.backend, physicalMemory: total) / 2
         let smallest = model.contextCost?.windows().last ?? half
         let fitsSmaller = !llama && ModelMemoryBudget.fit(need: small, totalMemory: total, containerBytes: held) == .fits

@@ -1,4 +1,5 @@
 import Foundation
+import NoodleModels
 import Testing
 
 @testable import NoodleEngine
@@ -33,6 +34,24 @@ struct MemoryReclaimTests {
         // A sleeping VM has nothing to give back, so containers are not in the way.
         plan.vmBytes = nil
         #expect(plan.notes.count == 1)
+    }
+
+    @Test func unloadsOnlyTheModelThatWasAgreed() {
+        let plan = MemoryReclaimPlan(model: "b", modelBytes: 3, vmBytes: 2)
+        for (agreed, freed) in [("b", 3), ("a", 0), (nil, 0)] as [(String?, UInt64)] {
+            var next = plan
+            next.keepModel(unless: agreed)
+            #expect(next.freesModel == freed && next.freesVM == 2, "\(agreed ?? "none")")
+        }
+    }
+
+    @Test func namesEveryModelTheServerHolds() throws {
+        let records = try JSONDecoder().decode([ModelRunner.Record].self, from: Data("""
+            [{"id":"\(MLXServeLaunch.modelID("b"))","loaded":true},{"id":"\(MLXServeLaunch.modelID("a"))","loaded":true},
+             {"id":"\(MLXServeLaunch.modelID("c"))","loaded":false},{"id":"unknown","loaded":true}]
+            """.utf8))
+        // "a" was set to never unload, and stopping the server for "b" would stop it too.
+        #expect(loadedModels(active: "b", records: records, local: ["a", "b", "c"]) == ["b", "a", "unknown"])
     }
 
     @Test func reclaimJSONShape() throws {

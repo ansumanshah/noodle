@@ -6,7 +6,7 @@ extension ModelStore {
     func splashStatus(root: URL, mac: ModelSplash.Mac = .current) -> ModelSplashStatus {
         let models = list(includeCatalog: false).filter { $0.backend == .mlx }.compactMap { model -> ModelSplashStatus.Model? in
             guard let folder = try? path(for: model.id), let companion = ModelSplash.companion(forModelAt: folder) else { return nil }
-            return .init(id: model.id, name: model.name, companion: companion.repo, terms: companion.terms, bytes: companion.bytes,
+            return .init(id: model.id, name: model.name, companion: companion.repo, license: companion.license, metaPolicy: companion.metaPolicy, bytes: companion.bytes,
                          ready: ModelSplash.isInstalled(companion, weights: weights))
         }
         return ModelSplashStatus(supported: mac.runsSplash, enabled: ModelSplash.enabled(root: root), models: models)
@@ -31,7 +31,7 @@ extension ModelStore {
             try? files.removeItem(at: folder)
             defer { try? files.removeItem(at: folder) }
             try files.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-            err("Downloading \(companion.repo) (\(total) bytes)\nLicense: \(companion.terms)\n  https://huggingface.co/\(companion.repo)")
+            err("Downloading \(companion.repo) (\(total) bytes)\nLicense: \(companion.license)\(companion.metaPolicy ? ", with Meta's usage policy" : "")\n  https://huggingface.co/\(companion.repo)")
             var done: UInt64 = 0
             for file in companion.files {
                 let offset = done

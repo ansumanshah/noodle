@@ -123,12 +123,14 @@ final class ContainersModel {
         Motion.animate { for id in ids { pending[id] = nil } }
     }
 
-    func perform(_ action: Action, project: String) async {
-        let members = items.filter { $0.project == project }
+    /// With `only`, members outside it are left alone, such as one that started after the person agreed to a list.
+    func perform(_ action: Action, project: String, only: Set<String>? = nil) async {
+        let all = items.filter { $0.project == project }, members = all.filter { only?.contains($0.id) != false }
         guard !members.isEmpty, members.allSatisfy({ pending[$0.id] == nil }) else { return }
         let ordered: [ContainerSummary]
         do {
-            ordered = try ComposeProject.startOrder(members)
+            // Ordered as a whole: a finished service can be the link between two that run.
+            ordered = try ComposeProject.startOrder(all).filter { only?.contains($0.id) != false }
         } catch { actionError = error.localizedDescription; return }
 
         // Reserve the entire project before suspending, including already-running dependencies.

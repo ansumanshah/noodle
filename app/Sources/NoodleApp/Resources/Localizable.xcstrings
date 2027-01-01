@@ -75220,7 +75220,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已设为永不卸载，因此保持加载。"
+            "value" : "已设为始终保留在内存中，因此保持加载。"
           }
         },
         "pt-BR" : {
@@ -75244,7 +75244,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Está configurado para no descargarse nunca, así que sigue cargado."
+            "value" : "Está configurado para no quitarse nunca de la memoria, así que sigue cargado."
           }
         }
       }
@@ -96004,7 +96004,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "卸载空闲模型并让 Linux 虚拟机休眠。虚拟机会在需要时唤醒。请在“模型”中重新启动模型。"
+            "value" : "将空闲模型移出内存，并让 Linux 虚拟机休眠。虚拟机会在需要时唤醒。请在“模型”中重新启动模型。"
           }
         },
         "pt-BR" : {
@@ -96028,7 +96028,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Descarga el modelo inactivo y suspende la VM Linux. La VM se activa cuando hace falta. Vuelve a iniciar el modelo en Modelos."
+            "value" : "Quita de la memoria el modelo inactivo y suspende la VM Linux. La VM se activa cuando hace falta. Vuelve a iniciar el modelo en Modelos."
           }
         }
       }
@@ -101221,6 +101221,74 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tu nombre de usuario"
+          }
+        }
+      }
+    },
+    "This stops %@ and unloads %@. Nothing is deleted." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这将停止 %1$@ 并将 %2$@ 移出内存。不会删除任何内容。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Isto para %1$@ e descarrega %2$@. Nada é apagado."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ を停止し、%2$@ をアンロードします。何も削除されません。"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das stoppt %1$@ und entlädt %2$@. Es wird nichts gelöscht."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esto detiene %1$@ y quita %2$@ de la memoria. No se elimina nada."
+          }
+        }
+      }
+    },
+    "Needs a companion model. License: %@, with Meta’s usage policy" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "需要配套模型。许可证：%@，并须遵守 Meta 的使用政策"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Precisa de um modelo complementar. Licença: %@, com a política de uso da Meta"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "補助モデルが必要です。ライセンス: %@（Meta の利用ポリシーも適用）"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Braucht ein Begleitmodell. Lizenz: %@, mit der Nutzungsrichtlinie von Meta"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Necesita un modelo complementario. Licencia: %@, con la política de uso de Meta"
           }
         }
       }

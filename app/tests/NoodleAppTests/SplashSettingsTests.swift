@@ -9,7 +9,7 @@ import ViewInspector
     private func view(_ enabled: Bool, models: [ModelSplashStatus.Model], download: @escaping (String) -> Void = { _ in }, remove: @escaping (String) -> Void = { _ in }) -> SplashSettings {
         SplashSettings(status: .init(supported: true, enabled: enabled, models: models), setEnabled: { _ in }, download: download, remove: remove, cancel: {})
     }
-    private let needs = ModelSplashStatus.Model(id: "qwen4-35b", name: "Qwen 4 35B", companion: "a/b", terms: "Apache-2.0", bytes: 790_328_400, ready: false)
+    private let needs = ModelSplashStatus.Model(id: "qwen4-35b", name: "Qwen 4 35B", companion: "a/b", license: "Apache-2.0", bytes: 790_328_400, ready: false)
 
     @Test func offersTheCompanionOnlyWhileOn() throws {
         var asked: [String] = []
@@ -22,7 +22,7 @@ import ViewInspector
 
     @Test func removesACompanion() throws {
         var removed: [String] = []
-        let ready = ModelSplashStatus.Model(id: "q", name: "Q", companion: "a/b", terms: "Apache-2.0", bytes: 790_328_400, ready: true)
+        let ready = ModelSplashStatus.Model(id: "q", name: "Q", companion: "a/b", license: "Apache-2.0", bytes: 790_328_400, ready: true)
         try view(true, models: [ready], remove: { removed.append($0) }).inspect().find(ViewType.Button.self).tap()
         #expect(removed == ["q"])
     }
@@ -35,8 +35,8 @@ import ViewInspector
 extension RenderTests {
     @Test func splashSettings() async {
         let models: [ModelSplashStatus.Model] = [
-            .init(id: "qwen4", name: "Qwen 4 35B", companion: "a/b", terms: "Apache-2.0", bytes: 790_328_400, ready: true),
-            .init(id: "glimmer", name: "Muse Glimmer 1.5 30B", companion: "c/d", terms: "Apache-2.0, with Meta's usage policy", bytes: 5_544_329_597, ready: false),
+            .init(id: "qwen4", name: "Qwen 4 35B", companion: "a/b", license: "Apache-2.0", bytes: 790_328_400, ready: true),
+            .init(id: "glimmer", name: "Muse Glimmer 1.5 30B", companion: "c/d", license: "Apache-2.0", metaPolicy: true, bytes: 5_544_329_597, ready: false),
         ]
         let view = Form {
             SplashSettings(status: .init(supported: true, enabled: true, models: models), setEnabled: { _ in }, download: { _ in }, remove: { _ in }, cancel: {})

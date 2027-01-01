@@ -15,11 +15,24 @@ extension ModelStore {
     /// `model` with its context cost, read from its GGUF header. `list` leaves it out because a loaded model's watcher
     /// calls that every second.
     func withContextCost(_ model: LocalModel) -> LocalModel {
+        if let bytes = splashCompanionBytes(for: model) {
+            var known = model
+            known.companionBytes = bytes
+            return known
+        }
         guard model.contextCost == nil, model.installed, model.backend == .llamaCPP, model.kind == .chat, model.residentBytes == nil,
               model.unsupported == nil, let file = try? path(for: model.id) else { return model }
         var known = model
         known.contextCost = LlamaServer.contextCost(ofGGUF: file)
         return known
+    }
+
+    /// The companion Splash loads beside `model` on its next start, nil when Splash will not run it.
+    func splashCompanionBytes(for model: LocalModel, mac: ModelSplash.Mac = .current) -> UInt64? {
+        guard model.installed, model.backend == .mlx, mac.runsSplash, ModelSplash.enabled(root: directory.deletingLastPathComponent()),
+              let folder = try? path(for: model.id), let companion = ModelSplash.companion(forModelAt: folder),
+              ModelSplash.isInstalled(companion, weights: weights) else { return nil }
+        return companion.bytes
     }
 }
 

@@ -159,7 +159,7 @@ let commandList: [CLICommand] = [
     c("model", "run", "chat with a model; reads the prompt from stdin when none is given", "<id> [prompt]", ["--keep-alive DURATION"]),
     c("model", "serve", "serve a model over HTTP", "<id>", ["--port PORT", "--workloads IPV4", "--keep-alive DURATION", "--min-context TOKENS"]),
     c("memory", "budget", "memory left for models beside running containers", "", ["--json"], json: true),
-    c("memory", "reclaim", "unload an idle model and sleep the idle VM; --dry-run shows what it would free", "", ["--idle", "--dry-run", "--json"], json: true),
+    c("memory", "reclaim", "unload an idle model and sleep the idle VM; --dry-run shows what it would free", "", ["--idle", "--keep-model", "--only-model NAME", "--dry-run", "--json"], json: true),
     c("disk", "autoprune", "remove images no container has used for DAYS days; `off` stops it, no argument shows the setting", "[DAYS|off]"),
     c("disk", "reclaim", "shrink the Linux disk file after images, containers or volumes were removed", "", ["--json"], json: true),
     c("storage", "show", "the data folder and what uses it: images, containers, volumes, models, unused data", "", ["--json"], json: true),

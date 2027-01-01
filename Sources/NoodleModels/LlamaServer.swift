@@ -122,6 +122,12 @@ public enum LlamaServer {
         return onCPU &+ allOnGPUHeadroom
     }
 
+    /// llama.cpp keeps GPU weights wired for 180 s after the last request (`GGML_METAL_RESIDENCY_KEEP_ALIVE_S`), then macOS
+    /// counts them as free. Measured on b13865. A little early, so "there is room" is never said on memory counted twice.
+    public static func mayHaveReleasedGPU(lastActivity: Date?, now: Date) -> Bool {
+        lastActivity.map { now.timeIntervalSince($0) > 170 } ?? true
+    }
+
     /// The same figure once the idle server has slept: its GPU part is free already, so the whole model must fit.
     public static func memoryForAllOnGPU(asleepWithModelBytes modelBytes: UInt64) -> UInt64 { modelBytes &+ allOnGPUHeadroom }
 
