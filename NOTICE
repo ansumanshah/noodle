@@ -128,7 +128,7 @@ Licence: MIT
 Source: https://github.com/krallin/tini
 Use: Guest init
 
-swiftterm 1.99.7
+swiftterm 1.99.8
 Licence: MIT
 Source: https://github.com/migueldeicaza/SwiftTerm
 Use: Terminal panel in the app. Linked into NoodleApp only, not noodled or noodle.

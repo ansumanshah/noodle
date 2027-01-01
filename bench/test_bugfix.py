@@ -141,7 +141,7 @@ class BugFixTests(unittest.TestCase):
             bugfix.measure(BUGS[0], lambda prompt, limit: (fixed(0), dict(METRICS, tokens=2049)))
         with tempfile.TemporaryDirectory() as folder, contextlib.ExitStack() as stack:
             home = Path(folder)
-            root = home / "models/mlx-serve/26.12.6"
+            root = home / "models/mlx-serve/27.1.1"
             root.mkdir(parents=True)
             binary = root / "mlx-serve"
             binary.touch()
@@ -194,7 +194,7 @@ class BugFixTests(unittest.TestCase):
             self.assertIn("timed out", json.loads((root / "readiness.json").read_text())["status"])
 
     def test_compact_packs_and_replay(self):
-        for alias, version, cache in (("frog", "b13494", "q8_0"), ("dory", "dory-c7a20095", "f16")):
+        for alias, version, cache in (("frog", "b13865", "q8_0"), ("dory", "dory-c7a20095", "f16")):
             with self.subTest(alias=alias), tempfile.TemporaryDirectory() as temp, contextlib.ExitStack() as stack:
                 home = Path(temp)
                 binary = home / "models" / ("llama-dory" if alias == "dory" else "llama-server") / version / "llama-server"
@@ -278,7 +278,7 @@ class BugFixTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder, contextlib.ExitStack() as stack:
             stack.enter_context(contextlib.redirect_stdout(io.StringIO()))
             home = Path(folder)
-            root = home / "models/llama-server/b13494"
+            root = home / "models/llama-server/b13865"
             root.mkdir(parents=True)
             binary = root / "llama-server"
             binary.touch()

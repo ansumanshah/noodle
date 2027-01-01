@@ -16,7 +16,7 @@ function Opener({ signal }: { signal: number }) {
 // owns it) that opens as soon as it mounts and whenever `signal` changes. Cmd-K is handled by the provider after that.
 export default function SearchHost({ signal }: { signal: number }) {
   return (
-    <RootProvider theme={{ enabled: false }} search={{ SearchDialog, preload: false }}>
+    <RootProvider theme={{ enabled: false }} search={{ SearchDialog }}>
       <Opener signal={signal} />
     </RootProvider>
   );

@@ -195,7 +195,7 @@ tokens on llama-server alone, 83 s and 14.5 s (273 MB).
 
 ### Prompt reuse on llama.cpp
 
-From the b13007 source, not yet measured. Paths are in llama.cpp at that tag. The pin is now b13494: the flags
+From the b13007 source, not yet measured. Paths are in llama.cpp at that tag. The pin was b13494 then: the flags
 Noodle passes and both architectures were checked in its source (2026-12-13), not run. Its one related change:
 older checkpoints are thinned by the min-step spacing before the `--ctx-checkpoints` limit is reached.
 
@@ -540,11 +540,11 @@ available according to the selected upstream server's API.
 
 ## Upstream files
 
-- mlx-serve `26.12.6` is MIT licensed, with Apache-2.0 Metal kernels
+- mlx-serve `27.1.1` is MIT licensed, with Apache-2.0 Metal kernels
   inside; its `LICENSE-APACHE-2.0` and `NOTICE` ship in the archive. The pin (URL,
-  135,698,319 bytes, SHA-256 `0fc4cddd…635fdf`) is in `Sources/NoodleModels/MLXServeRuntime.swift`.
-  Inkling 2 Mini (`inkling2_loop`) needs this release or later.
-  [Release](https://github.com/ddalcu/mlx-serve/releases/tag/v26.12.6)
+  216,641,068 bytes, SHA-256 `f152132b…1d02e5`) is in `Sources/NoodleModels/MLXServeRuntime.swift`.
+  Inkling 2 Mini (`inkling2_loop`) needs 26.12.6 or later.
+  [Release](https://github.com/ddalcu/mlx-serve/releases/tag/v27.1.1)
 - The MLX entry is `mlx-community/Qwen3-0.6B-4bit`, revision
   `73e3e38d981303bc594367cd910ea6eb48349da8`, licensed Apache-2.0.
   [Pinned model](https://huggingface.co/mlx-community/Qwen3-0.6B-4bit/tree/73e3e38d981303bc594367cd910ea6eb48349da8)

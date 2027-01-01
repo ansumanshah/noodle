@@ -27,7 +27,7 @@ jobs:
       - name: Install libatomic for Node
         if: runner.environment != 'github-hosted'
         run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends libatomic1
-      - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b # v5.2.7
+      - uses: jdx/mise-action@186c1e6956aee58542de6e7351b962c1cfdb5f59 # v5.9.0
         with:
           install: false
       # Neither tool is in mise.toml, so each needs a default version before its shim resolves.

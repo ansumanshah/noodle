@@ -70,7 +70,7 @@ runs:
       shell: bash
       run: echo "MISE_TRUSTED_CONFIG_PATHS=$GITHUB_WORKSPACE" >> "$GITHUB_ENV"
 
-    - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b # v5.2.7
+    - uses: jdx/mise-action@186c1e6956aee58542de6e7351b962c1cfdb5f59 # v5.9.0
       if: runner.environment == 'github-hosted'
       with:
         # Zig builds NoodleGuest. Go is only needed for the BuildKit adapter, which CI does not build.

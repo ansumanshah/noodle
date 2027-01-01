@@ -77,7 +77,7 @@ import Testing
         let raw = """
         {"date":"2026-12-29","hardware":"Mac16,10","memory":17179869184,"chip":"Apple M4","engine":"llama.cpp",
         "receipt":{"logicalID":"fixture","bytes":9752076384},"packBytes":21272334624,
-        "report":{"model":"fixture","server":"b13494","cache":"q8_0","context":4096,"total":6,"first_pass":4,
+        "report":{"model":"fixture","server":"b13865","cache":"q8_0","context":4096,"total":6,"first_pass":4,
         "solved":5,"first_file_bytes":9752076384,"median_decode_tps":31.2,"swap_growth_mib":0,"constrained":false,
         "peak_footprint":"1.5 GB","suite":"python-bugfix-v1","max_tokens":2048,"outcomes":[1,2,1,1,0,1],
         "thinking":true,"seed":7,"temperature":0,"seconds":70.2,"cpu_moe":0}}
@@ -107,7 +107,7 @@ import Testing
             .replacingOccurrences(of: "9752076384", with: String(dory.bytes))
             .replacingOccurrences(of: "21272334624", with: String(dory.bytes))
             .replacingOccurrences(of: "q8_0", with: "f16")
-        try Data(report.replacingOccurrences(of: "b13494", with: LlamaServer.doryVersion).utf8).write(to: file)
+        try Data(report.replacingOccurrences(of: "b13865", with: LlamaServer.doryVersion).utf8).write(to: file)
         let withoutServer = await ModelBenchmarks.load(home: root)
         #expect(withoutServer.coding(dory).isEmpty)
         let server = root.appending(path: "models/llama-dory/dory-c7a20095/llama-server")
@@ -129,7 +129,7 @@ import Testing
         let raw = """
         {"date":"2027-01-02","hardware":"Mac16,10","memory":17179869184,"chip":"Apple M4","engine":"mlx-serve",
         "receipt":{"logicalID":"fixture","bytes":17336},"packBytes":5179239349,
-        "report":{"model":"fixture","server":"26.12.6","cache":"default","context":4096,"total":6,"first_pass":4,
+        "report":{"model":"fixture","server":"27.1.1","cache":"default","context":4096,"total":6,"first_pass":4,
         "solved":5,"first_file_bytes":17336,"median_decode_tps":31.2,"swap_growth_mib":0,"constrained":false,
         "peak_footprint":"1.5 GB","suite":"python-bugfix-v1","max_tokens":2048,"outcomes":[1,2,1,1,0,1],
         "thinking":true,"seed":7,"temperature":0,"seconds":70.2,"cpu_moe":null}}
@@ -142,7 +142,7 @@ import Testing
         #expect(data.coding(mlx).first?.qualifiesForCoding == true)
         #expect(data.coding(tiny).isEmpty)
         let cpu = raw.replacingOccurrences(of: "mlx-serve", with: "llama.cpp")
-            .replacingOccurrences(of: "26.12.6", with: "b13494").replacingOccurrences(of: "default", with: "q8_0")
+            .replacingOccurrences(of: "27.1.1", with: "b13865").replacingOccurrences(of: "default", with: "q8_0")
             .replacingOccurrences(of: #""cpu_moe":null"#, with: #""cpu_moe":null,"mapped_cpu":true"#)
         let gguf = LocalModel(id: "fixture", name: "GGUF", bytes: Self.gemma.bytes, installed: true, downloadable: false)
         try Data(cpu.utf8).write(to: file)
@@ -175,13 +175,13 @@ import Testing
         let raw = """
         {"date":"2026-12-29","hardware":"Mac16,10","memory":17179869184,"chip":"Apple M4","engine":"llama.cpp",
          "receipt":{"logicalID":"fixture","bytes":1234},
-         "report":{"model":"fixture","server":"b13494","cache":"f16","context":4096,"total":6,"first_pass":2,
+         "report":{"model":"fixture","server":"b13865","cache":"f16","context":4096,"total":6,"first_pass":2,
          "solved":3,"first_file_bytes":1234,"median_decode_tps":31.2,"swap_growth_mib":0,"constrained":false,"peak_footprint":"1.5 GB"}}
         """
         let file = directory.appending(path: "2026-12-29-test.json")
         let model = LocalModel(id: "fixture", name: "Fixture", bytes: 1234, installed: true, downloadable: false)
         for text in [raw.replacingOccurrences(of: "Apple M4", with: "Apple M3"), raw.replacingOccurrences(of: "4096", with: "8192"),
-                     raw.replacingOccurrences(of: "b13494", with: "other"), "{}"] {
+                     raw.replacingOccurrences(of: "b13865", with: "other"), "{}"] {
             try Data(text.utf8).write(to: file)
             let results = await ModelBenchmarks.load(home: root)
             #expect(results.reference(model) == nil)
@@ -193,7 +193,7 @@ import Testing
         let vault = root.appending(path: "benchmarks/vault")
         try FileManager.default.createDirectory(at: vault, withIntermediateDirectories: true)
         let native = raw.replacingOccurrences(of: "llama.cpp", with: "mlx-serve")
-            .replacingOccurrences(of: "b13494", with: "26.12.6")
+            .replacingOccurrences(of: "b13865", with: "27.1.1")
             .replacingOccurrences(of: "f16", with: "default")
             .replacingOccurrences(of: "\"solved\":3", with: "\"solved\":5")
         try Data(native.utf8).write(to: vault.appending(path: file.lastPathComponent))

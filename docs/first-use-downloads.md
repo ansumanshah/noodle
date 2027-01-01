@@ -10,7 +10,7 @@ Noodle does not ship or host these. Your Mac fetches each one from the upstream 
 | [docker-compose](https://github.com/docker/compose) | 5.8.1 | Apache-2.0 | On-demand Docker Compose plugin |
 | [docker-buildx](https://github.com/docker/buildx) | 0.39.1 | Apache-2.0 | On-demand Docker Buildx plugin |
 | [docker-model](https://github.com/docker/model-runner) | 1.2.10 | Apache-2.0 | On-demand upstream Docker Model Runner CLI plugin |
-| [mlx-serve/llama.cpp](https://github.com/ggml-org/llama.cpp) | 26.12.6 | MIT | Embedded GGUF engine in the unmodified mlx-serve release |
+| [mlx-serve/llama.cpp](https://github.com/ggml-org/llama.cpp) | 27.1.1 | MIT | Embedded GGUF engine in the unmodified mlx-serve release |
 | [gemma-4-e2b-qat-gguf](https://huggingface.co/google/gemma-4-E2B-it-qat-q4_0-gguf) | 347eef722ec7f151f37d1ef0b5c7c77d8de4efcb | Apache-2.0 | On-demand catalog model, Q4_0 GGUF weights |
 | [grype](https://github.com/anchore/grype) | 0.124.0 | Apache-2.0 | On-demand vulnerability scanner |
 | [syft](https://github.com/anchore/syft) | 1.58.0 | Apache-2.0 | On-demand SBOM generator |
@@ -20,9 +20,9 @@ Noodle does not ship or host these. Your Mac fetches each one from the upstream 
 | [shellcheck](https://github.com/koalaman/shellcheck) | 0.12.0 | GPL-3.0-only | Shell checker actionlint runs on run: blocks, downloaded unmodified from upstream on first use |
 | [actions-runner](https://github.com/actions/runner) | 2.339.1 | MIT | GitHub Actions runner for Noodle Runners, downloaded on first use |
 | [kubectl](https://github.com/kubernetes/kubernetes) | 1.37.4 | Apache-2.0 | Kubernetes CLI, installed by setup when none is on PATH |
-| [mlx-serve](https://github.com/ddalcu/mlx-serve) | 26.12.6 | MIT | On-demand macOS MLX model runtime; the upstream release binary, downloaded on first use and run unmodified |
-| [mlx-serve/apache-2.0-notice](https://github.com/ddalcu/mlx-serve/blob/v26.12.6/NOTICE) | 26.12.6 | Apache-2.0 | Apache-2.0 Metal kernels inside the mlx-serve release; its LICENSE, LICENSE-APACHE-2.0 and NOTICE stay beside the installed binary |
-| [llama.cpp](https://github.com/ggml-org/llama.cpp) | b13494 | MIT | llama-server for the few GGUF models mlx-serve cannot run; the upstream release binary, downloaded on first use and run unmodified |
+| [mlx-serve](https://github.com/ddalcu/mlx-serve) | 27.1.1 | MIT | On-demand macOS MLX model runtime; the upstream release binary, downloaded on first use and run unmodified |
+| [mlx-serve/apache-2.0-notice](https://github.com/ddalcu/mlx-serve/blob/v27.1.1/NOTICE) | 27.1.1 | Apache-2.0 | Apache-2.0 Metal kernels inside the mlx-serve release; its LICENSE, LICENSE-APACHE-2.0 and NOTICE stay beside the installed binary |
+| [llama.cpp](https://github.com/ggml-org/llama.cpp) | b13865 | MIT | llama-server for the few GGUF models mlx-serve cannot run; the upstream release binary, downloaded on first use and run unmodified |
 | [qwen3-0.6b-mlx](https://huggingface.co/mlx-community/Qwen3-0.6B-4bit) | 73e3e38d981303bc594367cd910ea6eb48349da8 | Apache-2.0 | On-demand 4-bit MLX catalog model |
 | [qwen3.5-2b](https://huggingface.co/mlx-community/Qwen3.5-2B-MLX-4bit) | 93760be4f1f69842a46bc13dbdc0f19e291392a3 | Apache-2.0 | On-demand 4-bit MLX catalog model |
 | [qwen3.5-4b](https://huggingface.co/mlx-community/Qwen3.5-4B-MLX-4bit) | 32f3e8ecf65426fc3306969496342d504bfa13f3 | Apache-2.0 | On-demand 4-bit MLX catalog model |

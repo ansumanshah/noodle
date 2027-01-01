@@ -102,6 +102,8 @@ public enum MLXServeLaunch {
                          // the key flags below stay on either way, so a non-loopback peer always needs the key.
                          "--host", network ? "0.0.0.0" : endpoint.host, "--port", String(endpoint.port),
                          "--api-key-env", keyVariable, "--api-key-strict",
+                         // Pages on *.noodle.local call this server and the flag takes no patterns. The key is what guards it.
+                         "--allow-origins", "*",
                          "--prefix-cache-mem", "\(prefixCacheMB(physicalMemory: physicalMemory))MB",
                          "--prefix-cache-disk", "\(diskCacheGB(freeBytes: freeDiskBytes))GB",
                          "--llama-cache-entries", "1",

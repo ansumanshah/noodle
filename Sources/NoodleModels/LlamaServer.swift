@@ -14,12 +14,12 @@ public enum LlamaServer {
         return FileManager.default.isExecutableFile(atPath: binary.path) ? binary : nil
     }
 
-    public static let version = "b13494"
+    public static let version = "b13865"
     public static let pin = MLXServeRuntime.Pin(
         version: version,
         url: "https://github.com/ggml-org/llama.cpp/releases/download/\(version)/llama-\(version)-bin-macos-arm64.tar.gz",
-        size: 17_850_180,
-        sha256: "sha256:053381b49aa55299ff5027523268c7b7f9ead1b5be71856a2ba221b5f4ee2318",
+        size: 17_997_488,
+        sha256: "sha256:3c66f81d553a1727965b95798ad859924db0d38866ffb41ff2f146b4b2aee408",
         folder: "llama-server", executable: "llama-server", library: "libllama.dylib", label: "llama.cpp")
 
     /// GGUF `general.architecture` values that go to llama.cpp: mlx-serve rejected the first two (last checked on 26.11.4), and

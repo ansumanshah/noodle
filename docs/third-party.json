@@ -314,7 +314,7 @@
     },
     {
       "id": "mlx-serve/llama.cpp",
-      "version": "26.12.6",
+      "version": "27.1.1",
       "license": "MIT",
       "source": "https://github.com/ggml-org/llama.cpp",
       "use": "Embedded GGUF engine in the unmodified mlx-serve release",
@@ -888,7 +888,7 @@
     },
     {
       "id": "swiftterm",
-      "version": "1.99.7",
+      "version": "1.99.8",
       "license": "MIT",
       "source": "https://github.com/migueldeicaza/SwiftTerm",
       "use": "Terminal panel in the app. Linked into NoodleApp only, not noodled or noodle.",
@@ -912,7 +912,7 @@
     },
     {
       "id": "swift-png",
-      "version": "4.5.2",
+      "version": "4.5.4",
       "license": "Apache-2.0",
       "source": "https://github.com/tayloraswift/swift-png",
       "use": "Image support in SwiftTerm, app only; not linked on macOS.",
@@ -920,7 +920,7 @@
     },
     {
       "id": "website/fumadocs-core",
-      "version": "16.20.4",
+      "version": "17.0.9",
       "license": "MIT",
       "source": "https://github.com/fuma-nama/fumadocs",
       "use": "Website docs engine, search index and llms.txt generation",
@@ -938,7 +938,7 @@
     },
     {
       "id": "website/fumadocs-ui",
-      "version": "16.20.4",
+      "version": "17.0.9",
       "license": "MIT",
       "source": "https://github.com/fuma-nama/fumadocs",
       "use": "Website docs layout, search dialog and code blocks",
@@ -947,7 +947,7 @@
     },
     {
       "id": "website/motion",
-      "version": "15.0.4",
+      "version": "15.1.0",
       "license": "MIT",
       "source": "https://github.com/motiondivision/motion",
       "use": "Website scroll-reveal springs",
@@ -983,7 +983,7 @@
     },
     {
       "id": "mlx-serve",
-      "version": "26.12.6",
+      "version": "27.1.1",
       "license": "MIT",
       "source": "https://github.com/ddalcu/mlx-serve",
       "use": "On-demand macOS MLX model runtime; the upstream release binary, downloaded on first use and run unmodified",
@@ -996,9 +996,9 @@
     },
     {
       "id": "mlx-serve/apache-2.0-notice",
-      "version": "26.12.6",
+      "version": "27.1.1",
       "license": "Apache-2.0",
-      "source": "https://github.com/ddalcu/mlx-serve/blob/v26.12.6/NOTICE",
+      "source": "https://github.com/ddalcu/mlx-serve/blob/v27.1.1/NOTICE",
       "use": "Apache-2.0 Metal kernels inside the mlx-serve release; its LICENSE, LICENSE-APACHE-2.0 and NOTICE stay beside the installed binary",
       "pin": {
         "kind": "regex",
@@ -1009,7 +1009,7 @@
     },
     {
       "id": "llama.cpp",
-      "version": "b13494",
+      "version": "b13865",
       "license": "MIT",
       "source": "https://github.com/ggml-org/llama.cpp",
       "use": "llama-server for the few GGUF models mlx-serve cannot run; the upstream release binary, downloaded on first use and run unmodified",
@@ -1175,7 +1175,7 @@
     },
     {
       "id": "website/three",
-      "version": "0.187.0",
+      "version": "0.188.0",
       "license": "MIT",
       "source": "https://github.com/mrdoob/three.js",
       "use": "Website hero's live paper scene, loaded on large screens only",

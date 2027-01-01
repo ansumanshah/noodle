@@ -20,7 +20,7 @@ from model_bench import read_key
 
 PACKS = {"lfm": "hf.co/LiquidAI/LFM3-1.7B-GGUF:Q4_K_M",
          "nanbeige": "hf.co/Nanbeige/Nanbeige4.3-3B-GGUF:Q4_K_M"}
-PIN = "b13494"
+PIN = "b13865"
 
 
 def weights(model, store):

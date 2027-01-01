@@ -328,9 +328,9 @@ import Testing
 
     @Test func pinIsTheOfficialRelease() {
         let pin = LlamaServer.pin
-        #expect(pin.url == "https://github.com/ggml-org/llama.cpp/releases/download/b13494/llama-b13494-bin-macos-arm64.tar.gz")
-        #expect(pin.size == 17_850_180)
-        #expect(pin.sha256 == "sha256:053381b49aa55299ff5027523268c7b7f9ead1b5be71856a2ba221b5f4ee2318")
+        #expect(pin.url == "https://github.com/ggml-org/llama.cpp/releases/download/b13865/llama-b13865-bin-macos-arm64.tar.gz")
+        #expect(pin.size == 17_997_488)
+        #expect(pin.sha256 == "sha256:3c66f81d553a1727965b95798ad859924db0d38866ffb41ff2f146b4b2aee408")
         #expect(Digest.isValid(pin.sha256))
         #expect(pin.folder != MLXServeRuntime.pin.folder)
     }

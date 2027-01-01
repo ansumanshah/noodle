@@ -15,7 +15,7 @@ INDEX = {REPO: "small"}
 def raw():
     receipt = dict(logicalID="hf.co/example/Small-GGUF:Q4_K_M", filename="small-Q4_K_M.gguf",
                    bytes=4, sha256="sha256:" + "a" * 64, revision="b" * 40)
-    report = dict(constrained=False, cache="q8_0", context=4096, server="b13494",
+    report = dict(constrained=False, cache="q8_0", context=4096, server="b13865",
                   model=receipt["logicalID"], first_file_bytes=4, peak_footprint="246 MB",
                   swap_growth_mib=0)
     report.update(coding.benchmark(lambda p, n: ("return 0", dict(seconds=.4, tokens=9,
@@ -122,13 +122,13 @@ class DailyTests(unittest.TestCase):
             bundle.mkdir(parents=True)
             (bundle / "model.gguf").write_bytes(b"GGUF")
             (bundle / "receipt.json").write_text(json.dumps(raw()["receipt"]))
-            for version in ("b9999", "b13494", "beta"):
+            for version in ("b9999", "b13865", "beta"):
                 exe = store / "llama-server" / version / "llama-server"
                 exe.parent.mkdir(parents=True)
                 exe.touch(mode=0o700)
             self.assertEqual(list(daily.candidates(root, {})), [])
             self.assertEqual(list(dict(daily.candidates(root, INDEX))),
-                             [("small", "llama.cpp", "b13494", "q8_0", "Q4_K_M")])
+                             [("small", "llama.cpp", "b13865", "q8_0", "Q4_K_M")])
 
     def test_discovery_excludes_installed_large_and_ambiguous_sources(self):
         with tempfile.TemporaryDirectory() as tmp:

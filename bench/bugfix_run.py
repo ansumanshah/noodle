@@ -29,10 +29,10 @@ CHIP = dict(hardware="Mac16,10", chip="Apple M4", memory=16 << 30)
 
 def engine_settings(alias):
     if alias in ("gemma", "gemma12"):
-        return "26.12.6", "default"
+        return "27.1.1", "default"
     if alias == "dory":
         return "dory-c7a20095", "f16"
-    return "b13494", "q8_0"
+    return "b13865", "q8_0"
 
 
 def verify_machine():

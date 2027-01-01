@@ -128,7 +128,7 @@ Licence: MIT
 Source: https://github.com/krallin/tini
 Use: Guest init
 
-swiftterm 1.99.7
+swiftterm 1.99.8
 Licence: MIT
 Source: https://github.com/migueldeicaza/SwiftTerm
 Use: Terminal panel in the app. Linked into NoodleApp only, not noodled or noodle.
@@ -520,7 +520,7 @@ Licence: Apache-2.0
 Source: https://github.com/docker/model-runner
 Use: On-demand upstream Docker Model Runner CLI plugin
 
-mlx-serve/llama.cpp 26.12.6
+mlx-serve/llama.cpp 27.1.1
 Licence: MIT
 Source: https://github.com/ggml-org/llama.cpp
 Use: Embedded GGUF engine in the unmodified mlx-serve release
@@ -570,17 +570,17 @@ Licence: Apache-2.0
 Source: https://github.com/kubernetes/kubernetes
 Use: Kubernetes CLI, installed by setup when none is on PATH
 
-mlx-serve 26.12.6
+mlx-serve 27.1.1
 Licence: MIT
 Source: https://github.com/ddalcu/mlx-serve
 Use: On-demand macOS MLX model runtime; the upstream release binary, downloaded on first use and run unmodified
 
-mlx-serve/apache-2.0-notice 26.12.6
+mlx-serve/apache-2.0-notice 27.1.1
 Licence: Apache-2.0
-Source: https://github.com/ddalcu/mlx-serve/blob/v26.12.6/NOTICE
+Source: https://github.com/ddalcu/mlx-serve/blob/v27.1.1/NOTICE
 Use: Apache-2.0 Metal kernels inside the mlx-serve release; its LICENSE, LICENSE-APACHE-2.0 and NOTICE stay beside the installed binary
 
-llama.cpp b13494
+llama.cpp b13865
 Licence: MIT
 Source: https://github.com/ggml-org/llama.cpp
 Use: llama-server for the few GGUF models mlx-serve cannot run; the upstream release binary, downloaded on first use and run unmodified
@@ -680,7 +680,7 @@ Note: Not open source. LTX-2 Community License: free for entities under 10 milli
 
 Website (getnoodle.dev)
 
-website/fumadocs-core 16.20.4
+website/fumadocs-core 17.0.9
 Licence: MIT
 Source: https://github.com/fuma-nama/fumadocs
 Use: Website docs engine, search index and llms.txt generation
@@ -690,12 +690,12 @@ Licence: MIT
 Source: https://github.com/fuma-nama/fumadocs
 Use: Website MDX content loader
 
-website/fumadocs-ui 16.20.4
+website/fumadocs-ui 17.0.9
 Licence: MIT
 Source: https://github.com/fuma-nama/fumadocs
 Use: Website docs layout, search dialog and code blocks
 
-website/motion 15.0.4
+website/motion 15.1.0
 Licence: MIT
 Source: https://github.com/motiondivision/motion
 Use: Website scroll-reveal springs
@@ -730,7 +730,7 @@ Licence: OFL-1.1
 Source: https://github.com/undercasetype/Fraunces
 Use: Website heading face, self-hosted at build time
 
-website/three 0.187.0
+website/three 0.188.0
 Licence: MIT
 Source: https://github.com/mrdoob/three.js
 Use: Website hero's live paper scene, loaded on large screens only
@@ -753,7 +753,7 @@ Licence: Apache-2.0
 Source: https://github.com/apple/swift-argument-parser
 Use: Resolved through SwiftTerm for the app only; not linked on macOS.
 
-swift-png 4.5.2
+swift-png 4.5.4
 Licence: Apache-2.0
 Source: https://github.com/tayloraswift/swift-png
 Use: Image support in SwiftTerm, app only; not linked on macOS.

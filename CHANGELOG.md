@@ -8,6 +8,10 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 - The Mac app follows your macOS language in Simplified Chinese, Brazilian Portuguese, Japanese, German and Spanish. The translations are machine made; corrections are welcome.
 
+### Changed
+
+- Updated: llama.cpp 1.3.0 (build b13865), mlx-serve 27.1.1 and SwiftTerm 1.99.8. Noodle downloads the new engines the next time you start a model.
+
 ### Fixed
 
 - In **Jobs**, a job that ends while the page is open shows its result instead of staying on “Live log”.
