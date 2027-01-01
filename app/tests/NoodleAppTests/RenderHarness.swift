@@ -80,8 +80,8 @@ enum RenderHarness {
     }
 
     /// cacheDisplay misses SwiftUI's layer-drawn text, so the layer tree is rendered over the window background.
-    private static func capture(_ host: NSHostingView<some View>, size: CGSize, dark: Bool,
-                                compositeAppKitControls: Bool, scale: Int) -> NSBitmapImageRep {
+    static func capture(_ host: NSHostingView<some View>, size: CGSize, dark: Bool,
+                        compositeAppKitControls: Bool, scale: Int) -> NSBitmapImageRep {
         host.layoutSubtreeIfNeeded()
         host.displayIfNeeded()
         guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(size.width) * scale, pixelsHigh: Int(size.height) * scale,
