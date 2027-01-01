@@ -20,10 +20,12 @@ import http.client
 import socket
 import sys
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 BIG = 1_000_000
 DROP_AFTER = 200_000
+SETTLE = 0.2  # seconds before the cut: an instant one can reach the client before the bytes do
 FORWARD = ("Content-Type", "Docker-Content-Digest", "Content-Range", "Accept-Ranges", "Docker-Distribution-Api-Version", "WWW-Authenticate", "ETag")
 
 
@@ -71,6 +73,7 @@ class Handler(BaseHTTPRequestHandler):
         self.close_connection = True
         try:
             self.wfile.flush()
+            time.sleep(SETTLE)
             self.connection.shutdown(socket.SHUT_RDWR)
         except OSError:
             pass
