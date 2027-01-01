@@ -105,6 +105,20 @@ got=0; NOODLE_E2E_EXTERNAL=1 NOODLE_VM_LOCK_HELD=1 bash "$root/tests/e2e.sh" no-
 [[ $got == 2 ]] && grep -q 'no check matches: no-such-check' "$work/out" || fail "a filter that matches nothing must fail"
 ok "an e2e filter that matches no check fails"
 
+# A stale kernel without Apple's container tool: the saved one is used, and a missing one stops the build with its reason.
+cat >"$tree/scripts/build-kernel.sh" <<'SH'
+#!/bin/sh
+[ "${1:-}" = --check ] && exec test -f build/kernel-ready
+[ -f build/saved-kernel ] || { echo "no saved kernel"; exit 1; }
+touch build/kernel-ready
+SH
+bare() { NOODLE_VM_LOCK=$work/lock PATH="$stub:/usr/bin:/bin" GATE_FRESH=1 STEPS=vm-build bash "$tree/scripts/release-gate.sh" >"$work/out" 2>&1; }
+: >"$tree/ran"; bare && fail "a missing kernel must fail the build"
+grep -qx 'no saved kernel' "$tree/build/gate/vm-build.log" && [[ ! -s $tree/ran ]] || fail "a missing kernel must say why and build nothing"
+touch "$tree/build/saved-kernel"; bare || fail "a saved kernel must be used"
+grep -qx 'just daemon machine tools' "$tree/ran" || fail "the build goes on with the saved kernel"
+ok "a changed kernel comes from the saved ones when it cannot be built here"
+
 # Stop the model fixture before it can install anything.
 mkdir "$work/vault"
 printf '#!/bin/sh\necho "$NOODLE_HOME" > "$PROBE"\nexit 1\n' >"$stub/noodle"

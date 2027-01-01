@@ -46,6 +46,9 @@ runs:
           # Zig's cache is under HOME by default, a scratch folder here, so the guest was compiled from nothing in every job.
           echo "NOODLE_ZIG_CACHE=$cache/zig"
         } >> "$GITHUB_ENV"
+        # HOME is a scratch folder, so a kernel already built on this Mac looked missing and every kernel change failed.
+        kernels="$real/Library/Caches/noodle/kernel"
+        if [ "$HOME" != "$real" ] && [ -d "$kernels" ]; then mkdir -p "$HOME/Library/Caches/noodle"; ln -sfn "$kernels" "$HOME/Library/Caches/noodle/kernel"; fi
         locks=""
         case "$BUILD_CACHE" in
           engine) locks="/usr/bin/lockf -k $cache/engine.lock"; echo "ENGINE_LOCK=$locks" >> "$GITHUB_ENV" ;;

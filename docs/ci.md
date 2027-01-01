@@ -118,7 +118,9 @@ On the Noodle runner (`.github/actions/setup`):
   path on every run and a fresh checkout has new file times, and either one makes SwiftPM compile everything
   again. The setup action copies in only the files whose content changed and leaves `.build`, `app/.build` and
   `build/` (tools, kernel, pulled test images) alone, so a run rebuilds only what changed. Zig's cache is in
-  `zig/` beside it. The guest kernel rebuilds only when its key changes. The folder is per repository, not per
+  `zig/` beside it. When the guest kernel's key changes, the job takes the kernel
+  saved in `~/Library/Caches/noodle/kernel` by a local build (link it to `$NOODLE_CACHE/kernel` when that
+  is set); push a kernel change after building it here. The folder is per repository, not per
   runner, so register one Noodle runner per Mac.
 - Engine tests run in parallel there; `--no-parallel` is for the hosted runners' three cores.
 - The E2E job builds under the engine folder's lock, then runs the e2e areas without it.
