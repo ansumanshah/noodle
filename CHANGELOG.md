@@ -6,7 +6,9 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Added
 
+- Click **Mac memory** in the footer to see how much memory Noodle can free, which containers keep the Linux VM awake, and which apps use the most. One click frees it. `noodle memory reclaim --dry-run` shows the same figures.
 - On an M3 or newer Mac with 32 GB or more, turn on **Splash** in Settings, **Models**, or with `noodle model splash on`, to read long prompts faster on some big MLX models. Each needs a companion model of 0.8 to 5.5 GB. Apps that need JSON mode, forced tool calls or embeddings should leave it off.
+- When part of a model runs on the CPU, **Model usage** and `noodle model status` say how much memory to free to run it all on the GPU.
 - The Mac app follows your macOS language in Simplified Chinese, Brazilian Portuguese, Japanese, German and Spanish. The translations are machine made; corrections are welcome.
 
 ### Changed
@@ -16,6 +18,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Fixed
 
+- `noodle memory reclaim` names what is in the way, such as running containers, instead of only saying there is nothing to free.
 - In **Jobs**, a job that ends while the page is open shows its result instead of staying on “Live log”.
 
 ## [27.1.1]

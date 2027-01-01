@@ -6,6 +6,7 @@ struct StatusFooter: View {
     let env: AppEnvironment
     @State private var stats: HostStatsStore
     @State private var open: FooterChip.Kind?
+    @State private var memoryOpen = false
     @Environment(\.openSettings) private var openSettings
 
     /// What a narrower window gives up, in order: the charts, then the numbers, then the chips' words.
@@ -81,9 +82,16 @@ struct StatusFooter: View {
                 stat(HostStats.cpuText(s.cpuPercent), label: "Mac CPU") {
                     if charts { FooterSparkline(values: s.cpuHistory.map { Double($0) / 100 }, style: .bars) }
                 }
-                stat(HostStats.memoryText(used: s.memoryUsed, total: s.memoryTotal), label: "Mac memory") {
-                    if charts { FooterSparkline(values: s.memoryHistory, style: .line) }
+                Button { memoryOpen.toggle() } label: {
+                    stat(HostStats.memoryText(used: s.memoryUsed, total: s.memoryTotal), label: "Mac memory") {
+                        if charts { FooterSparkline(values: s.memoryHistory, style: .line) }
+                    }
+                    .padding(.horizontal, Space.xs).frame(height: StatusFooter.itemHeight).contentShape(Rectangle())
                 }
+                .buttonStyle(.plain).hoverFill(outset: 0)
+                .help("Mac memory: see what uses it and free some")
+                .accessibilityIdentifier("footer-memory")
+                .popover(isPresented: $memoryOpen, arrowEdge: .top) { FreeMemoryLive(env: env, total: s.memoryTotal, used: s.memoryUsed) }
                 if let free = s.diskFree {
                     stat(HostStats.diskText(free: free), label: "Free disk space") {
                         if charts, let used = s.diskUsedShare { FooterMeter(share: used) }

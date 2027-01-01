@@ -261,6 +261,33 @@ import Testing
         #expect(LlamaServer.gpuBytes(ofGGUF: root.appendingPathComponent("m-00001-of-00002.gguf")) > 300)
     }
 
+    /// The figure shown to the person is the same point at which a launch puts every layer on the GPU.
+    @Test func memoryToFreeMatchesTheLaunchRule() throws {
+        let model: UInt64 = 9_752_076_384, experts = [UInt64](repeating: 200 << 20, count: 40), mac: UInt64 = 16 << 30
+        func layers(_ available: UInt64) -> Int? {
+            LlamaServer.cpuMoELayers(physicalMemory: mac, availableMemory: available, pressure: 1, modelBytes: model, expertBytes: experts)
+        }
+        func need(_ cpuLayers: Int, model: UInt64 = model) -> UInt64? {
+            LlamaServer.memoryForAllOnGPU(physicalMemory: mac, modelBytes: model, expertBytes: experts, cpuLayers: cpuLayers)
+        }
+        // Stopping gives back what the GPU holds, so that much available while running is enough for the next start.
+        for cpu in [1, 15, 40] {
+            let onGPU = model - UInt64(cpu) * (200 << 20), running = try #require(need(cpu))
+            #expect(layers(running + onGPU) == 0)
+            #expect(try #require(layers(running + onGPU - 1)) > 0)
+        }
+        // Asleep, the GPU part is free already, so the launch needs room for all of it.
+        let asleep = LlamaServer.memoryForAllOnGPU(asleepWithModelBytes: model)
+        #expect(layers(asleep) == 0)
+        #expect(try #require(layers(asleep - 1)) > 0)
+        #expect(LlamaServer.isSleeping(props: Data(#"{"is_sleeping":true,"model_path":"m"}"#.utf8)) == true)
+        #expect(LlamaServer.isSleeping(props: Data("{}".utf8)) == nil)
+        #expect(need(99) == need(40))
+        #expect(need(0) == nil)
+        // The 2-bit file is over the GPU's share of a 16 GB Mac, so no amount of free memory helps.
+        #expect(need(40, model: 11_876_524_128) == nil)
+    }
+
     @Test func argvIsTheMeasuredSixteenGigabyteSet() throws {
         let key = URL(fileURLWithPath: "/models/key")
         let args = LlamaServer.arguments(executable: "/rt/llama-server", model: (url: URL(fileURLWithPath: "/w/a-00001-of-00002.gguf"),

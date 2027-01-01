@@ -8,7 +8,10 @@ struct ModelUsagePanel: View {
     var freeMemory: (() async -> String)?
     /// Why the VM cannot sleep now (containers running); disables the button and says so.
     var freeBlocked: String?
+    /// Starts the model again; nil hides the button.
+    var restart: (() async -> Void)?
     @State private var freeing = false
+    @State private var restarting = false
     @State private var note: String?
 
     var body: some View {
@@ -19,7 +22,12 @@ struct ModelUsagePanel: View {
                     .help("Last reply: time to first token, prompt and writing speed")
             }
             if let cache = usage.cache { cacheSection(cache) }
-            if let row = usage.gpu { line("GPU", row, help: "Layers whose experts run on the GPU; the rest run on the CPU") }
+            if let row = usage.gpu {
+                VStack(alignment: .leading, spacing: Space.xxs) {
+                    line("GPU", row, help: "Layers whose experts run on the GPU; the rest run on the CPU")
+                    if let bytes = usage.gpuShortfall { gpuNote(bytes) }
+                }
+            }
             if let memory = usage.memory { memorySection(memory) } else { header("Memory", "—", level: .normal) }
         }
         .motion(Motion.standard, value: usage.cache)
@@ -57,6 +65,24 @@ struct ModelUsagePanel: View {
             if let saved = cache.saved { cacheNote(saved) }
             if let disk = cache.disk {
                 cacheNote(disk).help("Chats that models have read stay on disk, so they can be picked up again later. Clear them in Settings, Models.")
+            }
+        }
+    }
+
+    /// What it takes to run the whole model on the GPU, and the button once there is room.
+    @ViewBuilder private func gpuNote(_ shortfall: UInt64) -> some View {
+        if shortfall > 0 {
+            cacheNote(String(localized: "Free \(Fmt.bytes(Int(clamping: shortfall))) more and restart the model to run it all on the GPU"))
+                .fixedSize(horizontal: false, vertical: true)
+        } else {
+            cacheNote(String(localized: "There is room to run it all on the GPU now")).fixedSize(horizontal: false, vertical: true)
+            if let restart {
+                Button("Restart Model") {
+                    restarting = true
+                    Task { await restart(); restarting = false }
+                }
+                .buttonStyle(.neutralAction).controlSize(.small).disabled(restarting)
+                .help("Stops the model and starts it again. Your chat stays.")
             }
         }
     }

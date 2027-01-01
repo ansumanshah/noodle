@@ -55,6 +55,8 @@ struct ModelUsage: Equatable {
     var speed: String?
     var cache: Cache?
     var gpu: Row?
+    /// While part of the model runs on the CPU: memory still to free before all of it fits the GPU, 0 when it fits now.
+    var gpuShortfall: UInt64?
     var memory: Memory?
 
     /// "18k of 32k". Amber past 80% or when a connected agent's typical first prompt is bigger than the window; red when full.
@@ -104,6 +106,12 @@ struct ModelUsage: Equatable {
         guard let cpu = cpuMoELayers, let total = expertLayers, total > 0 else { return nil }
         let onGPU = total - min(max(cpu, 0), total)
         return Row(value: String(localized: "\(onGPU) of \(total) layers on GPU"), fraction: Double(onGPU) / Double(total))
+    }
+
+    /// Nil when the model is all on the GPU or can never be. `available` is a live reading, so the figure drops as apps close.
+    static func gpuShortfall(need: UInt64?, available: UInt64?) -> UInt64? {
+        guard let need, let available else { return nil }
+        return need > available ? need - available : 0
     }
 
     // shortcut: tokens before the first word, measured for Claude Code (docs/architecture/models.md: 15-25k), estimated for the rest.

@@ -121,6 +121,8 @@ public struct LocalModelStatus: Codable, Sendable, Equatable {
     /// llama.cpp only: layers whose MoE experts run on the CPU (`--n-cpu-moe`), and how many layers have experts.
     public let cpuMoELayers: Int?
     public let expertLayers: Int?
+    /// Set while some of those layers run on the CPU: the available memory at which the next start puts them all on the GPU.
+    public let allOnGPUBytes: UInt64?
     /// Memory the runner holds: its process group's footprint, plus llama-server's mapped weights. A live reading, so
     /// equality leaves it out and a status poller does not republish every tick.
     public let residentBytes: UInt64?
@@ -132,13 +134,15 @@ public struct LocalModelStatus: Codable, Sendable, Equatable {
             && a.namedBaseURL == b.namedBaseURL && a.backend == b.backend && a.restarts == b.restarts
             && a.lastCrash == b.lastCrash && a.pinned == b.pinned && a.memoryNote == b.memoryNote
             && a.contextTokens == b.contextTokens && a.fullContextTokens == b.fullContextTokens && a.cpuMoELayers == b.cpuMoELayers && a.expertLayers == b.expertLayers
+            && a.allOnGPUBytes == b.allOnGPUBytes
     }
 
     public init(phase: Phase, model: String? = nil, baseURL: URL? = nil, workloadBaseURL: URL? = nil,
                 backend: LocalModelBackend? = nil, namedBaseURL: URL? = nil,
                 restarts: Int? = nil, lastCrash: String? = nil, pinned: Bool? = nil, memoryNote: String? = nil,
                 contextTokens: Int? = nil, cpuMoELayers: Int? = nil, expertLayers: Int? = nil, residentBytes: UInt64? = nil,
-                load: LocalModelLoad? = nil, fullContextTokens: Int? = nil) {
+                load: LocalModelLoad? = nil, fullContextTokens: Int? = nil, allOnGPUBytes: UInt64? = nil) {
+        self.allOnGPUBytes = allOnGPUBytes
         self.load = load
         self.fullContextTokens = fullContextTokens
         self.contextTokens = contextTokens

@@ -113,6 +113,24 @@ public enum LlamaServer {
         return max(tier, expertBytes.count)
     }
 
+    /// Memory that must be available while the model runs with `cpuLayers` on the CPU, so that its next start puts every
+    /// layer on the GPU. Stopping gives back the GPU part, so only the CPU part and the headroom count. Nil when all of it
+    /// is on the GPU already, or is too big for this Mac's GPU however much is free.
+    public static func memoryForAllOnGPU(physicalMemory: UInt64, modelBytes: UInt64, expertBytes: [UInt64], cpuLayers: Int) -> UInt64? {
+        let onCPU = min(modelBytes, expertBytes.prefix(max(0, cpuLayers)).reduce(0, +))
+        guard onCPU > 0, modelBytes &+ workingSetHeadroom <= physicalMemory / 3 * 2 else { return nil }
+        return onCPU &+ allOnGPUHeadroom
+    }
+
+    /// The same figure once the idle server has slept: its GPU part is free already, so the whole model must fit.
+    public static func memoryForAllOnGPU(asleepWithModelBytes modelBytes: UInt64) -> UInt64 { modelBytes &+ allOnGPUHeadroom }
+
+    /// `is_sleeping` in llama-server's `/props`, which it answers without waking. Nil when unreadable.
+    public static func isSleeping(props: Data) -> Bool? {
+        struct Props: Decodable { let is_sleeping: Bool }
+        return (try? JSONDecoder().decode(Props.self, from: props))?.is_sleeping
+    }
+
     /// Bytes of a GGUF plus its split siblings (`-00001-of-0000N`) that llama.cpp puts on the GPU. A shard holding only
     /// the per-layer n-gram table stays on disk (`-ot per_layer_token_embd=CPU` over mmap), so it is not counted.
     public static func gpuBytes(ofGGUF first: URL) -> UInt64 {

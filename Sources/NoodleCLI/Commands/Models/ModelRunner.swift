@@ -106,10 +106,19 @@ struct ModelRunner {
         // mlx-serve's footprint holds its weights; llama-server's mapped weights are added, except after the guard unloaded them.
         let footprint = session.process.flatMap { self.footprint($0.pid) }
         let mapped = unloaded == nil ? session.mappedWeightBytes ?? 0 : 0
+        if isReady, session.allOnGPUBytes != nil { session.allOnGPUBytes = memoryForAllOnGPU(session) }
         return session.status(isReady ? .ready : .starting, pinned: isPinned(session.model),
                               memoryNote: unloaded ?? session.unloadRestartNote ?? session.budgetNote,
                               residentBytes: footprint.map { $0 + mapped },
                               load: loading(session, ready: isReady))
+    }
+
+    /// Nil while the server does not say whether it is asleep, so no wrong figure is shown.
+    private func memoryForAllOnGPU(_ session: Session) -> UInt64? {
+        guard let base = URL(string: "http://\(session.host):\(session.port)"),
+              let data = try? request("props", session: session, at: base, timeout: 2),
+              let asleep = LlamaServer.isSleeping(props: data) else { return nil }
+        return asleep ? session.mappedWeightBytes.map(LlamaServer.memoryForAllOnGPU(asleepWithModelBytes:)) : session.allOnGPUBytes
     }
 
     /// llama-server is ready only once loaded. mlx-serve answers while it still loads, so its log decides.

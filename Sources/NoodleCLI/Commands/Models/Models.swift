@@ -69,6 +69,12 @@ private func modelStatus(_ args: [String], runner: ModelRunner) {
     if let tokens = status.contextTokens, let full = status.fullContextTokens {
         out("Note: using a smaller context (\(tokens) tokens instead of \(full)), because memory was short.")
     }
+    if let need = status.allOnGPUBytes {
+        let free = ModelMemoryWatchdog.availableMemory()
+        out("Note: part of this model runs on the CPU, which is slower. " + (free >= need
+            ? "There is room for all of it on the GPU now: stop the model and start it again."
+            : "Free \(ByteCountFormatter.string(fromByteCount: Int64(need - free), countStyle: .memory)) more, then stop it and start it again, to run it all on the GPU."))
+    }
     if let note = status.lastCrash, ModelMemoryWatchdog.isStopMessage(note) {
         out("Note: " + (note.split(separator: "\n").first.map(String.init) ?? note))
     } else if status.lastCrash != nil || (status.restarts ?? 0) > 0 {
@@ -201,6 +207,8 @@ func cmdModel(_ args: [String]) {
             modelStatus(args, runner: runner)
         case ["endpoint"], ["endpoint", "--json"]:
             try modelEndpoint(args, runner: runner)
+        case ["_restart"]:
+            guard try store.withLock("operation", { try runner.restart() }) else { throw CLIError("No model is running.") }
         case ["stop"]:
             try stopModelRunnerIfPresent(allModels: false)
             out("Model stopped")

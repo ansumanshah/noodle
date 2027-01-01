@@ -28,9 +28,15 @@ struct ModelUsageLive: View {
 
     var body: some View {
         ModelUsagePanel(usage: ModelUsage.make(store: store, sample: env.demo ? .demo : sample, agents: agents, cacheBytes: cacheBytes),
-                        freeMemory: canFree ? { await sleepVM() } : nil, freeBlocked: freeBlocked)
+                        freeMemory: canFree ? { await sleepVM() } : nil, freeBlocked: freeBlocked, restart: restart)
             .task(id: env.sync.windowVisible) { await sampleWhileVisible() }
             .task(id: CacheReading(visible: env.sync.windowVisible, status: store.status, metrics: store.generationMetrics)) { await measureCache() }
+    }
+
+    /// Starts the same model again, which decides afresh how much fits on the GPU. Nil while it is answering.
+    private var restart: (() async -> Void)? {
+        guard !env.demo, store.activity == nil, store.status.model != nil else { return nil }
+        return { await store.perform(.restart) }
     }
 
     private var canFree: Bool { env.connection.vmRunningNow && !env.demo }
@@ -85,7 +91,8 @@ struct ModelUsageLive: View {
             // A scan of every process, so off the main actor.
             let vm = env.connection.vmRunningNow ? await Task.detached { ProcessMemory.vmFootprint() }.value : nil
             sample = ModelUsage.Sample(total: ProcessInfo.processInfo.physicalMemory, vm: vm ?? 0,
-                                       pressure: ModelMemoryWatchdog.pressureLevel(), swapGrowth: swap - min(swap, start))
+                                       pressure: ModelMemoryWatchdog.pressureLevel(), swapGrowth: swap - min(swap, start),
+                                       available: ModelMemoryWatchdog.availableMemory())
             try? await Task.sleep(for: .seconds(2), tolerance: .milliseconds(500))
         }
     }
@@ -119,9 +126,10 @@ extension ModelUsage {
         var vm: UInt64
         var pressure: Int32
         var swapGrowth: UInt64
+        var available: UInt64?
 
         /// Fixed numbers for demo captures.
-        static let demo = Sample(total: HostStats.demo.memoryTotal, vm: 2_254_857_830, pressure: 1, swapGrowth: 0)
+        static let demo = Sample(total: HostStats.demo.memoryTotal, vm: 2_254_857_830, pressure: 1, swapGrowth: 0, available: 9 << 30)
     }
 
     /// `sample` is nil until the first reading, and the memory row waits for it instead of showing made-up figures.
@@ -134,6 +142,7 @@ extension ModelUsage {
             speed: speed(metrics),
             cache: cache(metrics, diskBytes: cacheBytes),
             gpu: gpu(cpuMoELayers: status.cpuMoELayers, expertLayers: status.expertLayers),
+            gpuShortfall: status.phase == .ready ? gpuShortfall(need: status.allOnGPUBytes, available: sample?.available) : nil,
             memory: sample.map {
                 Memory(total: $0.total, model: status.phase == .ready ? store.residentBytes ?? 0 : 0,
                        vm: $0.vm, pressure: $0.pressure, swapGrowth: $0.swapGrowth)

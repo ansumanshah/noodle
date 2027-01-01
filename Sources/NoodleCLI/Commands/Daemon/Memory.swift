@@ -19,7 +19,53 @@ func memoryReclaimJSON(modelUnloaded: Bool, vmSlept: Bool, freedBytes: UInt64?) 
     ["schemaVersion": 1, "modelUnloaded": modelUnloaded, "vmSlept": vmSlept, "freedBytes": freedBytes as Any? ?? NSNull()]
 }
 
-private let memoryUsage = "usage: noodle memory reclaim [--idle SECONDS] [--json]\n       noodle memory budget [--json]"
+/// What `memory reclaim` would give back now, and what is in the way. `--dry-run` prints it and the app's panel shows it.
+struct MemoryReclaimPlan: Codable, Equatable {
+    var schemaVersion = 1
+    var model: String?
+    /// The running model's memory. File-backed weights are left out: macOS already counts those as free.
+    var modelBytes: UInt64?
+    /// The model was used too recently to unload.
+    var modelBusy = false
+    /// Set to never unload.
+    var modelPinned = false
+    var vmBytes: UInt64?
+    /// Running containers, which keep the Linux VM awake.
+    var containers: [String] = []
+    var containerIDs: [String] = []
+
+    var freesModel: UInt64 { modelBusy || modelPinned ? 0 : modelBytes ?? 0 }
+    var freesVM: UInt64 { containers.isEmpty ? vmBytes ?? 0 : 0 }
+
+    var notes: [String] {
+        var notes: [String] = []
+        if model != nil, modelPinned {
+            notes.append("The model is set to never unload, so it stays loaded. Stop it with: noodle model stop")
+        } else if model != nil, modelBusy { notes.append("The model was used a moment ago, so it stays loaded. Stop it with: noodle model stop") }
+        if vmBytes != nil, !containers.isEmpty {
+            notes.append("\(containers.count) container\(containers.count == 1 ? " is" : "s are") running (\(containers.joined(separator: ", "))), so the Linux VM stays awake.")
+        }
+        return notes
+    }
+}
+
+private func memoryReclaimPlan(_ runner: ModelRunner, idle: Int) throws -> MemoryReclaimPlan {
+    let model = runner.memory(), session = runner.liveSession(), vm = ProcessMemory.vmFootprint()
+    let reply = try? DockerHTTP(socketPath: socketPath, timeout: 10).request("GET", "/containers/json")
+    let listed = reply.flatMap { try? JSONSerialization.jsonObject(with: $0.body) as? [[String: Any]] }
+    // Not the same as no containers: the VM may be busy.
+    if listed == nil, vm != nil { throw CLIError("the Noodle engine did not say which containers are running. Try again.") }
+    let running = listed ?? []
+    return MemoryReclaimPlan(model: model == nil ? nil : session?.model, modelBytes: model?.resident,
+                             modelBusy: model != nil && !(modelIdleLongEnough(lastRequest: model?.lastRequest, now: Date(), idleSeconds: idle)
+                                 && session.map(runner.isIdle) == true),
+                             modelPinned: session.map { runner.isPinned($0.model) } ?? false,
+                             vmBytes: vm,
+                             containers: running.compactMap { ($0["Names"] as? [String])?.first?.trimmingCharacters(in: ["/"]) }.sorted(),
+                             containerIDs: running.compactMap { $0["Id"] as? String }.sorted())
+}
+
+private let memoryUsage = "usage: noodle memory reclaim [--idle SECONDS] [--dry-run] [--json]\n       noodle memory budget [--json]"
 
 private func sleepVM() -> Bool {
     let http = DockerHTTP(socketPath: socketPath, timeout: 30)
@@ -46,11 +92,13 @@ func cmdMemory(_ args: [String]) {
         return memoryBudget(json: args.count == 2)
     }
     guard args.first == "reclaim" else { usageDie(memoryUsage) }
-    var idle = 60, json = false
+    var idle = 60, json = false, dryRun = false
     var rest = args.dropFirst()
     while let arg = rest.popFirst() {
         if arg == "--json" {
             json = true
+        } else if arg == "--dry-run" {
+            dryRun = true
         } else if arg == "--idle", let value = rest.popFirst().flatMap({ Int($0) }), value >= 0 {
             idle = value
         } else {
@@ -58,9 +106,19 @@ func cmdMemory(_ args: [String]) {
         }
     }
     let runner = ModelRunner(store: modelStore())
+    let plan: MemoryReclaimPlan
+    do { plan = try memoryReclaimPlan(runner, idle: idle) } catch { die(error.localizedDescription) }
+    if dryRun {
+        if json { out(jsonLine(encoding: plan)); return }
+        if let model = plan.model, plan.freesModel > 0 { out("Would unload \(model): \(plan.freesModel >> 20) MiB") }
+        if plan.freesVM > 0 { out("Would put the Linux VM to sleep: \(plan.freesVM >> 20) MiB") }
+        if plan.freesModel + plan.freesVM == 0 { out("Nothing to free") }
+        plan.notes.forEach { out($0) }
+        return
+    }
     let before = residentTotal(runner)
     var unloaded = false
-    if modelIdleLongEnough(lastRequest: runner.memory()?.lastRequest, now: Date(), idleSeconds: idle) {
+    if plan.model != nil, !plan.modelBusy, !plan.modelPinned {
         do {
             try stopModelRunnerIfPresent()
             unloaded = true
@@ -75,4 +133,5 @@ func cmdMemory(_ args: [String]) {
     if unloaded { out("Model unloaded") }
     if slept { out("VM put to sleep") }
     out(unloaded || slept ? "Freed \((freed ?? 0) >> 20) MiB" : "Nothing to free")
+    plan.notes.forEach { out($0) }
 }

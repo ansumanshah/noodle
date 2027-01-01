@@ -61,6 +61,12 @@ import NoodleModels
         #expect(ModelUsage.gpu(cpuMoELayers: 4, expertLayers: 0) == nil)
     }
 
+    @Test func gpuNoteCountsDownAsMemoryIsFreed() {
+        #expect(ModelUsage.gpuShortfall(need: 12 << 30, available: 9 << 30) == 3 << 30)
+        #expect(ModelUsage.gpuShortfall(need: 12 << 30, available: 13 << 30) == 0)
+        #expect(ModelUsage.gpuShortfall(need: nil, available: 13 << 30) == nil && ModelUsage.gpuShortfall(need: 12 << 30, available: nil) == nil)
+    }
+
     @Test func cacheSaysWhatWasReusedAndStaysAwayWhenTheServerIsSilent() {
         let llama = ModelGenerationMetrics(timeToFirstToken: 1, elapsed: 5, cachedTokens: 2_600, promptTokens: 3_100, serverPromptPerSecond: 500)
         let hit = ModelUsage.cache(llama, diskBytes: nil)

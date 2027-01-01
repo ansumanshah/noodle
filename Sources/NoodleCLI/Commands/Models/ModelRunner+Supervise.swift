@@ -120,6 +120,7 @@ extension ModelRunner {
                 session.cpuMoELayers = ModelMLXRuntime.value(of: "--n-cpu-moe", in: arguments)
                 session.expertLayers = llama.expertLayers
                 session.mappedWeightBytes = llama.weightBytes
+                session.allOnGPUBytes = llama.allOnGPUBytes
             } else {
                 arguments = try ModelMLXRuntime.arguments(session, store: store, pinned: isPinned(session.model))
                 session.contextTokens = ModelMLXRuntime.value(of: "--ctx-size", in: arguments)
@@ -245,8 +246,10 @@ extension ModelRunner {
         }
     }
 
-    /// mlx-serve's own request gauges. Unreachable, disabled or unreadable counts as busy.
-    private func isIdle(_ session: Session) -> Bool {
+    /// mlx-serve's own request gauges, because a long reply can go a minute without a log line. Unreachable, disabled or
+    /// unreadable counts as busy. llama-server logs every few seconds while it works, so its log's age is enough.
+    func isIdle(_ session: Session) -> Bool {
+        if session.llamaServer == true { return true }
         guard let base = URL(string: "http://\(session.host):\(session.port)"),
               let data = try? request("metrics.json", session: session, at: base, timeout: 3) else { return false }
         return ModelMemoryGuard.isIdle(metrics: data)

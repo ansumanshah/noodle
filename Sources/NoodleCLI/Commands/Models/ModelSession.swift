@@ -35,6 +35,7 @@ extension ModelRunner {
         var budgetNote: String?
         var cpuMoELayers: Int?
         var expertLayers: Int?
+        var allOnGPUBytes: UInt64?
         /// llama-server maps its weights (`--load-mode mmap`), which a process footprint leaves out.
         var mappedWeightBytes: UInt64?
         /// Physical footprint of the runner's process group before the current model was loaded.
@@ -63,7 +64,7 @@ extension ModelRunner {
                              backend: resolvedBackend, namedBaseURL: namedBaseURL,
                              restarts: restarts, lastCrash: lastCrash, pinned: pinned, memoryNote: memoryNote,
                              contextTokens: contextTokens, cpuMoELayers: cpuMoELayers, expertLayers: expertLayers,
-                             residentBytes: residentBytes, load: load, fullContextTokens: fullContextTokens)
+                             residentBytes: residentBytes, load: load, fullContextTokens: fullContextTokens, allOnGPUBytes: allOnGPUBytes)
         }
     }
 

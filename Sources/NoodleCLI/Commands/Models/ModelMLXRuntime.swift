@@ -38,9 +38,9 @@ enum ModelMLXRuntime {
         try ModelSplash.link(weights: store.weights, models: store.directory)
     }
 
-    /// Also returns how many layers have experts and the mapped weight bytes, for status.
+    /// Also returns how many layers have experts, the mapped weight bytes and the memory for a start all on the GPU, for status.
     static func llamaArguments(_ session: ModelRunner.Session, store: ModelStore) throws
-        -> (arguments: [String], expertLayers: Int, weightBytes: UInt64) {
+        -> (arguments: [String], expertLayers: Int, weightBytes: UInt64, allOnGPUBytes: UInt64?) {
         let memory = ProcessInfo.processInfo.physicalMemory
         let model = try store.path(for: session.model)
         let experts = LlamaServer.expertBytes(ofGGUF: model)
@@ -69,7 +69,8 @@ enum ModelMLXRuntime {
                                      parallel: ModelParallelSetting.saved(root: store.directory.deletingLastPathComponent()),
                                      kvBytesPerToken: LlamaServer.kvBytesPerToken(ofGGUF: model),
                                      contextTokens: session.contextTokens, projector: projector, diskCache: diskCache),
-                experts.count, weights)
+                experts.count, weights,
+                LlamaServer.memoryForAllOnGPU(physicalMemory: memory, modelBytes: weights, expertBytes: experts, cpuLayers: layers))
     }
 
     /// The integer after `flag` in a launch argv.

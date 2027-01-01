@@ -35,21 +35,23 @@ struct RuntimeCard<Rows: View>: View {
 }
 
 struct RuntimeCardRow: View {
-    let label: LocalizedStringKey
+    let label: Text
     let value: String
 
-    init(_ label: LocalizedStringKey, _ value: String) { self.label = label; self.value = value }
+    init(_ label: LocalizedStringKey, _ value: String) { self.label = Text(label); self.value = value }
+    /// A name, such as a model or an app, which is never translated.
+    init(name: String, _ value: String) { label = Text(verbatim: name); self.value = value }
 
     var body: some View {
         HStack(spacing: 4) {
-            Text(label).foregroundStyle(.secondary).fixedSize()
+            label.foregroundStyle(.secondary).fixedSize()
             Spacer(minLength: 2)
             Text(verbatim: value).monospacedDigit()
                 .multilineTextAlignment(.trailing)
                 .lineLimit(2).fixedSize(horizontal: false, vertical: true)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(label))
+        .accessibilityLabel(label)
         .accessibilityValue(Text(verbatim: value))
     }
 }

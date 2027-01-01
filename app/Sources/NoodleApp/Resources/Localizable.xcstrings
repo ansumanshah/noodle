@@ -28716,6 +28716,40 @@
         }
       }
     },
+    "Couldn’t free memory: %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法释放内存：%@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível liberar memória: %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "メモリを解放できませんでした: %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arbeitsspeicher konnte nicht freigegeben werden: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo liberar memoria: %@"
+          }
+        }
+      }
+    },
     "Couldn’t identify the comparison server. Check Models before retrying." : {
       "localizations" : {
         "zh-Hans" : {
@@ -29124,6 +29158,40 @@
         }
       }
     },
+    "Couldn’t read what Noodle is using. Trying again." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法读取 Noodle 的内存用量。正在重试。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler o que o Noodle está usando. Tentando de novo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noodle の使用量を読み取れませんでした。再試行しています。"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Verbrauch von Noodle konnte nicht gelesen werden. Neuer Versuch läuft."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo leer lo que usa Noodle. Intentándolo de nuevo."
+          }
+        }
+      }
+    },
     "Couldn’t refresh Models" : {
       "localizations" : {
         "zh-Hans" : {
@@ -29188,6 +29256,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No se pudo quitar el modelo"
+          }
+        }
+      }
+    },
+    "Couldn’t restart the model" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法重新启动模型"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível reiniciar o modelo"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "モデルを再起動できませんでした"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modell konnte nicht neu gestartet werden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo reiniciar el modelo"
           }
         }
       }
@@ -29460,6 +29562,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No se pudo iniciar el modelo"
+          }
+        }
+      }
+    },
+    "Couldn’t stop every container: %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法停止所有容器：%@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível parar todos os contêineres: %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一部のコンテナを停止できませんでした: %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht alle Container konnten gestoppt werden: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudieron detener todos los contenedores: %@"
           }
         }
       }
@@ -38727,6 +38863,74 @@
         }
       }
     },
+    "Free %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "释放 %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liberar %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ を解放"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ freigeben"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liberar %@"
+          }
+        }
+      }
+    },
+    "Free %@ more and restart the model to run it all on the GPU" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再释放 %@ 并重新启动模型，即可全部在 GPU 上运行"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Libere mais %@ e reinicie o modelo para executá-lo todo na GPU"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "あと %@ を解放してモデルを再起動すると、すべて GPU で実行できます"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gib weitere %@ frei und starte das Modell neu, damit es ganz auf der GPU läuft"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Libera %@ más y reinicia el modelo para ejecutarlo todo en la GPU"
+          }
+        }
+      }
+    },
     "Free disk space" : {
       "localizations" : {
         "zh-Hans" : {
@@ -38791,6 +38995,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Memoria libre"
+          }
+        }
+      }
+    },
+    "Free on this Mac" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此 Mac 可用内存"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Livre neste Mac"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この Mac の空き"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Frei auf diesem Mac"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Libre en este Mac"
           }
         }
       }
@@ -38893,6 +39131,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Liberado %@"
+          }
+        }
+      }
+    },
+    "Freed %@. %@ is free now." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已释放 %@。现在可用 %@。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ liberados. Agora há %@ livres."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ を解放しました。現在の空きは %@ です。"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ freigegeben. Jetzt sind %@ frei."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se liberaron %@. Ahora hay %@ libres."
           }
         }
       }
@@ -41743,6 +42015,40 @@
         }
       }
     },
+    "In use a moment ago, so it stays loaded." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "刚刚还在使用，因此保持加载。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estava em uso há pouco, então continua carregado."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "少し前まで使用中だったため、読み込んだままにします。"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gerade noch benutzt, bleibt deshalb geladen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se usó hace un momento, así que sigue cargado."
+          }
+        }
+      }
+    },
     "In your workflow" : {
       "localizations" : {
         "zh-Hans" : {
@@ -43955,6 +44261,74 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Conserva la carpeta de datos de Noodle, con contenedores, imágenes, volúmenes, herramientas descargadas y modelos."
+          }
+        }
+      }
+    },
+    "Kept awake by %lld running containers." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 个运行中的容器使其保持唤醒。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantida ativa por %lld contêineres em execução."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "実行中のコンテナ %lld 個のため、スリープしません。"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wird von %lld laufenden Containern wach gehalten."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld contenedores en ejecución la mantienen activa."
+          }
+        }
+      }
+    },
+    "Kept awake by 1 running container." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 个运行中的容器使其保持唤醒。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantida ativa por 1 contêiner em execução."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "実行中のコンテナ 1 個のため、スリープしません。"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wird von 1 laufenden Container wach gehalten."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 contenedor en ejecución la mantiene activa."
           }
         }
       }
@@ -47323,6 +47697,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Memoria del Mac"
+          }
+        }
+      }
+    },
+    "Mac memory: see what uses it and free some" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac 内存：查看占用情况并释放"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Memória do Mac: veja o que a usa e libere um pouco"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac のメモリ: 使用状況を確認して解放"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arbeitsspeicher des Mac: Verbrauch ansehen und freigeben"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Memoria del Mac: mira qué la usa y libera espacio"
           }
         }
       }
@@ -54715,6 +55123,40 @@
         }
       }
     },
+    "Noodle can free" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noodle 可释放"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Noodle pode liberar"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noodle が解放できるもの"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noodle kann freigeben"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noodle puede liberar"
+          }
+        }
+      }
+    },
     "Noodle can’t edit your shell profile" : {
       "localizations" : {
         "zh-Hans" : {
@@ -57101,6 +57543,40 @@
         }
       }
     },
+    "Nothing is freed in the demo." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "演示模式下不会释放内存。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada é liberado na demonstração."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "デモでは何も解放されません。"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In der Demo wird nichts freigegeben."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En la demo no se libera nada."
+          }
+        }
+      }
+    },
     "Nothing matches these choices." : {
       "localizations" : {
         "zh-Hans" : {
@@ -57373,6 +57849,40 @@
         }
       }
     },
+    "Nothing was freed." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有释放任何内存。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada foi liberado."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "解放されたメモリはありません。"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es wurde nichts freigegeben."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se liberó nada."
+          }
+        }
+      }
+    },
     "Nothing was removed from your other engine." : {
       "localizations" : {
         "zh-Hans" : {
@@ -57403,6 +57913,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No se quitó nada de tu otro motor."
+          }
+        }
+      }
+    },
+    "Nothing. No model is loaded and the Linux VM is asleep." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有可释放的内存。未加载模型，Linux 虚拟机已休眠。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada. Nenhum modelo está carregado e a VM Linux está suspensa."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ありません。モデルは読み込まれておらず、Linux VM はスリープ中です。"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nichts. Kein Modell ist geladen und die Linux-VM ruht."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada. No hay ningún modelo cargado y la VM Linux está suspendida."
           }
         }
       }
@@ -60209,6 +60753,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Las organizaciones con ingresos anuales de 10 millones de dólares o más, incluidas las filiales, necesitan una licencia de pago de Lightricks para cualquier uso que no sea personal, de pruebas o de investigación. Los límites de uso se aplican a todos. Al descargarlo aceptas la licencia."
+          }
+        }
+      }
+    },
+    "Other containers are running now. Nothing was stopped. Check the list and try again." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "现在运行的容器已发生变化。没有停止任何容器。请检查列表后重试。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agora há outros contêineres em execução. Nada foi parado. Confira a lista e tente de novo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "実行中のコンテナが変わりました。何も停止していません。一覧を確認して、もう一度試してください。"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jetzt laufen andere Container. Es wurde nichts gestoppt. Prüfe die Liste und versuche es erneut."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ahora hay otros contenedores en ejecución. No se detuvo nada. Revisa la lista e inténtalo de nuevo."
           }
         }
       }
@@ -63621,6 +64199,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Salir de Noodle"
+          }
+        }
+      }
+    },
+    "Quit these apps to free more" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "退出这些 App 可释放更多内存"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Encerre estes apps para liberar mais"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "これらのアプリを終了するとさらに解放できます"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beende diese Apps, um mehr freizugeben"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sal de estas apps para liberar más"
           }
         }
       }
@@ -67527,6 +68139,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Reiniciar contenedor %@"
+          }
+        }
+      }
+    },
+    "Restart Model" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重新启动模型"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reiniciar modelo"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "モデルを再起動"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modell neu starten"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reiniciar modelo"
           }
         }
       }
@@ -72929,6 +73575,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Define NOODLE_API_KEY con tu clave de API."
+          }
+        }
+      }
+    },
+    "Set to never unload, so it stays loaded." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已设为永不卸载，因此保持加载。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Está definido para nunca descarregar, então continua carregado."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アンロードしない設定のため、読み込んだままにします。"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ist so eingestellt, dass es nie entladen wird, und bleibt geladen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Está configurado para no descargarse nunca, así que sigue cargado."
           }
         }
       }
@@ -79547,6 +80227,74 @@
         }
       }
     },
+    "Stop Containers" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "停止容器"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parar contêineres"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コンテナを停止"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Container stoppen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Detener contenedores"
+          }
+        }
+      }
+    },
+    "Stop Containers and Free %@…" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "停止容器并释放 %@…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parar contêineres e liberar %@…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コンテナを停止して %@ を解放…"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Container stoppen und %@ freigeben …"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Detener contenedores y liberar %@…"
+          }
+        }
+      }
+    },
     "Stop Containers and Update" : {
       "localizations" : {
         "zh-Hans" : {
@@ -80637,6 +81385,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Detiene el motor de contenedores y el ejecutor de modelos de Noodle, y elimina sus LaunchAgents."
+          }
+        }
+      }
+    },
+    "Stops the model and starts it again. Your chat stays." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "停止模型并重新启动。你的聊天会保留。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para o modelo e o inicia de novo. Seu chat continua."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "モデルを停止して、もう一度起動します。チャットは残ります。"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stoppt das Modell und startet es neu. Dein Chat bleibt erhalten."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Detiene el modelo y lo inicia de nuevo. Tu chat se conserva."
           }
         }
       }
@@ -88497,6 +89279,40 @@
         }
       }
     },
+    "There is room to run it all on the GPU now" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "现在内存足够，可全部在 GPU 上运行"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agora há espaço para executá-lo todo na GPU"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今なら、すべて GPU で実行できる空きがあります"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jetzt ist genug Platz, um es ganz auf der GPU auszuführen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ahora hay espacio para ejecutarlo todo en la GPU"
+          }
+        }
+      }
+    },
     "These tools were removed." : {
       "localizations" : {
         "zh-Hans" : {
@@ -90685,6 +91501,40 @@
         }
       }
     },
+    "This stops %@. Nothing is deleted." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这将停止 %@。不会删除任何内容。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Isto para %@. Nada é apagado."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ を停止します。何も削除されません。"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das stoppt %@. Es wird nichts gelöscht."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esto detiene %@. No se elimina nada."
+          }
+        }
+      }
+    },
     "This task was started in Terminal or before Noodle was reopened, so it can't be stopped here. It ends when it is done or reaches a limit, and its changes appear here." : {
       "localizations" : {
         "zh-Hans" : {
@@ -92789,6 +93639,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Descargar ahora"
+          }
+        }
+      }
+    },
+    "Unloads the idle model and puts the Linux VM to sleep. The VM wakes when needed. Start the model again in Models." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "卸载空闲模型并让 Linux 虚拟机休眠。虚拟机会在需要时唤醒。请在“模型”中重新启动模型。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Descarrega o modelo ocioso e suspende a VM Linux. A VM acorda quando necessário. Inicie o modelo de novo em Modelos."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使っていないモデルをアンロードし、Linux VM をスリープさせます。VM は必要なときに起動します。モデルは「モデル」でもう一度起動してください。"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entlädt das unbenutzte Modell und versetzt die Linux-VM in den Ruhezustand. Die VM wacht bei Bedarf auf. Starte das Modell unter „Modelle“ neu."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Descarga el modelo inactivo y suspende la VM Linux. La VM se activa cuando hace falta. Vuelve a iniciar el modelo en Modelos."
           }
         }
       }
