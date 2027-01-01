@@ -57,11 +57,12 @@ export function FirstSteps() {
   );
 }
 
-// Noodle's own figures, from the six-engine run on the benchmarks page. Other engines' figures stay there.
+// Noodle's own figures. Speed and wakeups: the six-engine run. Memory: daemon-footprint.json, a separate run.
+// Other engines' figures stay on the benchmarks page.
 const figures = [
   { value: '14.7 ms', label: 'docker run' },
   { value: '0.34 s', label: 'engine start from cold' },
-  { value: '7 MB', label: 'engine memory while idle' },
+  { value: '7 MB', label: 'engine memory, VM asleep' },
   { value: '0', label: 'CPU wakeups while idle' },
 ];
 
@@ -89,7 +90,7 @@ export function TryProject() {
     <section aria-labelledby="try-title" className="shell mt-20 md:mt-24">
       <h2 id="try-title" className="display text-balance text-[clamp(2rem,4.4vw,3rem)]">Try your own project</h2>
       <p className="mt-3 max-w-[60ch] text-muted">
-        Run this in a folder with a Compose file. Noodle starts a copy, compares each service with your current Docker engine and removes the copy. Your containers, volumes and files stay as they are.
+        Keep your project running on your current Docker engine, then run this in its folder. Noodle starts a copy, compares the state of each service and removes the copy. Your containers, volumes and files stay as they are.
       </p>
       <Command command="noodle try" className="mt-6 w-full max-w-[27rem]" />
       <Link href="/docs/containers/migrating/" className="mt-4 inline-flex items-center gap-1 text-sm font-medium text-[var(--accent-ink)] hover:underline">

@@ -6,7 +6,7 @@
 
 <p align="center">
 Run Docker containers, local AI models, databases and GitHub Actions jobs in one native Mac app.<br>
-<code>docker run</code> in 14.7 ms. The engine uses about 7 MB while idle. Free at work. <a href="#measured-on-one-mac">How it was measured</a>.
+<code>docker run</code> in 14.7 ms. The engine uses about 7 MB once its VM sleeps. Free at work. <a href="#measured-on-one-mac">How it was measured</a>.
 </p>
 
 <p align="center">
@@ -41,16 +41,16 @@ If Homebrew asks you to trust the tap, [review it](https://github.com/ansumansha
 
 ## Try it on your own project
 
-Already use another Docker engine? Keep it running, open a folder that has a Compose file and run:
+Already use another Docker engine? Keep your project running there, open its folder and run:
 
 ```sh
 noodle setup --no-use
 noodle try
 ```
 
-Noodle starts a copy of the project with its own name, free ports and empty volumes, then tells you which services behave the same as on your current engine. It removes the copy afterwards and leaves your containers, volumes and files alone. A service that sends mail or calls other systems still does so in the copy.
+Noodle starts a copy of the project with its own name, free ports and empty volumes, then tells you which services reach the same state as on your current engine. It removes the copy afterwards and leaves your containers, volumes and files alone. A service that sends mail or calls other systems still does so in the copy.
 
-When you want to move, `noodle import` copies images, volumes and stopped containers. See [Migrating](https://getnoodle.dev/docs/containers/migrating/).
+When you want to move, `noodle import <source> --all` copies images, volumes and stopped containers. See [Migrating](https://getnoodle.dev/docs/containers/migrating/).
 
 ## Run Redis
 
@@ -101,21 +101,21 @@ An M4 Mac mini, every engine at 4 CPUs and 2 GiB, one engine at a time, with the
 | CPU wakeups while idle | **0/s** | 14/s | 16/s | 14/s | 50/s |
 | Network, one stream | 3.1 Gbit/s | 2.8 Gbit/s | **36 Gbit/s** | 4.2 Gbit/s | 1.4 Gbit/s |
 
-Where Noodle loses: OrbStack is faster on files in mounted folders, `npm install` included. Kiri is slightly faster at `docker exec` and at containers without a network. Ollama writes replies about 1.3× faster with a small model.
+Where Noodle loses: OrbStack is faster on files in mounted folders, `npm install` included. Kiri is slightly faster at `docker exec` and at containers without a network. Ollama writes replies about 1.3× faster with a small model and uses about half the memory.
 
-Measured with Noodle 26.11.8, Docker Desktop's engine 29.9.3, OrbStack's 29.8.2, Colima's 29.5.2 and Podman 6.2.1. Read [every result and the method](https://getnoodle.dev/docs/benchmarks/), or [run it yourself](bench/README.md).
+Measured with Noodle 26.11.8, Docker Desktop's engine 29.9.3, OrbStack's 29.8.2, Colima's 29.5.2 and Podman 6.2.1. The 7 MB is the engine process after its VM sleeps, from a [separate run](https://getnoodle.dev/data/daemon-footprint.json). Read [every result and the method](https://getnoodle.dev/docs/benchmarks/), or [run it yourself](bench/README.md).
 
 ### Commands
 
-Your `docker`, `docker compose` and `docker buildx` commands work as they are. These are Noodle's own:
+Most `docker`, `docker compose` and `docker buildx` commands work unchanged ([exceptions](https://getnoodle.dev/docs/containers/migrating/#options-that-work-differently)). These are Noodle's own:
 
 | Command | What it does |
 | --- | --- |
 | `noodle try` | Runs a copy of a Compose project and compares it with your current engine |
-| `noodle import orbstack` | Copies images, volumes and stopped containers from another engine |
+| `noodle import orbstack --all` | Copies images, volumes and stopped containers from another engine |
 | `noodle link <container>` | Puts a container on a public HTTPS address, with an optional password |
 | `noodle stacks isolate` | Gives each Git worktree its own Compose stack |
-| `noodle agent run . --task "…"` | Runs Claude Code or Codex on a copy of a folder, then shows you the patch |
+| `noodle agent run . --task "…"` | Runs Claude Code or Codex on a copy of a folder, then shows you the patch. Run `noodle agent build` once first |
 | `noodle model run <model>` | Runs a local model |
 | `noodle runners add owner/repo` | Takes GitHub Actions jobs on this Mac |
 | `noodle machine create dev` | Makes a Linux machine, with snapshots and clones |
