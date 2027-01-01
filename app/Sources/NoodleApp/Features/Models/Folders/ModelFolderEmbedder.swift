@@ -12,7 +12,7 @@ extension ModelFolderEmbedding {
     /// Qwen3 embedding models expect an instruction on the query side only; passages are embedded as they are.
     func embedQuery(_ question: String) async throws -> [Float] {
         let instructed = "Instruct: Given a question, find the passages that answer it\nQuery: " + question
-        guard let vector = try await embed([instructed]).first else { throw ModelPromptError("The embedding model returned nothing.") }
+        guard let vector = try await embed([instructed]).first else { throw ModelPromptError(String(localized: "The embedding model returned nothing.")) }
         return vector
     }
 }

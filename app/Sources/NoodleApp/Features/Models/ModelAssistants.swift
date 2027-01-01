@@ -86,7 +86,7 @@ final class ModelAssistantStore {
     }
 
     @discardableResult
-    func add(name: String = "New assistant") -> ModelAssistant {
+    func add(name: String = String(localized: "New assistant")) -> ModelAssistant {
         let assistant = ModelAssistant(name: name)
         custom.append(assistant)
         save()

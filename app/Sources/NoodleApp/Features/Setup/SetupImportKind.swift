@@ -17,9 +17,9 @@ enum SetupImportKind: String, CaseIterable {
 
     var title: String {
         switch self {
-        case .images: "Tagged images"
-        case .volumes: "Volumes"
-        case .containers: "Stopped containers"
+        case .images: String(localized: "Tagged images")
+        case .volumes: String(localized: "Volumes")
+        case .containers: String(localized: "Stopped containers")
         }
     }
 }

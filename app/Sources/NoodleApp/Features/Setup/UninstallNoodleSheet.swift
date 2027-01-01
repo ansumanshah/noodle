@@ -14,13 +14,13 @@ struct UninstallNoodleSheet: View {
     var body: some View {
         @Bindable var flow = flow
         VStack(alignment: .leading, spacing: 20) {
-            SetupPageHeader(title: flow.succeeded ? "Noodle is uninstalled" : "Uninstall Noodle?",
+            SetupPageHeader(title: flow.succeeded ? String(localized: "Noodle is uninstalled") : String(localized: "Uninstall Noodle?"),
                             detail: String(localized: "The app stays in Applications. Move it to the Trash after quitting."))
             if let result = flow.result {
                 if result.code != 0 { Text("Uninstall could not finish. Review the result and try again.").font(.callout) }
                 ScrollView {
                     Text(result.output.trimmingCharacters(in: .whitespacesAndNewlines))
-                        .font(.callout.monospaced()).textSelection(.enabled)
+                        .font(.callout.monospaced()).unhyphenated().textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .frame(maxHeight: 220)
@@ -33,7 +33,7 @@ struct UninstallNoodleSheet: View {
             }
             if !flow.succeeded {
                 Text(UninstallNoodle.resolvedDataPath(env.paths.root))
-                    .font(.callout.monospaced()).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                    .font(.callout.monospaced()).unhyphenated().textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
                 Toggle("Also delete containers, images and volumes", isOn: $flow.deleteData)
                     .toggleStyle(.checkbox).disabled(flow.running)
                 Text(flow.deleteData

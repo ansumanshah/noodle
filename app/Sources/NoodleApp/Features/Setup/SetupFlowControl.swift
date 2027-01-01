@@ -34,7 +34,7 @@ extension SetupFlow {
     /// Leaves a failed import behind and goes on to the test container. Nothing was removed from the other engine.
     func skipImport() {
         guard !stopping else { return }
-        importNote = importEngine.map { "Import skipped. To copy later, run \(SetupPlan.importCommand(source: $0.name))." }
+        importNote = importEngine.map { String(localized: "Import skipped. To copy later, run \(SetupPlan.importCommand(source: $0.name)).") }
         importOn = false
         problem = nil
         stage = .container
@@ -63,15 +63,15 @@ extension SetupFlow {
     }
 
     private func stopped(from: SetupStage) {
-        let engine = importEngine?.displayName ?? "your other engine"
+        let engine = importEngine?.displayName ?? String(localized: "your other engine")
         switch from {
         case .download:
-            fail(.stopped("Any tools already checked and saved stay. No Docker context or shell profile changed. Try Again to finish."), from: .download)
+            fail(.stopped(String(localized: "Any tools already checked and saved stay. No Docker context or shell profile changed. Try Again to finish.")), from: .download)
         case .importing:
-            fail(.stopped("Items already copied stay, and nothing was removed from \(engine). The importer was given time to clean up. Cleanup may be incomplete if it failed or had to be forcibly stopped."),
+            fail(.stopped(String(localized: "Items already copied stay, and nothing was removed from \(engine). The importer was given time to clean up. Cleanup may be incomplete if it failed or had to be forcibly stopped.")),
                  from: .importing)
         case .container:
-            fail(.stopped("Noodle is set up. The test container didn’t run. Try Again to finish the test."), from: .container)
+            fail(.stopped(String(localized: "Noodle is set up. The test container didn’t run. Try Again to finish the test.")), from: .container)
         default: break
         }
     }

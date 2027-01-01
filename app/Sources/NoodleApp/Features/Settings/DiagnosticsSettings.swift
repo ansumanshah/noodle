@@ -18,16 +18,16 @@ struct DiagnosticsSettings: View {
 
     private var componentTitle: String {
         switch component {
-        case .engine: "Engine"
-        case .linux: "Linux VM"
-        case .privileged: "Privileged containers VM"
+        case .engine: String(localized: "Engine")
+        case .linux: String(localized: "Linux VM")
+        case .privileged: String(localized: "Privileged containers VM")
         }
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                MenuPicker(title: "Log", value: componentTitle, selection: $component) {
+                MenuPicker(title: String(localized: "Log"), value: componentTitle, selection: $component) {
                     Text("Engine").tag(LogComponent.engine)
                     Text("Linux VM").tag(LogComponent.linux)
                     Text("Privileged containers VM").tag(LogComponent.privileged)
@@ -37,8 +37,8 @@ struct DiagnosticsSettings: View {
             }
             Text("\(filtered.count) of \(lines.count) recent lines").font(.callout).foregroundStyle(.secondary)
             ScrollView([.vertical, .horizontal]) {
-                Text(filtered.isEmpty ? (query.isEmpty ? "No log entries." : "No matching entries.") : filtered.joined(separator: "\n"))
-                    .font(.system(.caption, design: .monospaced))
+                Text(filtered.isEmpty ? (query.isEmpty ? String(localized: "No log entries.") : String(localized: "No matching entries.")) : filtered.joined(separator: "\n"))
+                    .font(.system(.caption, design: .monospaced)).unhyphenated()
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -79,8 +79,8 @@ struct DiagnosticsSettings: View {
             Task {
                 let result = await CLI.run(["diagnostics", "--output", destination.path], timeout: 60)
                 exporting = false
-                exportNote = result.code == 0 ? "Report saved as \(destination.lastPathComponent)." :
-                    DockerSettingsCommands.message(result, fallback: "Could not save the diagnostics report.")
+                exportNote = result.code == 0 ? String(localized: "Report saved as \(destination.lastPathComponent).") :
+                    DockerSettingsCommands.message(result, fallback: String(localized: "Could not save the diagnostics report."))
             }
         }
     }

@@ -104,7 +104,7 @@ struct DockerSettings: View {
         defer { busy = false }
         let requested = chosenContext
         let result = await DockerSettingsCommands.selectContext(requested, docker: tool, socket: env.paths.socket.path)
-        notice = DockerSettingsCommands.message(result, fallback: "Could not switch Docker context.")
+        notice = DockerSettingsCommands.message(result, fallback: String(localized: "Could not switch Docker context."))
         if result.code == 0 {
             let settings = await Task.detached { DockerSettingsCommands.contexts() }.value
             context = settings.saved
@@ -122,7 +122,7 @@ struct DockerSettings: View {
         defer { busy = false }
         let requested = chosenBuilder
         let result = await DockerSettingsCommands.run(tool, ["--context", context, "buildx", "use", requested])
-        notice = result.code == 0 ? "Selected \(requested) for \(context)." : DockerSettingsCommands.message(result, fallback: "Could not select the builder.")
+        notice = result.code == 0 ? String(localized: "Selected \(requested) for \(context).") : DockerSettingsCommands.message(result, fallback: String(localized: "Could not select the builder."))
         if result.code == 0 { await loadBuilders() }
     }
 
@@ -131,7 +131,7 @@ struct DockerSettings: View {
         busy = true
         defer { busy = false }
         let result = await DockerSettingsCommands.cache(prune: prune, docker: tool, paths: env.paths)
-        notice = DockerSettingsCommands.message(result, fallback: "The builder returned no cache information.")
+        notice = DockerSettingsCommands.message(result, fallback: String(localized: "The builder returned no cache information."))
     }
 }
 
@@ -150,15 +150,15 @@ enum DockerSettingsCommands {
     }
 
     static func selectContext(_ name: String, docker: String, socket: String) async -> CLI.Result {
-        guard !name.hasPrefix("-") else { return .init(code: 2, output: "Invalid Docker context.") }
+        guard !name.hasPrefix("-") else { return .init(code: 2, output: String(localized: "Invalid Docker context.")) }
         if name == "noodle" {
             let config = await Task.detached { SetupProbe.dockerContexts(ProcessInfo.processInfo.environment) }.value
             if let host = config.endpoints.first(where: { $0.name == name })?.host {
                 let expected = URL(fileURLWithPath: socket).resolvingSymlinksInPath()
                 let configured = (try? ImportNaming.socketPath(host: host)).map { URL(fileURLWithPath: $0).resolvingSymlinksInPath() }
-                guard configured == expected else { return .init(code: 2, output: """
+                guard configured == expected else { return .init(code: 2, output: String(localized: """
                     The noodle context points to a different socket. Run noodle doctor --fix in a terminal to repair it.
-                    """) }
+                    """)) }
             } else {
                 // With the description `noodle setup` writes, so doctor and uninstall recognise the context as Noodle's.
                 let created = await addContext(docker: docker, socket: socket)
@@ -199,7 +199,7 @@ enum DockerSettingsCommands {
             return discovery.candidates("docker-buildx", includeManaged: true)
                 .first { discovery.compatible($0, name: "docker-buildx") }
         }
-        guard let plugin else { return .init(code: 127, output: "Docker Buildx is unavailable. Run Noodle setup to locate or install it.") }
+        guard let plugin else { return .init(code: 127, output: String(localized: "Docker Buildx is unavailable. Run Noodle setup to locate or install it.")) }
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         do {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])

@@ -18,7 +18,7 @@ struct ModelBenchmarks: Equatable, Sendable {
             return (solved, firstPass ?? 0, rate, -peakMB) > (other.solved, other.firstPass ?? 0, other.rate, -other.peakMB)
         }
         var score: String { "\(solved)/\(firstPass == nil ? 12 : 6)" }
-        var speed: String { rate.formatted(.number.precision(.fractionLength(1))) + " tok/s" }
+        var speed: String { String(localized: "\(rate.formatted(.number.precision(.fractionLength(1)))) tok/s") }
         var summary: String {
             if let firstPass { return String(localized: "\(score) solved · \(firstPass) on the first try") }
             return String(localized: "\(score) helper checks · \(speed)")

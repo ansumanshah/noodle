@@ -28,7 +28,7 @@ struct MenuBarSummary: Equatable {
         var name: String
         var running: Bool
         var id: String { name }
-        var title: String { MenuBarSummary.clip("\(name) · \(running ? "running" : "stopped")") }
+        var title: String { MenuBarSummary.clip(running ? String(localized: "\(name) · running") : String(localized: "\(name) · stopped")) }
     }
 
     /// Lists show at most five rows, then Show All with the full count.
@@ -55,11 +55,11 @@ struct MenuBarSummary: Equatable {
 
     static func vmStats(_ vm: VMReadiness, cpuPercent: Int?) -> String {
         let cpu = (vm.usage?.cpus ?? vm.cpus).flatMap { $0 > 0 ? $0 : nil }.map { count in
-            cpuPercent.map { "CPU \($0)% · \(count) vCPU" } ?? "\(count) vCPU"
+            cpuPercent.map { String(localized: "CPU \(String($0))% · \(count) vCPU") } ?? String(localized: "\(count) vCPU")
         }
         let memory = vm.memoryLimitBytes.map { limit in
             let used = vm.usage?.memoryUsed.flatMap { Int(exactly: $0) }
-            return used.map { "Memory \(Fmt.bytes($0)) / \(Fmt.bytes(limit))" } ?? "Memory limit \(Fmt.bytes(limit))"
+            return used.map { String(localized: "Memory \(Fmt.bytes($0)) / \(Fmt.bytes(limit))") } ?? String(localized: "Memory limit \(Fmt.bytes(limit))")
         }
         return [cpu, memory].compactMap { $0 }.joined(separator: " · ")
     }
@@ -89,9 +89,9 @@ struct MenuBarSummary: Equatable {
             guard !running.isEmpty || !failed.isEmpty else { return nil }
             // The row names the member when one is failing, and counts them otherwise. Its wording is the Overview's.
             let failure = failed.first.map {
-                Failure(text: clip(failed.count > 1 ? "\(failed.count) containers need attention" : OverviewProblems.message($0)), containerID: $0.id)
+                Failure(text: clip(failed.count > 1 ? String(localized: "\(failed.count) containers need attention") : OverviewProblems.message($0)), containerID: $0.id)
             }
-            let item = Item(id: "project:" + name, title: clip("\(name) · \(running.count) of \(members.count)"),
+            let item = Item(id: "project:" + name, title: clip(String(localized: "\(name) · \(running.count) of \(members.count)")),
                             destination: .project(name), failure: failure)
             return (!failed.isEmpty, item)
         }

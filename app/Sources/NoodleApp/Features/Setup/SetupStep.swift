@@ -7,10 +7,10 @@ enum SetupStep: Int, CaseIterable, Identifiable {
     var id: Int { rawValue }
     var title: String {
         switch self {
-        case .tools: "Docker Tools"
-        case .engine: "Default Engine"
-        case .importItems: "Import"
-        case .first: "First Container"
+        case .tools: String(localized: "Docker Tools")
+        case .engine: String(localized: "Default Engine")
+        case .importItems: String(localized: "Import")
+        case .first: String(localized: "First Container")
         }
     }
 

@@ -22,7 +22,7 @@ final class DockerfileBuild {
         let arguments = ["build", "-f", file.path, "-t", tag, folder.path]
         task = Task { [weak self] in
             guard let docker = await blocking({ SetupProbe.discovery(paths).docker() }) else {
-                self?.finish(code: 127, message: "Docker CLI unavailable.")
+                self?.finish(code: 127, message: String(localized: "Docker CLI unavailable."))
                 return
             }
             let (lines, sink) = AsyncStream.makeStream(of: String.self, bufferingPolicy: .bufferingNewest(Self.keptLines))

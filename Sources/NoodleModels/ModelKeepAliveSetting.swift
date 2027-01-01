@@ -9,7 +9,8 @@ public enum ModelKeepAliveSetting {
 
     /// Picker choices as duration text, in display order. The first is not the default; see `LocalModelKeepAlive.default`.
     public static let presets: [(title: String, duration: String)] = [
-        ("30 seconds", "30s"), ("5 minutes", "5m"), ("1 hour", "1h"), ("Keep loaded", "-1"),
+        (String(localized: "30 seconds"), "30s"), (String(localized: "5 minutes"), "5m"),
+        (String(localized: "1 hour"), "1h"), (String(localized: "Keep loaded"), "-1"),
     ]
 
     public static func file(root: URL) -> URL { root.appendingPathComponent("models/keep-alive.json") }

@@ -125,6 +125,10 @@ mkdir -p "$app/Contents/Resources/agent-sandbox"
 cp -R "$root"/tools/agent-sandbox/{Dockerfile,package.json,package-lock.json,proxy.mjs,openai.mjs,run-claude.sh,sandbox-note.md,codex} "$app/Contents/Resources/agent-sandbox/"
 cp "$root/build/resources/NOTICE" "$app/Contents/Resources/e2fsprogs-NOTICE"
 cp "$root/app/Resources/Info.plist" "$app/Contents/Info.plist"
+# SwiftUI and String(localized:) read the main bundle, so the catalogs compile to <language>.lproj here.
+for catalog in "$root"/app/Sources/NoodleApp/Resources/Localizable.xcstrings "$root"/app/Resources/InfoPlist.xcstrings; do
+  [[ ! -f $catalog ]] || xcrun xcstringstool compile "$catalog" --output-directory "$app/Contents/Resources"
+done
 cp "$root/app/Resources/AppIcon.icns" "$app/Contents/Resources/AppIcon.icns"
 xcrun actool "$root/app/Resources/Assets.xcassets" --compile "$app/Contents/Resources" \
   --platform macosx --minimum-deployment-target 26.0 --target-device mac \

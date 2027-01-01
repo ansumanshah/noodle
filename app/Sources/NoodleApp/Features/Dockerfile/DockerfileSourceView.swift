@@ -20,7 +20,7 @@ struct DockerfileSourceView: View {
                     }
                 }
                 .padding(.vertical, Space.s)
-                .font(.callout.monospaced())
+                .font(.callout.monospaced()).unhyphenated()
                 .textSelection(.enabled)
             }
             .defaultScrollAnchor(.topLeading)

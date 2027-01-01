@@ -15,7 +15,7 @@ struct TerminalPanel: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 EmptyState(symbol: "terminal", title: String(localized: "No terminal open"), message: String(localized: "Open a login shell to run commands."),
-                           action: ("New Terminal", false, { workspace.open() }), compact: true)
+                           action: (String(localized: "New Terminal"), false, { workspace.open() }), compact: true)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }

@@ -1,0 +1,46 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "NSLocalNetworkUsageDescription" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noodle uses local networking to connect to containers and model servers, and to resolve .noodle.local addresses on this Mac."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noodle 使用本地网络连接容器和模型服务器，并在这台 Mac 上解析 .noodle.local 地址。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Noodle usa a rede local para se conectar a contêineres e servidores de modelos e para resolver endereços .noodle.local neste Mac."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noodle はローカルネットワークを使ってコンテナやモデルサーバに接続し、この Mac で .noodle.local アドレスを解決します。"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noodle nutzt das lokale Netzwerk, um sich mit Containern und Modellservern zu verbinden und .noodle.local-Adressen auf diesem Mac aufzulösen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noodle usa la red local para conectarse a contenedores y servidores de modelos, y para resolver direcciones .noodle.local en este Mac."
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

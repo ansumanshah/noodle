@@ -33,7 +33,7 @@ struct WorkflowDiffText: View {
                 Text(line.isEmpty ? " " : String(line)).foregroundStyle(color(line))
             }
         }
-        .font(.callout.monospaced()).textSelection(.enabled)
+        .font(.callout.monospaced()).unhyphenated().textSelection(.enabled)
         .padding(Space.s)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(.quaternary, in: .rect(cornerRadius: Radius.control))
@@ -56,16 +56,24 @@ struct WorkflowRunLog: View {
             ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
                 HStack(spacing: Space.xs) {
                     if let mark = WorkflowsModel.mark(line) {
-                        Image(systemName: symbol(mark)).foregroundStyle(tint(mark)).accessibilityLabel(mark.rawValue)
+                        Image(systemName: symbol(mark)).foregroundStyle(tint(mark)).accessibilityLabel(word(mark))
                     }
                     Text(line).foregroundStyle(WorkflowsModel.mark(line) == .skipped ? .secondary : .primary)
                 }
             }
         }
-        .font(.callout.monospaced()).textSelection(.enabled)
+        .font(.callout.monospaced()).unhyphenated().textSelection(.enabled)
         .padding(Space.s)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(.quaternary, in: .rect(cornerRadius: Radius.control))
+    }
+
+    private func word(_ mark: WorkflowMockPlan.Mark) -> String {
+        switch mark {
+        case .real: String(localized: "real")
+        case .mocked: String(localized: "mocked")
+        case .skipped: String(localized: "skipped")
+        }
     }
 
     private func symbol(_ mark: WorkflowMockPlan.Mark) -> String {

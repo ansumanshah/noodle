@@ -138,7 +138,7 @@ struct RegistrySettings: View {
         selected = nil
         let arguments = entry.name == "Docker Hub" ? ["logout"] : ["logout", entry.argument]
         let result = await DockerSettingsCommands.run(docker, arguments)
-        notice = result.code == 0 ? "Signed out of \(entry.name)." : "Could not sign out. Try docker logout in Terminal."
+        notice = result.code == 0 ? String(localized: "Signed out of \(entry.name).") : String(localized: "Could not sign out. Try docker logout in Terminal.")
         busy = false
         await reload(listHelpers: true)
     }

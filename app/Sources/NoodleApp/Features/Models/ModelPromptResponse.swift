@@ -51,7 +51,7 @@ final class ModelPromptResponse {
                 stopThinking()
                 try Task.checkCancellation()
                 guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-                    throw ModelPromptError("The model returned an empty response. Try another prompt.")
+                    throw ModelPromptError(String(localized: "The model returned an empty response. Try another prompt."))
                 }
                 state = .completed
             } catch {

@@ -79,16 +79,16 @@ enum MacMachineError: LocalizedError, Equatable {
 
     var errorDescription: String? {
         switch self {
-        case .unsupportedHost: "This Mac can’t run a macOS virtual machine."
-        case .unsupportedImage: "Choose an Apple macOS restore image compatible with this Mac."
-        case .invalidPlatform: "This macOS machine’s saved hardware is incompatible with this Mac."
-        case .incompleteMachine: "The selected folder is missing the macOS machine’s disk or configuration."
-        case .inUse: "This macOS machine is already open in another Noodle process."
-        case .destinationExists: "A Noodle Mac already exists in this folder. Open it or choose another storage folder."
-        case .insufficientStorage: "Choose a storage folder with at least 40 GiB free for the macOS guest."
-        case .insufficientMemory(let gib): "This restore image needs \(gib) GiB of guest memory. Use a Mac with more available capacity."
-        case .invalidDownloadURL: "Apple did not return a secure restore image link."
-        case .needsAPFS(let type): "Snapshots and copies need an APFS drive. This machine is on a \(type.uppercased()) volume."
+        case .unsupportedHost: String(localized: "This Mac can’t run a macOS virtual machine.")
+        case .unsupportedImage: String(localized: "Choose an Apple macOS restore image compatible with this Mac.")
+        case .invalidPlatform: String(localized: "This macOS machine’s saved hardware is incompatible with this Mac.")
+        case .incompleteMachine: String(localized: "The selected folder is missing the macOS machine’s disk or configuration.")
+        case .inUse: String(localized: "This macOS machine is already open in another Noodle process.")
+        case .destinationExists: String(localized: "A Noodle Mac already exists in this folder. Open it or choose another storage folder.")
+        case .insufficientStorage: String(localized: "Choose a storage folder with at least 40 GiB free for the macOS guest.")
+        case .insufficientMemory(let gib): String(localized: "This restore image needs \(gib) GiB of guest memory. Use a Mac with more available capacity.")
+        case .invalidDownloadURL: String(localized: "Apple did not return a secure restore image link.")
+        case .needsAPFS(let type): String(localized: "Snapshots and copies need an APFS drive. This machine is on a \(type.uppercased()) volume.")
         }
     }
 }

@@ -8,6 +8,15 @@ enum ModelLibraryFilter: String, CaseIterable, Identifiable {
     case downloading = "Downloading"
 
     var id: Self { self }
+
+    var title: String {
+        switch self {
+        case .all: String(localized: "All")
+        case .installed: String(localized: "On this Mac")
+        case .available: String(localized: "Available")
+        case .downloading: String(localized: "Downloading")
+        }
+    }
 }
 
 enum ModelLibraryPolicy {
@@ -56,6 +65,20 @@ enum ModelLibraryPolicy {
         case verifying = "Verifying"
         case removing = "Removing"
         case importNeeded = "Import needed"
+
+        var title: String {
+            switch self {
+            case .available: String(localized: "Available")
+            case .installed: String(localized: "Installed")
+            case .running: String(localized: "Running")
+            case .starting: String(localized: "Starting")
+            case .stopping: String(localized: "Stopping")
+            case .downloading: String(localized: "Downloading")
+            case .verifying: String(localized: "Verifying")
+            case .removing: String(localized: "Removing")
+            case .importNeeded: String(localized: "Import needed")
+            }
+        }
     }
 
     /// `downloading` is the model a download is running for; the Downloading filter shows only it.
@@ -115,6 +138,6 @@ enum ModelLibraryPolicy {
     }
 
     static func size(_ bytes: UInt64) -> String {
-        bytes == 0 ? "Size unavailable" : bytes.formatted(.byteCount(style: .file))
+        bytes == 0 ? String(localized: "Size unavailable") : bytes.formatted(.byteCount(style: .file))
     }
 }

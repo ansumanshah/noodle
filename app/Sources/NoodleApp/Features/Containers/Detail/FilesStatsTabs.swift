@@ -87,9 +87,9 @@ struct FilesTab: View {
             ScrollView(.horizontal) {
                 HStack(spacing: 2) {
                     ForEach(Array(model.crumbs.enumerated()), id: \.offset) { i, c in
-                        if i > 1 { Text("/").font(.subheadline.monospaced()).foregroundStyle(.secondary) }
+                        if i > 1 { Text("/").font(.subheadline.monospaced()).unhyphenated().foregroundStyle(.secondary) }
                         Button(c.name) { Task { await model.go(c.path) } }
-                            .buttonStyle(.borderless).hoverFill().font(.callout.monospaced())
+                            .buttonStyle(.borderless).hoverFill().font(.callout.monospaced()).unhyphenated()
                             .foregroundStyle(i == model.crumbs.count - 1 ? .primary : .secondary)
                     }
                 }
@@ -97,7 +97,7 @@ struct FilesTab: View {
             .scrollIndicators(.never)
             Spacer()
             if model.loading { ProgressView().controlSize(.small) }
-            Button("Up", systemImage: "arrow.up") {
+            Button(String(localized: "files.parent-folder", defaultValue: "Up"), systemImage: "arrow.up") {
                 let parent = (model.path as NSString).deletingLastPathComponent
                 Task { await model.go(parent.isEmpty ? "/" : parent) }
             }
@@ -155,7 +155,7 @@ struct PreviewPane: View {
         case .text(let s, let truncated):
             ScrollView([.vertical, .horizontal]) {
                 VStack(alignment: .leading, spacing: 14) {
-                    Text(s).font(.callout.monospaced()).textSelection(.enabled)
+                    Text(s).font(.callout.monospaced()).unhyphenated().textSelection(.enabled)
                     if truncated { Text("Preview truncated at 256 KB").font(.callout).foregroundStyle(.secondary) }
                 }
                 .padding(Space.panel)

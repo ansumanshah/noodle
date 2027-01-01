@@ -10,8 +10,8 @@ struct NetworksPage: View {
         let q = env.nav.search.trimmingCharacters(in: .whitespaces)
         let rows = visibleRows
         ResourceShell(env: env, loaded: model.loaded, isEmpty: model.items.isEmpty, search: q, noMatches: rows.isEmpty,
-                      empty: ResourceEmpty(symbol: "network", title: "No networks",
-                                           message: "Containers on the same network reach each other by name.",
+                      empty: ResourceEmpty(symbol: "network", title: String(localized: "No networks"),
+                                           message: String(localized: "Containers on the same network reach each other by name."),
                                            command: "docker network create app"),
                       summary: Fmt.count(model.items.count, "network"), error: $model.actionError) {
             Table(rows, selection: $selection) {
@@ -20,7 +20,7 @@ struct NetworksPage: View {
                 }.width(min: 100, ideal: 200)
                 TableColumn("Driver") { n in Text(n.driver).foregroundStyle(.secondary) }.width(80)
                 if !narrow { TableColumn("Scope") { n in Text(n.scope).foregroundStyle(.secondary) }.width(70) }
-                TableColumn("Subnet") { n in Text(n.subnet ?? "").font(.body.monospaced()).foregroundStyle(.secondary) }.width(min: 100, ideal: 140)
+                TableColumn("Subnet") { n in Text(n.subnet ?? "").font(.body.monospaced()).unhyphenated().foregroundStyle(.secondary) }.width(min: 100, ideal: 140)
                 TableColumn("Containers") { n in if n.attached > 0 { Text("\(n.attached)").monospacedDigit() } }.width(80)
             }
             .resourceRows(selection: $selection, narrow: $narrow,

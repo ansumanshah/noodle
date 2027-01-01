@@ -132,26 +132,26 @@ struct ResourcesSettings: View {
             env.reloadVMSettings()
             saved = settings
             restartPending = restartPending || changed
-            note = "Saved."
+            note = String(localized: "Saved.")
         } catch { note = error.localizedDescription }
     }
 
     private func restart() {
-        note = "Restarting Noodle…"
+        note = String(localized: "Restarting Noodle…")
         Task {
             await env.stopDaemon()
             if let error = env.connection.message {
-                note = "Could not stop Noodle: \(error)"
+                note = String(localized: "Could not stop Noodle: \(error)")
             } else if (try? await env.service.ping()) != nil {
-                note = "Noodle is still running."
+                note = String(localized: "Noodle is still running.")
             } else {
                 await env.startDaemon()
                 if let error = env.connection.message {
-                    note = "Could not start Noodle: \(error)"
+                    note = String(localized: "Could not start Noodle: \(error)")
                 } else if (try? await env.service.ping()) != nil {
-                    note = "Noodle restarted."
+                    note = String(localized: "Noodle restarted.")
                 } else {
-                    note = "Noodle did not start."
+                    note = String(localized: "Noodle did not start.")
                 }
             }
         }

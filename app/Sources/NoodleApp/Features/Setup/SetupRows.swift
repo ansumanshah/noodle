@@ -28,7 +28,7 @@ extension SetupFlow {
             if index > current { return .waiting }
             return stage == .failed ? .failed : .active(index == 2 ? pull.fraction : nil)
         }
-        var rows = [SetupProgressRow(id: "install", title: String(localized: "Set up Noodle"), detail: current == 0 && running ? status : "Background service and Docker context",
+        var rows = [SetupProgressRow(id: "install", title: String(localized: "Set up Noodle"), detail: current == 0 && running ? status : String(localized: "Background service and Docker context"),
                                      state: state(0))]
         if importOn, let engine = importEngine {
             rows.append(SetupProgressRow(id: "import", title: String(localized: "Copy from \(engine.displayName)"),

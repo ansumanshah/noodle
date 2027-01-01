@@ -49,7 +49,7 @@ struct SetupButtons: View {
         case .download: Item(title: String(localized: "Downloading…"), disabled: true) {}
         case .engine: Item(title: String(localized: "Continue")) { flow.continueFromEngine() }
         case .importChoice:
-            Item(title: flow.importOn ? "Import and Continue" : "Continue", disabled: flow.importOn && flow.importFlags.isEmpty) {
+            Item(title: flow.importOn ? String(localized: "Import and Continue") : String(localized: "Continue"), disabled: flow.importOn && flow.importFlags.isEmpty) {
                 flow.continueFromImport()
             }
         case .install, .importing, .container: Item(title: String(localized: "Setting Up…"), disabled: true) {}

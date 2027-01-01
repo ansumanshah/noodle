@@ -142,9 +142,9 @@ struct ModelAssistantsSheet: View {
 
     private var modelOptions: [PickerOption] {
         var options = [PickerOption(id: "", label: String(localized: "Keep the current model"))]
-        options += store.chatModels.map { PickerOption(id: $0.id, label: $0.installed ? $0.name : "\($0.name) (not installed)") }
+        options += store.chatModels.map { PickerOption(id: $0.id, label: $0.installed ? $0.name : String(localized: "\($0.name) (not installed)")) }
         if let stale = selected.modelID, !store.models.contains(where: { $0.id == stale }) {
-            options.append(PickerOption(id: stale, label: "\(stale) (not installed)"))
+            options.append(PickerOption(id: stale, label: String(localized: "\(stale) (not installed)")))
         }
         return options
     }

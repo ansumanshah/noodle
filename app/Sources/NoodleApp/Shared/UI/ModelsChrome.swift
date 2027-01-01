@@ -23,7 +23,7 @@ enum ModelsChrome {
 enum ModelLibraryColumns {
     static let spacing = Space.m
     static let size: CGFloat = 88
-    static func status(compact: Bool) -> CGFloat { compact ? 84 : 106 }
+    static func status(compact: Bool) -> CGFloat { compact ? 94 : 106 }
 }
 
 /// Small status light. Pulses while something is in flight; Reduce Motion keeps it still.

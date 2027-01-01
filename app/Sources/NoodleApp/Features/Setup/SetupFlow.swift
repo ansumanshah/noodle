@@ -88,8 +88,9 @@ final class SetupFlow {
     var foundSummary: String? {
         let names = (detection?.tools ?? []).filter(\.found).map { $0.name.replacingOccurrences(of: "docker-", with: "") }
         guard !names.isEmpty else { return nil }
-        let list = names.count == 1 ? names[0] : names.dropLast().joined(separator: ", ") + " and " + names[names.count - 1]
-        return "Found " + list
+        guard names.count > 1 else { return String(localized: "Found \(names[0])") }
+        let list = names.dropLast().joined(separator: ", ")
+        return String(localized: "Found \(list) and \(names[names.count - 1])")
     }
 
     /// Plain `docker` follows DOCKER_CONTEXT or DOCKER_HOST over the context setup selects, so the command names Noodle then.
@@ -102,7 +103,7 @@ final class SetupFlow {
     /// Said once the default is chosen but an override still wins.
     var overrideNote: String? {
         guard useDefault, let name = detection?.dockerOverride else { return nil }
-        return "\(name) is set, so plain docker still uses that engine. Unset it to use Noodle by default."
+        return String(localized: "\(name) is set, so plain docker still uses that engine. Unset it to use Noodle by default.")
     }
     /// The `noodle setup` line for the choices made so far, with --tools whenever a download is needed.
     var terminalCommand: String {

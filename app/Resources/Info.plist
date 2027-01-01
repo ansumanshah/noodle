@@ -42,6 +42,15 @@
 	<string>dev.getnoodle.Noodle</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>en</string>
+		<string>zh-Hans</string>
+		<string>pt-BR</string>
+		<string>ja</string>
+		<string>de</string>
+		<string>es</string>
+	</array>
 	<key>CFBundleName</key>
 	<string>Noodle</string>
 	<key>CFBundlePackageType</key>

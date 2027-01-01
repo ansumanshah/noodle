@@ -93,14 +93,14 @@ struct UpdatesSettings: View {
     private var failed: Bool { if case .failed = updater.status { true } else { false } }
     private var statusText: String {
         switch updater.status {
-        case .idle: "Not checked yet"
-        case .checking: "Checking…"
-        case .upToDate: "Noodle is up to date"
-        case .downloading(let v): "Downloading \(v)…"
-        case .ready(let v): "Version \(v) is ready to install"
-        case .installing: "Installing…"
+        case .idle: String(localized: "Not checked yet")
+        case .checking: String(localized: "Checking…")
+        case .upToDate: String(localized: "Noodle is up to date")
+        case .downloading(let v): String(localized: "Downloading \(v)…")
+        case .ready(let v): String(localized: "Version \(v) is ready to install")
+        case .installing: String(localized: "Installing…")
         case .failed(let m): m
-        case .unavailable: "Updates are off in this build"
+        case .unavailable: String(localized: "Updates are off in this build")
         }
     }
 }

@@ -29,7 +29,7 @@ struct RootView: View {
                 .navigationSplitViewColumnWidth(min: 170, ideal: 200, max: 240)
         } detail: {
             detailColumn
-            .navigationTitle(env.nav.selectedProject ?? (nav.route == .containers ? "Workspace" : nav.route.title))
+            .navigationTitle(env.nav.selectedProject ?? (nav.route == .containers ? String(localized: "Workspace") : nav.route.title))
             .navigationSubtitle(subtitle)
             .background(WorkspaceStyle.content)
         }
@@ -153,8 +153,8 @@ struct RootView: View {
         if env.nav.showsMacMachine { return env.macMachine.statusText }
         switch env.connection.phase {
         case .up: return ""
-        case .connecting: return "Connecting…"
-        case .down: return "Not running"
+        case .connecting: return String(localized: "Connecting…")
+        case .down: return String(localized: "Not running")
         }
     }
 }

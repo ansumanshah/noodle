@@ -5,14 +5,15 @@ struct KubernetesPorts: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Ports").font(.headline)
-            Text(verbatim: "API server: https://127.0.0.1:\(snapshot.apiPort)")
-                .font(.callout.monospaced()).textSelection(.enabled)
-            Text("LoadBalancer and NodePort services are forwarded to this Mac on these ports\(snapshot.running ? ":" : " when the cluster runs:")")
+            Text(verbatim: String(localized: "API server: \("https://127.0.0.1:\(snapshot.apiPort)")"))
+                .font(.callout.monospaced()).unhyphenated().textSelection(.enabled)
+            Text(snapshot.running ? "LoadBalancer and NodePort services are forwarded to this Mac on these ports:"
+                 : "LoadBalancer and NodePort services are forwarded to this Mac on these ports when the cluster runs:")
                 .font(.callout).foregroundStyle(.secondary)
             if snapshot.ports.isEmpty {
                 Text("No service ports forwarded.").foregroundStyle(.secondary)
             } else {
-                Text(verbatim: Self.summary(snapshot.ports)).font(.callout.monospaced()).textSelection(.enabled)
+                Text(verbatim: Self.summary(snapshot.ports)).font(.callout.monospaced()).unhyphenated().textSelection(.enabled)
             }
         }
     }
@@ -21,7 +22,7 @@ struct KubernetesPorts: View {
     static func summary(_ ports: [Int], shown: Int = 4) -> String {
         let head = ports.prefix(shown).map(String.init).joined(separator: ", ")
         let rest = ports.count - shown
-        return rest > 0 ? head + String(localized: " and \(rest) more") : head
+        return rest > 0 ? String(localized: "\(head) and \(rest) more") : head
     }
 }
 

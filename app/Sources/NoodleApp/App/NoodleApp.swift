@@ -143,7 +143,7 @@ enum Relaunch {
         }
         if env.macMachine.isActive {
             Relaunch.isRestarting = false
-            env.macMachine.error = "Finish or cancel installation, or shut down the macOS machine before quitting Noodle."
+            env.macMachine.error = String(localized: "Finish or cancel installation, or shut down the macOS machine before quitting Noodle.")
             env.nav.open(.macMachine)
             if ProcessInfo.processInfo.environment["NOODLE_NO_ACTIVATE"] == nil { env.showMainWindow() }
             return .terminateCancel

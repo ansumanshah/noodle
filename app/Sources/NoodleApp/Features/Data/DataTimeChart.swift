@@ -64,7 +64,7 @@ struct DataChange: View {
     let percent: Double
     var body: some View {
         HStack(spacing: 2) {
-            Image(systemName: percent > 0 ? "arrow.up" : percent < 0 ? "arrow.down" : "equal").imageScale(.small).accessibilityLabel(percent > 0 ? "Up" : percent < 0 ? "Down" : "No change")
+            Image(systemName: percent > 0 ? "arrow.up" : percent < 0 ? "arrow.down" : "equal").imageScale(.small).accessibilityLabel(percent > 0 ? String(localized: "chart.up", defaultValue: "Up") : percent < 0 ? String(localized: "chart.down", defaultValue: "Down") : String(localized: "No change"))
             Text((abs(percent) / 100).formatted(.percent.precision(.fractionLength(0...1)))).monospacedDigit().contentTransition(.numericText())
         }
         .lineLimit(1).fixedSize()

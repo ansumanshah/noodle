@@ -134,7 +134,7 @@ final class ContainersModel {
         // Reserve the entire project before suspending, including already-running dependencies.
         // Row, menu bar and other project actions must not race this operation.
         actionError = nil
-        Motion.animate { for container in members { pending[container.id] = action.rawValue } }
+        Motion.animate { for container in members { pending[container.id] = action.label } }
         do {
             switch action {
             case .start:
@@ -154,11 +154,17 @@ final class ContainersModel {
                 }
             }
         } catch {
-            actionError = "\(action.rawValue) project “\(project)”: \(error.localizedDescription)"
+            let reason = error.localizedDescription
+            actionError = switch action {
+            case .start: String(localized: "Starting project “\(project)”: \(reason)")
+            case .stop: String(localized: "Stopping project “\(project)”: \(reason)")
+            case .restart: String(localized: "Restarting project “\(project)”: \(reason)")
+            case .remove: String(localized: "Removing project “\(project)”: \(reason)")
+            }
         }
         do {
             try await refresh()
-        } catch { actionError = actionError ?? "Could not refresh project “\(project)”: \(error.localizedDescription)" }
+        } catch { actionError = actionError ?? String(localized: "Could not refresh project “\(project)”: \(error.localizedDescription)") }
         Motion.animate { for container in members { pending[container.id] = nil } }
     }
 }

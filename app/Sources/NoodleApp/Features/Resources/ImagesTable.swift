@@ -26,7 +26,7 @@ struct ImagesTable: View {
                     }
                 }.width(64)
                 TableColumn("ID") { r in
-                    Text(r.image?.shortID ?? "").font(.body.monospaced()).foregroundStyle(.secondary).padding(.trailing, Space.s)
+                    Text(r.image?.shortID ?? "").font(.body.monospaced()).unhyphenated().foregroundStyle(.secondary).padding(.trailing, Space.s)
                 }.width(120)
             }
         }

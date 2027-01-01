@@ -12,8 +12,8 @@ enum SetupComposeCheck: Equatable {
             let exists = FileManager.default.fileExists(atPath: plugin)
                 || (try? FileManager.default.destinationOfSymbolicLink(atPath: plugin)) != nil
             let advice = exists
-                ? "Existing plugin: \(plugin). Repair or move this plugin before reinstalling. Noodle preserves existing plugins."
-                : "Inspect any existing docker-compose plugin in Docker’s other CLI plugin directories. Repair or move a broken copy before reinstalling."
+                ? String(localized: "Existing plugin: \(plugin). Repair or move this plugin before reinstalling. Noodle preserves existing plugins.")
+                : String(localized: "Inspect any existing docker-compose plugin in Docker’s other CLI plugin directories. Repair or move a broken copy before reinstalling.")
             return CLI.Result(code: result.code, output: String(result.output.suffix(4096)) + "\n" + advice)
         }.value
     }
@@ -24,16 +24,16 @@ enum SetupApplyWait {
 
     var detail: String {
         switch self {
-        case .setupFiles: "Applying setup files"
-        case .socket: "Waiting for Noodle’s Docker socket"
-        case .dockerVersion: "Waiting for docker version"
-        case .terminal: "Checking Terminal’s PATH"
+        case .setupFiles: String(localized: "Applying setup files")
+        case .socket: String(localized: "Waiting for Noodle’s Docker socket")
+        case .dockerVersion: String(localized: "Waiting for docker version")
+        case .terminal: String(localized: "Checking Terminal’s PATH")
         }
     }
 
     func elapsed(since start: Date, at now: Date) -> String? {
         let seconds = Int(max(0, now.timeIntervalSince(start)))
-        return seconds >= 10 ? "\(seconds) s elapsed · \(detail)" : nil
+        return seconds >= 10 ? String(localized: "\(seconds) s elapsed · \(detail)") : nil
     }
 }
 

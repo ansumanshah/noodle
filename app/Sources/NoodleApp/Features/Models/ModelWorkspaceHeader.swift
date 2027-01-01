@@ -15,18 +15,21 @@ struct ModelWorkspaceHeader: View {
     }
     private var running: Bool { store.status.phase == .ready }
     private var stopping: Bool { store.activity == .command(.stop) }
-    private var label: String { stopping ? "Stopping" : starting ? "Starting…" : running ? "Ready" : "Stopped" }
+    private var label: String {
+        stopping ? String(localized: "Stopping") : starting ? String(localized: "Starting…")
+            : running ? String(localized: "Ready") : String(localized: "Stopped")
+    }
     private var activeModelName: String? {
         guard let id = store.status.model else { return nil }
         return store.models.first(where: { $0.id == id })?.name ?? id
     }
     private var selectionHelp: String {
         guard running, selected?.id != store.status.model, let activeModelName else {
-            return "Choose a model, then start it explicitly"
+            return String(localized: "Choose a model, then start it explicitly")
         }
         return selected?.installed == true
-            ? "The server is still running \(activeModelName). Stop it, then start the selected model."
-            : "The server is still running \(activeModelName). Stop it, install the selected model from Library, then start it."
+            ? String(localized: "The server is still running \(activeModelName). Stop it, then start the selected model.")
+            : String(localized: "The server is still running \(activeModelName). Stop it, install the selected model from Library, then start it.")
     }
 
     /// Inline layout, for hosts without a window toolbar (render tests, previews). The app puts the same two
@@ -97,7 +100,7 @@ struct ModelWorkspaceHeader: View {
                 .accessibilityHidden(true)
             SearchablePicker(title: String(localized: "Selected model"),
                              options: store.chatModels.isEmpty ? [PickerOption(id: "", label: String(localized: "No models"))]
-                                 : store.chatModels.map { PickerOption(id: $0.id, label: $0.name + ($0.installed ? "" : " · Not installed")) },
+                                 : store.chatModels.map { PickerOption(id: $0.id, label: $0.installed ? $0.name : String(localized: "\($0.name) · Not installed")) },
                              selection: Binding(get: { selected?.id ?? "" }, set: { select($0) }))
             .buttonStyle(.borderless).hoverFill()
             .frame(maxWidth: compact ? 140 : nil)

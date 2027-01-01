@@ -54,7 +54,7 @@ struct DataQueryView: View {
     }
 
     static func said(_ output: DataConsole.Output) -> String {
-        let time = output.seconds < 1 ? "\(Int((output.seconds * 1000).rounded())) ms" : "\(output.seconds.formatted(.number.precision(.fractionLength(1)))) s"
+        let time = output.seconds < 1 ? String(localized: "\(String(Int((output.seconds * 1000).rounded()))) ms") : String(localized: "\(output.seconds.formatted(.number.precision(.fractionLength(1)))) s")
         let rows = output.isCut ? String(localized: "first \(output.rows.count.formatted()) rows") : output.rows.count == 1 ? String(localized: "1 row") : String(localized: "\(output.rows.count.formatted()) rows")
         return "\(rows), \(time)"
     }

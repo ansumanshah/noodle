@@ -129,7 +129,7 @@ struct ModelConnectApps: View {
                 }
                 .buttonStyle(.neutralAction).accessibilityLabel("Undo the \(agent.rawValue) setup")
             } else {
-                Text(ModelAgentSetup.shellPath(file)).font(.caption.monospaced()).foregroundStyle(.secondary)
+                Text(ModelAgentSetup.shellPath(file)).font(.caption.monospaced()).unhyphenated().foregroundStyle(.secondary)
                     .lineLimit(1).truncationMode(.middle).frame(maxWidth: .infinity, alignment: .leading)
                 Button("Set Up") { setUp(agent) }
                     .buttonStyle(.neutralAction).disabled(store.busy || store.demo || store.status.model == nil)

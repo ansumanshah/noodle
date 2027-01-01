@@ -11,7 +11,7 @@ struct RunTab: View {
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 8) {
-                    Text("$").font(.body.monospaced()).foregroundStyle(.secondary)
+                    Text("$").font(.body.monospaced()).unhyphenated().foregroundStyle(.secondary)
                     TextField("Run a command in \(container.name)", text: $m.command)
                         .textFieldStyle(.plain).font(.body.monospaced())
                         .focused($focused)
@@ -64,7 +64,7 @@ struct RunResult: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text("$ " + run.command).font(.callout.monospaced().weight(.semibold))
+                Text("$ " + run.command).font(.callout.monospaced().weight(.semibold)).unhyphenated()
                 Spacer()
                 if run.running {
                     ProgressView().controlSize(.regular)
@@ -75,7 +75,7 @@ struct RunResult: View {
             if let f = run.failed {
                 Text(f).font(.callout).foregroundStyle(Status.errorInk)
             } else if !run.output.isEmpty {
-                Text(run.output.trimmingCharacters(in: .newlines)).font(.callout.monospaced())
+                Text(run.output.trimmingCharacters(in: .newlines)).font(.callout.monospaced()).unhyphenated()
                     .textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
             }
         }

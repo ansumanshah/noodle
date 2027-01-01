@@ -33,7 +33,7 @@ enum ModelCreateStream {
         let payload = line.dropFirst(5).trimmingCharacters(in: .whitespaces)
         guard !payload.isEmpty, payload != "[DONE]" else { return nil }
         guard let event = try JSONSerialization.jsonObject(with: Data(payload.utf8)) as? [String: Any] else {
-            throw ModelPromptError("The model sent a reply Noodle could not read.")
+            throw ModelPromptError(String(localized: "The model sent a reply Noodle could not read."))
         }
         switch event["type"] as? String {
         case "progress":
@@ -51,7 +51,7 @@ enum ModelCreateStream {
     private static func output(_ event: [String: Any]) throws -> ModelCreateOutput {
         func bytes(_ value: Any?) throws -> Data {
             guard let text = value as? String, let data = Data(base64Encoded: text), !data.isEmpty else {
-                throw ModelPromptError("The model finished without a result.")
+                throw ModelPromptError(String(localized: "The model finished without a result."))
             }
             return data
         }
@@ -60,7 +60,7 @@ enum ModelCreateStream {
         let width = event["width"] as? Int ?? 0, height = event["height"] as? Int ?? 0, count = event["frames"] as? Int ?? 0
         let rgb = try bytes(event["data"])
         guard width > 0, height > 0, count > 0, rgb.count == width * height * 3 * count else {
-            throw ModelPromptError("The video frames arrived incomplete.")
+            throw ModelPromptError(String(localized: "The video frames arrived incomplete."))
         }
         var frames = ModelCreateFrames(rgb: rgb, width: width, height: height, count: count, fps: event["fps"] as? Int ?? 24)
         if event["audio_format"] as? String == "pcm_s16le", let pcm = try? bytes(event["audio_data"]) {
@@ -90,7 +90,7 @@ enum ModelCreateStream {
                 if text.contains(#""reason":"memory_refused""#) || ModelMemoryRefusal.matches(status: status, body: text) {
                     throw ModelMemoryRefusal(reason: LocalModelMemoryRefusal.reason(in: text))
                 }
-                throw ModelPromptError("The model could not make this (\(status)). Check the model and try again.")
+                throw ModelPromptError(String(localized: "The model could not make this (\(status)). Check the model and try again."))
             }
             for try await line in bytes.lines {
                 try Task.checkCancellation()
@@ -103,7 +103,7 @@ enum ModelCreateStream {
                 case .progress: onEvent(event)
                 }
             }
-            throw ModelPromptError("The model stopped before it finished.")
+            throw ModelPromptError(String(localized: "The model stopped before it finished."))
         } onCancel: {
             session.invalidateAndCancel()
         }

@@ -3,15 +3,16 @@ import SwiftUI
 /// Start is green and Stop is red.
 struct RowActionButton: View {
     let running: Bool
+    /// The container's name.
     let subject: String
     let action: () -> Void
 
     var body: some View {
-        Button(running ? "Stop \(subject)" : "Start \(subject)", systemImage: running ? "stop.fill" : "play.fill", action: action)
+        Button(running ? "Stop container \(subject)" : "Start container \(subject)", systemImage: running ? "stop.fill" : "play.fill", action: action)
             .labelStyle(.iconOnly).buttonStyle(.borderless).hoverFill()
             .foregroundStyle(running ? Status.stoppedInk : Status.runningInk)
             .controlSize(.regular)
-            .help(running ? "Stop \(subject)" : "Start \(subject)")
+            .help(running ? "Stop container \(subject)" : "Start container \(subject)")
     }
 }
 
@@ -24,7 +25,7 @@ struct ContainerRow: View {
 
     private var age: String? { container.created > 0 ? Fmt.ago(container.created) : nil }
     private var size: String? {
-        container.sizeRw.map { "\(Fmt.bytes($0)) writable" } ?? imageSize.map { "\(Fmt.bytes($0)) image" }
+        container.sizeRw.map { String(localized: "\(Fmt.bytes($0)) writable") } ?? imageSize.map { String(localized: "\(Fmt.bytes($0)) image") }
     }
     private var image: String? { container.image.isEmpty ? nil : container.image }
     private var metadata: String { [image, size, age].compactMap { $0 }.joined(separator: " · ") }
@@ -45,7 +46,7 @@ struct ContainerRow: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .help(metadata)
             // Running is the dot; only a state that needs words gets them.
-            if let words = pending ?? (container.isRunning ? nil : container.state.capitalized) {
+            if let words = pending ?? (container.isRunning ? nil : Fmt.state(container.state)) {
                 Text(words).font(.caption).foregroundStyle(.secondary).lineLimit(1).fixedSize()
             }
             // Clear of the hover pill, at a fixed inset so nothing moves when the pill appears.
@@ -75,14 +76,15 @@ struct ContainerRow: View {
         if let name = env.containers.names.link(for: container) {
             Link(destination: name.url) { Text(verbatim: name.host).font(.caption.monospaced()).lineLimit(1).truncationMode(.middle) }
                 .buttonStyle(.borderless).hoverFill().foregroundStyle(.tint)
-                .accessibilityLabel(Text(verbatim: "Open \(container.name) at \(name.host)"))
-                .help(Text(verbatim: "Open \(name.url.absoluteString)" + (container.openablePorts.first?.publicPort.map { " (port \($0))" } ?? "")))
+                .accessibilityLabel(Text("Open \(container.name) at \(name.host)"))
+                .help(container.openablePorts.first?.publicPort.map { Text("Open \(name.url.absoluteString) (port \(String($0)))") }
+                    ?? Text("Open \(name.url.absoluteString)"))
                 .disabled(!env.connection.isUp)
         } else if let port = container.openablePorts.first(where: { $0.type == "tcp" }), let url = PortLinks.link(port)?.url,
            let number = port.publicPort {
-            Link(destination: url) { Text(verbatim: ":\(number)").font(.caption.monospaced()) }
+            Link(destination: url) { Text(verbatim: ":\(number)").font(.caption.monospaced()).unhyphenated() }
                 .buttonStyle(.borderless).hoverFill().foregroundStyle(.tint)
-                .accessibilityLabel(Text(verbatim: "Open \(container.name) on localhost port \(number)"))
+                .accessibilityLabel(Text("Open \(container.name) on localhost port \(String(number))"))
                 .help("Open \(url.absoluteString)")
                 .disabled(!env.connection.isUp)
         }
@@ -121,7 +123,7 @@ struct ContainerRow: View {
     }
 
     private var startStop: some View {
-        RowActionButton(running: container.isRunning, subject: "container \(container.name)") {
+        RowActionButton(running: container.isRunning, subject: container.name) {
             Task { await env.containers.perform(container.isRunning ? .stop : .start, ids: [container.id]) }
         }
         .disabled(pending != nil)

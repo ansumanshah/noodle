@@ -87,7 +87,7 @@ private struct ModelChatStepCard: View {
             case .downloading(let model, let progress, let cancelling):
                 let fraction = progress.flatMap(ModelLibraryPolicy.transferFraction)
                 let percent = fraction.map { " · " + $0.formatted(.percent.precision(.fractionLength(0))) } ?? ""
-                row(model, title: "Downloading \(model.name)\(percent)", detail: Text(ModelLibraryPolicy.size(model.bytes))) {
+                row(model, title: String(localized: "Downloading \(model.name)\(percent)"), detail: Text(ModelLibraryPolicy.size(model.bytes))) {
                     Button(cancelling ? "Cancelling…" : "Cancel", action: cancel)
                         .buttonStyle(.neutralAction).disabled(cancelling)
                 }

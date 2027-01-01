@@ -22,10 +22,12 @@ struct StateDot: View {
 struct StatePill: View {
     let state: String
     var pending: String?
+    /// Words to show when `state` is not one `Fmt.state` knows; the colour still follows `state`.
+    var label: String?
     var body: some View {
         HStack(spacing: 5) {
             if pending != nil { ProgressView().controlSize(.mini) } else { StateDot(state: state, size: 6) }
-            Text(pending ?? state.capitalized).contentTransition(.interpolate)
+            Text(pending ?? label ?? Fmt.state(state)).contentTransition(.interpolate)
                 .foregroundStyle(pending == nil && state == "running" ? AnyShapeStyle(Status.runningInk)
                                  : pending == nil && (state == "dead" || state == "failed") ? AnyShapeStyle(Status.errorInk)
                                  : AnyShapeStyle(.secondary))

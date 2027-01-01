@@ -11,7 +11,7 @@ extension SetupFlow {
         guard let plan else { return begin() }
         guard detection?.dockerMissing == true else { return await afterDownload() }
         toolsSkipped = false
-        stage = .download; problem = nil; downloads = [:]; status = "Downloading…"
+        stage = .download; problem = nil; downloads = [:]; status = String(localized: "Downloading…")
         let poller = Task { [weak self] in
             await poll(every: .milliseconds(250)) { self?.pollDownloads() }
         }
@@ -50,7 +50,7 @@ extension SetupFlow {
     func install() async {
         guard !abandoned, !Task.isCancelled else { return }
         guard detection != nil else { return begin() }
-        stage = .install; problem = nil; status = "Setting up Noodle…"
+        stage = .install; problem = nil; status = String(localized: "Setting up Noodle…")
         applyStartedAt = Date(); applyWait = .setupFiles
         defer { applyStartedAt = nil }
         let addPath = pathOn && pathSupported
@@ -58,7 +58,7 @@ extension SetupFlow {
         let result = await backend.install(SetupPlan.flags(download: false, addPath: addPath, useDefault: useDefault, lan: lanOn))
         applyingChoices = false
         guard !abandoned, !Task.isCancelled else { return }
-        status = "Starting Noodle…"
+        status = String(localized: "Starting Noodle…")
         let facts = result.code == 0 ? await backend.startAndVerify(wantsPath: addPath) { self.applyWait = $0 }
             : SetupFacts(dockerPath: nil, daemonUp: false, dockerReachesNoodle: false)
         guard !abandoned, !Task.isCancelled else { return }
@@ -76,14 +76,14 @@ extension SetupFlow {
         let result = await backend.runImport(source.name, flags: importFlags)
         guard !Task.isCancelled else { return }
         if let reason = SetupVerdict.importResult(code: result.code, output: result.output) { return fail(reason, from: .importing) }
-        importNote = ImportOutcome.parse(result.output)?.note(from: source.displayName) ?? "Import from \(source.displayName) finished."
+        importNote = ImportOutcome.parse(result.output)?.note(from: source.displayName) ?? String(localized: "Import from \(source.displayName) finished.")
         await container()
     }
 
     func container() async {
         composeCheck = .idle
         stage = .container; pull = PullProgress(); milliseconds = nil
-        status = "Fetching a small test image…"
+        status = String(localized: "Fetching a small test image…")
         pulling = true
         let pulled = await backend.pull { [weak self] line in
             Task { @MainActor in if self?.pulling == true { self?.pull.ingest(line) } }
@@ -94,7 +94,7 @@ extension SetupFlow {
         if let reason = SetupVerdict.container(code: pulled.code, output: pulled.output, greeting: "") {
             return fail(reason, from: .container)
         }
-        status = "Running it…"
+        status = String(localized: "Running it…")
         let ran = await backend.runContainer()
         guard !abandoned, !Task.isCancelled else { return }
         if let reason = SetupVerdict.container(code: ran.result.code, output: ran.result.output, greeting: Self.greeting) {

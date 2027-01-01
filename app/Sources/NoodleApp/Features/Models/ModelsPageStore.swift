@@ -310,7 +310,7 @@ extension ModelsPageStore {
                 let lines = [String(first)] + details.dropFirst(index + 1).map(String.init)
                 throw ModelPageError(message: String(lines.joined(separator: "\n").prefix(300)))
             }
-            throw ModelPageError(message: details.last.map(String.init) ?? "The model command failed (\(result.code)).")
+            throw ModelPageError(message: details.last.map(String.init) ?? String(localized: "The model command failed (\(result.code))."))
         }
         return output
     }

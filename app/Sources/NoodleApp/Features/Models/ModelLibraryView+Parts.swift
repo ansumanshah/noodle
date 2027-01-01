@@ -25,6 +25,15 @@ enum ModelKindFilter: String, CaseIterable, Identifiable {
     case embeddings = "Embeddings", speech = "Speech", image = "Images", video = "Video"
     var id: Self { self }
 
+    var title: String {
+        switch self {
+        case .embeddings: String(localized: "Embeddings")
+        case .speech: String(localized: "Speech")
+        case .image: String(localized: "models.picture-kind", defaultValue: "Images")
+        case .video: String(localized: "Video")
+        }
+    }
+
     func matches(_ kind: LocalModelKind) -> Bool {
         switch self {
         case .embeddings: kind == .embeddings
@@ -68,7 +77,7 @@ struct ModelLibraryControls: View {
                     // A Layout lays Divider out horizontally, so draw the vertical rule directly.
                     Rectangle().fill(Color(nsColor: .separatorColor)).frame(width: 1, height: 14)
                     ForEach(ModelKindFilter.allCases) { item in
-                        FilterChip(title: item.rawValue, count: models.filter { item.matches($0.kind) }.count,
+                        FilterChip(title: item.title, count: models.filter { item.matches($0.kind) }.count,
                                    selected: kind == item, namespace: chipSpace) { kind = kind == item ? nil : item }
                     }
                 }
@@ -89,7 +98,7 @@ struct ModelLibraryControls: View {
     }
 
     private func chip(_ item: ModelLibraryFilter, count: Int) -> some View {
-        FilterChip(title: item.rawValue, count: count, selected: filter == item, namespace: chipSpace) { filter = item }
+        FilterChip(title: item.title, count: count, selected: filter == item, namespace: chipSpace) { filter = item }
     }
 }
 
@@ -106,8 +115,8 @@ struct ModelLibraryEmpty: View {
                 LoadingState(label: String(localized: "Looking up models…"))
             } else if !query.isEmpty || filter != .all {
                 EmptyState(symbol: query.isEmpty ? "square.stack.3d.up" : "magnifyingglass",
-                           title: query.isEmpty ? "No models here yet" : "No matching models",
-                           message: query.isEmpty ? "Download one from All and it shows up here." : "Try another name.",
+                           title: query.isEmpty ? String(localized: "No models here yet") : String(localized: "No matching models"),
+                           message: query.isEmpty ? String(localized: "Download one from All and it shows up here.") : String(localized: "Try another name."),
                            action: (String(localized: "Show All Models"), false, showAll))
             } else {
                 EmptyState(symbol: "square.stack.3d.up", title: String(localized: "No models yet"),

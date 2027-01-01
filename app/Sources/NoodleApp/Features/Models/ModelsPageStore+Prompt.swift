@@ -23,7 +23,7 @@ extension ModelsPageStore {
             try await restoreChosenContext()
             let target = try await endpoint()
             try Task.checkCancellation()
-            guard target.model == status.model.map(MLXServeLaunch.modelID) else { throw ModelPromptError("The running model changed. Refresh Models and try again.") }
+            guard target.model == status.model.map(MLXServeLaunch.modelID) else { throw ModelPromptError(String(localized: "The running model changed. Refresh Models and try again.")) }
             defer { waitingForMemory = false }
             let (settings, definitions, runTool) = toolRunner()
             try await ModelMemoryRefusal.retrying(delay: memoryRetryDelay, onWait: { [self] in waitingForMemory = $0 }, {

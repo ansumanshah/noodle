@@ -71,7 +71,7 @@ final class BuildsStore {
 struct BuildProgressStep: Identifiable, Equatable {
     let id: Int
     var title = ""
-    var status = "In progress"
+    var status = String(localized: "In progress")
     var duration: String?
     var output: [String] = []
 
@@ -89,15 +89,15 @@ struct BuildProgressStep: Identifiable, Equatable {
             } else { index = steps.count; indexes[id] = index; steps.append(BuildProgressStep(id: id)) }
             steps[index].output.append(line)
             if message.hasPrefix("DONE") {
-                steps[index].status = "Done"
+                steps[index].status = String(localized: "Done")
                 let parts = message.split(separator: " ")
                 if parts.count > 1, parts[1].hasSuffix("s") { steps[index].duration = String(parts[1]) }
             } else if message.hasPrefix("CACHED") {
-                steps[index].status = "Cached"
+                steps[index].status = String(localized: "Cached")
             } else if message.hasPrefix("ERROR") {
-                steps[index].status = "Failed"
+                steps[index].status = String(localized: "Failed")
             } else if message.hasPrefix("CANCELED") || message.hasPrefix("CANCELLED") {
-                steps[index].status = "Cancelled"
+                steps[index].status = String(localized: "Cancelled")
             } else if steps[index].title.isEmpty && !message.isEmpty {
                 steps[index].title = message
             }

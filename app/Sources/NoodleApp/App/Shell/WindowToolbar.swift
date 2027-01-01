@@ -186,7 +186,7 @@ extension NavigationModel {
 struct HostChip: View {
     let env: AppEnvironment
     // Read from the local configuration store; Host.current() can wait on DNS.
-    private static let macName = (SCDynamicStoreCopyComputerName(nil, nil) as String?) ?? "This Mac"
+    private static let macName = (SCDynamicStoreCopyComputerName(nil, nil) as String?) ?? String(localized: "This Mac")
 
     var body: some View {
         HStack(spacing: Space.s) {

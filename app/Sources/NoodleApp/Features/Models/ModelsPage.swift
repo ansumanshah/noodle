@@ -70,14 +70,18 @@ struct ModelsPage: View {
         ModelWorkspaceHeader(store: store, selected: selectedModel, select: { store.selectedModelID = $0 }, compact: compact)
     }
 
+    private func retryAction(_ retry: ModelsPageStore.Command?) -> (title: String, disabled: Bool, run: () -> Void)? {
+        guard let retry else { return nil }
+        let store = store
+        return (String(localized: "Try Again"), store.busy, { Task { await store.perform(retry) } })
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             if inlineHeader, section != .create { header }
             if let problem = store.problem {
                 ErrorCard(title: problem.title, detail: problem.detail,
-                          action: problem.retry.map { retry in
-                              ("Try Again", store.busy, { Task { await store.perform(retry) } })
-                          },
+                          action: retryAction(problem.retry),
                           dismiss: store.dismissProblem)
                     .padding(.horizontal, Space.page).padding(.top, Space.m)
             }

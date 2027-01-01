@@ -73,7 +73,7 @@ struct ArgoRow: View {
             Text(app.name).truncationMode(.middle)
             Spacer(minLength: Space.xs)
             Text(words).foregroundStyle(.secondary).contentTransition(.opacity)
-            Text(app.revision).font(.callout.monospaced()).foregroundStyle(.secondary).frame(width: 72, alignment: .trailing)
+            Text(app.revision).font(.callout.monospaced()).unhyphenated().foregroundStyle(.secondary).frame(width: 72, alignment: .trailing)
         }
         .lineLimit(1)
         .accessibilityElement(children: .combine)

@@ -12,5 +12,5 @@ public enum InstallLocation {
         (try? URL(fileURLWithPath: path).resourceValues(forKeys: [.volumeIsReadOnlyKey]).volumeIsReadOnly) ?? false
     }
 
-    public static let advice = "Drag Noodle into your Applications folder, then open it from there."
+    public static let advice = String(localized: "Drag Noodle into your Applications folder, then open it from there.")
 }

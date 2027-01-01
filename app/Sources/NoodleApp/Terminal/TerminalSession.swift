@@ -27,7 +27,7 @@ final class TerminalSession: NSObject, Identifiable, LocalProcessTerminalViewDel
         view.blockProgramClipboardAccess()
         view.onFocus = onFocus
         view.processDelegate = self
-        view.setAccessibilityLabel("Interactive terminal")
+        view.setAccessibilityLabel(String(localized: "Interactive terminal"))
         terminal = view
         guard !stopped else { view.updateUiClosed(); return view }
         if demo {
@@ -46,12 +46,12 @@ final class TerminalSession: NSObject, Identifiable, LocalProcessTerminalViewDel
 
     private func run(_ launch: TerminalLaunch, in view: EmbeddedTerminalView) {
         if let docker = launch.managedDocker, !FileManager.default.isExecutableFile(atPath: docker) {
-            status = "Docker tool missing. Run: noodle tools install"
+            status = String(localized: "Docker tool missing. Run: noodle tools install")
             view.feed(text: "\r\nNoodle's managed Docker tool is missing at \(docker).\r\nInstall it with: noodle tools install\r\n\r\n")
             if launch.executable == docker { return }
         }
         guard FileManager.default.isExecutableFile(atPath: launch.executable) else {
-            status = "Terminal executable unavailable: \(launch.executable)"
+            status = String(localized: "Terminal executable unavailable: \(launch.executable)")
             view.feed(text: "\r\n\(status ?? "Terminal executable unavailable")\r\n")
             return
         }
@@ -93,10 +93,10 @@ final class TerminalSession: NSObject, Identifiable, LocalProcessTerminalViewDel
     func processTerminated(source: TerminalView, exitCode: Int32?) {
         noShell = launch?.guestCleanup != nil && exitCode == 127 && terminal?.findNext(DebugShell.missing) == true
         if noShell { terminal?.clearSearch() }
-        status = noShell ? String(localized: "This container has no shell") : exitCode.map { "Exited (\($0))" } ?? "Process ended"
+        status = noShell ? String(localized: "This container has no shell") : exitCode.map { String(localized: "Exited (\(String($0)))") } ?? String(localized: "Process ended")
     }
     func processFailedToStart(source: TerminalView, error: LocalProcessError) {
-        status = "Could not start terminal: \(error)"
+        status = String(localized: "Could not start terminal: \(String(describing: error))")
     }
 }
 /// No polling, helper process or delayed PID-based kill. Capture identities before signalling.

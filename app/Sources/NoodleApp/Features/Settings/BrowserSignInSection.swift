@@ -38,7 +38,7 @@ struct BrowserSignInSection: View {
                 SecureField("Paste the token here", text: $token).disabled(busy || demo)
                 Button("Check and Save") { Task { await save() } }.disabled(busy || demo || token.isEmpty)
             } else {
-                Text(BrowserSignIn.Provider.ecrCommand).textSelection(.enabled).font(.system(.caption, design: .monospaced))
+                Text(BrowserSignIn.Provider.ecrCommand).textSelection(.enabled).font(.system(.caption, design: .monospaced)).unhyphenated()
                 Button("Copy Command") {
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(BrowserSignIn.Provider.ecrCommand, forType: .string)
@@ -59,28 +59,28 @@ struct BrowserSignInSection: View {
             switch provider {
             case .huggingFace: try BrowserSignIn.saveHuggingFaceToken(value)
             case .github:
-                guard let docker else { throw BrowserSignIn.Failure("Docker command line tool not found.") }
+                guard let docker else { throw BrowserSignIn.Failure(String(localized: "Docker command line tool not found.")) }
                 // The token goes to docker over stdin into Docker's own credential store, never into arguments.
                 let code = await blocking { Self.feed(docker, ["login", "ghcr.io", "-u", account, "--password-stdin"], value) }
-                guard code == 0 else { throw BrowserSignIn.Failure("Docker could not save the sign-in. Try docker login in Terminal.") }
+                guard code == 0 else { throw BrowserSignIn.Failure(String(localized: "Docker could not save the sign-in. Try docker login in Terminal.")) }
                 if useForGit {
                     let helper = await blocking { Self.gitHelperConfigured() }
                     guard helper else {
-                        throw BrowserSignIn.Failure("""
+                        throw BrowserSignIn.Failure(String(localized: """
                             Signed in for images. Git has no credential helper set, so the sign-in was not saved for git. Run git config \
                             --global credential.helper osxkeychain, then try again.
-                            """)
+                            """))
                     }
                     guard let input = BrowserSignIn.Provider.gitCredential(user: account, token: value) else {
-                        throw BrowserSignIn.Failure("Signed in for images, but this token cannot be saved for git.")
+                        throw BrowserSignIn.Failure(String(localized: "Signed in for images, but this token cannot be saved for git."))
                     }
                     let git = await blocking { Self.feed("/usr/bin/git", ["credential", "approve"], input) }
-                    guard git == 0 else { throw BrowserSignIn.Failure("Signed in for images, but git could not save the sign-in.") }
+                    guard git == 0 else { throw BrowserSignIn.Failure(String(localized: "Signed in for images, but git could not save the sign-in.")) }
                 }
             case .ecr: return
             }
             token = ""
-            notice = "Signed in as \(account)."
+            notice = String(localized: "Signed in as \(account).")
             onSaved()
         } catch {
             notice = error.localizedDescription

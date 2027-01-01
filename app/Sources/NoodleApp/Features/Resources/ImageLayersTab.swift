@@ -32,7 +32,7 @@ struct ImageLayerRow: Identifiable, Equatable {
         var text = instruction.trimmingCharacters(in: .whitespaces)
         if text.hasPrefix("/bin/sh -c #(nop)") { return String(text.dropFirst(17)).trimmingCharacters(in: .whitespaces) }
         if text.hasPrefix("/bin/sh -c ") { text = "RUN " + text.dropFirst(11) }
-        return text.isEmpty ? "Image layer" : text
+        return text.isEmpty ? String(localized: "Image layer") : text
     }
 }
 
@@ -45,7 +45,7 @@ struct ImageLayersTab: View {
         if loading {
             ProgressView("Loading layers…").padding(Space.panel)
         } else if rows.isEmpty {
-            Text(failure ?? "No layer history is recorded for this image.").foregroundStyle(.secondary).padding(Space.panel)
+            Text(failure ?? String(localized: "No layer history is recorded for this image.")).foregroundStyle(.secondary).padding(Space.panel)
         } else {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
@@ -70,13 +70,13 @@ private struct LayerRowView: View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             Text("\(row.id)").font(.callout.monospacedDigit()).foregroundStyle(.tertiary).frame(width: 22, alignment: .trailing)
             VStack(alignment: .leading, spacing: 4) {
-                Text(row.command).font(.callout.monospaced()).lineLimit(4).textSelection(.enabled)
+                Text(row.command).font(.callout.monospaced()).unhyphenated().lineLimit(4).textSelection(.enabled)
                 HStack(spacing: 8) {
-                    Text(row.size > 0 || row.digest != nil ? Fmt.bytes(row.size) : "No files").monospacedDigit()
+                    Text(row.size > 0 || row.digest != nil ? Fmt.bytes(row.size) : String(localized: "No files")).monospacedDigit()
                     if let created = row.created, created > 0 { Text(Fmt.ago(created)) }
                 }.font(.caption).foregroundStyle(.secondary)
                 if let digest = row.digest {
-                    Text(digest).font(.caption.monospaced()).foregroundStyle(.secondary)
+                    Text(digest).font(.caption.monospaced()).unhyphenated().foregroundStyle(.secondary)
                         .lineLimit(1).truncationMode(.middle).textSelection(.enabled).help(digest)
                 }
             }

@@ -10,8 +10,8 @@ struct VolumesPage: View {
         let q = env.nav.search.trimmingCharacters(in: .whitespaces)
         let rows = visibleRows
         ResourceShell(env: env, loaded: model.loaded, isEmpty: model.items.isEmpty, search: q, noMatches: rows.isEmpty,
-                      empty: ResourceEmpty(symbol: "externaldrive", title: "No volumes yet",
-                                           message: "Volumes keep data between container runs. Compose creates them for you, or make one yourself.",
+                      empty: ResourceEmpty(symbol: "externaldrive", title: String(localized: "No volumes yet"),
+                                           message: String(localized: "Volumes keep data between container runs. Compose creates them for you, or make one yourself."),
                                            command: "docker volume create data"),
                       summary: Fmt.count(model.items.count, "volume"), error: $model.actionError) {
             Table(rows, selection: $selection) {

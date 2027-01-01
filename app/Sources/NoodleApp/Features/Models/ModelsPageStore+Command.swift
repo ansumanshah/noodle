@@ -29,11 +29,11 @@ extension ModelsPageStore {
 
         var failureTitle: String {
             switch self {
-            case .download: "Download failed"
-            case .start: "Couldn’t start the model"
-            case .stop: "Couldn’t stop the model"
-            case .remove: "Couldn’t remove the model"
-            case .importWeights: "Couldn’t import the model"
+            case .download: String(localized: "Download failed")
+            case .start: String(localized: "Couldn’t start the model")
+            case .stop: String(localized: "Couldn’t stop the model")
+            case .remove: String(localized: "Couldn’t remove the model")
+            case .importWeights: String(localized: "Couldn’t import the model")
             }
         }
 

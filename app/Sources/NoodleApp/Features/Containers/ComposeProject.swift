@@ -6,7 +6,7 @@ enum ComposeProject {
     enum OrderingError: LocalizedError {
         case cycle
 
-        var errorDescription: String? { "The Compose project has a dependency cycle. No containers were changed." }
+        var errorDescription: String? { String(localized: "The Compose project has a dependency cycle. No containers were changed.") }
     }
 
     static func startOrder(_ containers: [ContainerSummary]) throws -> [ContainerSummary] {

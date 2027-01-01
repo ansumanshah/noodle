@@ -39,20 +39,20 @@ struct ModelLibraryRow: View {
     /// Plain words only; the runtime and file format live under More options in the detail card.
     private var subtitle: String {
         if let external = ExternalModelText.subtitle(model, running: state == .running) { return external }
-        if state == .running { return "Running" }
-        if model.installed { return model.downloadable ? "On this Mac" : "Imported" }
-        return model.downloadable ? "Ready to download" : "Import needed"
+        if state == .running { return String(localized: "Running") }
+        if model.installed { return model.downloadable ? String(localized: "On this Mac") : String(localized: "Imported") }
+        return model.downloadable ? String(localized: "Ready to download") : String(localized: "Import needed")
     }
 
     /// Chat models need no label; the others are served as API only.
     private var kindLabel: String? {
         switch model.kind {
         case .chat: nil
-        case .embeddings: "Embeddings"
-        case .speechToText: "Speech to text"
-        case .textToSpeech: "Text to speech"
-        case .imageGeneration: "Image generation"
-        case .videoGeneration: "Video generation"
+        case .embeddings: String(localized: "Embeddings")
+        case .speechToText: String(localized: "Speech to text")
+        case .textToSpeech: String(localized: "Text to speech")
+        case .imageGeneration: String(localized: "Image generation")
+        case .videoGeneration: String(localized: "Video generation")
         }
     }
 
@@ -61,7 +61,7 @@ struct ModelLibraryRow: View {
         var parts = [subtitle]
         if compact {
             parts.append(ModelLibraryPolicy.size(model.bytes))
-            if let fit { parts.append("needs \(ModelLibraryPolicy.memory(fit))") }
+            if let fit { parts.append(String(localized: "needs \(ModelLibraryPolicy.memory(fit))")) }
             if let speedText { parts.append(speedText) }
         }
         if let kindLabel { parts.append(kindLabel) }
@@ -73,8 +73,8 @@ struct ModelLibraryRow: View {
 
     private var speedText: String? {
         if model.unsupported != nil { return nil }
-        if let measured { return "\(measured.formatted(.number.precision(.fractionLength(0)))) tok/s" }
-        return fit?.wordsPerSecond.map { "~\($0) words/s" }
+        if let measured { return String(localized: "\(measured.formatted(.number.precision(.fractionLength(0)))) tok/s") }
+        return fit?.wordsPerSecond.map { String(localized: "~\(String($0)) words/s") }
     }
 
     private func metric(_ text: String) -> some View {
@@ -84,13 +84,13 @@ struct ModelLibraryRow: View {
 
     /// Split out: Xcode 26.6 could not type-check it inline.
     private var rowLabel: String {
-        var parts: [String] = [model.name, ExternalModelText.subtitle(model, running: state == .running) ?? state.rawValue,
+        var parts: [String] = [model.name, ExternalModelText.subtitle(model, running: state == .running) ?? state.title,
                                ModelLibraryPolicy.size(model.bytes)]
         if let reason = model.unsupported { parts.append(reason) }
         if state == .available, let license = model.license { parts.append(license.label) }
         if let fit {
-            parts.append("needs " + ModelLibraryPolicy.memory(fit))
-            if let words = fit.wordsPerSecond { parts.append("about \(words) words per second") }
+            parts.append(String(localized: "needs \(ModelLibraryPolicy.memory(fit))"))
+            if let words = fit.wordsPerSecond { parts.append(String(localized: "about \(String(words)) words per second")) }
         }
         return parts.joined(separator: ", ")
     }
@@ -110,7 +110,7 @@ struct ModelLibraryRow: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     if !compact {
                         metric(ModelLibraryPolicy.size(model.bytes))
-                        metric(fit.map { "needs " + ModelLibraryPolicy.memory($0) } ?? "")
+                        metric(fit.map { String(localized: "needs \(ModelLibraryPolicy.memory($0))") } ?? "")
                         metric(speedText ?? "")
                     }
                 }
@@ -162,7 +162,7 @@ private struct ModelLibraryRowAction: View {
             default:
                 HStack(spacing: 5) {
                     if state != .importNeeded { ProgressView().controlSize(.mini).accessibilityHidden(true) }
-                    Text(state.rawValue).font(.caption).foregroundStyle(.secondary)
+                    Text(state.title).font(.caption).foregroundStyle(.secondary)
                 }
             }
         }
@@ -242,7 +242,7 @@ struct ModelLibrarySelection: View {
                     LabeledContent("Runtime", value: model.backend.displayName)
                     LabeledContent("Format", value: model.backend == .mlx ? "MLX" : "GGUF")
                     LabeledContent("Model ID") {
-                        Text(model.id).font(.callout.monospaced()).textSelection(.enabled)
+                        Text(model.id).font(.callout.monospaced()).unhyphenated().textSelection(.enabled)
                     }
                     if let license = model.license {
                         LabeledContent("License") {

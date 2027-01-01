@@ -18,6 +18,18 @@ struct ScanReport: Decodable, Sendable {
     }
     let matches: [Match]
     static let severities = ["Critical", "High", "Medium", "Low", "Negligible", "Unknown"]
+    /// A severity as people read it. The scanner's own word stays the key for ranking and counting.
+    static func title(_ severity: String) -> String {
+        switch severity {
+        case "Critical": String(localized: "Critical")
+        case "High": String(localized: "High")
+        case "Medium": String(localized: "Medium")
+        case "Low": String(localized: "Low")
+        case "Negligible": String(localized: "Negligible")
+        case "Unknown": String(localized: "Unknown")
+        default: severity
+        }
+    }
     /// 0 is the most severe. A severity the scanner adds later sorts last.
     static func rank(_ severity: String) -> Int {
         severities.firstIndex { $0.caseInsensitiveCompare(severity) == .orderedSame } ?? severities.count
@@ -115,7 +127,7 @@ final class SecurityStore {
         do {
             let data = demo ? SecurityBuildDemo.sbom : try await CLI.captured(["sbom", imageID], timeout: 1200)
             let decoded = try await Self.decode(ImageSBOM.self, from: data)
-            guard decoded.bomFormat == "CycloneDX" else { throw CLI.CommandError.failed("Expected a CycloneDX SBOM.") }
+            guard decoded.bomFormat == "CycloneDX" else { throw CLI.CommandError.failed(String(localized: "Expected a CycloneDX SBOM.")) }
             sbom = SBOMResult(imageID: imageID, document: decoded, data: data)
         } catch { self.error = error.localizedDescription }
     }
@@ -129,7 +141,7 @@ final class SecurityStore {
         do {
             if !demo { _ = try await CLI.captured(["scan", "--clear-cache"]) }
             scanApproved = false
-            notice = "Scan cache cleared. Scan history is kept. The next scan will download the database again."
+            notice = String(localized: "Scan cache cleared. Scan history is kept. The next scan will download the database again.")
         } catch { self.error = error.localizedDescription }
     }
 }

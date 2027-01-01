@@ -80,10 +80,10 @@ struct ImportSettings: View {
     private func copyItems() {
         let flags = selectedKinds.map(\.flag)
         guard let source, !flags.isEmpty, task == nil, !env.demo else { return }
-        message = "Copying from \(source.displayName)…"
+        message = String(localized: "Copying from \(source.displayName)…")
         task = Task {
             let result = await SetupImportInvocation.run("unix://" + source.socket, flags: flags)
-            message = DockerSettingsCommands.message(result, fallback: result.code == 0 ? "Copy complete." : "Copy failed.")
+            message = DockerSettingsCommands.message(result, fallback: result.code == 0 ? String(localized: "Copy complete.") : String(localized: "Copy failed."))
             task = nil
             if result.code == 0 { await env.sync.refreshNow() }
         }

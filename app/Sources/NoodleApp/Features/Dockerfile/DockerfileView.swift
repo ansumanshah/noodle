@@ -74,7 +74,7 @@ struct DockerfileBuildLog: View {
                     LazyVStack(alignment: .leading, spacing: 0) {
                         ForEach(Array(build.log.enumerated()), id: \.offset) { Text($0.element).id($0.offset) }
                     }
-                    .font(.caption.monospaced()).textSelection(.enabled)
+                    .font(.caption.monospaced()).unhyphenated().textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .onChange(of: build.log.count) { _, count in proxy.scrollTo(count - 1, anchor: .bottom) }

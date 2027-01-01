@@ -5,7 +5,11 @@ import AppKit
 struct CopyRow: View {
     let label: String
     let value: String
-    let noun: String
+    /// Whole phrases, for the button and for the context menu.
+    let copyLabel: String
+    let menuLabel: String
+    /// Shell commands get syntax colours.
+    var isCommand = false
     @State private var copied = false
     @State private var hovering = false
     @FocusState private var focused: Bool
@@ -34,7 +38,7 @@ struct CopyRow: View {
                 .buttonStyle(.borderless).hoverFill()
                 .foregroundStyle(copied ? Status.runningInk : Color.secondary)
                 .contentTransition(.symbolEffect(.replace))
-                .help("Copy \(noun)").accessibilityLabel("Copy \(noun)")
+                .help(copyLabel).accessibilityLabel(copyLabel)
         }
         .onGeometryChange(for: Bool.self) { $0.size.width < Self.stackedWidth } action: { stacked = $0 }
         .frame(minHeight: 24)
@@ -47,7 +51,7 @@ struct CopyRow: View {
         .motion(Motion.snappy, value: copied)
         .autoReset($copied, to: false)
         .motion(Motion.snappy, value: hovering)
-        .contextMenu { Button("Copy \(noun.capitalized)") { copy() } }
+        .contextMenu { Button(menuLabel) { copy() } }
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(label), \(value)")
     }
@@ -55,10 +59,10 @@ struct CopyRow: View {
     /// One line in every row. Middle truncation keeps both ends of a command, address or path; selecting the text
     /// or the copy button takes the full value, and the tooltip shows it.
     @ViewBuilder private var valueView: some View {
-        let text = label == "Shell"
+        let text = isCommand
             ? Text(CommandHighlight.text(value, palette: (TerminalTheme(rawValue: theme) ?? .github).palette(dark: scheme == .dark)))
             : Text(value)
-        text.font(stacked ? .callout.monospaced() : .body.monospaced()).textSelection(.enabled)
+        text.font(stacked ? .callout.monospaced() : .body.monospaced()).unhyphenated().textSelection(.enabled)
             .lineLimit(1).truncationMode(.middle).help(value)
     }
 

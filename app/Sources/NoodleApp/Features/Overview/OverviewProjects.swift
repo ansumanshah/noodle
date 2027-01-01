@@ -78,7 +78,9 @@ private struct OverviewProjectRow: View {
         let running = group.containers.filter { $0.state == "running" }.count
         let active = group.runningCount > 0
         let busy = group.containers.contains { env.containers.pending[$0.id] != nil }
-        let summary = "\(running) of \(group.containers.count) running" + (failed.isEmpty ? "" : ", \(failed.count) failed")
+        let total = group.containers.count
+        let summary = failed.isEmpty ? String(localized: "\(running) of \(total) running")
+            : String(localized: "\(running) of \(total) running, \(failed.count) failed")
         OverviewRow(accessibilityLabel: title, value: summary + ". " + members, action: open) {
             HStack(alignment: .top, spacing: 12) {
                 OverviewDot(color: failed.isEmpty ? (running > 0 ? Status.running : .gray) : Status.error).padding(.top, Space.xs)
@@ -145,7 +147,8 @@ private struct ProjectCount: View {
     @Environment(\.overviewRowRevealed) private var revealed
 
     var body: some View {
-        Text("\(running) of \(total) running" + (revealed ? " · " + members : ""))
+        let count = String(localized: "\(running) of \(total) running")
+        Text(revealed ? count + " · " + members : count)
             .font(.callout).foregroundStyle(.secondary).lineLimit(revealed ? nil : 1)
             .fixedSize(horizontal: false, vertical: true).help(members)
     }

@@ -23,7 +23,7 @@ struct MacMachinePage: View {
                             Text("macOS \(profile.osVersion) (\(profile.osBuild))").font(.headline)
                             Text("\(profile.cpus) CPUs · \(profile.memory / MacMachineFiles.gib) GiB RAM · \(Fmt.bytes(Int(clamping: store.allocatedBytes))) on this Mac")
                                 .foregroundStyle(.secondary)
-                            Text(files.directory.path).font(.callout.monospaced()).textSelection(.enabled)
+                            Text(files.directory.path).font(.callout.monospaced()).unhyphenated().textSelection(.enabled)
                             HStack(spacing: Control.gap) {
                                 Button(startTitle, systemImage: "play.fill") { Task { await store.start() } }
                                     .buttonStyle(.primaryAction)
@@ -325,7 +325,7 @@ private struct MacMachineDisplay: NSViewRepresentable {
 
     func makeNSView(context: Context) -> VZVirtualMachineView {
         let view = VZVirtualMachineView()
-        view.setAccessibilityLabel("macOS virtual machine display")
+        view.setAccessibilityLabel(String(localized: "macOS virtual machine display"))
         return view
     }
 

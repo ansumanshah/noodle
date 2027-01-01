@@ -34,7 +34,7 @@ extension AppEnvironment {
         case .linuxMachine:
             guard let machine = sidebarMachine else { return (String(localized: "Linux machine · none"), false, false) }
             let pending = machines.pending[machine.name]
-            return (String(localized: "Linux machine \(machine.name) · \(pending ?? machine.state.capitalized)"), machine.isRunning, pending != nil)
+            return (String(localized: "Linux machine \(machine.name) · \(pending ?? Fmt.state(machine.state))"), machine.isRunning, pending != nil)
         case .macMachine:
             return (String(localized: "macOS VM · \(macMachine.statusText)"), macMachine.machine != nil && !macMachine.shutdownRequested,
                     macMachine.operation != nil)

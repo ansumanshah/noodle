@@ -68,11 +68,11 @@ struct SharingSettings: View {
             let body = try JSONEncoder().encode(["Enabled": on, "Restart": restart])
             let reply = try await DockerSocket(path: env.paths.socket.path).request(
                 "POST", "/noodle/kubernetes/shared-folders", body: body, contentType: "application/json", timeout: 30)
-            guard (200..<300).contains(reply.status) else { note = "Could not change the setting (HTTP \(reply.status))."; return }
+            guard (200..<300).contains(reply.status) else { note = String(localized: "Could not change the setting (HTTP \(reply.status))."); return }
             kubernetesFolders = on
-            note = restart ? "Restarted. Run `noodle kubernetes start` to recreate the cluster node."
-                : on ? "Kubernetes can use your approved folders." : "Kubernetes no longer gets Mac folders."
-        } catch { note = "Noodle Containers is not running, so the setting was not changed." }
+            note = restart ? String(localized: "Restarted. Run `noodle kubernetes start` to recreate the cluster node.")
+                : on ? String(localized: "Kubernetes can use your approved folders.") : String(localized: "Kubernetes no longer gets Mac folders.")
+        } catch { note = String(localized: "Noodle Containers is not running, so the setting was not changed.") }
     }
 
     private func add() {
@@ -84,7 +84,7 @@ struct SharingSettings: View {
             if !settings.approvedDirectories.contains(path) { settings.approvedDirectories.append(path) }
             try settings.save(paths: env.paths)
             directories = settings.approvedDirectories
-            note = kubernetesFolders ? "Run `noodle kubernetes start` to give the cluster the new folder." : nil
+            note = kubernetesFolders ? String(localized: "Run `noodle kubernetes start` to give the cluster the new folder.") : nil
         } catch { note = error.localizedDescription }
     }
 
@@ -95,7 +95,7 @@ struct SharingSettings: View {
             settings.approvedDirectories.removeAll { $0 == directory }
             try settings.save(paths: env.paths)
             directories = settings.approvedDirectories
-            note = "Removed. Stop running containers that use it to end their access."
+            note = String(localized: "Removed. Stop running containers that use it to end their access.")
             if kubernetesFolders { confirmRevoke = directory }
         } catch { note = error.localizedDescription }
     }

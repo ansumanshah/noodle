@@ -32,7 +32,7 @@ extension AppEnvironment {
     /// Runs `noodle setup` with the flags the setup flow chose. The flow starts and verifies the daemon itself,
     /// because exit 0 alone does not mean `docker` works.
     func runSetup(_ args: [String], run: @MainActor ([String]) async -> CLI.Result = { await CLI.run($0, timeout: 900) }) async -> CLI.Result {
-        guard nav.canChangeInstallation else { return .init(code: 1, output: "Wait for the current setup or uninstall to finish.") }
+        guard nav.canChangeInstallation else { return .init(code: 1, output: String(localized: "Wait for the current setup or uninstall to finish.")) }
         nav.setupMutationRunning = true
         defer { nav.setupMutationRunning = false }
         if !demo, args.first == "setup", args.contains("--use") {

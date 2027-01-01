@@ -22,7 +22,7 @@ struct InlineCommand: View {
     var body: some View {
         let palette = (TerminalTheme(rawValue: theme) ?? .github).palette(dark: scheme == .dark)
         let text = Text(CommandHighlight.text(command, palette: palette))
-            .font(.callout.monospaced()).textSelection(.enabled)
+            .font(.callout.monospaced()).unhyphenated().textSelection(.enabled)
         // Takes only the width it needs, and scrolls only when it cannot fit (or wraps, when asked to).
         ViewThatFits(in: .horizontal) {
             text.fixedSize(horizontal: true, vertical: false)
@@ -54,7 +54,7 @@ struct CommandBlock: View {
                     Text(CommandHighlight.text(command, palette: palette))
                     if !output.isEmpty { Text(output).foregroundStyle(Color(nsColor: TerminalPalette.nsColor(palette.foreground))) }
                 }
-                .font(.callout.monospaced()).textSelection(.enabled)
+                .font(.callout.monospaced()).unhyphenated().textSelection(.enabled)
                 .fixedSize(horizontal: true, vertical: false)
             }
             .scrollIndicators(.never)

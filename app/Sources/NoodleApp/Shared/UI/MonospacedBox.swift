@@ -8,7 +8,7 @@ struct MonospacedBox: View {
 
     var body: some View {
         ScrollView {
-            text.font(.caption.monospaced()).textSelection(.enabled)
+            text.font(.caption.monospaced()).unhyphenated().textSelection(.enabled)
                 .frame(maxWidth: .infinity, alignment: .leading).padding(Space.s)
         }
         .defaultScrollAnchor(fromEnd ? .bottom : nil)

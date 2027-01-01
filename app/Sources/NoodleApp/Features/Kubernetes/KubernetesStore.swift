@@ -20,10 +20,18 @@ struct KubernetesSnapshot: Decodable, Equatable, Sendable {
     var argoError: String?
 
     var state: String {
-        if !daemonRunning { return "Engine stopped" }
-        if !exists { return "Not enabled" }
-        if !running { return "Stopped" }
-        return ready ? "Running" : "Starting"
+        if !daemonRunning { return String(localized: "Engine stopped") }
+        if !exists { return String(localized: "Not enabled") }
+        if !running { return String(localized: "Stopped") }
+        return ready ? String(localized: "Running") : String(localized: "Starting")
+    }
+
+    /// The state for `StatePill`, which picks its colour by this English word, so it is never translated.
+    var pillState: String {
+        if !daemonRunning { return "engine stopped" }
+        if !exists { return "not enabled" }
+        if !running { return "stopped" }
+        return ready ? "running" : "starting"
     }
 }
 
@@ -43,11 +51,11 @@ final class KubernetesStore {
         var id: String { rawValue }
         var progress: String {
             switch self {
-            case .start: "Starting Kubernetes…"
-            case .stop: "Stopping Kubernetes…"
-            case .reset: "Resetting Kubernetes…"
-            case .remove: "Removing Kubernetes…"
-            case .context: "Updating kubeconfig context…"
+            case .start: String(localized: "Starting Kubernetes…")
+            case .stop: String(localized: "Stopping Kubernetes…")
+            case .reset: String(localized: "Resetting Kubernetes…")
+            case .remove: String(localized: "Removing Kubernetes…")
+            case .context: String(localized: "Updating kubeconfig context…")
             }
         }
     }
@@ -86,7 +94,7 @@ final class KubernetesStore {
             let value = try JSONDecoder().decode(KubernetesSnapshot.self, from: Data(result.output.utf8))
             Motion.animate { snapshot = value; statusError = nil }
         } catch {
-            statusError = "Could not read Kubernetes status. Check that the app and noodle CLI are the same version."
+            statusError = String(localized: "Could not read Kubernetes status. Check that the app and noodle CLI are the same version.")
         }
     }
 
@@ -131,7 +139,7 @@ final class KubernetesStore {
                 } else { result = deleted }
             }
             let output = result.output.trimmingCharacters(in: .whitespacesAndNewlines)
-            message = output.isEmpty ? (result.code == 0 ? "Done." : "Command failed (\(result.code)).") : output
+            message = output.isEmpty ? (result.code == 0 ? String(localized: "Done.") : String(localized: "Command failed (\(String(result.code))).")) : output
         }
         action = nil
         await refresh()

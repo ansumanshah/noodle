@@ -77,8 +77,8 @@ enum ModelPromptStream {
                     }
                     // The server may not take tools at all: ask again without them, once, before anything streamed.
                     if !offered.isEmpty, round == 0 { offered = []; continue }
-                    if status == 400 { throw ModelPromptError("The conversation is too long for the model. Start a new chat.") }
-                    throw ModelPromptError("The model could not answer. Check the runner and try again.")
+                    if status == 400 { throw ModelPromptError(String(localized: "The conversation is too long for the model. Start a new chat.")) }
+                    throw ModelPromptError(String(localized: "The model could not answer. Check the runner and try again."))
                 }
                 var said = ""
                 for try await byte in bytes {
@@ -177,7 +177,7 @@ enum ModelPromptStream {
         request.setValue("Bearer \(endpoint.apiKey)", forHTTPHeaderField: "Authorization")
         let body = try LocalModelChat.body(model: endpoint.model, messages: messages, maxTokens: settings.clamped.maxTokens)
         guard var object = try JSONSerialization.jsonObject(with: body) as? [String: Any] else {
-            throw ModelPromptError("The test request could not be prepared.")
+            throw ModelPromptError(String(localized: "The test request could not be prepared."))
         }
         if let temperature = settings.clamped.temperature { object["temperature"] = temperature }
         object["stream"] = true
@@ -230,7 +230,7 @@ struct ModelPromptDecoder {
         afterCR = byte == 13
         if byte == 10 || byte == 13 { return try finishLine() }
         eventBytes += 1
-        guard eventBytes <= 1_048_576 else { throw ModelPromptError("The model returned an oversized response event.") }
+        guard eventBytes <= 1_048_576 else { throw ModelPromptError(String(localized: "The model returned an oversized response event.")) }
         line.append(byte)
         return nil
     }
@@ -262,14 +262,14 @@ struct ModelPromptDecoder {
     mutating func finish() throws {
         if !line.isEmpty { _ = try finishLine() }
         if !data.isEmpty { _ = try finishEvent() }
-        guard isDone else { throw ModelPromptError("The response ended early. Try the prompt again.") }
+        guard isDone else { throw ModelPromptError(String(localized: "The response ended early. Try the prompt again.")) }
     }
 
     private mutating func finishLine() throws -> String? {
         defer { line.removeAll(keepingCapacity: true) }
         guard !line.isEmpty else { return try finishEvent() }
         guard let value = String(bytes: line, encoding: .utf8) else {
-            throw ModelPromptError("The model returned an unreadable response.")
+            throw ModelPromptError(String(localized: "The model returned an unreadable response."))
         }
         if value.hasPrefix("data:") {
             var payload = value.dropFirst(5)
@@ -287,10 +287,10 @@ struct ModelPromptDecoder {
         let payload = data.joined(separator: "\n")
         if payload.trimmingCharacters(in: .whitespaces) == "[DONE]" { isDone = true; return nil }
         guard let chunk = try? JSONDecoder().decode(Chunk.self, from: Data(payload.utf8)) else {
-            throw ModelPromptError("The model returned an unreadable response event.")
+            throw ModelPromptError(String(localized: "The model returned an unreadable response event."))
         }
         if chunk.error != nil || eventName == "error" {
-            let message = chunk.error?.message ?? chunk.message ?? "The model could not finish the response."
+            let message = chunk.error?.message ?? chunk.message ?? String(localized: "The model could not finish the response.")
             // Out of memory mid-reply: say so plainly, but never retry (the reply already started).
             if ModelMemoryRefusal.matchesMidStream(message) { throw ModelMemoryRefusal(transient: false) }
             throw ModelPromptError(message)
@@ -308,7 +308,7 @@ struct ModelPromptDecoder {
             if let id = call.id, !id.isEmpty { entry.id = id }
             if let name = call.function?.name, entry.name.isEmpty { entry.name = name }
             entry.arguments += call.function?.arguments ?? ""
-            guard entry.arguments.utf8.count <= 1_048_576 else { throw ModelPromptError("The model returned an oversized tool request.") }
+            guard entry.arguments.utf8.count <= 1_048_576 else { throw ModelPromptError(String(localized: "The model returned an oversized tool request.")) }
             calls[index] = entry
         }
         return text(reasoning: choice?.delta?.reasoning_content ?? choice?.delta?.reasoning, content: choice?.delta?.content)

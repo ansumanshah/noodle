@@ -55,28 +55,28 @@ enum OverviewProblems {
 
     /// The state in one word. A running container whose health check fails is not simply "Running".
     static func stateLabel(_ c: ContainerSummary) -> String {
-        if c.state == "running", c.status.contains("(unhealthy)") { return "Unhealthy" }
-        if c.state == "exited", let code = exitCode(c) { return "Exited (code \(code))" }
-        return c.state.capitalized
+        if c.state == "running", c.status.contains("(unhealthy)") { return String(localized: "Unhealthy") }
+        if c.state == "exited", let code = exitCode(c) { return String(localized: "Exited (code \(code))") }
+        return Fmt.state(c.state)
     }
 
     /// One word for what is wrong with a failed container.
     static func word(_ c: ContainerSummary) -> String {
         switch c.state {
-        case "exited": "Exited"
-        case "restarting": "Restarting"
-        case "dead": "Dead"
-        default: "Unhealthy"
+        case "exited": String(localized: "Exited")
+        case "restarting": String(localized: "Restarting")
+        case "dead": String(localized: "Dead")
+        default: String(localized: "Unhealthy")
         }
     }
 
     static func message(_ c: ContainerSummary) -> String {
         let name = c.service ?? c.name
         switch c.state {
-        case "exited": return "\(name) exited with code \(exitCode(c) ?? 1)"
-        case "restarting": return "\(name) keeps restarting"
-        case "dead": return "\(name) is dead"
-        default: return "\(name) is unhealthy"
+        case "exited": return String(localized: "\(name) exited with code \(exitCode(c) ?? 1)")
+        case "restarting": return String(localized: "\(name) keeps restarting")
+        case "dead": return String(localized: "\(name) is dead")
+        default: return String(localized: "\(name) is unhealthy")
         }
     }
 

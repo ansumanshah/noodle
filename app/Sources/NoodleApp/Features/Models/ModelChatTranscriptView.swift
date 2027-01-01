@@ -101,7 +101,7 @@ final class ModelChatScrollView: NSScrollView {
         transcript.textContainer?.widthTracksTextView = true
         transcript.textContainer?.lineBreakMode = .byWordWrapping
         transcript.textContainer?.lineFragmentPadding = 0
-        transcript.setAccessibilityLabel("Model conversation")
+        transcript.setAccessibilityLabel(String(localized: "Model conversation"))
         transcript.setAccessibilityIdentifier("model-chat-transcript")
         documentView = transcript
         actions.perform = { [weak self] action in self?.perform(action) }

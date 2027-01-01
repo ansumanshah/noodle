@@ -65,7 +65,7 @@ struct ImageRunForm: View {
             let docker = await blocking { SetupProbe.discovery(paths).docker() }
             guard !Task.isCancelled else { return }
             guard let docker else {
-                error = "Docker CLI unavailable. Run noodle tools install."
+                error = String(localized: "Docker CLI unavailable. Run noodle tools install.")
                 running = false
                 return
             }

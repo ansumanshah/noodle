@@ -103,7 +103,7 @@ struct JenkinsPage: View {
                     Text(verbatim: "#\(build.number) · \(build.result.word) · \(RunnerRows.duration(build.seconds))").font(.callout).foregroundStyle(.secondary)
                     Text("Log").font(.headline)
                     Text(store.log?.id == build.id ? RunnerRows.logLines(store.log?.text) : String(localized: "Loading…"))
-                        .font(.callout.monospaced()).textSelection(.enabled)
+                        .font(.callout.monospaced()).unhyphenated().textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .box(padding: Space.m)
                 }

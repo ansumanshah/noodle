@@ -11,7 +11,7 @@ final class GitHubRunsStore {
         var jobs: @Sendable (GitHubRun) async throws -> [GitHubRunJob]
         var repos: @Sendable () async throws -> [GitHubRepo]
         var log: @Sendable (GitHubRepo, GitHubRunJob) async throws -> GitHubJobLog = { _, _ in
-            throw ServiceProblem("No log available.")
+            throw ServiceProblem(String(localized: "No log available."))
         }
 
         static var live: Outside {

@@ -61,19 +61,19 @@ final class SettingsNetworkStore {
         do {
             links = try JSONDecoder().decode([PublicLink].self, from: await request(env, "GET", "/noodle/links"))
             linksNote = nil
-        } catch { linksNote = "Could not load public links. \(error.localizedDescription)" }
+        } catch { linksNote = String(localized: "Could not load public links. \(error.localizedDescription)") }
         showInFinder = VMSettings.load(paths: env.paths).showInFinder == true
         do {
             finder = try JSONDecoder().decode(FinderStatus.self, from: await request(env, "GET", "/noodle/finder"))
             finderNote = nil
-        } catch { finderNote = "Could not load Finder state. \(error.localizedDescription)" }
+        } catch { finderNote = String(localized: "Could not load Finder state. \(error.localizedDescription)") }
         do {
             let value = try JSONDecoder().decode(ProxyConfiguration.self, from: await request(env, "GET", "/noodle/proxy"))
             proxy = value
             savedProxy = value
             loaded = true
             proxyNote = nil
-        } catch { proxyNote = "Could not load proxy settings. \(error.localizedDescription)" }
+        } catch { proxyNote = String(localized: "Could not load proxy settings. \(error.localizedDescription)") }
     }
 
     func stopLink(_ id: String, env: AppEnvironment) async {
@@ -84,7 +84,7 @@ final class SettingsNetworkStore {
             _ = try await request(env, "POST", "/noodle/links/stop", body: data)
             links = try JSONDecoder().decode([PublicLink].self, from: await request(env, "GET", "/noodle/links"))
             linksNote = nil
-        } catch { linksNote = "Could not stop or refresh the link. \(error.localizedDescription)" }
+        } catch { linksNote = String(localized: "Could not stop or refresh the link. \(error.localizedDescription)") }
         busy = false
     }
 
@@ -109,7 +109,7 @@ final class SettingsNetworkStore {
             _ = try await request(env, "POST", "/noodle/links/auth", body: try JSONEncoder().encode(body))
             links = try JSONDecoder().decode([PublicLink].self, from: await request(env, "GET", "/noodle/links"))
             linksNote = nil
-        } catch { linksNote = "Could not change the link password. Use 8 to 256 characters. \(error.localizedDescription)" }
+        } catch { linksNote = String(localized: "Could not change the link password. Use 8 to 256 characters. \(error.localizedDescription)") }
     }
 
     /// The switch: keeps Noodle in Finder's Locations now and at every engine start.
@@ -123,10 +123,10 @@ final class SettingsNetworkStore {
         busy = true
         let result = await CLI.run(["finder"] + arguments, timeout: 30)
         showInFinder = VMSettings.load(paths: env.paths).showInFinder == true
-        finderNote = result.code == 0 ? nil : "Finder operation failed. Refresh to check its state. \(result.output.trimmingCharacters(in: .whitespacesAndNewlines))"
+        finderNote = result.code == 0 ? nil : String(localized: "Finder operation failed. Refresh to check its state. \(result.output.trimmingCharacters(in: .whitespacesAndNewlines))")
         do {
             finder = try JSONDecoder().decode(FinderStatus.self, from: await request(env, "GET", "/noodle/finder"))
-        } catch { finderNote = "Could not refresh Finder state. \(error.localizedDescription)" }
+        } catch { finderNote = String(localized: "Could not refresh Finder state. \(error.localizedDescription)") }
         busy = false
     }
 
@@ -138,7 +138,7 @@ final class SettingsNetworkStore {
             mountingFinder = false
         }
         guard finder.mounted, let path = finder.mountpoint else {
-            if finderNote == nil { finderNote = "Could not mount the Finder view." }
+            if finderNote == nil { finderNote = String(localized: "Could not mount the Finder view.") }
             return
         }
         open(path)
@@ -154,8 +154,8 @@ final class SettingsNetworkStore {
                 from: await request(env, "POST", "/noodle/proxy", body: body))
             proxy = value
             savedProxy = value
-            proxyNote = "Saved. Container injection applies to new containers only."
-        } catch { proxyNote = "Could not save proxy settings. Check the HTTP URL and container injection settings. Credentials cannot be injected." }
+            proxyNote = String(localized: "Saved. Container injection applies to new containers only.")
+        } catch { proxyNote = String(localized: "Could not save proxy settings. Check the HTTP URL and container injection settings. Credentials cannot be injected.") }
     }
 
     func testProxy(env: AppEnvironment) async {
@@ -165,7 +165,7 @@ final class SettingsNetworkStore {
         do {
             // Fetch a manifest through the daemon's registry client, without pulling image layers or starting a VM.
             _ = try await request(env, "GET", "/distribution/docker.io/library/alpine:latest/json", timeout: 20)
-            proxyNote = "Registry connection succeeded using the saved settings."
-        } catch { proxyNote = "Registry connection failed or timed out. Check the proxy, bypass rules and internet connection." }
+            proxyNote = String(localized: "Registry connection succeeded using the saved settings.")
+        } catch { proxyNote = String(localized: "Registry connection failed or timed out. Check the proxy, bypass rules and internet connection.") }
     }
 }

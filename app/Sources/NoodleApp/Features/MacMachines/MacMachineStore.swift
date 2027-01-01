@@ -100,7 +100,7 @@ final class MacMachineStore: NSObject, @preconcurrency VZVirtualMachineDelegate 
             self.files = files
             profile = try files.load()
         } catch {
-            self.error = "Couldn’t open the saved macOS machine. Reconnect its drive or choose Open Existing. \(error.localizedDescription)"
+            self.error = String(localized: "Couldn’t open the saved macOS machine. Reconnect its drive or choose Open Existing. \(error.localizedDescription)")
         }
     }
 
@@ -190,7 +190,7 @@ final class MacMachineStore: NSObject, @preconcurrency VZVirtualMachineDelegate 
             } catch {
                 self.files = destination
                 self.profile = profile
-                self.error = "Installed macOS. Noodle couldn’t save its location. To reopen it later, choose \(destination.directory.path)."
+                self.error = String(localized: "Installed macOS. Noodle couldn’t save its location. To reopen it later, choose \(destination.directory.path).")
             }
         } catch {
             self.error = error.localizedDescription
@@ -252,7 +252,7 @@ final class MacMachineStore: NSObject, @preconcurrency VZVirtualMachineDelegate 
             diskLock = lock
             self.profile = profile
             machine = vm
-            var notice = undo.map { "macOS started without an undo point. \($0)" }
+            var notice = undo.map { String(localized: "macOS started without an undo point. \($0)") }
             if FileManager.default.fileExists(atPath: files.savedState.path) {
                 do {
                     try await vm.restoreMachineStateFrom(url: files.savedState)
@@ -264,7 +264,7 @@ final class MacMachineStore: NSObject, @preconcurrency VZVirtualMachineDelegate 
                 } catch let resumeError {
                     guard FileManager.default.fileExists(atPath: files.savedState.path) else { throw resumeError }
                     try FileManager.default.removeItem(at: files.savedState)
-                    notice = "Couldn’t resume the saved state, so macOS is starting fresh. \(resumeError.localizedDescription)"
+                    notice = String(localized: "Couldn’t resume the saved state, so macOS is starting fresh. \(resumeError.localizedDescription)")
                     let fresh = try makeMachine(files: files, profile: profile)
                     fresh.delegate = self
                     machine = fresh
@@ -286,7 +286,7 @@ final class MacMachineStore: NSObject, @preconcurrency VZVirtualMachineDelegate 
             try configuration?.validateSaveRestoreSupport()
             return true
         } catch {
-            self.error = "Suspend unavailable. \(error.localizedDescription)"
+            self.error = String(localized: "Suspend unavailable. \(error.localizedDescription)")
             return false
         }
     }
@@ -316,7 +316,7 @@ final class MacMachineStore: NSObject, @preconcurrency VZVirtualMachineDelegate 
         } catch {
             try? FileManager.default.removeItem(at: partial)
             if vm.state == .paused { try? await vm.resume() }
-            self.error = "Couldn’t suspend macOS. \(error.localizedDescription)"
+            self.error = String(localized: "Couldn’t suspend macOS. \(error.localizedDescription)")
             return
         }
         do {
@@ -362,7 +362,7 @@ final class MacMachineStore: NSObject, @preconcurrency VZVirtualMachineDelegate 
                 try await Task.detached { _ = try files.commitSnapshot(draft) }.value
                 committed = true
             }
-        } catch { self.error = "Couldn’t take the snapshot. \(error.localizedDescription)" }
+        } catch { self.error = String(localized: "Couldn’t take the snapshot. \(error.localizedDescription)") }
     }
 
     /// Rolls the machine back. A running guest is cut off first, and resumes if the snapshot holds its state.
@@ -383,7 +383,7 @@ final class MacMachineStore: NSObject, @preconcurrency VZVirtualMachineDelegate 
             profile = try files.load()
         } catch {
             operation = nil
-            self.error = "Couldn’t restore the snapshot. \(error.localizedDescription)"
+            self.error = String(localized: "Couldn’t restore the snapshot. \(error.localizedDescription)")
             await refreshStorage()
             return
         }
@@ -412,7 +412,7 @@ final class MacMachineStore: NSObject, @preconcurrency VZVirtualMachineDelegate 
             let address = VZMACAddress.randomLocallyAdministered().string
             let copy = try await Task.detached { try files.duplicate(identifier: identifier, macAddress: address) }.value
             try select(copy)
-        } catch { self.error = "Couldn’t duplicate the machine. \(error.localizedDescription)" }
+        } catch { self.error = String(localized: "Couldn’t duplicate the machine. \(error.localizedDescription)") }
     }
 
     /// Fixed data for `--demo`, so the controls can be shown without a guest.

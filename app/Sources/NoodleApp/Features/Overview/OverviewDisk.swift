@@ -24,9 +24,9 @@ struct OverviewDisk: Equatable, Sendable {
     /// What Clean Up would remove, in plain words.
     var summary: String {
         var parts: [String] = []
-        if stoppedContainers > 0 { parts.append("\(stoppedContainers) stopped container\(stoppedContainers == 1 ? "" : "s")") }
-        if untaggedImages > 0 { parts.append("\(untaggedImages) untagged image\(untaggedImages == 1 ? "" : "s")") }
-        parts.append("unused networks")
+        if stoppedContainers > 0 { parts.append(stoppedContainers == 1 ? String(localized: "1 stopped container") : String(localized: "\(String(stoppedContainers)) stopped containers")) }
+        if untaggedImages > 0 { parts.append(untaggedImages == 1 ? String(localized: "1 untagged image") : String(localized: "\(String(untaggedImages)) untagged images")) }
+        parts.append(String(localized: "unused networks"))
         return parts.joined(separator: ", ")
     }
 }

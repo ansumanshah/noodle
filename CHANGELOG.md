@@ -4,6 +4,10 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+### Added
+
+- The Mac app follows your macOS language in Simplified Chinese, Brazilian Portuguese, Japanese, German and Spanish. The translations are machine made; corrections are welcome.
+
 ### Fixed
 
 - In **Jobs**, a job that ends while the page is open shows its result instead of staying on “Live log”.

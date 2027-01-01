@@ -137,7 +137,7 @@ struct LinuxMachineState: View {
     let machine: LinuxMachine
     let pending: String?
 
-    static func word(_ state: String) -> String { state == "incomplete" ? "Unfinished" : state.capitalized }
+    static func word(_ state: String) -> String { state == "incomplete" ? String(localized: "Unfinished") : Fmt.state(state) }
     private var color: Color {
         switch machine.state {
         case "running": Status.running

@@ -143,7 +143,7 @@ import NoodleCore
     func installAndRestart(env: AppEnvironment) async {
         guard status != .installing else { return }
         guard !env.macMachine.isActive else {
-            env.macMachine.error = "Shut down the macOS machine before restarting to update Noodle."
+            env.macMachine.error = String(localized: "Shut down the macOS machine before restarting to update Noodle.")
             env.showMainWindow(.macMachine)
             return
         }

@@ -137,10 +137,10 @@ struct SetupStepRow: View {
     }
     private var label: String {
         switch mark {
-        case .upcoming: "upcoming"
-        case .current: "current step"
-        case .done: "done"
-        case .failed: "needs attention"
+        case .upcoming: String(localized: "upcoming")
+        case .current: String(localized: "current step")
+        case .done: String(localized: "done")
+        case .failed: String(localized: "needs attention")
         }
     }
 }

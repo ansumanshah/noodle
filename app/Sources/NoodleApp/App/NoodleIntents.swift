@@ -7,9 +7,9 @@ enum AskNoodleError: LocalizedError {
     case emptyPrompt, noModel, empty
     var errorDescription: String? {
         switch self {
-        case .emptyPrompt: "Type a question to ask."
-        case .noModel: "No model is running and none is installed. Open Noodle, go to Models and download one."
-        case .empty: "The model returned no text."
+        case .emptyPrompt: String(localized: "Type a question to ask.")
+        case .noModel: String(localized: "No model is running and none is installed. Open Noodle, go to Models and download one.")
+        case .empty: String(localized: "The model returned no text.")
         }
     }
 }

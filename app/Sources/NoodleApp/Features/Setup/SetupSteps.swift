@@ -19,18 +19,18 @@ struct SetupPage: View {
 }
 
 extension SetupFlow {
-    static let reassurance = "Your current Docker setup stays as it is unless you choose otherwise."
+    static let reassurance = String(localized: "Your current Docker setup stays as it is unless you choose otherwise.")
 
     /// A title, and a line only where a decision needs one. A failure swaps in its cause and the next action.
     var header: (title: String, detail: String) {
         if stage == .failed, let problem { return (problem.title, problem.advice) }
         // Looking for tools shows the tools page before the first real step.
-        if stage == .detect { return ("Docker tools", Self.reassurance) }
+        if stage == .detect { return (String(localized: "Docker tools"), Self.reassurance) }
         switch current {
-        case .tools: return ("Docker tools", "Noodle fetches the docker command-line tools and checks them before installing.")
-        case .engine: return ("Default engine", Self.reassurance)
-        case .importItems: return ("Bring your Docker data", "Copy from an engine that is already running.")
-        case .first: return ("Your first container", "")
+        case .tools: return (String(localized: "Docker tools"), String(localized: "Noodle fetches the docker command-line tools and checks them before installing."))
+        case .engine: return (String(localized: "Default engine"), Self.reassurance)
+        case .importItems: return (String(localized: "Bring your Docker data"), String(localized: "Copy from an engine that is already running."))
+        case .first: return (String(localized: "Your first container"), "")
         }
     }
 }
@@ -93,7 +93,7 @@ struct SetupEnginePage: View {
             SetupChangesLine()
             VStack(alignment: .leading, spacing: Space.s) {
                 SetupList {
-                    SetupRadioRow(title: other.map { "Keep \($0.displayName) as my default" } ?? "Don’t change my default",
+                    SetupRadioRow(title: other.map { String(localized: "Keep \($0.displayName) as my default") } ?? String(localized: "Don’t change my default"),
                                   detail: String(localized: "Your Docker setup stays as it is. Use Noodle with "),
                                   code: "docker --context noodle", selected: !flow.useDefault) { flow.useDefault = false }
                     SetupRule()

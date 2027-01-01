@@ -41,8 +41,8 @@ extension ModelLibraryPolicy {
     ]
     /// Short honest labels for models that run, but not like the rest.
     static let notes: [String: String] = [
-        "hf.co/unsloth/Qwen4-35B-A3B-GGUF:UD-IQ1_S": "Big model · 1-bit · streams from disk", "hf.co/unsloth/Qwen4-35B-A3B-GGUF:UD-IQ2_XXS": "Big model · 2-bit · streams from disk",
-        "hf.co/unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M": "Big model · 4-bit · streams from disk",
+        "hf.co/unsloth/Qwen4-35B-A3B-GGUF:UD-IQ1_S": String(localized: "Big model · 1-bit · streams from disk"), "hf.co/unsloth/Qwen4-35B-A3B-GGUF:UD-IQ2_XXS": String(localized: "Big model · 2-bit · streams from disk"),
+        "hf.co/unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M": String(localized: "Big model · 4-bit · streams from disk"),
     ]
     /// Measured minimum memory in GiB for models whose experts and n-gram table stream from disk: the formula calls them
     /// too big, but they load from this much memory (ADR 0025; website `streamsFromDiskMinGB`).
@@ -58,14 +58,19 @@ extension ModelLibraryPolicy {
     static func fitReason(_ fit: ModelFit?, totalMemory: UInt64 = ProcessInfo.processInfo.physicalMemory) -> String? {
         guard let fit, fit.tier == .big else { return nil }
         let usable = max(3, Int(totalMemory >> 30) - 5)
-        return "Needs \(String(format: "%.1f", fit.neededGB)) GB of memory; this Mac can give models about \(usable) GB"
+        return String(localized: "Needs \(String(format: "%.1f", fit.neededGB)) GB of memory; this Mac can give models about \(usable) GB")
     }
 
     /// With no containers holding memory, only "too big" is worth a label: the tier sections say the rest.
     static func budgetLabel(_ model: LocalModel, totalMemory: UInt64, containerBytes: UInt64) -> String? {
         guard model.bytes > 0 else { return nil }
         let fit = ModelMemoryBudget.fit(model, totalMemory: totalMemory, containerBytes: containerBytes)
-        return containerBytes > 0 || fit == .tooBig ? fit.label : nil
+        guard containerBytes > 0 || fit == .tooBig else { return nil }
+        return switch fit {
+        case .fits: String(localized: "Fits")
+        case .fitsIfContainersStop: String(localized: "Fits if you stop containers")
+        case .tooBig: String(localized: "Too big for this Mac")
+        }
     }
 
     /// GB per second by chip (website `bandwidth`).

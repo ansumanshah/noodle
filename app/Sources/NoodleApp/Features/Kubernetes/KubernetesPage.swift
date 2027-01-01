@@ -126,7 +126,7 @@ struct KubernetesPage: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Local cluster").font(.title3.weight(.semibold))
                     HStack(spacing: 8) {
-                        StatePill(state: snapshot.state.lowercased(), pending: store.action?.progress)
+                        StatePill(state: snapshot.pillState, pending: store.action?.progress, label: snapshot.state)
                     }
                 }
                 Spacer()
@@ -162,7 +162,7 @@ struct KubernetesPage: View {
                 Button("Use noodle Context", systemImage: "checkmark.circle.fill") { confirmation = .context }
                     .disabled(disabled || !snapshot.hasKubeconfig || !snapshot.daemonRunning)
             }
-            Text(snapshot.kubeconfig).font(.callout.monospaced()).textSelection(.enabled)
+            Text(snapshot.kubeconfig).font(.callout.monospaced()).unhyphenated().textSelection(.enabled)
             Text(snapshot.hasKubeconfig ? "Use Context adds noodle to ~/.kube/config and makes it current." :
                     "Start Kubernetes to create its isolated kubeconfig.")
                 .font(.callout).foregroundStyle(.secondary)

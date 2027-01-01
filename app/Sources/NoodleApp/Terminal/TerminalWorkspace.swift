@@ -170,7 +170,7 @@ final class TerminalWorkspace {
     var selected: TerminalTab? { tabs.first { $0.id == selectedTab } }
 
     func open(container: ContainerSummary? = nil) {
-        let tab = TerminalTab(title: container?.name ?? "Shell", launch: nil, demo: demo)
+        let tab = TerminalTab(title: container?.name ?? String(localized: "Shell"), launch: nil, demo: demo)
         tabs.append(tab)
         selectedTab = tab.id
         isOpen = true

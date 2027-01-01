@@ -20,9 +20,9 @@ struct ImagesPage: View {
         let selectedImage = tagIDs.count == 1 ? ImageGrouping.image(for: tagIDs[0], in: rows) : nil
         HStack(spacing: 0) {
             ResourceShell(env: env, loaded: model.loaded, isEmpty: model.items.isEmpty, search: q, noMatches: rows.isEmpty,
-                          empty: ResourceEmpty(symbol: "square.3.layers.3d", title: "No images",
-                                               message: "Pull one from Docker Hub or any registry. Images you build or pull from the terminal show up here too.",
-                                               action: showPull ? nil : ("Pull Image", env.demo, { showPull = true })),
+                          empty: ResourceEmpty(symbol: "square.3.layers.3d", title: String(localized: "No images"),
+                                               message: String(localized: "Pull one from Docker Hub or any registry. Images you build or pull from the terminal show up here too."),
+                                               action: showPull ? nil : (String(localized: "Pull Image"), env.demo, { showPull = true })),
                           summary: Fmt.count(model.items.count, "image"), error: $model.actionError) {
                 ImagesTable(rows: ImageGrouping.visible(rows, expanded: open),
                             selection: $selection, narrow: $narrow, grouped: $grouped,

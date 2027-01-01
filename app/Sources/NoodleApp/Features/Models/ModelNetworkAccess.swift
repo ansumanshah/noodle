@@ -128,18 +128,24 @@ struct ModelNetworkCard: View {
         } else if !access.busy {
             Label("This Mac is not on a network right now.", systemImage: "wifi.slash").font(.callout).foregroundStyle(.secondary)
         }
-        HStack(spacing: Control.gap) {
-            Button("Chat on Your Phone…", systemImage: "qrcode") { showPhone = true }.buttonStyle(.primaryAction)
-                .help("Shows a code to scan with your phone’s camera")
-            Button(copiedKey ? "Copied" : "Copy Key", systemImage: copiedKey ? "checkmark" : "key") {
-                copyToPasteboard(access.key, concealed: true)
-                copiedKey = true
-            }
-            .buttonStyle(.neutralAction).disabled(access.key.isEmpty)
-            .contentTransition(.symbolEffect(.replace))
-            Button("New Key…") { askNewKey = true }.buttonStyle(.neutralAction)
-                .help("Cuts off every device that has the old key")
+        // Longer languages do not fit one row in a narrow window.
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: Control.gap) { actions }
+            VStack(alignment: .leading, spacing: Control.gap) { actions }
         }
         .disabled(access.demo || access.busy)
+    }
+
+    @ViewBuilder private var actions: some View {
+        Button("Chat on Your Phone…", systemImage: "qrcode") { showPhone = true }.buttonStyle(.primaryAction)
+            .help("Shows a code to scan with your phone’s camera")
+        Button(copiedKey ? "Copied" : "Copy Key", systemImage: copiedKey ? "checkmark" : "key") {
+            copyToPasteboard(access.key, concealed: true)
+            copiedKey = true
+        }
+        .buttonStyle(.neutralAction).disabled(access.key.isEmpty)
+        .contentTransition(.symbolEffect(.replace))
+        Button("New Key…") { askNewKey = true }.buttonStyle(.neutralAction)
+            .help("Cuts off every device that has the old key")
     }
 }

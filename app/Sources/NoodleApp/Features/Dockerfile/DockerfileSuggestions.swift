@@ -32,7 +32,7 @@ struct DockerfileSuggestions: View {
                 if let line = finding.line {
                     Text("Line \(line)").font(.callout).foregroundStyle(.secondary).monospacedDigit()
                 } else {
-                    Text(".dockerignore").font(.callout.monospaced()).foregroundStyle(.secondary)
+                    Text(".dockerignore").font(.callout.monospaced()).unhyphenated().foregroundStyle(.secondary)
                 }
             }
             Text(finding.localizedReason).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
@@ -63,7 +63,7 @@ struct DockerfileFixReview: View {
                     ForEach(Array(diff.removed.enumerated()), id: \.offset) { Text("- " + $0.element).foregroundStyle(Status.errorInk) }
                     ForEach(Array(diff.added.enumerated()), id: \.offset) { Text("+ " + $0.element).foregroundStyle(Status.runningInk) }
                 }
-                .font(.callout.monospaced()).textSelection(.enabled).fixedSize()
+                .font(.callout.monospaced()).unhyphenated().textSelection(.enabled).fixedSize()
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .box(padding: Space.m)

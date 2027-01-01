@@ -52,19 +52,30 @@ struct TaskDetail: View {
             Text(task.task).font(.title3.weight(.semibold)).lineLimit(6).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
             Text("\((task.folder as NSString).abbreviatingWithTildeInPath) · \(task.startedAt.formatted(date: .abbreviated, time: .shortened))")
                 .font(.callout).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
-            HStack(spacing: Space.s) {
-                Label(store.status(task), systemImage: "circle.fill").labelStyle(TaskStatusLabelStyle(color: store.color(task)))
-                if isRunning { Text(task.startedAt, style: .timer).monospacedDigit().foregroundStyle(.secondary).accessibilityLabel("Running for") }
-                Text(cost).foregroundStyle(.secondary)
-                Spacer(minLength: 0)
-                if task.id == store.current {
-                    Button("Stop") { store.stop() }.buttonStyle(.neutralAction).foregroundStyle(Status.errorInk)
-                } else if !isRunning {
-                    if task.status != .applied { Button("Try Again…", action: again).buttonStyle(.neutralAction).disabled(store.demo || store.work != nil) }
-                    Button("Remove…", action: remove).buttonStyle(.neutralAction).disabled(store.demo)
+            // The status and the buttons take two rows when a narrow window cannot hold both on one.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Space.s) { statusLine; Spacer(minLength: 0); actions }
+                VStack(alignment: .leading, spacing: Space.s) {
+                    HStack(spacing: Space.s) { statusLine }
+                    HStack(spacing: Space.s) { actions }
                 }
             }
             .font(.callout)
+        }
+    }
+
+    @ViewBuilder private var statusLine: some View {
+        Label(store.status(task), systemImage: "circle.fill").labelStyle(TaskStatusLabelStyle(color: store.color(task)))
+        if isRunning { Text(task.startedAt, style: .timer).monospacedDigit().foregroundStyle(.secondary).accessibilityLabel("Running for") }
+        Text(cost).foregroundStyle(.secondary)
+    }
+
+    @ViewBuilder private var actions: some View {
+        if task.id == store.current {
+            Button("Stop") { store.stop() }.buttonStyle(.neutralAction).foregroundStyle(Status.errorInk)
+        } else if !isRunning {
+            if task.status != .applied { Button("Try Again…", action: again).buttonStyle(.neutralAction).disabled(store.demo || store.work != nil) }
+            Button("Remove…", action: remove).buttonStyle(.neutralAction).disabled(store.demo)
         }
     }
 

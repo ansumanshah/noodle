@@ -64,7 +64,7 @@ extension FooterChip {
         // Count chips: the badge is the count, the words are lowercase and follow it ("7 containers running").
         case .linuxVM:
             guard let n = badge else {
-                return running ? String(localized: "no containers running") : String(localized: "containers") + " " + state
+                return running ? String(localized: "no containers running") : String(localized: "containers \(state)")
             }
             return n == 1 ? String(localized: "container running") : String(localized: "containers running")
         case .machines:

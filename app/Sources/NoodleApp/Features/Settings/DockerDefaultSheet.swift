@@ -23,14 +23,15 @@ struct DockerDefaultPlan: Equatable {
         guard let inventory = source?.inventory, !copyKinds.isEmpty else { return nil }
         let parts = copyKinds.map { kind -> String in
             let count = kind.count(in: inventory)
-            let noun: String = switch kind {
-            case .images: count == 1 ? "tagged image" : "tagged images"
-            case .volumes: count == 1 ? "volume" : "volumes"
-            case .containers: count == 1 ? "stopped container" : "stopped containers"
+            return switch kind {
+            case .images: count == 1 ? String(localized: "1 tagged image") : String(localized: "\(String(count)) tagged images")
+            case .volumes: Fmt.count(count, "volume")
+            case .containers: count == 1 ? String(localized: "1 stopped container") : String(localized: "\(String(count)) stopped containers")
             }
-            return "\(count) \(noun)"
         }
-        return parts.count > 1 ? parts.dropLast().joined(separator: ", ") + " and " + parts[parts.count - 1] : parts[0]
+        guard parts.count > 1 else { return parts[0] }
+        let list = parts.dropLast().joined(separator: ", ")
+        return String(localized: "\(list) and \(parts[parts.count - 1])")
     }
 }
 
@@ -64,7 +65,7 @@ struct DockerDefaultSheet: View {
                 if plan?.contextMissing == true {
                     Button("Add Context Only") { run(addContextOnly) }
                         .disabled(working != nil || env.demo)
-                        .help("Adds the noodle context and keeps \(plan?.currentName ?? "your engine") as the default.")
+                        .help("Adds the noodle context and keeps \(plan?.currentName ?? String(localized: "your engine")) as the default.")
                 }
                 Spacer()
                 // The switch is two short commands and is not interrupted halfway. Only the copy can be stopped.
@@ -116,7 +117,7 @@ struct DockerDefaultSheet: View {
         }
     }
 
-    private func fact(_ label: String, _ text: String) -> some View {
+    private func fact(_ label: LocalizedStringKey, _ text: LocalizedStringKey) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             Text(label).font(.callout.weight(.semibold)).frame(width: 62, alignment: .leading)
             Text(text).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
@@ -150,35 +151,35 @@ struct DockerDefaultSheet: View {
     }
 
     private func addContextOnly() async -> String? {
-        working = "Adding the noodle context…"
+        working = String(localized: "Adding the noodle context…")
         let paths = env.paths
         guard let docker = await blocking({ SetupProbe.discovery(paths).docker() }) else {
-            return "Docker CLI unavailable. Run noodle tools install."
+            return String(localized: "Docker CLI unavailable. Run noodle tools install.")
         }
         let added = await DockerSettingsCommands.addContext(docker: docker, socket: paths.socket.path)
         await env.sync.refreshDockerTarget()
-        return added.code == 0 ? nil : DockerSettingsCommands.message(added, fallback: "Could not add the noodle context.")
+        return added.code == 0 ? nil : DockerSettingsCommands.message(added, fallback: String(localized: "Could not add the noodle context."))
     }
 
     private func switchAndCopy() async -> String? {
         guard let plan else { return nil }
-        working = "Switching docker to Noodle…"
+        working = String(localized: "Switching docker to Noodle…")
         let paths = env.paths
         guard let docker = await blocking({ SetupProbe.discovery(paths).docker() }) else {
-            return "Docker CLI unavailable. Run noodle tools install."
+            return String(localized: "Docker CLI unavailable. Run noodle tools install.")
         }
         let switched = await DockerSettingsCommands.selectContext("noodle", docker: docker, socket: paths.socket.path)
         await env.sync.refreshDockerTarget()
         guard switched.code == 0 else {
-            return DockerSettingsCommands.message(switched, fallback: "Could not switch the Docker context.")
+            return DockerSettingsCommands.message(switched, fallback: String(localized: "Could not switch the Docker context."))
         }
         guard copy, let source = plan.source, !plan.copyKinds.isEmpty, !Task.isCancelled else { return nil }
         copying = true
-        working = "Copying from \(source.displayName). docker already goes to Noodle, so you can keep working."
+        working = String(localized: "Copying from \(source.displayName). docker already goes to Noodle, so you can keep working.")
         let result = await SetupImportInvocation.run("unix://" + source.socket, flags: plan.copyKinds.map(\.flag))
         await env.sync.refreshNow()
         if result.code == 0 || Task.isCancelled { return nil }
-        return "docker now goes to Noodle, but the copy did not finish. Retry it in Settings, Import.\n"
-            + DockerSettingsCommands.message(result, fallback: "The copy failed.")
+        return String(localized: "docker now goes to Noodle, but the copy did not finish. Retry it in Settings, Import.") + "\n"
+            + DockerSettingsCommands.message(result, fallback: String(localized: "The copy failed."))
     }
 }

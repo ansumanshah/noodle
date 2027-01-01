@@ -63,7 +63,7 @@ struct SettingsNetworkSections: View {
                 get: { store.showInFinder },
                 set: { on in Task { await store.setShowInFinder(on, env: env) } }))
                 .accessibilityLabel("Show Noodle in Finder")
-            LabeledContent("Status", value: store.finder.mounted ? "Mounted, read-only" : (store.finder.url == nil ? "Off" : "On, not mounted"))
+            LabeledContent("Status", value: store.finder.mounted ? String(localized: "Mounted, read-only") : (store.finder.url == nil ? String(localized: "Off") : String(localized: "On, not mounted")))
             if let path = store.finder.mountpoint {
                 Text(path).font(.caption).textSelection(.enabled)
             }
@@ -92,7 +92,7 @@ struct SettingsNetworkSections: View {
                 SecureField("HTTP proxy URL", text: Binding(
                     get: { store.proxy.url ?? "" },
                     set: { store.proxy.url = $0.isEmpty ? nil : $0 }))
-                LabeledContent("HTTPS proxy", value: "Uses the same HTTP proxy URL")
+                LabeledContent("HTTPS proxy", value: String(localized: "Uses the same HTTP proxy URL"))
                 TextField("Skip proxy for (comma separated)", text: Binding(
                     get: { store.proxy.exceptions.joined(separator: ", ") },
                     set: { store.proxy.exceptions = $0.split(separator: ",").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty } }))

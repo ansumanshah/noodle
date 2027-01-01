@@ -95,7 +95,7 @@ struct ModelConnections: View {
                 GridRow {
                     label("API key")
                     HStack(spacing: 12) {
-                        Text(shownKey ?? "••••••••••••••••••••").font(.callout.monospaced()).textSelection(.enabled)
+                        Text(shownKey ?? "••••••••••••••••••••").font(.callout.monospaced()).unhyphenated().textSelection(.enabled)
                             .lineLimit(1).truncationMode(.middle).accessibilityLabel(shownKey == nil ? "API key hidden" : "API key")
                         Spacer(minLength: 8)
                         if let shownKey {
@@ -114,7 +114,7 @@ struct ModelConnections: View {
                 if let id = store.status.model {
                     GridRow {
                         label("Model ID")
-                        Text(id).font(.callout.monospaced()).textSelection(.enabled)
+                        Text(id).font(.callout.monospaced()).unhyphenated().textSelection(.enabled)
                             .lineLimit(2).truncationMode(.middle).frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }
@@ -131,7 +131,7 @@ struct ModelConnections: View {
         .cardSurface()
     }
 
-    private func label(_ text: String) -> some View {
+    private func label(_ text: LocalizedStringKey) -> some View {
         Text(text).font(.caption.weight(.medium)).foregroundStyle(.secondary)
     }
 
@@ -165,7 +165,7 @@ struct ModelConnections: View {
                 Divider()
                 ScrollView(.horizontal) {
                     Text(code)
-                        .font(.system(size: 12, design: .monospaced)).textSelection(.enabled)
+                        .font(.system(size: 12, design: .monospaced)).unhyphenated().textSelection(.enabled)
                         .padding(Space.panel).frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .background(Color.secondary.opacity(0.07))

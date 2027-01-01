@@ -41,7 +41,7 @@ struct ToolServerDetail: View {
                     .toggleStyle(.tintedSwitch).disabled(store.demo)
             }
             Text(server.source == .image ? "\(server.image) \(server.commandLine)" : server.commandLine)
-                .font(.caption.monospaced()).foregroundStyle(.secondary).textSelection(.enabled).lineLimit(3)
+                .font(.caption.monospaced()).unhyphenated().foregroundStyle(.secondary).textSelection(.enabled).lineLimit(3)
             HStack(spacing: Control.gap) {
                 if phase == .running || phase.isBusy {
                     Button("Stop", systemImage: "stop.fill") { Task { await store.stop(server.id) } }
@@ -113,7 +113,7 @@ struct ToolServerDetail: View {
             ForEach(server.tools) { tool in
                 HStack(spacing: Space.m) {
                     VStack(alignment: .leading, spacing: 0) {
-                        Text(tool.shownName).font(.callout.monospaced())
+                        Text(tool.shownName).font(.callout.monospaced()).unhyphenated()
                         Text(ChatAgentPolicy.visible(tool.description)).font(.caption).foregroundStyle(.secondary).lineLimit(2)
                             .help(tool.description)
                     }

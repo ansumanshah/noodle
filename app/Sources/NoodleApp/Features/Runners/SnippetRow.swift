@@ -13,7 +13,7 @@ struct SnippetRow: View {
             Text(label)
             Spacer()
             HStack(spacing: Space.s) {
-                Text(text).font(.callout.monospaced()).textSelection(.enabled)
+                Text(text).font(.callout.monospaced()).unhyphenated().textSelection(.enabled)
                 Button(copied ? "Copied" : "Copy", systemImage: copied ? "checkmark" : "doc.on.doc") {
                     copyToPasteboard(text)
                     copied = true

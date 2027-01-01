@@ -86,7 +86,7 @@ struct RunnersPage: View {
 
     private var headline: LocalizedStringKey {
         if !on { return "Runners are off" }
-        if !state.running.isEmpty { return "Running \(Fmt.count(state.running.count, "job"))" }
+        if !state.running.isEmpty { return state.running.count == 1 ? "Running 1 job" : "Running \(state.running.count) jobs" }
         return state.queue?.isEmpty == false ? "Jobs queued" : "Waiting for jobs"
     }
 
@@ -100,7 +100,7 @@ struct RunnersPage: View {
                             Text(verbatim: item.repo).lineLimit(1).truncationMode(.middle)
                             Spacer(minLength: Space.xs)
                             Text(verbatim: item.kind == .linux ? "Linux" : "macOS")
-                            Text(verbatim: Fmt.count(item.queued, "job")).monospacedDigit()
+                            Text(item.queued == 1 ? "1 job" : "\(item.queued) jobs").monospacedDigit()
                         }
                         Text(verbatim: item.explanation).font(.callout).foregroundStyle(.secondary)
                     }

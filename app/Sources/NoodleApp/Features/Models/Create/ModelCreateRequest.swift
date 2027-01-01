@@ -8,7 +8,7 @@ enum ModelCreateKind: String, CaseIterable, Identifiable, Codable, Sendable {
 
     var title: String {
         switch self {
-        case .image: String(localized: "Image")
+        case .image: String(localized: "models.picture-one", defaultValue: "Image")
         case .speech: String(localized: "Speech")
         case .video: String(localized: "Video")
         }

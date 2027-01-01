@@ -39,7 +39,7 @@ struct StatsTab: View {
                                 .font(.callout).foregroundStyle(.secondary).monospacedDigit()
                         }
                         Card(title: String(localized: "Processes"), symbol: "list.number", minHeight: 130) {
-                            bigNumber("\(s.pids) processes")
+                            bigNumber(String(localized: "\(String(s.pids)) processes"))
                             spark(model.samples, value: { Double($0.pids) }, tint: WorkspaceStyle.accent)
                         }
                     }

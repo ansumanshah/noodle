@@ -24,7 +24,7 @@ struct RunnerJobDetail: View {
                         Link("Open on GitHub", destination: url).font(.callout).fixedSize()
                     }
                 }
-                Text("\(job.repo) · \(job.kind == .macos ? "macOS" : "Linux") · \(job.conclusion ?? "no result") · \(RunnerRows.duration(job.seconds))")
+                Text("\(job.repo) · \(job.kind == .macos ? "macOS" : "Linux") · \(job.conclusion ?? String(localized: "no result")) · \(RunnerRows.duration(job.seconds))")
                     .font(.callout).foregroundStyle(.secondary).textSelection(.enabled)
                 if let step = job.failedStep {
                     Text("Failed at: \(step)").foregroundStyle(Status.errorInk).textSelection(.enabled).lineLimit(3)

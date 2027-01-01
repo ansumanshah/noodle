@@ -59,7 +59,7 @@ struct ChatAgentReview: View {
             case nil: EmptyView()
             }
             if shown == change.path, let workspace = agent.workspace {
-                Text(workspace.diff(change)).font(.caption.monospaced()).textSelection(.enabled)
+                Text(workspace.diff(change)).font(.caption.monospaced()).unhyphenated().textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading).padding(Space.s)
                     .background(.quaternary.opacity(0.5), in: .rect(cornerRadius: Radius.control, style: .continuous))
                     .transition(.opacity)

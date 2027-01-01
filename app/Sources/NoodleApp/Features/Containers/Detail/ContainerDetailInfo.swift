@@ -12,13 +12,13 @@ struct InfoTab: View {
         Form {
             Section("Container") {
                 LabeledContent("Image", value: container.image)
-                LabeledContent("ID") { Text(container.id).font(.callout.monospaced()).textSelection(.enabled) }
+                LabeledContent("ID") { Text(container.id).font(.callout.monospaced()).unhyphenated().textSelection(.enabled) }
             }
             if container.isRunning, let stats {
                 Section("Resource snapshot") {
                     LabeledContent("CPU", value: Fmt.percent(stats.cpuPercent))
                     LabeledContent("Memory", value: "\(Fmt.bytes(stats.memoryBytes)) / \(Fmt.bytes(stats.memoryLimit))")
-                    LabeledContent("Network", value: "\(Fmt.bytes(stats.netRx)) in · \(Fmt.bytes(stats.netTx)) out")
+                    LabeledContent("Network", value: String(localized: "\(Fmt.bytes(stats.netRx)) in · \(Fmt.bytes(stats.netTx)) out"))
                     LabeledContent("Processes", value: String(stats.pids))
                 }
             }
@@ -36,9 +36,9 @@ struct InfoTab: View {
                 Section("Overview") {
                     LabeledContent("Status", value: container.status)
                     if !d.command.isEmpty {
-                        LabeledContent("Command") { Text(d.command).font(.body.monospaced()).textSelection(.enabled) }
+                        LabeledContent("Command") { Text(d.command).font(.body.monospaced()).unhyphenated().textSelection(.enabled) }
                     }
-                    if let w = d.config?.workingDir, !w.isEmpty { LabeledContent("Working directory") { Text(w).font(.body.monospaced()).textSelection(.enabled) } }
+                    if let w = d.config?.workingDir, !w.isEmpty { LabeledContent("Working directory") { Text(w).font(.body.monospaced()).unhyphenated().textSelection(.enabled) } }
                     if let u = d.config?.user, !u.isEmpty { LabeledContent("User", value: u) }
                     LabeledContent("Created", value: Fmt.ago(container.created))
                     if container.isRunning, let pid = d.state?.pid, pid > 0 { LabeledContent("PID", value: String(pid)) }
@@ -48,7 +48,7 @@ struct InfoTab: View {
                     Section("Networks") {
                         ForEach(nets.keys.sorted(), id: \.self) { name in
                             if let address = nets[name]?.ipAddress, !address.isEmpty {
-                                LabeledContent(name) { Text(address).font(.body.monospaced()).textSelection(.enabled) }
+                                LabeledContent(name) { Text(address).font(.body.monospaced()).unhyphenated().textSelection(.enabled) }
                             } else {
                                 Text(name)
                             }
@@ -60,7 +60,7 @@ struct InfoTab: View {
                         ForEach(mounts) { m in
                             LabeledContent {
                                 HStack {
-                                    Text(m.destination ?? "").font(.body.monospaced()).textSelection(.enabled)
+                                    Text(m.destination ?? "").font(.body.monospaced()).unhyphenated().textSelection(.enabled)
                                     if let folder = m.hostFolder {
                                         Button("Show in Finder", systemImage: "folder") {
                                             NSWorkspace.shared.activateFileViewerSelecting([folder])
@@ -69,7 +69,7 @@ struct InfoTab: View {
                                 }
                             } label: {
                                 Text(m.name ?? m.source ?? "").lineLimit(1).truncationMode(.middle)
-                                Text((m.type ?? "").capitalized + (m.rw == false ? " · read-only" : "")).foregroundStyle(.secondary)
+                                Text(m.rw == false ? String(localized: "\((m.type ?? "").capitalized) · read-only") : (m.type ?? "").capitalized).foregroundStyle(.secondary)
                             }
                         }
                     }
@@ -79,7 +79,7 @@ struct InfoTab: View {
                         Toggle("Environment (\(envs.count))", isOn: $showEnv).toggleStyle(.button)
                         if showEnv {
                             ForEach(envs, id: \.self) { e in
-                                Text(e).font(.callout.monospaced()).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
+                                Text(e).font(.callout.monospaced()).unhyphenated().textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
                             }
                         }
                     }
@@ -122,7 +122,7 @@ struct PortRow: View {
                 Text(port.publicPort == nil ? "not published" : "localhost:\(port.publicPort ?? 0)").foregroundStyle(.tertiary)
             }
         } label: {
-            Text(verbatim: "\(port.privatePort)/\(port.type)").font(.body.monospaced())
+            Text(verbatim: "\(port.privatePort)/\(port.type)").font(.body.monospaced()).unhyphenated()
         }
     }
 }

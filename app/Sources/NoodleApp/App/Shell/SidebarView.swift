@@ -184,7 +184,7 @@ struct SidebarView: View {
 
     private func detail(_ route: Route) -> String? {
         switch route {
-        case .library: libraryBadge.map { "Downloading " + $0.dropFirst(2) }
+        case .library: libraryBadge.map { String(localized: "Downloading \(String($0.dropFirst(2)))") }
         case .containers: String(localized: "\(env.containers.runningCount) running")
         default: nil
         }

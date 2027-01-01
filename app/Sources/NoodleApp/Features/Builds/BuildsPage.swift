@@ -35,7 +35,7 @@ struct BuildsPage: View {
                             BuildStatusGlyph(status: record.status)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(record.title).lineLimit(1)
-                                Text(record.status.capitalized)
+                                Text(buildStatusText(record.status))
                                     .font(.callout).foregroundStyle(.secondary)
                             }
                         }
@@ -73,8 +73,8 @@ struct BuildsPage: View {
                             .accessibilityAddTraits(.isHeader)
                     }
                     Grid(alignment: .leading, horizontalSpacing: Space.m, verticalSpacing: Space.s) {
-                        GridRow { Text("Status").foregroundStyle(.secondary); Text(record.status.capitalized) }
-                        GridRow { Text("ID").foregroundStyle(.secondary); Text(record.id).font(.callout.monospaced()) }
+                        GridRow { Text("Status").foregroundStyle(.secondary); Text(buildStatusText(record.status)) }
+                        GridRow { Text("ID").foregroundStyle(.secondary); Text(record.id).font(.callout.monospaced()).unhyphenated() }
                         GridRow { Text("Started").foregroundStyle(.secondary); Text(Fmt.moment(record.startedAt)) }
                         GridRow { Text("Finished").foregroundStyle(.secondary); Text(record.endedAt.map { Fmt.moment($0) } ?? String(localized: "In progress")) }
                         GridRow { Text("Duration").foregroundStyle(.secondary); Text("\(record.duration, format: .number.precision(.fractionLength(2))) s").monospacedDigit() }
@@ -92,11 +92,11 @@ struct BuildsPage: View {
                                 set: { if $0 { expandedSteps.insert(step.id) } else { expandedSteps.remove(step.id) } }
                             )) {
                                 Text(step.output.joined(separator: "\n"))
-                                    .font(.callout.monospaced()).frame(maxWidth: .infinity, alignment: .leading)
+                                    .font(.callout.monospaced()).unhyphenated().frame(maxWidth: .infinity, alignment: .leading)
                                     .padding(.vertical, Space.xxs)
                             } label: {
                                 HStack {
-                                    Text("#\(step.id) \(step.title.isEmpty ? "Step" : step.title)").lineLimit(2)
+                                    Text("#\(step.id) \(step.title.isEmpty ? String(localized: "Step") : step.title)").lineLimit(2)
                                     Spacer()
                                     Text([step.status, step.duration].compactMap { $0 }.joined(separator: " · "))
                                         .foregroundStyle(.secondary)
@@ -105,8 +105,8 @@ struct BuildsPage: View {
                         }
                     }
                     Text("Build log").font(.headline)
-                    Text(record.log.flatMap { $0.isEmpty ? nil : $0 } ?? "No log was captured.")
-                        .font(.callout.monospaced()).frame(maxWidth: .infinity, alignment: .leading)
+                    Text(record.log.flatMap { $0.isEmpty ? nil : $0 } ?? String(localized: "No log was captured."))
+                        .font(.callout.monospaced()).unhyphenated().frame(maxWidth: .infinity, alignment: .leading)
                         .box(padding: Space.m)
                 }
                 .textSelection(.enabled)
@@ -115,6 +115,17 @@ struct BuildsPage: View {
         } else {
             EmptyState(symbol: "hammer", title: String(localized: "Select a build"), message: "", compact: true)
         }
+    }
+}
+
+/// The engine's status word as people read it. The glyph still matches the raw word.
+private func buildStatusText(_ status: String) -> String {
+    switch status {
+    case "running": String(localized: "Running")
+    case "success": String(localized: "Success")
+    case "failed": String(localized: "Failed")
+    case "cancelled": String(localized: "Cancelled")
+    default: status.capitalized
     }
 }
 

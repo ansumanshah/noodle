@@ -11,11 +11,20 @@ struct LinuxMachineDetail: View {
     private var info: LinuxMachineInfo? { store.info[machine.name] }
     private var pending: String? { store.pending[machine.name] }
     private var usable: Bool { machine.state != "incomplete" }
-    private var accessRows: [(label: String, value: String, noun: String)] {
-        var rows: [(String, String, String)] = []
-        if usable { rows.append(("Shell", machine.shellCommand, "shell command")) }
-        if machine.isRunning, let address = info?.address { rows.append(("IP", address, "IP address")) }
-        if let share = info?.sharedFolder { rows.append(("Shared folder", share, "shared folder path")) }
+    private var accessRows: [CopyRow] {
+        var rows: [CopyRow] = []
+        if usable {
+            rows.append(CopyRow(label: String(localized: "Shell"), value: machine.shellCommand, copyLabel: String(localized: "Copy shell command"),
+                                menuLabel: String(localized: "Copy Shell Command"), isCommand: true))
+        }
+        if machine.isRunning, let address = info?.address {
+            rows.append(CopyRow(label: String(localized: "IP"), value: address, copyLabel: String(localized: "Copy IP address"),
+                                menuLabel: String(localized: "Copy Ip Address")))
+        }
+        if let share = info?.sharedFolder {
+            rows.append(CopyRow(label: String(localized: "Shared folder"), value: share, copyLabel: String(localized: "Copy shared folder path"),
+                                menuLabel: String(localized: "Copy Shared Folder Path")))
+        }
         return rows
     }
 
@@ -28,7 +37,7 @@ struct LinuxMachineDetail: View {
                         VStack(spacing: 0) {
                             ForEach(Array(accessRows.enumerated()), id: \.offset) { index, row in
                                 if index > 0 { Divider().padding(.leading, 138) }
-                                CopyRow(label: row.label, value: row.value, noun: row.noun)
+                                row
                             }
                         }
                         .box(padding: 0)
@@ -75,7 +84,7 @@ struct LinuxMachineDetail: View {
         VStack(alignment: .leading, spacing: Space.s + 2) {
             resource("CPUs", "\(machine.cpus)")
             resource("Memory", machine.memoryText)
-            resource("Disk", info?.diskUsed.map { "\($0) used of \(machine.diskText)" } ?? machine.diskText)
+            resource("Disk", info?.diskUsed.map { String(localized: "\($0) used of \(machine.diskText)") } ?? machine.diskText)
         }
         .monospacedDigit()
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -84,7 +93,7 @@ struct LinuxMachineDetail: View {
         .accessibilityLabel("Resources: \(machine.cpus) CPUs, \(machine.memoryText) memory, \(diskText)")
     }
 
-    private func resource(_ label: String, _ value: String) -> some View {
+    private func resource(_ label: LocalizedStringKey, _ value: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: Space.m) {
             // Same fixed 110 pt column as the Shell and IP rows, so both cards' values start at one edge.
             Text(label).foregroundStyle(.secondary).lineLimit(1).frame(width: 110, alignment: .leading)
@@ -93,8 +102,8 @@ struct LinuxMachineDetail: View {
     }
 
     private var diskText: String {
-        guard let used = info?.diskUsed else { return "\(machine.diskText) disk" }
-        return "\(used) used of \(machine.diskText) disk"
+        guard let used = info?.diskUsed else { return String(localized: "\(machine.diskText) disk") }
+        return String(localized: "\(used) used of \(machine.diskText) disk")
     }
 
     /// Labels when they fit; icon-only (with the label as help and accessibility name) in a narrow detail pane.
@@ -121,7 +130,7 @@ struct LinuxMachineDetail: View {
     }
 
     @ViewBuilder
-    private func action(_ title: String, _ symbol: String, _ tint: Color, _ labels: Bool,
+    private func action(_ title: LocalizedStringKey, _ symbol: String, _ tint: Color, _ labels: Bool,
                         _ perform: @escaping () -> Void) -> some View {
         if labels {
             Button(title, systemImage: symbol, action: perform).buttonStyle(ControlButtonStyle(tint: tint))

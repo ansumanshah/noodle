@@ -57,7 +57,7 @@ struct ModelPromptEditor: NSViewRepresentable {
         tv.textContainer?.lineFragmentPadding = ModelComposerMetrics.lineFragmentPadding
         tv.autoresizingMask = [.width]
         tv.string = text
-        tv.setAccessibilityLabel("Ask a question")
+        tv.setAccessibilityLabel(String(localized: "Ask a question"))
         tv.setAccessibilityIdentifier("model-prompt-editor")
         tv.onCompositionChanged = { [weak coordinator] in coordinator?.textChanged() }
         tv.onLayout = { [weak coordinator] in coordinator?.recomputeHeight() }

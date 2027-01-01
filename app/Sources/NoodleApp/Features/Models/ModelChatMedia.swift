@@ -48,7 +48,7 @@ enum ModelChatMedia {
 
     static func videoClip(from url: URL) async throws -> ModelVideoClip {
         let asset = AVURLAsset(url: url)
-        guard try await !asset.loadTracks(withMediaType: .video).isEmpty else { throw Failure("This file has no video.") }
+        guard try await !asset.loadTracks(withMediaType: .video).isEmpty else { throw Failure(String(localized: "This file has no video.")) }
         let duration = try await asset.load(.duration).seconds
         let generator = AVAssetImageGenerator(asset: asset)
         generator.appliesPreferredTrackTransform = true
@@ -60,7 +60,7 @@ enum ModelChatMedia {
         for await result in generator.images(for: times.map { CMTime(seconds: $0, preferredTimescale: 600) }) {
             if case .success(_, let image, _) = result, let jpeg = jpeg(image) { frames.append(jpeg) }
         }
-        guard !frames.isEmpty else { throw Failure("Couldn’t read frames from this video.") }
+        guard !frames.isEmpty else { throw Failure(String(localized: "Couldn’t read frames from this video.")) }
         return ModelVideoClip(duration: duration.isFinite ? duration : Double(frames.count), frames: frames)
     }
 
@@ -80,15 +80,15 @@ enum ModelChatMedia {
 
     /// Decodes any file AVAudioFile reads and writes 16 kHz mono 16-bit PCM in a WAV container.
     static func wav(from url: URL) throws -> Data {
-        guard let file = try? AVAudioFile(forReading: url) else { throw Failure("Couldn’t read this audio file.") }
+        guard let file = try? AVAudioFile(forReading: url) else { throw Failure(String(localized: "Couldn’t read this audio file.")) }
         let source = file.processingFormat
         guard source.sampleRate > 0, Double(file.length) / source.sampleRate <= maximumAudioSeconds else {
-            throw Failure("Audio is limited to \(Int(maximumAudioSeconds / 60)) minutes.")
+            throw Failure(String(localized: "Audio is limited to \(Int(maximumAudioSeconds / 60)) minutes."))
         }
         guard let target = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: audioRate, channels: 1, interleaved: true),
               let converter = AVAudioConverter(from: source, to: target),
               let input = AVAudioPCMBuffer(pcmFormat: source, frameCapacity: 8192),
-              let output = AVAudioPCMBuffer(pcmFormat: target, frameCapacity: 16_384) else { throw Failure("Couldn’t convert this audio file.") }
+              let output = AVAudioPCMBuffer(pcmFormat: target, frameCapacity: 16_384) else { throw Failure(String(localized: "Couldn’t convert this audio file.")) }
         var pcm = Data()
         var finished = false
         while !finished {
@@ -102,13 +102,13 @@ enum ModelChatMedia {
                 inputStatus.pointee = .endOfStream
                 return nil
             }
-            if status == .error { throw Failure("Couldn’t convert this audio file.") }
+            if status == .error { throw Failure(String(localized: "Couldn’t convert this audio file.")) }
             if let samples = output.int16ChannelData?[0] {
                 pcm.append(UnsafeBufferPointer(start: samples, count: Int(output.frameLength)))
             }
             finished = status == .endOfStream
         }
-        guard !pcm.isEmpty else { throw Failure("This audio file is empty.") }
+        guard !pcm.isEmpty else { throw Failure(String(localized: "This audio file is empty.")) }
         return wavHeader(byteCount: pcm.count) + pcm
     }
 
@@ -154,7 +154,7 @@ enum ModelChatMedia {
         struct Reply: Decodable { let text: String }
         guard (response as? HTTPURLResponse)?.statusCode == 200, let text = try? JSONDecoder().decode(Reply.self, from: data).text,
               !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            throw ModelPromptError("Couldn’t transcribe the audio. Check that the speech model is installed.")
+            throw ModelPromptError(String(localized: "Couldn’t transcribe the audio. Check that the speech model is installed."))
         }
         return text.trimmingCharacters(in: .whitespacesAndNewlines)
     }

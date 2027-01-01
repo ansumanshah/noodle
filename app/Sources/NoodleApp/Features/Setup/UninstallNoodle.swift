@@ -5,10 +5,10 @@ import NoodleCore
 enum UninstallNoodle {
     static let previousContextKey = "setupPreviousDockerContext"
     static let removals = [
-        "Stops Noodle’s container engine and model runner, and removes its LaunchAgents.",
-        "Removes the noodle Docker context. If selected, restores the context saved by app setup, or default.",
-        "Removes Noodle-owned CLI copies and links, including Compose and Buildx links.",
-        "Removes the PATH block setup added to your shell profile, the Docker socket and the setup information.",
+        String(localized: "Stops Noodle’s container engine and model runner, and removes its LaunchAgents."),
+        String(localized: "Removes the noodle Docker context. If selected, restores the context saved by app setup, or default."),
+        String(localized: "Removes Noodle-owned CLI copies and links, including Compose and Buildx links."),
+        String(localized: "Removes the PATH block setup added to your shell profile, the Docker socket and the setup information."),
     ]
 
     static func arguments(deleteData: Bool) -> [String] {
@@ -53,14 +53,14 @@ enum UninstallNoodle {
             let docker = restore == nil ? nil : SetupProbe.discovery(NoodlePaths.resolve()).docker()
             return (cli, restore, docker)
         }
-        guard let cli = snapshot.0 else { return .init(code: 127, output: "The bundled noodle command line tool was not found.") }
+        guard let cli = snapshot.0 else { return .init(code: 127, output: String(localized: "The bundled noodle command line tool was not found.")) }
         var restored = ""
         if let context = snapshot.1 {
-            guard let docker = snapshot.2 else { return .init(code: 127, output: "Docker CLI unavailable. Restore your previous Docker context before uninstalling.") }
+            guard let docker = snapshot.2 else { return .init(code: 127, output: String(localized: "Docker CLI unavailable. Restore your previous Docker context before uninstalling.")) }
             // Restore before --delete-data can remove the managed Docker executable.
             let result = await DockerSettingsCommands.run(docker, ["context", "use", context])
             guard result.code == 0 else { return result }
-            restored = "Restored Docker context: \(context)\n"
+            restored = String(localized: "Restored Docker context: \(context)") + "\n"
         }
         let result = await invoke(executable: cli, arguments: arguments)
         return .init(code: result.code, output: restored + result.output)

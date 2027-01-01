@@ -8,9 +8,9 @@ extension ModelChatScrollView {
                        tools: ModelToolState) {
         var status: String?
         switch message.state {
-        case .cancelled: status = "Response cancelled"
-        case .failed: status = "Response interrupted"
-        case .truncated: status = "Shortened in saved history"
+        case .cancelled: status = String(localized: "Response cancelled")
+        case .failed: status = String(localized: "Response interrupted")
+        case .truncated: status = String(localized: "Shortened in saved history")
         default: break
         }
         if message.role == .user {

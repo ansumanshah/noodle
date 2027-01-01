@@ -34,10 +34,10 @@ struct LogsTab: View {
 
     private var levelTitle: String {
         switch model.minLevel {
-        case nil: "All Levels"
-        case .info?: "Info and Up"
-        case .warn?: "Warnings and Up"
-        default: "Errors Only"
+        case nil: String(localized: "All Levels")
+        case .info?: String(localized: "Info and Up")
+        case .warn?: String(localized: "Warnings and Up")
+        default: String(localized: "Errors Only")
         }
     }
 
@@ -47,7 +47,7 @@ struct LogsTab: View {
             VStack(spacing: 6) {
                 HStack(spacing: 8) {
                     SearchField(prompt: String(localized: "Filter logs"), text: $m.query, focus: $findFocused)
-                    MenuPicker(title: "Level", value: levelTitle, selection: $m.minLevel) {
+                    MenuPicker(title: String(localized: "Level"), value: levelTitle, selection: $m.minLevel) {
                         Text("All Levels").tag(LogLevel?.none)
                         Text("Info and Up").tag(LogLevel?.some(.info))
                         Text("Warnings and Up").tag(LogLevel?.some(.warn))
@@ -133,7 +133,7 @@ struct LogsTab: View {
         } else if sideBySide, services.count > 1 {
             columns
         } else if model.visible.isEmpty {
-            EmptyState.search(model.query.isEmpty ? "this level" : model.query)
+            EmptyState.search(model.query.isEmpty ? String(localized: "this level") : model.query)
         } else {
             LogScroll(entries: model.visible, follow: model.follow) { e in
                 LogLine(entry: e, query: model.query, size: fontSize, showTime: showTimes, services: services)
@@ -219,7 +219,7 @@ struct LogLine: View, Equatable {
             }
             Text(attributed).foregroundStyle(color).frame(maxWidth: .infinity, alignment: .leading)
         }
-        .font(.system(size: size, design: .monospaced))
+        .font(.system(size: size, design: .monospaced)).unhyphenated()
         .padding(.horizontal, Space.panel).padding(.vertical, 1)
         .background(entry.level == .error ? Status.error.opacity(0.07) : .clear)
     }

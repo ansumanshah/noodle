@@ -63,7 +63,7 @@ struct ToolServerSheet: View {
         VStack(alignment: .leading, spacing: Space.m) {
             TextField("Name", text: field(\.server.name)).textFieldStyle(.roundedBorder)
             Text(draft.server.source == .image ? "\(draft.server.image) \(draft.server.commandLine)" : draft.server.commandLine)
-                .font(.caption.monospaced()).foregroundStyle(.secondary).lineLimit(3).textSelection(.enabled)
+                .font(.caption.monospaced()).unhyphenated().foregroundStyle(.secondary).lineLimit(3).textSelection(.enabled)
             ForEach(draft.notes, id: \.self) { note in
                 Label(note, systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(Status.warningInk)
                     .fixedSize(horizontal: false, vertical: true)

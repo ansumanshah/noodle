@@ -18,6 +18,6 @@ struct JobGlyph: View {
     var body: some View {
         let (symbol, tint) = look
         Image(systemName: symbol).foregroundStyle(tint).imageScale(.large)
-            .symbolEffect(.rotate, isActive: running).accessibilityLabel(running ? "Running" : job?.conclusion ?? "No jobs yet")
+            .symbolEffect(.rotate, isActive: running).accessibilityLabel(running ? String(localized: "Running") : job?.conclusion ?? String(localized: "No jobs yet"))
     }
 }

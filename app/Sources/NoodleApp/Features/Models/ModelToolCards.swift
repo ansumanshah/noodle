@@ -129,7 +129,7 @@ struct ModelToolApprovalCard: View {
                     .foregroundStyle(WorkspaceStyle.models.base).accessibilityHidden(true)
                 Text(title).font(.callout.weight(.semibold))
             }
-            Text(approval.path).font(.caption.monospaced()).foregroundStyle(.secondary)
+            Text(approval.path).font(.caption.monospaced()).unhyphenated().foregroundStyle(.secondary)
                 .lineLimit(2).truncationMode(.middle).textSelection(.enabled)
             // Short diffs take their own height; long ones scroll inside a capped box.
             MonospacedBox(text: Text(approval.diff), maxHeight: 140)

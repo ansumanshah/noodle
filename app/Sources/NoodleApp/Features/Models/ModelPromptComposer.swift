@@ -43,7 +43,7 @@ struct ModelPromptComposer: View {
     var canAttachVideo = false
     var canAttachAudio = false
     /// Why audio can't be attached, shown as the button's tooltip when nothing else can be.
-    var audioUnavailableReason = "The selected model can’t hear audio"
+    var audioUnavailableReason = String(localized: "The selected model can’t hear audio")
     /// Shares a folder with the model's file tools; nil when this chat has tools off.
     var addFolder: (() -> Void)?
     /// Attaches a folder to search for this chat's answers.
@@ -58,7 +58,6 @@ struct ModelPromptComposer: View {
 
     private var hasAttachments: Bool { !images.isEmpty || video != nil || audio != nil || !documents.isEmpty }
     private var canSend: Bool { state.canSend(text, hasAttachments: hasAttachments) && !hasMarkedText }
-    private var canAttachAny: Bool { canAttach || canAttachVideo || canAttachAudio }
     private var attachTypes: [UTType] { ModelDocumentText.pickerTypes + (canAttach ? [.image] : []) + (canAttachVideo ? [.movie] : []) + (canAttachAudio ? [.audio] : []) }
 
     var body: some View {
@@ -197,10 +196,16 @@ struct ModelPromptComposer: View {
     }
 
     private var attachHelp: String {
-        guard canAttachAny else { return "Attach documents. The selected model can’t read images, video or audio" }
-        let kinds = ["documents", canAttach ? "images" : nil, canAttachVideo ? "video" : nil, canAttachAudio ? "audio" : nil].compactMap { $0 }
-        let missing = canAttachAudio ? "" : ". Audio: \(audioUnavailableReason)"
-        return "Attach " + kinds.joined(separator: ", ") + missing
+        return switch (canAttach, canAttachVideo, canAttachAudio) {
+        case (true, true, true): String(localized: "Attach documents, images, video, audio")
+        case (true, false, true): String(localized: "Attach documents, images, audio")
+        case (false, true, true): String(localized: "Attach documents, video, audio")
+        case (false, false, true): String(localized: "Attach documents, audio")
+        case (true, true, false): String(localized: "Attach documents, images, video. Audio: \(audioUnavailableReason)")
+        case (true, false, false): String(localized: "Attach documents, images. Audio: \(audioUnavailableReason)")
+        case (false, true, false): String(localized: "Attach documents, video. Audio: \(audioUnavailableReason)")
+        case (false, false, false): String(localized: "Attach documents. The selected model can’t read images, video or audio")
+        }
     }
 
     private var cardShape: RoundedRectangle { RoundedRectangle(cornerRadius: ModelsChrome.composerRadius, style: .continuous) }
@@ -239,7 +244,7 @@ struct ModelPromptComposer: View {
                     .accessibilityIdentifier("model-prompt-search-folder")
             }
             if let modelName {
-                let status = modelReady ? "Model \(modelName), running" : "Model \(modelName), stopped"
+                let status = modelReady ? String(localized: "Model \(modelName), running") : String(localized: "Model \(modelName), stopped")
                 if modelChoices.count > 1 {
                     Menu {
                         ForEach(modelChoices) { choice in

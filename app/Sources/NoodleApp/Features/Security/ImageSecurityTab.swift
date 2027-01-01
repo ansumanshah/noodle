@@ -121,7 +121,7 @@ struct ImageSecurityTab: View {
                     ForEach(ScanReport.severities.filter { report.count($0) > 0 }, id: \.self) { severity in
                         VStack(alignment: .leading, spacing: 2) {
                             Text("\(report.count(severity))").font(.title3.weight(.semibold).monospacedDigit())
-                            Text(severity).font(.caption).foregroundStyle(.secondary)
+                            Text(ScanReport.title(severity)).font(.caption).foregroundStyle(.secondary)
                         }.accessibilityElement(children: .combine)
                     }
                 }
@@ -129,9 +129,9 @@ struct ImageSecurityTab: View {
                     let fixes = match.vulnerability.fix?.versions ?? []
                     VStack(alignment: .leading, spacing: 3) {
                         HStack(alignment: .firstTextBaseline) {
-                            Text(match.vulnerability.id).font(.callout.monospaced()).textSelection(.enabled)
+                            Text(match.vulnerability.id).font(.callout.monospaced()).unhyphenated().textSelection(.enabled)
                             Spacer()
-                            Text(match.vulnerability.severity).font(.caption.weight(.semibold))
+                            Text(ScanReport.title(match.vulnerability.severity)).font(.caption.weight(.semibold))
                                 .foregroundStyle(ScanReport.rank(match.vulnerability.severity) < 2 ? Status.errorInk : .secondary)
                         }
                         Text("\(match.artifact.name) \(match.artifact.version ?? "")").font(.callout)

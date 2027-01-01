@@ -61,7 +61,8 @@ struct SetupFirstPage: View {
         if let note = flow.importNote { result.append(note) }
         if let note = flow.overrideNote { result.append(note) }
         if !flow.missingTools.isEmpty {
-            result.append("Not installed: " + flow.missingTools.map { $0.replacingOccurrences(of: "docker-", with: "").capitalized }.joined(separator: ", "))
+            let names = flow.missingTools.map { $0.replacingOccurrences(of: "docker-", with: "").capitalized }.joined(separator: ", ")
+            result.append(String(localized: "Not installed: \(names)"))
         }
         return result
     }

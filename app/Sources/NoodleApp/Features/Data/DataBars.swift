@@ -21,7 +21,7 @@ struct DataRanking: View {
                 Spacer(minLength: 0)
                 ForEach(others, id: \.self) { value(columns[$0].title) }
                 value(columns[main].title)
-                if shares { value(String(localized: "Share")) }
+                if shares { value(String(localized: "chart.share-of-total", defaultValue: "Share")) }
             }
             .font(.callout).foregroundStyle(.secondary).padding(.leading, Space.s)
             ForEach(rows, id: \.self) { i in

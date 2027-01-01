@@ -56,7 +56,7 @@ private struct OverviewPortRow: View {
     @State private var copied = false
 
     var body: some View {
-        OverviewRow(accessibilityLabel: entry.kind == .web ? "Open \(entry.address)" : "Copy \(entry.address)",
+        OverviewRow(accessibilityLabel: entry.kind == .web ? String(localized: "Open \(entry.address)") : String(localized: "Copy \(entry.address)"),
                     value: entry.owner, action: primary) {
             HStack(spacing: 8) {
                 // The name takes the free width; when both do not fit on one line, the name drops under the address.

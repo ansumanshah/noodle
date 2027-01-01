@@ -36,11 +36,10 @@ public enum BrowserSignIn {
         /// Plain words shown beside the button.
         public var explanation: String {
             switch self {
-            case .github: "Opens GitHub with permission to read packages already ticked. Create the token, copy it, and paste it here."
+            case .github: String(localized: "Opens GitHub with permission to read packages already ticked. Create the token, copy it, and paste it here.")
             case .huggingFace:
-                "Opens Hugging Face with a read-only token ready to create. Create it, copy it, and paste it here. "
-                    + "Needed for models that ask you to accept terms first."
-            case .ecr: "Amazon does not offer a token page. Run this once in Terminal, with the AWS command line installed and signed in:"
+                String(localized: "Opens Hugging Face with a read-only token ready to create. Create it, copy it, and paste it here. Needed for models that ask you to accept terms first.")
+            case .ecr: String(localized: "Amazon does not offer a token page. Run this once in Terminal, with the AWS command line installed and signed in:")
             }
         }
 

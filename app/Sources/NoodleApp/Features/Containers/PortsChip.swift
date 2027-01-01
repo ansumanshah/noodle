@@ -27,7 +27,7 @@ struct PortsChip: View {
             }
             .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
             .hoverFill().foregroundStyle(.tint)
-            .accessibilityLabel(Text(verbatim: "All \(links.count) ports of \(container.name)"))
+            .accessibilityLabel(Text("All \(links.count) ports of \(container.name)"))
             .help("Show all \(links.count) ports")
         }
     }

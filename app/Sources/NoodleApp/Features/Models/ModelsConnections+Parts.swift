@@ -15,7 +15,7 @@ struct ModelEndpointAddress: View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title).font(.caption.weight(.medium)).foregroundStyle(.secondary)
             HStack(spacing: 8) {
-                Text(Self.shown(url)).font(.callout.monospaced()).textSelection(.enabled)
+                Text(Self.shown(url)).font(.callout.monospaced()).unhyphenated().textSelection(.enabled)
                     .lineLimit(2).truncationMode(.middle).frame(maxWidth: .infinity, alignment: .leading)
                 Button(copied ? "Copied" : "Copy URL", systemImage: copied ? "checkmark" : "doc.on.doc") {
                     copyToPasteboard(url.absoluteString, concealed: holdsKey)
@@ -51,17 +51,17 @@ struct ModelConnectionMetrics: View {
     }
 
     @ViewBuilder private var values: some View {
-        metric("Duration", value: "\(metrics.elapsed.formatted(.number.precision(.fractionLength(2)))) s")
+        metric("Duration", value: String(localized: "\(metrics.elapsed.formatted(.number.precision(.fractionLength(2)))) s"))
         if let first = metrics.timeToFirstToken {
-            metric("First token", value: "\(first.formatted(.number.precision(.fractionLength(2)))) s")
+            metric("First token", value: String(localized: "\(first.formatted(.number.precision(.fractionLength(2)))) s"))
         }
-        if let count = metrics.outputTokens { metric("Output", value: "\(count) tokens") }
+        if let count = metrics.outputTokens { metric("Output", value: String(localized: "\(String(count)) tokens")) }
         if let rate = metrics.tokensPerSecond {
-            metric("Request throughput", value: "\(rate.formatted(.number.precision(.fractionLength(1)))) tok/s")
+            metric("Request throughput", value: String(localized: "\(rate.formatted(.number.precision(.fractionLength(1)))) tok/s"))
         }
     }
 
-    private func metric(_ title: String, value: String) -> some View {
+    private func metric(_ title: LocalizedStringKey, value: String) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title).font(.caption).foregroundStyle(.secondary)
             Text(value).font(.title3.monospacedDigit().weight(.semibold))

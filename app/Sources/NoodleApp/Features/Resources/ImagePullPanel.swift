@@ -74,7 +74,7 @@ struct ImagePullPanel: View {
                 }
             }
             if running {
-                HStack { ProgressView().controlSize(.small); Text(latest.isEmpty ? "Pulling image…" : latest).lineLimit(2) }
+                HStack { ProgressView().controlSize(.small); Text(latest.isEmpty ? String(localized: "Pulling image…") : latest).lineLimit(2) }
             }
             if let error { Text(error).foregroundStyle(Status.errorInk).textSelection(.enabled).frame(maxHeight: 120) }
         }
@@ -115,7 +115,7 @@ struct ImagePullPanel: View {
             let docker = await blocking { SetupProbe.discovery(paths).docker() }
             guard !Task.isCancelled else { return }
             guard let docker else {
-                error = "Docker CLI unavailable. Run noodle tools install."
+                error = String(localized: "Docker CLI unavailable. Run noodle tools install.")
                 running = false
                 return
             }

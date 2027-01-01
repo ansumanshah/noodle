@@ -60,7 +60,7 @@ final class LinuxMachinesStore {
         do {
             items = try JSONDecoder().decode([LinuxMachine].self, from: Data(result.output.utf8))
             listRevision += 1
-        } catch { self.error = "Could not read the machine list: \(error.localizedDescription)" }
+        } catch { self.error = String(localized: "Could not read the machine list: \(error.localizedDescription)") }
     }
 
     /// A retained list cannot invalidate a destination supplied since it was read.
@@ -89,7 +89,8 @@ final class LinuxMachinesStore {
         generation += 1
         busy = true
         error = nil
-        let label = ["start": "Starting", "stop": "Stopping", "restart": "Restarting", "delete": "Deleting"][action]
+        let label = ["start": String(localized: "Starting"), "stop": String(localized: "Stopping"),
+                     "restart": String(localized: "Restarting"), "delete": String(localized: "Deleting")][action]
         if let label { Motion.animate { pending[machine.name] = label } }
         if demo {
             try? await Task.sleep(for: .milliseconds(350))
@@ -161,7 +162,7 @@ final class LinuxMachinesStore {
         var succeeded = true
         if demo {
             guard !items.contains(where: { $0.name == name }) else {
-                error = "A machine with this name already exists."
+                error = String(localized: "A machine with this name already exists.")
                 busy = false
                 return false
             }

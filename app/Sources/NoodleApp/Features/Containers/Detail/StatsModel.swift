@@ -22,7 +22,7 @@ final class StatsModel {
                     if samples.count > 90 { samples.removeFirst(samples.count - 90) }
                 }
                 try Task.checkCancellation()
-                failure = "Stats stream closed. Reconnecting…"
+                failure = String(localized: "Stats stream closed. Reconnecting…")
             } catch is CancellationError {
                 return
             } catch {

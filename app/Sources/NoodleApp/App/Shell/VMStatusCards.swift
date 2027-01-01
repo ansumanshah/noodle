@@ -15,8 +15,8 @@ struct LinuxVMStatusCard: View {
     private var statusText: String { connection.vmStateText }
     private var cpuText: String {
         guard let count = usage?.cpus ?? status?.cpus ?? connection.info?.ncpu, count > 0 else { return "—" }
-        if usage != nil, let percent = connection.vmCPUPercent { return "\(percent)% · \(count) vCPU" }
-        return "\(count) vCPU"
+        if usage != nil, let percent = connection.vmCPUPercent { return String(localized: "\(String(percent))% · \(count) vCPU") }
+        return String(localized: "\(count) vCPU")
     }
     private var limit: Int? {
         if let bytes = status?.memoryLimitBytes { return bytes }
@@ -33,7 +33,7 @@ struct LinuxVMStatusCard: View {
     private var configuredText: String {
         let settings = connection.vmSettings
         let bytes = min(settings.memoryMiB, Int.max >> 20) << 20
-        return "\(settings.cpus) vCPU · \(Fmt.bytes(bytes))"
+        return String(localized: "\(settings.cpus) vCPU · \(Fmt.bytes(bytes))")
     }
 
     var body: some View {
@@ -89,7 +89,7 @@ struct MacVMStatusCard: View {
                 RuntimeCardRow("Host memory", store.usage?.memoryText ?? "—")
                     .help("Physical memory charged to the Apple VM worker, including its overhead.")
             } else if let profile = store.profile {
-                RuntimeCardRow("Configured", "\(profile.cpus) vCPU · \(Fmt.bytes(Int(clamping: profile.memory)))")
+                RuntimeCardRow("Configured", String(localized: "\(profile.cpus) vCPU · \(Fmt.bytes(Int(clamping: profile.memory)))"))
             }
         }
     }

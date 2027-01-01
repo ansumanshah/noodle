@@ -4,6 +4,13 @@ import SwiftUI
 enum ImageTab: String, CaseIterable, Identifiable {
     case info = "Info", layers = "Layers", security = "Security"
     var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .info: String(localized: "Info")
+        case .layers: String(localized: "Layers")
+        case .security: String(localized: "Security")
+        }
+    }
 }
 
 struct ImageInspector: View {
@@ -43,7 +50,7 @@ struct ImageInspector: View {
                     Button("Close Details", systemImage: "xmark", action: close).labelStyle(.iconOnly).buttonStyle(.borderless).hoverFill()
                 }
                 ChipTabBar(tabs: ImageTab.allCases, selection: Binding(get: { shown }, set: { tab = $0 }),
-                           title: \.rawValue, compact: true)
+                           title: \.title, compact: true)
                     .accessibilityElement(children: .contain)
                     .accessibilityLabel("View")
                 if let version { versionPicker(version) }
@@ -101,7 +108,7 @@ struct ImageInspector: View {
                 GridRow {
                     Text("ID").foregroundStyle(.secondary)
                     HStack(spacing: 6) {
-                        Text(shownImage.shortID).font(.callout.monospaced()).textSelection(.enabled)
+                        Text(shownImage.shortID).font(.callout.monospaced()).unhyphenated().textSelection(.enabled)
                         Button("Copy ID", systemImage: "doc.on.doc") {
                             copyToPasteboard(shownImage.id)
                         }.labelStyle(.iconOnly).buttonStyle(.borderless).hoverFill().help("Copy the full image ID")
@@ -110,7 +117,7 @@ struct ImageInspector: View {
             }
             section("Tags") {
                 if image.repoTags.isEmpty { Text("Untagged").foregroundStyle(.secondary) }
-                ForEach(image.repoTags, id: \.self) { Text($0).font(.callout.monospaced()).textSelection(.enabled) }
+                ForEach(image.repoTags, id: \.self) { Text($0).font(.callout.monospaced()).unhyphenated().textSelection(.enabled) }
             }
             section("Containers") {
                 if users.isEmpty { Text("No container uses this image.").foregroundStyle(.secondary) }
@@ -133,7 +140,7 @@ struct ImageInspector: View {
         }
     }
 
-    private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
+    private func section<Content: View>(_ title: LocalizedStringKey, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title).font(.headline)
             content()

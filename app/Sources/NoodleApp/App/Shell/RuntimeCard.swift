@@ -35,10 +35,10 @@ struct RuntimeCard<Rows: View>: View {
 }
 
 struct RuntimeCardRow: View {
-    let label: String
+    let label: LocalizedStringKey
     let value: String
 
-    init(_ label: String, _ value: String) { self.label = label; self.value = value }
+    init(_ label: LocalizedStringKey, _ value: String) { self.label = label; self.value = value }
 
     var body: some View {
         HStack(spacing: 4) {

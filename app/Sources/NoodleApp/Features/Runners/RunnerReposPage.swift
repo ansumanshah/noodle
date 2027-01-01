@@ -75,7 +75,7 @@ struct RunnerReposPage: View {
             }
             .padding(.leading, Space.xl + Space.xxs)
             ForEach(checks[repo.repo] ?? [], id: \.self) {
-                Text($0).font(.callout.monospaced()).foregroundStyle(.secondary).textSelection(.enabled)
+                Text($0).font(.callout.monospaced()).unhyphenated().foregroundStyle(.secondary).textSelection(.enabled)
             }
         }
     }

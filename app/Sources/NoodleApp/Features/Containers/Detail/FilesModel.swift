@@ -91,7 +91,7 @@ final class FilesModel {
         do {
             let stream = try await service.archiveStream(containerID, path: entry.path)
             let target = try await Self.save(stream, entry: entry)
-            notice = "Saved to Downloads as \(target.lastPathComponent)"
+            notice = String(localized: "Saved to Downloads as \(target.lastPathComponent)")
             return target
         } catch {
             notice = error.localizedDescription

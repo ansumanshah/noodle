@@ -18,10 +18,10 @@ struct ModelActiveDownload: View {
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(model?.name ?? id).font(.headline).accessibilityAddTraits(.isHeader)
-                    Text(model.map { ModelLibraryPolicy.size($0.bytes) } ?? "Model download").font(.caption).foregroundStyle(.secondary)
+                    Text(model.map { ModelLibraryPolicy.size($0.bytes) } ?? String(localized: "Model download")).font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 0)
-                let title = cancelling ? "Cancelling…" : "Cancel Download"
+                let title = cancelling ? String(localized: "Cancelling…") : String(localized: "Cancel Download")
                 Button(title, systemImage: "xmark.circle.fill", action: cancel)
                     .labelStyle(.iconOnly).buttonStyle(.borderless).hoverFill().font(.title3)
                     .foregroundStyle(.secondary)
