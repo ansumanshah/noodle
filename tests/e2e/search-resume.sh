@@ -48,9 +48,15 @@ fault_setup() { # slot
   FREF="127.0.0.1:$pp/e2e/fault:1"
   : >"$FLOG"
 }
-fault_pull() { timeout -k 2 120 "$DOCKER" pull -q "$FREF" >/dev/null 2>&1; }
+fault_pull() { timeout -k 2 120 "$DOCKER" pull -q "$FREF" >"$WORK/fault-pull.out" 2>&1; }
 fault_has_image() { [ -n "$(d images -q "$FREF")" ]; }
 fault_partials() { find "$NOODLE_HOME/partial" -name '*.part' -size +0c 2>/dev/null; }
+# A pull whose every download is cut: it must fail and keep the bytes that arrived.
+fault_cut_pull() {
+  echo drop-always >"$FCTRL"
+  ! fault_pull || { cat "$FLOG"; echo "pull succeeded though every download was cut"; return 1; }
+  [ -n "$(fault_partials)" ] || { cat "$FLOG" "$WORK/fault-pull.out"; echo "no partial kept"; return 1; }
+}
 # Blob GETs that asked for a range starting past zero.
 fault_ranged() { grep -cE 'blobs/sha256:.* range=bytes=[1-9][0-9]*- ' "$FLOG" || true; }
 fault_verify() { eq "$(d run --rm "$FREF" sha256sum /payload 2>/dev/null | cut -d' ' -f1)" "$FSUM" || return 1; d rmi "$FREF" >/dev/null 2>&1 || true; }
@@ -66,11 +72,9 @@ t_pull_resumes_after_a_dropped_connection() {
 }
 t_pull_interrupted_shows_no_partial_image_then_resumes() {
   fault_setup 132
-  echo drop-always >"$FCTRL"
-  ! fault_pull || { echo "pull succeeded though every download was cut"; return 1; }
+  fault_cut_pull || return 1
   ! fault_has_image || { echo "an interrupted pull left an image in docker images"; return 1; }
   eq "$(d images --format '{{.Repository}}:{{.Tag}}' | grep -cF "$FREF" || true)" 0
-  [ -n "$(fault_partials)" ] || { echo "no partial kept for resume"; return 1; }
   echo pass >"$FCTRL"; : >"$FLOG"
   fault_pull || { echo "resume failed"; cat "$FLOG"; return 1; }
   [ "$(fault_ranged)" -ge 1 ] || { echo "resume did not send a Range past zero"; cat "$FLOG"; return 1; }
@@ -79,9 +83,7 @@ t_pull_interrupted_shows_no_partial_image_then_resumes() {
 }
 t_pull_restarts_cleanly_when_the_server_ignores_range_requests() {
   fault_setup 134
-  echo drop-always >"$FCTRL"
-  ! fault_pull || return 1
-  [ -n "$(fault_partials)" ] || { echo "no partial kept"; return 1; }
+  fault_cut_pull || return 1
   echo ignore-range >"$FCTRL"; : >"$FLOG"
   fault_pull || { echo "pull against a server that ignores Range failed"; cat "$FLOG"; return 1; }
   has "$(cat "$FLOG")" "range ignored"
@@ -89,8 +91,7 @@ t_pull_restarts_cleanly_when_the_server_ignores_range_requests() {
 }
 t_pull_discards_the_partial_download_on_range_not_satisfiable() {
   fault_setup 136
-  echo drop-always >"$FCTRL"
-  ! fault_pull || return 1
+  fault_cut_pull || return 1
   echo range-416 >"$FCTRL"; : >"$FLOG"
   fault_pull || { echo "pull after a 416 failed"; cat "$FLOG"; return 1; }
   has "$(cat "$FLOG")" "-> 416"
@@ -98,8 +99,7 @@ t_pull_discards_the_partial_download_on_range_not_satisfiable() {
 }
 t_pull_detects_a_corrupt_partial_download_and_refetches() {
   fault_setup 138
-  echo drop-always >"$FCTRL"
-  ! fault_pull || return 1
+  fault_cut_pull || return 1
   local part; part=$(fault_partials | head -1); nonempty "$part" "partial file"
   printf 'CORRUPT-CORRUPT-' | dd of="$part" bs=1 seek=1000 conv=notrunc 2>/dev/null
   echo pass >"$FCTRL"; : >"$FLOG"
@@ -111,9 +111,7 @@ t_pull_detects_a_corrupt_partial_download_and_refetches() {
 }
 t_pull_old_partial_downloads_are_pruned() {
   fault_setup 140
-  echo drop-always >"$FCTRL"
-  ! fault_pull || return 1
-  [ -n "$(fault_partials)" ] || { echo "no partial kept"; return 1; }
+  fault_cut_pull || return 1
   d image prune -f >/dev/null
   [ -z "$(find "$NOODLE_HOME/partial" -name '*.part' 2>/dev/null)" ] || { echo "image prune left partials"; return 1; }
 }
