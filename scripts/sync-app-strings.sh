@@ -13,5 +13,5 @@ ${BUILD_CMD:-swift build} --scratch-path "$out/build" \
   -Xswiftc -emit-localized-strings -Xswiftc -emit-localized-strings-path -Xswiftc "$out/data" >/dev/null
 find "$out/build" -name '*.stringsdata' -path '*NoodleApp.build*' > "$out/files"
 # The root package's modules whose words the app shows.
-grep -lE '"source" *: *"[^"]*/Sources/Noodle(Core|Data|Models)/' "$out"/data/*.stringsdata >> "$out/files"
+grep -lE '"source" *: *"[^"]*/Sources/Noodle(Core|Data|Models|Runners)/' "$out"/data/*.stringsdata >> "$out/files"
 xargs xcrun xcstringstool sync Sources/NoodleApp/Resources/Localizable.xcstrings --stringsdata < "$out/files"

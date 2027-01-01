@@ -19,6 +19,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 ### Fixed
 
 - `noodle memory reclaim` names what is in the way, such as running containers, instead of only saying there is nothing to free.
+- In **Tools**, the selected tool’s buttons and switch stay inside a small window.
 - In **Jobs**, a job that ends while the page is open shows its result instead of staying on “Live log”.
 - In **Jobs**, a search for a runner's name still finds its job after the job ends.
 - Ports such as 8080 no longer show as `localhost:8,080` in a container's details and menu.

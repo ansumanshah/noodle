@@ -94,14 +94,15 @@ public actor GitHubRunsReader {
     }
 
     private static func words(_ error: RunnerAPIError, host: String, repo: GitHubRepo?, isSignedIn: Bool) -> ServiceProblem {
-        let signIn = host == "github.com" ? "Sign in to GitHub under Settings." : "Clone any repo from \(host) over https once, and git keeps the sign-in Noodle uses."
+        let signIn = host == "github.com" ? String(localized: "Sign in to GitHub under Settings.")
+            : String(localized: "Clone any repo from \(host) over https once, and git keeps the sign-in Noodle uses.")
         switch error {
-        case .unauthorized where isSignedIn: return ServiceProblem("\(host) did not accept the saved sign-in. \(signIn)", needsSignIn: true)
-        case .http(404) where isSignedIn: return ServiceProblem("\(repo?.id ?? host) does not exist, or your sign-in may not read it.")
-        case .unauthorized, .http(404), .forbidden where !isSignedIn: return ServiceProblem("There is no sign-in for \(host) on this Mac. \(signIn)", needsSignIn: true)
-        case .forbidden: return ServiceProblem("Your sign-in may not read the runs of \(repo?.id ?? host). It needs the repo scope.")
-        case .limited: return ServiceProblem("\(host) is limiting requests. Noodle tries again later.")
-        case .network: return ServiceProblem("Could not reach \(host).")
+        case .unauthorized where isSignedIn: return ServiceProblem(String(localized: "\(host) did not accept the saved sign-in. \(signIn)"), needsSignIn: true)
+        case .http(404) where isSignedIn: return ServiceProblem(String(localized: "\(repo?.id ?? host) does not exist, or your sign-in may not read it."))
+        case .unauthorized, .http(404), .forbidden where !isSignedIn: return ServiceProblem(String(localized: "There is no sign-in for \(host) on this Mac. \(signIn)"), needsSignIn: true)
+        case .forbidden: return ServiceProblem(String(localized: "Your sign-in may not read the runs of \(repo?.id ?? host). It needs the repo scope."))
+        case .limited: return ServiceProblem(String(localized: "\(host) is limiting requests. Noodle tries again later."))
+        case .network: return ServiceProblem(String(localized: "Could not reach \(host)."))
         default: return ServiceProblem(error.localizedDescription)
         }
     }

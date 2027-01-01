@@ -137,7 +137,7 @@ extension RunnersHelper {
     /// True (after noting why) when a runner of this kind must not start now. The full visibility check runs before a start.
     private func blockReason(for kind: RunnerKind, repo: RunnerRepo, _ tick: RunnersHelperTick) -> Bool {
         if kind == .linux, !ping() {
-            tick.note("The Noodle engine is not running; Linux jobs wait. Run `noodle start`.")
+            tick.note(RunnerNotes.engineStopped)
         } else if kind == .linux, let why = RunnerCache.missingRoot(runnerStore.cacheRoot()) {
             tick.note(why)
         } else if let why = crashes.paused(kind) {
@@ -166,10 +166,10 @@ extension RunnersHelper {
             // Never the host when the VM setting cannot be read.
             if kind == .macos, let vmError { tick.note("\(repo): \(vmError)"); return }
             do { try preflight(kind, vm: vm) } catch is MacRunnerDownload.Pending {
-                tick.note("\(repo): downloading the macOS runner; jobs start once it is in place.")
+                tick.note(RunnerNotes.downloading(repo: repo))
                 return
             } catch {
-                tick.note("\(repo): cannot start a \(kind.rawValue) runner: \(error.localizedDescription)")
+                tick.note(RunnerNotes.cannotStart(repo: repo, kind: kind, reason: error.localizedDescription))
                 crashes.failedToStart(kind, repo: repo, reason: error.localizedDescription)
                 return
             }
@@ -187,7 +187,7 @@ extension RunnersHelper {
                 runnerStore.saveState(now)
             } catch {
                 if let id = jit.id { _ = try? blocking { [api] in await api.deleteRunner(repo, id: id) } }
-                tick.note("\(repo): cannot start a \(kind.rawValue) runner: \(error.localizedDescription)")
+                tick.note(RunnerNotes.cannotStart(repo: repo, kind: kind, reason: error.localizedDescription))
                 crashes.failedToStart(kind, repo: repo, reason: error.localizedDescription)
                 return
             }

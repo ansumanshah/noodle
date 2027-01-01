@@ -16,8 +16,10 @@ public struct RunnerStartFailure: Codable, Equatable, Sendable {
 
     public var kindName: String { kind == .linux ? "Linux" : "macOS" }
     public func line(logDirectory: URL) -> String {
-        let path = log.map { " Log: \(logDirectory.appendingPathComponent($0).path)" } ?? ""
-        return "\(kindName) runners are failing to start: \(reason ?? "no output")." + path
+        let why = reason.map { RunnerNotes.shown($0) } ?? String(localized: "no output")
+        let failing = String(localized: "\(kindName) runners are failing to start: \(why).")
+        guard let log else { return failing }
+        return failing + " " + String(localized: "Log: \(logDirectory.appendingPathComponent(log).path)")
     }
 
     /// A failure older than this is history, not a current problem.

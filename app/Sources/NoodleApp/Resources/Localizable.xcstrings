@@ -1370,6 +1370,46 @@
         }
       }
     },
+    "%@ at %@ does not answer. %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ at %2$@ does not answer. %3$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "位于 %2$@ 的 %1$@ 没有响应。%3$@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ em %2$@ não responde. %3$@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%2$@ の %1$@ が応答しません。%3$@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ unter %2$@ antwortet nicht. %3$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ en %2$@ no responde. %3$@"
+          }
+        }
+      }
+    },
     "%@ before" : {
       "localizations" : {
         "zh-Hans" : {
@@ -1870,6 +1910,46 @@
         }
       }
     },
+    "%@ did not accept the saved sign-in. %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ did not accept the saved sign-in. %2$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 不接受已保存的登录信息。%@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ não aceitou o login salvo. %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ は保存されたサインイン情報を受け付けませんでした。%@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ hat die gespeicherte Anmeldung nicht akzeptiert. %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ no aceptó el inicio de sesión guardado. %@"
+          }
+        }
+      }
+    },
     "%@ did not answer in time. Try again." : {
       "localizations" : {
         "zh-Hans" : {
@@ -1900,6 +1980,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ no respondió a tiempo. Inténtalo de nuevo."
+          }
+        }
+      }
+    },
+    "%@ did not answer like a web server." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 的响应不像是网页服务器。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ não respondeu como um servidor web."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ の応答は Web サーバのものではありません。"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ hat nicht wie ein Webserver geantwortet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ no respondió como un servidor web."
           }
         }
       }
@@ -2330,6 +2444,40 @@
         }
       }
     },
+    "%@ does not exist, or your sign-in may not read it." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 不存在，或者你的登录账户无权读取它。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ não existe, ou o seu login não pode lê-lo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ は存在しないか、サインイン中のアカウントに読み取り権限がありません。"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ existiert nicht, oder deine Anmeldung darf es nicht lesen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ no existe, o tu inicio de sesión no puede leerlo."
+          }
+        }
+      }
+    },
     "%@ does not offer an encrypted connection, so Noodle did not send the password." : {
       "localizations" : {
         "zh-Hans" : {
@@ -2472,6 +2620,86 @@
         }
       }
     },
+    "%@ free on the Linux disk, needs %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ free on the Linux disk, needs %2$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Linux 磁盘可用 %@，需要 %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ livres no disco do Linux, são necessários %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Linux ディスクの空きは %@、必要な空きは %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ frei auf der Linux-Festplatte, benötigt werden %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ libres en el disco de Linux, se necesitan %@"
+          }
+        }
+      }
+    },
+    "%@ GB free on the Noodle volume, needs %@ GB" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ GB free on the Noodle volume, needs %2$@ GB"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noodle 卷可用 %@ GB，需要 %@ GB"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ GB livres no volume do Noodle, são necessários %@ GB"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noodle ボリュームの空きは %@ GB、必要な空きは %@ GB"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ GB frei auf dem Noodle-Volume, benötigt werden %@ GB"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ GB libres en el volumen de Noodle, se necesitan %@ GB"
+          }
+        }
+      }
+    },
     "%@ goes by “%@”." : {
       "localizations" : {
         "en" : {
@@ -2508,6 +2736,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ se basa en “%@”."
+          }
+        }
+      }
+    },
+    "%@ has a job running; clear its cache after the job ends." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 有作业正在运行；请在作业结束后清除其缓存。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ tem um job em execução; limpe o cache depois que o job terminar."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ はジョブを実行中です。ジョブの終了後にキャッシュを消去してください。"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für %@ läuft ein Job; leere den Cache nach dem Ende des Jobs."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ tiene un trabajo en ejecución; borra su caché cuando termine el trabajo."
           }
         }
       }
@@ -3570,6 +3832,40 @@
         }
       }
     },
+    "%@ is limiting requests. Noodle tries again later." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 正在限制请求。Noodle 稍后会重试。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ está limitando as solicitações. O Noodle tentará de novo mais tarde."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ がリクエストを制限しています。Noodle は後で再試行します。"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ begrenzt die Anfragen. Noodle versucht es später erneut."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ está limitando las peticiones. Noodle lo intentará más tarde."
+          }
+        }
+      }
+    },
     "%@ is not %@" : {
       "localizations" : {
         "en" : {
@@ -3816,6 +4112,86 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ está fuera de la carpeta, así que no se aplicó."
+          }
+        }
+      }
+    },
+    "%@ is outside this Mac's own network, so %@ needs an address that starts with https. Without it, others could read your token on the way. Whoever runs %@ can tell you that address." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ is outside this Mac's own network, so %2$@ needs an address that starts with https. Without it, others could read your token on the way. Whoever runs %3$@ can tell you that address."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 不在这台 Mac 所在的网络内，因此 %2$@ 需要以 https 开头的地址。否则，别人可能会在传输途中读到你的令牌。%3$@ 的管理员可以告诉你这个地址。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ está fora da rede deste Mac, por isso %2$@ precisa de um endereço que comece com https. Sem isso, outras pessoas poderiam ler seu token no caminho. Quem administra o %3$@ pode informar esse endereço."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ はこの Mac のネットワークの外にあるため、%2$@ には https で始まるアドレスが必要です。そうでないと、途中でトークンを読み取られるおそれがあります。そのアドレスは %3$@ の管理者に確認してください。"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ liegt außerhalb des Netzwerks dieses Mac, daher braucht %2$@ eine Adresse, die mit https beginnt. Sonst könnten andere dein Token unterwegs mitlesen. Wer %3$@ betreibt, kann dir diese Adresse nennen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ está fuera de la red de este Mac, así que %2$@ necesita una dirección que empiece por https. Sin ella, otros podrían leer tu token por el camino. Quien administre %3$@ puede darte esa dirección."
+          }
+        }
+      }
+    },
+    "%@ is public now, so it gets no runners: a pull request from a fork could run code here. Make it private, or run `noodle runners add %@ --allow-public` to accept that." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ is public now, so it gets no runners: a pull request from a fork could run code here. Make it private, or run `noodle runners add %2$@ --allow-public` to accept that."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 现在是公开仓库，因此不会分配 Runner：来自分叉的拉取请求可能在这里运行代码。请将它设为私有，或运行 `noodle runners add %2$@ --allow-public` 接受这一风险。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ agora é público, por isso não recebe runners: um pull request de um fork poderia executar código aqui. Torne-o privado ou execute `noodle runners add %2$@ --allow-public` para aceitar esse risco."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ は公開になったため、ランナーは割り当てられません。フォークからのプルリクエストがこの Mac でコードを実行できてしまいます。非公開にするか、`noodle runners add %2$@ --allow-public` を実行してリスクを受け入れてください。"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ ist jetzt öffentlich und bekommt daher keine Runner: Ein Pull-Request aus einem Fork könnte hier Code ausführen. Mach es privat oder führe `noodle runners add %2$@ --allow-public` aus, um das zu akzeptieren."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ ahora es público, así que no recibe runners: una pull request de un fork podría ejecutar código aquí. Hazlo privado o ejecuta `noodle runners add %2$@ --allow-public` para aceptarlo."
           }
         }
       }
@@ -5400,6 +5776,46 @@
         }
       }
     },
+    "%@ runners are failing to start: %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ runners are failing to start: %2$@."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Runner 启动失败：%@。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Os runners %@ não estão conseguindo iniciar: %@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ランナーの起動に失敗しています: %@。"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@-Runner starten nicht: %@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los runners de %@ no logran iniciarse: %@."
+          }
+        }
+      }
+    },
     "%@ runs" : {
       "localizations" : {
         "zh-Hans" : {
@@ -6972,6 +7388,274 @@
         }
       },
       "shouldTranslate" : false
+    },
+    "%@: %@ runners keep failing to start: %@. Trying again in %@ s." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@: %2$@ runners keep failing to start: %3$@. Trying again in %4$@ s."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@：%2$@ Runner 一直启动失败：%3$@。%4$@ 秒后重试。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: os runners %2$@ continuam sem iniciar: %3$@. Nova tentativa em %4$@ s."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: %2$@ ランナーの起動が繰り返し失敗しています: %3$@。%4$@ 秒後に再試行します。"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: %2$@-Runner starten weiterhin nicht: %3$@. Neuer Versuch in %4$@ s."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: los runners de %2$@ siguen sin iniciarse: %3$@. Nuevo intento en %4$@ s."
+          }
+        }
+      }
+    },
+    "%@: cannot start a %@ runner: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: Ein %2$@-Runner kann nicht gestartet werden: %3$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: no se puede iniciar un runner de %2$@: %3$@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: %2$@ ランナーを起動できません: %3$@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: não foi possível iniciar um runner %2$@: %3$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@：无法启动 %2$@ Runner：%3$@"
+          }
+        }
+      }
+    },
+    "%@: downloading the macOS runner; jobs start once it is in place." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: Der macOS-Runner wird geladen; Jobs starten, sobald er da ist."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: descargando el runner de macOS; los trabajos empiezan cuando esté listo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: macOS ランナーをダウンロード中です。準備ができるとジョブが始まります。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: baixando o runner do macOS; os jobs começam quando ele estiver pronto."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@：正在下载 macOS Runner；下载完成后作业即会开始。"
+          }
+        }
+      }
+    },
+    "%@: jobs asking for %@ wait: Noodle's %@ runners have only %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@: jobs asking for %2$@ wait: Noodle's %3$@ runners have only %4$@."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@：需要 %2$@ 的作业正在等待：Noodle 的 %3$@ Runner 只有 %4$@。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: jobs que pedem %2$@ estão esperando: os runners %3$@ do Noodle têm apenas %4$@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: %2$@ を要求するジョブは待機中です。Noodle の %3$@ ランナーには %4$@ しかありません。"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: Jobs, die %2$@ verlangen, warten: Noodles %3$@-Runner haben nur %4$@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: los trabajos que piden %2$@ esperan: los runners de %3$@ de Noodle solo tienen %4$@."
+          }
+        }
+      }
+    },
+    "%@: jobs asking for %@ wait: this Mac has no Xcode selected." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@: jobs asking for %2$@ wait: this Mac has no Xcode selected."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@：需要 %2$@ 的作业正在等待：这台 Mac 未选定任何 Xcode。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: jobs que pedem %2$@ estão esperando: este Mac não tem nenhum Xcode selecionado."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: %2$@ を要求するジョブは待機中です。この Mac では Xcode が選択されていません。"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: Jobs, die %2$@ verlangen, warten: Auf diesem Mac ist kein Xcode ausgewählt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: los trabajos que piden %2$@ esperan: este Mac no tiene ningún Xcode seleccionado."
+          }
+        }
+      }
+    },
+    "%@: jobs asking for %@ wait: this Mac has Xcode %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@: jobs asking for %2$@ wait: this Mac has Xcode %3$@."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@：需要 %2$@ 的作业正在等待：这台 Mac 使用的是 Xcode %3$@。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: jobs que pedem %2$@ estão esperando: este Mac tem o Xcode %3$@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: %2$@ を要求するジョブは待機中です。この Mac は Xcode %3$@ です。"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: Jobs, die %2$@ verlangen, warten: Dieser Mac hat Xcode %3$@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: los trabajos que piden %2$@ esperan: este Mac tiene Xcode %3$@."
+          }
+        }
+      }
+    },
+    "%@: macOS jobs wait because this repo is not enabled for them. Run `noodle runners add %@ --macos`." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@: macOS jobs wait because this repo is not enabled for them. Run `noodle runners add %2$@ --macos`."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@：macOS 作业正在等待，因为此仓库未启用它们。请运行 `noodle runners add %2$@ --macos`。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: jobs do macOS estão esperando porque este repositório não está habilitado para eles. Execute `noodle runners add %2$@ --macos`."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: このリポジトリでは有効になっていないため、macOS ジョブは待機中です。`noodle runners add %2$@ --macos` を実行してください。"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: macOS-Jobs warten, weil dieses Repo nicht dafür aktiviert ist. Führe `noodle runners add %2$@ --macos` aus."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: los trabajos de macOS esperan porque este repositorio no está habilitado para ellos. Ejecuta `noodle runners add %2$@ --macos`."
+          }
+        }
+      }
     },
     "%@. %@" : {
       "localizations" : {
@@ -15415,6 +16099,74 @@
         }
       }
     },
+    "Argo CD answered with an error (%lld)." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Argo CD 返回了错误（%lld）。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Argo CD respondeu com um erro (%lld)."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Argo CD がエラーを返しました（%lld）。"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Argo CD hat mit einem Fehler geantwortet (%lld)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Argo CD respondió con un error (%lld)."
+          }
+        }
+      }
+    },
+    "Argo CD does not accept this token. It may have run out." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Argo CD 不接受此令牌。它可能已过期。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Argo CD não aceita este token. Ele pode ter expirado."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Argo CD はこのトークンを受け付けません。期限切れの可能性があります。"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Argo CD akzeptiert dieses Token nicht. Vielleicht ist es abgelaufen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Argo CD no acepta este token. Puede que haya caducado."
+          }
+        }
+      }
+    },
     "Argo CD has no applications yet." : {
       "localizations" : {
         "zh-Hans" : {
@@ -15445,6 +16197,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Argo CD todavía no tiene aplicaciones."
+          }
+        }
+      }
+    },
+    "Argo CD has no such page. If it is under a path, such as /argo-cd, add that to the address." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Argo CD 没有这个页面。如果它位于某个路径下（例如 /argo-cd），请将该路径加到地址中。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Argo CD não tem essa página. Se ele estiver em um caminho, como /argo-cd, acrescente-o ao endereço."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Argo CD にそのページはありません。/argo-cd のようなパスの下にある場合は、アドレスに追加してください。"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Argo CD hat keine solche Seite. Liegt es unter einem Pfad wie /argo-cd, füge ihn der Adresse hinzu."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Argo CD no tiene esa página. Si está bajo una ruta, como /argo-cd, añádela a la dirección."
           }
         }
       }
@@ -19575,6 +20361,74 @@
         }
       }
     },
+    "Cannot clone the macOS runner base machine: %@. It must be on an APFS drive." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法克隆 macOS Runner 基础虚拟机：%@。它必须位于 APFS 磁盘上。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível clonar a máquina base do runner do macOS: %@. Ela precisa estar em um disco APFS."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS ランナーのベースマシンを複製できません: %@。APFS ドライブ上に置く必要があります。"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Basismaschine des macOS-Runners kann nicht geklont werden: %@. Sie muss auf einem APFS-Laufwerk liegen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se puede clonar la máquina base del runner de macOS: %@. Debe estar en un disco APFS."
+          }
+        }
+      }
+    },
+    "cannot read the runner repo list %@ (%@). Fix or remove the file; nothing was changed." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Repo-Liste der Runner %1$@ kann nicht gelesen werden (%2$@). Repariere oder entferne die Datei; nichts wurde geändert."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "no se puede leer la lista de repositorios de los runners %1$@ (%2$@). Corrige o elimina el archivo; no se ha cambiado nada."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ランナーのリポジトリ一覧 %1$@ を読み込めません（%2$@）。ファイルを修正するか削除してください。何も変更されていません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "não foi possível ler a lista de repositórios dos runners %1$@ (%2$@). Corrija ou remova o arquivo; nada foi alterado."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法读取 Runner 仓库列表 %1$@（%2$@）。请修复或移除该文件；未做任何更改。"
+          }
+        }
+      }
+    },
     "Cannot use the models. You removed its access." : {
       "localizations" : {
         "zh-Hans" : {
@@ -21020,6 +21874,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Comprobando"
+          }
+        }
+      }
+    },
+    "Checking again on the next poll" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下次轮询时再次检查"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verificando de novo na próxima consulta"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "次の確認でもう一度調べます"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erneute Prüfung bei der nächsten Abfrage"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se comprobará de nuevo en la próxima consulta"
           }
         }
       }
@@ -23060,6 +23948,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ClickHouse rechazó la configuración que Noodle necesita para leer de forma segura. Usa un inicio de sesión con permisos SELECT que permita readonly = 1."
+          }
+        }
+      }
+    },
+    "Clone any repo from %@ over https once, and git keeps the sign-in Noodle uses." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通过 https 从 %@ 克隆任意仓库一次，git 就会保存 Noodle 使用的登录信息。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clone qualquer repositório de %@ por https uma vez, e o git guarda o login que o Noodle usa."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ のリポジトリを https で一度クローンすると、Noodle が使うサインイン情報を git が保存します。"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klone einmal ein beliebiges Repo von %@ über https, dann behält git die Anmeldung, die Noodle nutzt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clona una vez cualquier repositorio de %@ por https, y git conservará el inicio de sesión que usa Noodle."
           }
         }
       }
@@ -27718,6 +28640,40 @@
         }
       }
     },
+    "Could not reach %@." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法连接 %@。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível acessar %@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ に接続できませんでした。"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ist nicht erreichbar."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo contactar con %@."
+          }
+        }
+      }
+    },
     "Could not reach Claude: %@" : {
       "localizations" : {
         "zh-Hans" : {
@@ -27748,6 +28704,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No se pudo acceder a Claude: %@"
+          }
+        }
+      }
+    },
+    "Could not reach GitHub." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法连接 GitHub。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível acessar o GitHub."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub に接続できませんでした。"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub ist nicht erreichbar."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo contactar con GitHub."
           }
         }
       }
@@ -39509,6 +40499,278 @@
         }
       }
     },
+    "GitHub answered %lld." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub 返回了 %lld。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O GitHub respondeu %lld."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub が %lld を返しました。"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub hat mit %lld geantwortet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub respondió %lld."
+          }
+        }
+      }
+    },
+    "GitHub answered with more than Noodle reads." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub 返回的内容超出了 Noodle 的读取上限。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O GitHub respondeu com mais dados do que o Noodle lê."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub の応答が Noodle の読み取り上限を超えました。"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub hat mehr geantwortet, als Noodle liest."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub respondió con más datos de los que Noodle lee."
+          }
+        }
+      }
+    },
+    "GitHub did not accept the saved sign-in." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub 不接受已保存的登录信息。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O GitHub não aceitou o login salvo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub は保存されたサインイン情報を受け付けませんでした。"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub hat die gespeicherte Anmeldung nicht akzeptiert."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub no aceptó el inicio de sesión guardado."
+          }
+        }
+      }
+    },
+    "GitHub did not accept the sign-in; retrying" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub 不接受此登录信息；正在重试"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O GitHub não aceitou o login; tentando de novo"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub がサインインを受け付けませんでした。再試行しています"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub hat die Anmeldung nicht akzeptiert; neuer Versuch"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub no aceptó el inicio de sesión; reintentando"
+          }
+        }
+      }
+    },
+    "GitHub has no log available for this job." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub 没有此作业的日志。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O GitHub não tem um log disponível para este job."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub にこのジョブのログはありません。"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub hat für diesen Job kein Protokoll."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub no tiene ningún registro para este trabajo."
+          }
+        }
+      }
+    },
+    "GitHub is limiting requests; waiting %@ s" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub 正在限制请求；等待 %@ 秒"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O GitHub está limitando as solicitações; aguardando %@ s"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub がリクエストを制限しています。%@ 秒待ちます"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub begrenzt die Anfragen; Wartezeit %@ s"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub está limitando las peticiones; esperando %@ s"
+          }
+        }
+      }
+    },
+    "GitHub is limiting requests." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub 正在限制请求。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O GitHub está limitando as solicitações."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub がリクエストを制限しています。"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub begrenzt die Anfragen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub está limitando las peticiones."
+          }
+        }
+      }
+    },
+    "GitHub refused the request: the saved sign-in needs the repo scope and admin access to this repository." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub 拒绝了请求：已保存的登录信息需要 repo 权限范围以及此仓库的管理员权限。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O GitHub recusou a solicitação: o login salvo precisa do escopo repo e de acesso de administrador a este repositório."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub がリクエストを拒否しました。保存されたサインインには repo スコープと、このリポジトリの管理者権限が必要です。"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub hat die Anfrage abgelehnt: Die gespeicherte Anmeldung braucht den Scope repo und Admin-Zugriff auf dieses Repository."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub rechazó la petición: el inicio de sesión guardado necesita el ámbito repo y acceso de administrador a este repositorio."
+          }
+        }
+      }
+    },
     "GitHub Runs" : {
       "localizations" : {
         "zh-Hans" : {
@@ -43687,6 +44949,176 @@
         }
       }
     },
+    "Jenkins answered with an error (%lld)." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jenkins 返回了错误（%lld）。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Jenkins respondeu com um erro (%lld)."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jenkins がエラーを返しました（%lld）。"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jenkins hat mit einem Fehler geantwortet (%lld)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jenkins respondió con un error (%lld)."
+          }
+        }
+      }
+    },
+    "Jenkins does not know that name and token." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jenkins 无法识别该用户名和令牌。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Jenkins não reconhece esse nome e token."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jenkins はその名前とトークンを認識できません。"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jenkins kennt diesen Namen und dieses Token nicht."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jenkins no reconoce ese nombre y token."
+          }
+        }
+      }
+    },
+    "Jenkins has no such page. If it is under a path, such as /jenkins, add that to the address." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jenkins 没有这个页面。如果它位于某个路径下（例如 /jenkins），请将该路径加到地址中。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Jenkins não tem essa página. Se ele estiver em um caminho, como /jenkins, acrescente-o ao endereço."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jenkins にそのページはありません。/jenkins のようなパスの下にある場合は、アドレスに追加してください。"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jenkins hat keine solche Seite. Liegt es unter einem Pfad wie /jenkins, füge ihn der Adresse hinzu."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jenkins no tiene esa página. Si está bajo una ruta, como /jenkins, añádela a la dirección."
+          }
+        }
+      }
+    },
+    "Jenkins is still starting." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jenkins 仍在启动。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Jenkins ainda está iniciando."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jenkins はまだ起動中です。"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jenkins startet noch."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jenkins todavía se está iniciando."
+          }
+        }
+      }
+    },
+    "Jenkins needs a name and an API token that may read its jobs." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jenkins 需要可读取其作业的用户名和 API 令牌。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Jenkins precisa de um nome e de um token de API que possam ler os jobs dele."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jenkins のジョブを読み取れる名前と API トークンが必要です。"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jenkins braucht einen Namen und ein API-Token, die seine Jobs lesen dürfen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jenkins necesita un nombre y un token de API que puedan leer sus trabajos."
+          }
+        }
+      }
+    },
     "Job (all)" : {
       "localizations" : {
         "zh-Hans" : {
@@ -47117,6 +48549,40 @@
         }
       }
     },
+    "Local runner ready or starting" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本地 Runner 已就绪或正在启动"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Runner local pronto ou iniciando"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ローカルランナーは準備完了または起動中です"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lokaler Runner bereit oder startet"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Runner local listo o iniciándose"
+          }
+        }
+      }
+    },
     "localhost:%@" : {
       "localizations" : {
         "zh-Hans" : {
@@ -47215,6 +48681,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Registro"
+          }
+        }
+      }
+    },
+    "Log: %@" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "日志：%@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Log: %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ログ: %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Protokoll: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registro: %@"
           }
         }
       }
@@ -51553,6 +53053,40 @@
         }
       }
     },
+    "New starts on hold" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暂停启动新作业"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Novos inícios em espera"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新規の開始を保留中"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neue Starts angehalten"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuevos inicios en espera"
+          }
+        }
+      }
+    },
     "New Task" : {
       "localizations" : {
         "zh-Hans" : {
@@ -52709,6 +54243,40 @@
         }
       }
     },
+    "No GitHub sign-in found. Sign in under Settings and turn on \"Also use for git clone and runners\"." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine GitHub-Anmeldung gefunden. Melde dich in den Einstellungen an und aktiviere „Auch für git clone und Runner verwenden“."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay ningún inicio de sesión de GitHub. Inicia sesión en Ajustes y activa «Usar también para git clone y runners»."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitHub のサインイン情報がありません。「設定」でサインインし、「git clone とランナーにも使う」をオンにしてください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhum login do GitHub encontrado. Inicie sessão nos Ajustes e ative “Usar também para git clone e runners”."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未找到 GitHub 登录信息。请在“设置”中登录，并打开“同时用于 git clone 和 Runner”。"
+          }
+        }
+      }
+    },
     "No images" : {
       "localizations" : {
         "zh-Hans" : {
@@ -53759,6 +55327,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ningún otro motor en ejecución tiene imágenes, volúmenes o contenedores detenidos para copiar."
+          }
+        }
+      }
+    },
+    "no output" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无输出"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sem saída"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "出力なし"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "keine Ausgabe"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sin salida"
           }
         }
       }
@@ -63825,6 +65427,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Suspender la VM Linux mientras no se ejecute ningún contenedor"
+          }
+        }
+      }
+    },
+    "Put the name and the token in their own fields, not in the address." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请将用户名和令牌填在各自的字段中，不要写在地址里。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coloque o nome e o token nos campos próprios, não no endereço."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "名前とトークンはアドレスではなく、それぞれの欄に入力してください。"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trage Name und Token in die eigenen Felder ein, nicht in die Adresse."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pon el nombre y el token en sus propios campos, no en la dirección."
           }
         }
       }
@@ -76339,6 +77975,40 @@
         }
       }
     },
+    "Sign in to GitHub under Settings." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请在“设置”中登录 GitHub。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inicie sessão no GitHub nos Ajustes."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「設定」で GitHub にサインインしてください。"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Melde dich in den Einstellungen bei GitHub an."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inicia sesión en GitHub en Ajustes."
+          }
+        }
+      }
+    },
     "Sign in with browser" : {
       "localizations" : {
         "zh-Hans" : {
@@ -77185,6 +78855,74 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Algo más está cambiando estas filas y no terminó a tiempo. Inténtalo de nuevo en un momento."
+          }
+        }
+      }
+    },
+    "Something else than Argo CD answered at %@." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 处响应的不是 Argo CD。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Algo diferente do Argo CD respondeu em %@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ で Argo CD ではないものが応答しました。"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unter %@ hat etwas anderes als Argo CD geantwortet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En %@ respondió algo que no es Argo CD."
+          }
+        }
+      }
+    },
+    "Something else than Jenkins answered at %@." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 处响应的不是 Jenkins。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Algo diferente do Jenkins respondeu em %@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ で Jenkins ではないものが応答しました。"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unter %@ hat etwas anderes als Jenkins geantwortet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En %@ respondió algo que no es Jenkins."
           }
         }
       }
@@ -81111,6 +82849,40 @@
         }
       }
     },
+    "Stopped: GitHub rejected the saved sign-in three times. Sign in again (the token needs the repo scope), then run `noodle runners start`." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已停止：GitHub 连续三次拒绝了已保存的登录信息。请重新登录（令牌需要 repo 权限范围），然后运行 `noodle runners start`。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parado: o GitHub recusou o login salvo três vezes. Inicie sessão de novo (o token precisa do escopo repo) e execute `noodle runners start`."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "停止しました: GitHub が保存されたサインインを 3 回拒否しました。もう一度サインインしてから（トークンには repo スコープが必要です）、`noodle runners start` を実行してください。"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gestoppt: GitHub hat die gespeicherte Anmeldung dreimal abgelehnt. Melde dich erneut an (das Token braucht den Scope repo) und führe dann `noodle runners start` aus."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Detenido: GitHub rechazó tres veces el inicio de sesión guardado. Vuelve a iniciar sesión (el token necesita el ámbito repo) y ejecuta `noodle runners start`."
+          }
+        }
+      }
+    },
     "Stopped." : {
       "localizations" : {
         "zh-Hans" : {
@@ -82647,6 +84419,108 @@
         }
       }
     },
+    "that address" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "该地址"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "esse endereço"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "そのアドレス"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "dieser Adresse"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "esa dirección"
+          }
+        }
+      }
+    },
+    "That address sends visitors to another server. Use the address Argo CD itself has." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "该地址会将访问者转到另一台服务器。请使用 Argo CD 自身的地址。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esse endereço envia os visitantes para outro servidor. Use o endereço do próprio Argo CD."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "そのアドレスは別のサーバに転送されます。Argo CD 本体のアドレスを使ってください。"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Adresse leitet Besucher an einen anderen Server weiter. Nutze die Adresse von Argo CD selbst."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esa dirección envía a los visitantes a otro servidor. Usa la dirección del propio Argo CD."
+          }
+        }
+      }
+    },
+    "That address sends visitors to another server. Use the address Jenkins itself has." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "该地址会将访问者转到另一台服务器。请使用 Jenkins 自身的地址。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esse endereço envia os visitantes para outro servidor. Use o endereço do próprio Jenkins."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "そのアドレスは別のサーバに転送されます。Jenkins 本体のアドレスを使ってください。"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Adresse leitet Besucher an einen anderen Server weiter. Nutze die Adresse von Jenkins selbst."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esa dirección envía a los visitantes a otro servidor. Usa la dirección del propio Jenkins."
+          }
+        }
+      }
+    },
     "That content is larger than 1 MB." : {
       "localizations" : {
         "zh-Hans" : {
@@ -82949,6 +84823,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Eso no es una dirección web."
+          }
+        }
+      }
+    },
+    "That is not a web address. It looks like %@." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这不是网址。网址应类似于 %@。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Isso não é um endereço web. Um endereço se parece com %@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "これは Web アドレスではありません。%@ のような形式です。"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das ist keine Webadresse. Sie sieht zum Beispiel so aus: %@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eso no es una dirección web. Tiene este aspecto: %@."
           }
         }
       }
@@ -85895,6 +87803,142 @@
         }
       }
     },
+    "The macOS runner base machine %@ is missing or incomplete, so macOS jobs wait. Connect its drive, or run `noodle runners macos-vm --reset`." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS Runner 基础虚拟机 %@ 缺失或不完整，因此 macOS 作业正在等待。请连接其所在磁盘，或运行 `noodle runners macos-vm --reset`。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A máquina base do runner do macOS %@ está ausente ou incompleta, por isso os jobs do macOS estão esperando. Conecte o disco dela ou execute `noodle runners macos-vm --reset`."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS ランナーのベースマシン %@ が見つからないか不完全なため、macOS ジョブは待機中です。そのドライブを接続するか、`noodle runners macos-vm --reset` を実行してください。"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Basismaschine des macOS-Runners %@ fehlt oder ist unvollständig, daher warten macOS-Jobs. Schließe ihr Laufwerk an oder führe `noodle runners macos-vm --reset` aus."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La máquina base del runner de macOS %@ no está o está incompleta, así que los trabajos de macOS esperan. Conecta su disco o ejecuta `noodle runners macos-vm --reset`."
+          }
+        }
+      }
+    },
+    "The macOS runner base machine %@ is running, so macOS jobs wait until it shuts down." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS Runner 基础虚拟机 %@ 正在运行，因此 macOS 作业要等它关机。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A máquina base do runner do macOS %@ está em execução, por isso os jobs do macOS esperam até ela ser desligada."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS ランナーのベースマシン %@ が実行中のため、macOS ジョブはシステム終了まで待機します。"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Basismaschine des macOS-Runners %@ läuft, daher warten macOS-Jobs, bis sie heruntergefahren ist."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La máquina base del runner de macOS %@ está en ejecución, así que los trabajos de macOS esperan a que se apague."
+          }
+        }
+      }
+    },
+    "The macOS runner base machine %@ is suspended, so macOS jobs wait. Start it and shut it down." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS Runner 基础虚拟机 %@ 处于挂起状态，因此 macOS 作业正在等待。请启动它再将其关机。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A máquina base do runner do macOS %@ está suspensa, por isso os jobs do macOS estão esperando. Inicie-a e desligue-a."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS ランナーのベースマシン %@ がサスペンド中のため、macOS ジョブは待機中です。起動してからシステム終了してください。"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Basismaschine des macOS-Runners %@ ist angehalten, daher warten macOS-Jobs. Starte sie und fahre sie herunter."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La máquina base del runner de macOS %@ está suspendida, así que los trabajos de macOS esperan. Iníciala y apágala."
+          }
+        }
+      }
+    },
+    "The macOS runner base machine %@ wants more than half of this Mac's memory, so macOS jobs wait." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS Runner 基础虚拟机 %@ 需要超过这台 Mac 一半的内存，因此 macOS 作业正在等待。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A máquina base do runner do macOS %@ quer mais da metade da memória deste Mac, por isso os jobs do macOS estão esperando."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS ランナーのベースマシン %@ はこの Mac のメモリの半分より多くを要求するため、macOS ジョブは待機中です。"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Basismaschine des macOS-Runners %@ verlangt mehr als die Hälfte des Arbeitsspeichers dieses Mac, daher warten macOS-Jobs."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La máquina base del runner de macOS %@ quiere más de la mitad de la memoria de este Mac, así que los trabajos de macOS esperan."
+          }
+        }
+      }
+    },
     "The macOS virtual machine is running." : {
       "localizations" : {
         "zh-Hans" : {
@@ -87119,6 +89163,40 @@
         }
       }
     },
+    "The Noodle engine is not running; Linux jobs wait. Run `noodle start`." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noodle 引擎未运行；Linux 作业正在等待。请运行 `noodle start`。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O mecanismo do Noodle não está em execução; os jobs Linux estão esperando. Execute `noodle start`."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noodle エンジンが実行されていないため、Linux ジョブは待機中です。`noodle start` を実行してください。"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Noodle-Engine läuft nicht; Linux-Jobs warten. Führe `noodle start` aus."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El motor de Noodle no está en ejecución; los trabajos de Linux esperan. Ejecuta `noodle start`."
+          }
+        }
+      }
+    },
     "The number" : {
       "localizations" : {
         "zh-Hans" : {
@@ -87285,6 +89363,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "La opción %@ no tiene valor."
+          }
+        }
+      }
+    },
+    "The organization uses single sign-on. Approve this sign-in for it on GitHub, under Settings, Developer settings, Personal access tokens." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "该组织使用单点登录。请在 GitHub 的 Settings、Developer settings、Personal access tokens 中为此登录授权。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A organização usa login único. Aprove este login para ela no GitHub, em Settings, Developer settings, Personal access tokens."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この組織はシングルサインオンを使用しています。GitHub の Settings、Developer settings、Personal access tokens で、このサインインを承認してください。"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Organisation nutzt Single Sign-on. Gib diese Anmeldung dafür auf GitHub frei, unter Settings, Developer settings, Personal access tokens."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La organización usa inicio de sesión único. Aprueba este inicio de sesión para ella en GitHub, en Settings, Developer settings, Personal access tokens."
           }
         }
       }
@@ -87523,6 +89635,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "La respuesta terminó antes de tiempo. Vuelve a intentar el prompt."
+          }
+        }
+      }
+    },
+    "The runner cache folder %@ is missing, so Linux jobs wait. Connect its drive, or run `noodle runners cache path --reset` to keep caches inside Noodle again." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Runner 缓存文件夹 %@ 缺失，因此 Linux 作业正在等待。请连接其所在磁盘，或运行 `noodle runners cache path --reset`，重新将缓存保存在 Noodle 内。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A pasta de cache dos runners %@ está ausente, por isso os jobs Linux estão esperando. Conecte o disco dela ou execute `noodle runners cache path --reset` para voltar a guardar os caches dentro do Noodle."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ランナーのキャッシュフォルダ %@ が見つからないため、Linux ジョブは待機中です。そのドライブを接続するか、`noodle runners cache path --reset` を実行してキャッシュを Noodle 内に戻してください。"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Runner-Cache-Ordner %@ fehlt, daher warten Linux-Jobs. Schließe sein Laufwerk an oder führe `noodle runners cache path --reset` aus, um die Caches wieder in Noodle zu speichern."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Falta la carpeta de caché de los runners %@, así que los trabajos de Linux esperan. Conecta su disco o ejecuta `noodle runners cache path --reset` para volver a guardar las cachés dentro de Noodle."
           }
         }
       }
@@ -89211,6 +91357,46 @@
         }
       }
     },
+    "There is no sign-in for %@ on this Mac. %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "There is no sign-in for %1$@ on this Mac. %2$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这台 Mac 上没有 %@ 的登录信息。%@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não há login para %@ neste Mac. %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この Mac には %@ のサインイン情報がありません。%@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf diesem Mac gibt es keine Anmeldung für %@. %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay ningún inicio de sesión para %@ en este Mac. %@"
+          }
+        }
+      }
+    },
     "There is no tool called %@. The tools are run_command, read_file, write_file and list_folder." : {
       "localizations" : {
         "zh-Hans" : {
@@ -89649,6 +91835,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Esta respuesta es demasiado grande para mostrarla. Pide menos columnas o filas."
+          }
+        }
+      }
+    },
+    "This Argo CD has more applications than Noodle can show." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此 Argo CD 的应用数量超出了 Noodle 可显示的上限。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este Argo CD tem mais aplicações do que o Noodle consegue mostrar."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この Argo CD には Noodle が表示できる数を超えるアプリケーションがあります。"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses Argo CD hat mehr Anwendungen, als Noodle anzeigen kann."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este Argo CD tiene más aplicaciones de las que Noodle puede mostrar."
           }
         }
       }
@@ -90469,6 +92689,40 @@
         }
       }
     },
+    "This log grows too fast to show here." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此日志增长过快，无法在此显示。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este log cresce rápido demais para ser mostrado aqui."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このログは増えるのが速すぎるため、ここに表示できません。"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses Protokoll wächst zu schnell, um es hier anzuzeigen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este registro crece demasiado rápido para mostrarlo aquí."
+          }
+        }
+      }
+    },
     "This log is long, so only its end is shown. Open GitHub for all of it." : {
       "localizations" : {
         "zh-Hans" : {
@@ -90849,6 +93103,40 @@
         }
       }
     },
+    "This Mac does not trust the certificate of %@. A company's own certificate has to be in the Keychain, marked as trusted." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这台 Mac 不信任 %@ 的证书。公司自有证书必须添加到钥匙串中并标记为信任。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este Mac não confia no certificado de %@. O certificado próprio de uma empresa precisa estar nas Chaves, marcado como confiável."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この Mac は %@ の証明書を信頼していません。企業独自の証明書は、キーチェーンに追加して信頼済みにする必要があります。"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Mac vertraut dem Zertifikat von %@ nicht. Das eigene Zertifikat einer Firma muss im Schlüsselbund liegen und als vertrauenswürdig markiert sein."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este Mac no confía en el certificado de %@. El certificado propio de una empresa tiene que estar en el Llavero, marcado como de confianza."
+          }
+        }
+      }
+    },
     "This Mac has %@ of memory" : {
       "localizations" : {
         "zh-Hans" : {
@@ -90879,6 +93167,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Este Mac tiene %@ de memoria"
+          }
+        }
+      }
+    },
+    "this Mac is low on memory" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这台 Mac 内存不足"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "este Mac está com pouca memória"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この Mac のメモリが不足しています"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "dieser Mac hat wenig Arbeitsspeicher"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "este Mac tiene poca memoria"
           }
         }
       }
@@ -91599,6 +93921,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Esta clave de acceso temporal ha caducado."
+          }
+        }
+      }
+    },
+    "This token may not see the applications. It needs the right to get applications." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此令牌无权查看应用。它需要获取应用的权限。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este token não pode ver as aplicações. Ele precisa da permissão para obter aplicações."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このトークンではアプリケーションを表示できません。アプリケーションを取得する権限が必要です。"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses Token darf die Anwendungen nicht sehen. Es braucht das Recht, Anwendungen abzurufen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este token no puede ver las aplicaciones. Necesita el permiso para obtener aplicaciones."
           }
         }
       }
@@ -95893,6 +98249,74 @@
         }
       }
     },
+    "Waiting briefly for another idle runner" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "稍等另一台空闲的 Runner"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aguardando um instante outro runner livre"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ほかの空きランナーを少し待っています"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kurzes Warten auf einen anderen freien Runner"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esperando un momento a otro runner libre"
+          }
+        }
+      }
+    },
+    "Waiting for a free slot on this Mac" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在等待这台 Mac 上的空闲名额"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aguardando uma vaga livre neste Mac"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この Mac の空き枠を待っています"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Warten auf einen freien Platz auf diesem Mac"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esperando un hueco libre en este Mac"
+          }
+        }
+      }
+    },
     "Waiting for docker version" : {
       "localizations" : {
         "zh-Hans" : {
@@ -98729,6 +101153,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No se pudieron leer tus aprobaciones guardadas, así que Noodle vuelve a preguntar por todo. La lista anterior está en %@."
+          }
+        }
+      }
+    },
+    "Your sign-in may not read the runs of %@. It needs the repo scope." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的登录账户无权读取 %@ 的运行记录。需要 repo 权限范围。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O seu login não pode ler as execuções de %@. É preciso o escopo repo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "サインイン中のアカウントは %@ の実行を読み取れません。repo スコープが必要です。"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Anmeldung darf die Läufe von %@ nicht lesen. Sie braucht den Scope repo."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu inicio de sesión no puede leer las ejecuciones de %@. Necesita el ámbito repo."
           }
         }
       }

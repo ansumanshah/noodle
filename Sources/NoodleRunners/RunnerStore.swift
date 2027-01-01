@@ -62,7 +62,7 @@ public enum RunnerStoreError: Error, LocalizedError, Equatable {
     case unreadable(String, String)
     public var errorDescription: String? {
         switch self {
-        case .unreadable(let path, let why): "cannot read the runner repo list \(path) (\(why)). Fix or remove the file; nothing was changed."
+        case .unreadable(let path, let why): String(localized: "cannot read the runner repo list \(path) (\(why)). Fix or remove the file; nothing was changed.")
         }
     }
 }

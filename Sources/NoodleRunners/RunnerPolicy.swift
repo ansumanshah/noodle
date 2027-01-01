@@ -85,6 +85,6 @@ public enum RunnerCache {
         guard helperActive, !state.running.isEmpty else { return nil }
         // Older state files have no runningRepos: any live runner might be this repo's.
         let busy = state.runningRepos.map { $0.contains { $0.lowercased() == repo.lowercased() } } ?? true
-        return busy ? "\(repo) has a job running; clear its cache after the job ends." : nil
+        return busy ? String(localized: "\(repo) has a job running; clear its cache after the job ends.") : nil
     }
 }

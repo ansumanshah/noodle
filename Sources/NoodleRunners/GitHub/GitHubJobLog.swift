@@ -131,7 +131,7 @@ extension GitHubRunnersAPI {
             defer { bytes.task.cancel() }
             guard let http = response as? HTTPURLResponse else { throw RunnerAPIError.network }
             guard http.statusCode == 200 else {
-                if http.statusCode == 404 || http.statusCode == 410 { throw ServiceProblem("GitHub has no log available for this job.") }
+                if http.statusCode == 404 || http.statusCode == 410 { throw ServiceProblem(String(localized: "GitHub has no log available for this job.")) }
                 throw Self.failure(http)
             }
             guard response.expectedContentLength <= Self.mostLog else { throw RunnerAPIError.tooLarge }

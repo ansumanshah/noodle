@@ -26,13 +26,13 @@ public enum RunnerAPIError: Error, Equatable, LocalizedError {
 
     public var errorDescription: String? {
         switch self {
-        case .unauthorized: "GitHub did not accept the saved sign-in."
-        case .limited: "GitHub is limiting requests."
-        case .forbidden: "GitHub refused the request: the saved sign-in needs the repo scope and admin access to this repository."
-        case .singleSignOn: "The organization uses single sign-on. Approve this sign-in for it on GitHub, under Settings, Developer settings, Personal access tokens."
-        case .http(let code): "GitHub answered \(code)."
-        case .network: "Could not reach GitHub."
-        case .tooLarge: "GitHub answered with more than Noodle reads."
+        case .unauthorized: String(localized: "GitHub did not accept the saved sign-in.")
+        case .limited: String(localized: "GitHub is limiting requests.")
+        case .forbidden: String(localized: "GitHub refused the request: the saved sign-in needs the repo scope and admin access to this repository.")
+        case .singleSignOn: String(localized: "The organization uses single sign-on. Approve this sign-in for it on GitHub, under Settings, Developer settings, Personal access tokens.")
+        case .http(let code): String(localized: "GitHub answered \(code).")
+        case .network: String(localized: "Could not reach GitHub.")
+        case .tooLarge: String(localized: "GitHub answered with more than Noodle reads.")
         }
     }
 }

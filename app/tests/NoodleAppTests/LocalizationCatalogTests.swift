@@ -9,7 +9,7 @@ import Testing
     private static let catalogs = [AppSources.root.appending(path: "Resources/Localizable.xcstrings"),
                                    app.appending(path: "Resources/InfoPlist.xcstrings")]
     /// The root package's folders whose words the app shows.
-    private static let packageFolders = ["NoodleCore", "NoodleData", "NoodleModels"].map {
+    private static let packageFolders = ["NoodleCore", "NoodleData", "NoodleModels", "NoodleRunners"].map {
         app.deletingLastPathComponent().appending(path: "Sources/\($0)")
     }
 

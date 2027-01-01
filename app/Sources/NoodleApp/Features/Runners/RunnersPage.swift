@@ -61,7 +61,7 @@ struct RunnersPage: View {
                     .font(.headline)
                 Group {
                     if let message = state.message {
-                        Text(message).foregroundStyle(Status.warningInk)
+                        Text(RunnerNotes.shown(message)).foregroundStyle(Status.warningInk)
                     } else if on && state.awake {
                         Text("Keeping this Mac awake until the job ends")
                     } else if on {

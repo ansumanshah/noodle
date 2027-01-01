@@ -31,38 +31,69 @@ struct ToolServerDetail: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: Space.m) {
-            HStack(spacing: Space.s) {
-                Text(server.name).font(.title3.weight(.semibold)).lineLimit(1).truncationMode(.middle)
-                if phase.isBusy { ProgressView().controlSize(.small) }
-                Text(progress).font(.callout).foregroundStyle(.secondary).lineLimit(1).contentTransition(.opacity)
-                Spacer(minLength: Space.s)
-                Text("Use in chats").font(.callout).foregroundStyle(.secondary).accessibilityHidden(true)
-                Toggle("Use in chats", isOn: Binding(get: { server.on }, set: { value in store.change(server.id) { $0.on = value } }))
-                    .toggleStyle(.tintedSwitch).disabled(store.demo)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Space.s) { nameAndStatus; Spacer(minLength: Space.s); chatSwitch }
+                VStack(alignment: .leading, spacing: Space.s) {
+                    HStack(spacing: Space.s) { nameAndStatus }
+                    HStack(spacing: Space.s) { chatSwitch }
+                }
             }
             Text(server.source == .image ? "\(server.image) \(server.commandLine)" : server.commandLine)
                 .font(.caption.monospaced()).unhyphenated().foregroundStyle(.secondary).textSelection(.enabled).lineLimit(3)
-            HStack(spacing: Control.gap) {
-                if phase == .running || phase.isBusy {
-                    Button("Stop", systemImage: "stop.fill") { Task { await store.stop(server.id) } }
-                        .buttonStyle(.neutralAction).foregroundStyle(Status.stoppedInk)
-                } else {
-                    Button("Start", systemImage: "play.fill") { Task { await store.start(server.id) } }
-                        .buttonStyle(.neutralAction).foregroundStyle(Status.runningInk)
+            // One row, or two when the window is too narrow for four buttons.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Control.gap) { runButtons; copyButton(.neutralAction); Spacer(minLength: 0); removeButton }
+                VStack(alignment: .leading, spacing: Control.gap) {
+                    // With the sidebar at its widest a long label has no room: stack the first two, and
+                    // leave Copy its symbol.
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: Control.gap) { runButtons }
+                        VStack(alignment: .leading, spacing: Control.gap) { runButtons }
+                    }
+                    ViewThatFits(in: .horizontal) {
+                        copyButton(.neutralAction)
+                        copyButton(.iconAction)
+                    }
+                    removeButton
                 }
-                Button("Edit…", action: edit).buttonStyle(.neutralAction)
-                Button(copied ? "Copied" : "Copy for Other Apps", systemImage: copied ? "checkmark" : "doc.on.doc") {
-                    copyToPasteboard(ToolServerExport.json(server))
-                    copied = true
-                }
-                .buttonStyle(.neutralAction).contentTransition(.symbolEffect(.replace))
-                .help("Copies an mcpServers setup for Claude Code, Cursor and others. It runs the same container; fill in the values yourself. There it can use the internet, except an image set to Network Off.")
-                Spacer(minLength: 0)
-                Button("Remove…", action: remove).buttonStyle(.neutralAction)
             }
             .disabled(store.demo)
         }
     }
+
+    @ViewBuilder private var nameAndStatus: some View {
+        Text(server.name).font(.title3.weight(.semibold)).lineLimit(1).truncationMode(.middle)
+        if phase.isBusy { ProgressView().controlSize(.small) }
+        Text(progress).font(.callout).foregroundStyle(.secondary).lineLimit(1).contentTransition(.opacity)
+    }
+
+    @ViewBuilder private var chatSwitch: some View {
+        Text("Use in chats").font(.callout).foregroundStyle(.secondary).accessibilityHidden(true)
+        Toggle("Use in chats", isOn: Binding(get: { server.on }, set: { value in store.change(server.id) { $0.on = value } }))
+            .toggleStyle(.tintedSwitch).disabled(store.demo)
+    }
+
+    @ViewBuilder private var runButtons: some View {
+        if phase == .running || phase.isBusy {
+            Button("Stop", systemImage: "stop.fill") { Task { await store.stop(server.id) } }
+                .buttonStyle(.neutralAction).foregroundStyle(Status.stoppedInk)
+        } else {
+            Button("Start", systemImage: "play.fill") { Task { await store.start(server.id) } }
+                .buttonStyle(.neutralAction).foregroundStyle(Status.runningInk)
+        }
+        Button("Edit…", action: edit).buttonStyle(.neutralAction)
+    }
+
+    private func copyButton(_ style: ControlButtonStyle) -> some View {
+        Button(copied ? "Copied" : "Copy for Other Apps", systemImage: copied ? "checkmark" : "doc.on.doc") {
+            copyToPasteboard(ToolServerExport.json(server))
+            copied = true
+        }
+        .buttonStyle(style).contentTransition(.symbolEffect(.replace))
+        .help("Copies an mcpServers setup for Claude Code, Cursor and others. It runs the same container; fill in the values yourself. There it can use the internet, except an image set to Network Off.")
+    }
+
+    private var removeButton: some View { Button("Remove…", action: remove).buttonStyle(.neutralAction) }
 
     private var progress: String { if case .downloading(let step) = phase { step } else { store.status(server) } }
 

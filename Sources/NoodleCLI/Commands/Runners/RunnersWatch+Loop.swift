@@ -103,7 +103,7 @@ final class RunnersHelper {
         children.forEach { $0.idle = false }
         if RunnerClock.now() >= resume, tokens.current() == nil {
             // Without a token private repos answer 404, which reads like a deleted repo.
-            message = "No GitHub sign-in found. Sign in under Settings and turn on \"Also use for git clone and runners\"."
+            message = RunnerNotes.noSignIn
             heldText = nil  // nothing starts without a sign-in, so an old hold would only mislead
         } else if RunnerClock.now() >= resume {
             guard poll() else { return false }
@@ -219,9 +219,9 @@ final class RunnersHelper {
             if error == .unauthorized { tokens.forget(); api.clearCaches() }
             guard let wait = backoff.failure(error) else { tick.gaveUp = true; return true }
             if case .limited = error {
-                tick.note("GitHub is limiting requests; waiting \(Int(wait)) s")
+                tick.note(RunnerNotes.limited(seconds: Int(wait)))
             } else if error == .unauthorized {
-                tick.note("GitHub did not accept the sign-in; retrying")
+                tick.note(RunnerNotes.signInRetrying)
             } else {
                 tick.note("\(repo): \(error.localizedDescription)")
             }
@@ -255,7 +255,7 @@ final class RunnersHelper {
         state.running = []
         state.runningRepos = nil
         state.awake = false
-        state.message = "Stopped: GitHub rejected the saved sign-in three times. Sign in again (the token needs the repo scope), then run `noodle runners start`."
+        state.message = RunnerNotes.signInStopped
         runnerStore.saveState(state)
     }
 

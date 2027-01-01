@@ -9,7 +9,7 @@ public struct JenkinsClient: Sendable {
     /// The newest builds of every job, folders and branches included, newest first.
     public func builds(limit: Int = 200) async throws -> [JenkinsBuild] {
         let (data, _) = try await read(server.request("/api/json", query: [URLQueryItem(name: "tree", value: Self.tree())]), most: 32 << 20)
-        guard let data, let found = try? JSONDecoder().decode(Folder.self, from: data) else { throw ServiceProblem("Something else than Jenkins answered at \(server.url.absoluteString).") }
+        guard let data, let found = try? JSONDecoder().decode(Folder.self, from: data) else { throw ServiceProblem(String(localized: "Something else than Jenkins answered at \(server.url.absoluteString).")) }
         return Array(found.builds([]).sorted { $0.started > $1.started }.prefix(limit))
     }
 
@@ -19,7 +19,7 @@ public struct JenkinsClient: Sendable {
         let (_, size) = try await read(ask(0), most: 0)
         let start = max(0, size - bytes)
         // A running build writes on while this is asked.
-        guard let data = try await read(ask(start), most: bytes + 1 << 20).data else { throw ServiceProblem("This log grows too fast to show here.") }
+        guard let data = try await read(ask(start), most: bytes + 1 << 20).data else { throw ServiceProblem(String(localized: "This log grows too fast to show here.")) }
         let text = String(decoding: data, as: UTF8.self)
         // Cut in the middle of a line, so begin with the next one.
         return start == 0 ? text : text.firstIndex(of: "\n").map { String(text[text.index(after: $0)...]) } ?? text
@@ -40,13 +40,13 @@ public struct JenkinsClient: Sendable {
     private static func check(_ response: HTTPURLResponse) throws {
         switch response.statusCode {
         case 200: return
-        case 401: throw ServiceProblem("Jenkins does not know that name and token.", needsSignIn: true)
+        case 401: throw ServiceProblem(String(localized: "Jenkins does not know that name and token."), needsSignIn: true)
         // A company's gateway answers this too while the VPN is off, and that passes.
-        case 403: throw ServiceProblem("Jenkins needs a name and an API token that may read its jobs.", needsSignIn: true, isFinal: false)
-        case 404: throw ServiceProblem("Jenkins has no such page. If it is under a path, such as /jenkins, add that to the address.")
-        case 300..<400: throw ServiceProblem("That address sends visitors to another server. Use the address Jenkins itself has.")
-        case 503: throw ServiceProblem("Jenkins is still starting.")
-        case let status: throw ServiceProblem("Jenkins answered with an error (\(status)).")
+        case 403: throw ServiceProblem(String(localized: "Jenkins needs a name and an API token that may read its jobs."), needsSignIn: true, isFinal: false)
+        case 404: throw ServiceProblem(String(localized: "Jenkins has no such page. If it is under a path, such as /jenkins, add that to the address."))
+        case 300..<400: throw ServiceProblem(String(localized: "That address sends visitors to another server. Use the address Jenkins itself has."))
+        case 503: throw ServiceProblem(String(localized: "Jenkins is still starting."))
+        case let status: throw ServiceProblem(String(localized: "Jenkins answered with an error (\(status))."))
         }
     }
 

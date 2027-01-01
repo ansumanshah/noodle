@@ -24,20 +24,20 @@ public struct ArgoClient: Sendable {
         var request = URLRequest(url: server.url.appending(path: "api/v1/applications"), cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)
         if !server.token.isEmpty { request.setValue("Bearer " + server.token, forHTTPHeaderField: "Authorization") }
         let data = try await ServiceReader.read(request, most: 64 << 20, session: session, name: "Argo CD", check: Self.check).data
-        guard let data else { throw ServiceProblem("This Argo CD has more applications than Noodle can show.") }
-        guard let apps = ArgoApp.list(data) else { throw ServiceProblem("Something else than Argo CD answered at \(server.url.absoluteString).") }
+        guard let data else { throw ServiceProblem(String(localized: "This Argo CD has more applications than Noodle can show.")) }
+        guard let apps = ArgoApp.list(data) else { throw ServiceProblem(String(localized: "Something else than Argo CD answered at \(server.url.absoluteString).")) }
         return apps
     }
 
     private static func check(_ response: HTTPURLResponse) throws {
         switch response.statusCode {
         case 200: return
-        case 401: throw ServiceProblem("Argo CD does not accept this token. It may have run out.", needsSignIn: true)
+        case 401: throw ServiceProblem(String(localized: "Argo CD does not accept this token. It may have run out."), needsSignIn: true)
         // A company's gateway answers this too while the VPN is off, and that passes.
-        case 403: throw ServiceProblem("This token may not see the applications. It needs the right to get applications.", needsSignIn: true, isFinal: false)
-        case 404: throw ServiceProblem("Argo CD has no such page. If it is under a path, such as /argo-cd, add that to the address.")
-        case 300..<400: throw ServiceProblem("That address sends visitors to another server. Use the address Argo CD itself has.")
-        case let status: throw ServiceProblem("Argo CD answered with an error (\(status)).")
+        case 403: throw ServiceProblem(String(localized: "This token may not see the applications. It needs the right to get applications."), needsSignIn: true, isFinal: false)
+        case 404: throw ServiceProblem(String(localized: "Argo CD has no such page. If it is under a path, such as /argo-cd, add that to the address."))
+        case 300..<400: throw ServiceProblem(String(localized: "That address sends visitors to another server. Use the address Argo CD itself has."))
+        case let status: throw ServiceProblem(String(localized: "Argo CD answered with an error (\(status))."))
         }
     }
 }

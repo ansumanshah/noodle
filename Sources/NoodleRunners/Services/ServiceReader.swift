@@ -12,11 +12,11 @@ public enum ServiceReader {
 
     /// At most `most` bytes, nil when there is more. `check` turns a status into words.
     static func read(_ request: URLRequest?, most: Int, session: URLSession, name: String, check: (HTTPURLResponse) throws -> Void) async throws -> (data: Data?, response: HTTPURLResponse) {
-        guard let request, let url = request.url else { throw ServiceProblem("That is not a web address.") }
+        guard let request, let url = request.url else { throw ServiceProblem(String(localized: "That is not a web address.")) }
         do {
             let (bytes, answer) = try await session.bytes(for: request, delegate: sameHost)
             defer { bytes.task.cancel() }
-            guard let response = answer as? HTTPURLResponse else { throw ServiceProblem("\(url.host() ?? name) did not answer like a web server.") }
+            guard let response = answer as? HTTPURLResponse else { throw ServiceProblem(String(localized: "\(url.host() ?? name) did not answer like a web server.")) }
             try check(response)
             guard most > 0, response.expectedContentLength <= Int64(most) else { return (nil, response) }
             var data = Data()
@@ -28,9 +28,9 @@ public enum ServiceReader {
         } catch let error as URLError {
             if error.code == .cancelled { throw CancellationError() }
             if [.serverCertificateUntrusted, .serverCertificateHasUnknownRoot, .serverCertificateHasBadDate].contains(error.code) {
-                throw ServiceProblem("This Mac does not trust the certificate of \(url.host() ?? name). A company's own certificate has to be in the Keychain, marked as trusted.")
+                throw ServiceProblem(String(localized: "This Mac does not trust the certificate of \(url.host() ?? name). A company's own certificate has to be in the Keychain, marked as trusted."))
             }
-            throw ServiceProblem("\(name) at \(url.host() ?? "that address") does not answer. \(error.localizedDescription)")
+            throw ServiceProblem(String(localized: "\(name) at \(url.host() ?? String(localized: "that address")) does not answer. \(error.localizedDescription)"))
         }
     }
 }

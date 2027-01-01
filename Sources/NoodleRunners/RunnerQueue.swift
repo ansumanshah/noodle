@@ -61,11 +61,11 @@ public struct RunnerQueue: Codable, Hashable, Sendable {
 
     public var explanation: String {
         switch reason {
-        case .peer: "Waiting briefly for another idle runner"
-        case .local: "Local runner ready or starting"
-        case .capacity: "Waiting for a free slot on this Mac"
-        case .held: "New starts on hold"
-        case .checking: "Checking again on the next poll"
+        case .peer: String(localized: "Waiting briefly for another idle runner")
+        case .local: String(localized: "Local runner ready or starting")
+        case .capacity: String(localized: "Waiting for a free slot on this Mac")
+        case .held: String(localized: "New starts on hold")
+        case .checking: String(localized: "Checking again on the next poll")
         }
     }
 }
