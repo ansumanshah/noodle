@@ -86,6 +86,8 @@ kernel() { local was=0 rc; container system status >/dev/null 2>&1 && was=1
   scripts/build-kernel.sh; rc=$?
   [[ $was == 1 ]] || container system stop; return "$rc"; }
 vm_build() {
+  # Without Apple's container tool, take the saved kernel; build-kernel.sh says what is missing when there is none.
+  if ! scripts/build-kernel.sh --check && ! command -v container >/dev/null; then scripts/build-kernel.sh || return; fi
   if ! scripts/build-kernel.sh --check; then echo "kernel key changed: rebuilding build/kernel/vmlinux"; BUILD_QUEUE_STALL=0 BUILD_QUEUE_MAX_HOLD=0 solo bash -c "$(declare -f kernel); kernel" || return; fi
   slot just daemon machine tools
 }
