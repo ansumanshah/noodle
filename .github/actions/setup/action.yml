@@ -46,6 +46,13 @@ runs:
           # Zig's cache is under HOME by default, a scratch folder here, so the guest was compiled from nothing in every job.
           echo "NOODLE_ZIG_CACHE=$cache/zig"
         } >> "$GITHUB_ENV"
+        # A full E2E run writes about 17 GB. When build/ is a link to another disk, the test homes go to that disk too: on a
+        # nearly full internal disk the engine refuses every upload. A real folder, near the top of the disk: Finder
+        # access refuses links, and macOS limits the length of a socket path.
+        disk=$(cd -P "$src/build" 2>/dev/null && pwd | grep '^/Volumes/' | cut -d/ -f1-4 || true)
+        if [ -n "$disk" ] && [ ${#disk} -le 27 ] && mkdir -p "$disk/noodle-homes"; then
+          echo "E2E_HOME_ROOT=$disk/noodle-homes" >> "$GITHUB_ENV"
+        fi
         # HOME is a scratch folder, so a kernel already built on this Mac looked missing and every kernel change failed.
         kernels="$real/Library/Caches/noodle/kernel"
         if [ "$HOME" != "$real" ] && [ -d "$kernels" ]; then mkdir -p "$HOME/Library/Caches/noodle"; ln -sfn "$kernels" "$HOME/Library/Caches/noodle/kernel"; fi
