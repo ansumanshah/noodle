@@ -37,9 +37,11 @@ struct LinuxMachinesPage: View {
                            message: String(localized: "Create an isolated Ubuntu or Alpine environment with its own IP and home folder."),
                            command: "noodle machine create dev --distro ubuntu",
                            action: (String(localized: "New Machine"), store.busy, { showingCreate = true }))
+            } else if rows.isEmpty {
+                // In place of the list, not over it: Return would still open a shell in the machine behind.
+                EmptyState.search(env.nav.search)
             } else {
                 ListDetail(ids: rows.map(\.id), selection: Binding(get: { selection }, set: { selection = $0 })) { list } detail: { detail }
-                    .overlay { if rows.isEmpty { EmptyState.search(env.nav.search).background(WorkspaceStyle.content) } }
             }
         }
         .pageActions([PageAction(id: "new-machine", title: "New Machine", symbol: "plus", disabled: store.busy) { showingCreate = true }])

@@ -8,6 +8,9 @@ struct ComposePage: View {
     /// Read off the main thread when the folders change, keyed by project folder.
     @State private var checkouts: [String: GitCheckout] = [:]
 
+    /// Up and Down move through the list; Return opens. Selecting would open a project at the first key.
+    @FocusState private var focused: String?
+
     private var projects: [ComposeProjectInfo] { ComposeProjects.group(env.containers.items) }
 
     var body: some View {
@@ -34,7 +37,7 @@ struct ComposePage: View {
                 } else if shown.isEmpty {
                     EmptyState.search(query)
                 } else {
-                    list(shown, selection: $nav.selectedProject).transition(.swap)
+                    list(shown).transition(.swap)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -58,7 +61,7 @@ struct ComposePage: View {
 
     private func checkout(_ project: ComposeProjectInfo) -> GitCheckout? { project.directory.flatMap { checkouts[$0] } }
 
-    private func list(_ shown: [ComposeProjectInfo], selection: Binding<String?>) -> some View {
+    private func list(_ shown: [ComposeProjectInfo]) -> some View {
         // A repository with worktree stacks gets its own heading; everything else stays one flat list.
         let trees = Set(shown.compactMap { checkout($0)?.worktree == nil ? nil : checkout($0)?.commonDirectory })
         let grouped = Dictionary(grouping: shown) { checkout($0).flatMap { trees.contains($0.commonDirectory) ? $0.commonDirectory : nil } ?? "" }
@@ -69,23 +72,24 @@ struct ComposePage: View {
                         Text(name).font(.callout.weight(.medium)).foregroundStyle(.secondary).accessibilityAddTraits(.isHeader)
                             .padding(.horizontal, Space.s).padding(.top, Space.s)
                     }
-                    rows(grouped[key] ?? [], selection: selection)
+                    rows(grouped[key] ?? [])
                 }
             }
             .padding(.horizontal, Space.rowMargin).padding(.vertical, Space.s)
-            .selectionKeys(grouped.keys.sorted().flatMap { (grouped[$0] ?? []).map(\.id) }, selection: selection)
+            .selectionKeys(grouped.keys.sorted().flatMap { (grouped[$0] ?? []).map(\.id) }, selection: Binding(get: { focused }, set: { focused = $0 }))
         }
         .compactScrollbars()
         .motion(Motion.snappy, value: shown)
     }
 
-    private func rows(_ projects: [ComposeProjectInfo], selection: Binding<String?>) -> some View {
+    private func rows(_ projects: [ComposeProjectInfo]) -> some View {
         ForEach(projects) { project in
             ComposeRow(project: project, branch: checkout(project)?.branch, progress: env.compose.progress[project.name])
-                .selectableRow(selected: selection.wrappedValue == project.id) {
+                .selectableRow(selected: (focused ?? env.nav.selectedProject) == project.id) {
                     env.nav.search = ""
-                    selection.wrappedValue = project.id
+                    env.nav.selectedProject = project.id
                 }
+                .focused($focused, equals: project.id)
         }
     }
 }

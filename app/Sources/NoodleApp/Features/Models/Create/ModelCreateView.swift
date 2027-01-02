@@ -38,6 +38,7 @@ struct ModelCreateView: View {
 struct ModelCreateComposer: View {
     @Bindable var create: ModelCreateStore
     @State private var dropTargeted = false
+    @State private var narrow = false
 
     private var imagePlaceholder: String {
         if create.editImage == nil {
@@ -57,9 +58,11 @@ struct ModelCreateComposer: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.m) {
-            HStack(spacing: Space.s) {
+            // Lines break before a control is cut. By width, not by what fits: typing a seed must not move the field.
+            let line = narrow ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.s)) : AnyLayout(HStackLayout(spacing: Space.s))
+            line {
                 FilterChips(items: create.kinds, selection: $create.kind, title: \.title)
-                Spacer(minLength: Space.s)
+                if !narrow { Spacer(minLength: Space.s) }
                 let choices = create.installed(create.kind)
                 if choices.count > 1 {
                     MenuPicker(title: String(localized: "Model"), value: create.model?.name ?? "",
@@ -81,9 +84,9 @@ struct ModelCreateComposer: View {
                     Button("Start from Nothing") { create.editImage = nil }.buttonStyle(.neutralAction)
                 }
             }
-            HStack(spacing: Space.s) {
-                ModelCreateControls(create: create)
-                Spacer(minLength: Space.s)
+            line {
+                HStack(spacing: Space.s) { ModelCreateControls(create: create) }
+                if !narrow { Spacer(minLength: Space.s) }
                 if create.running {
                     Button("Stop", systemImage: "stop.fill", action: create.cancel).buttonStyle(.neutralAction)
                 } else {
@@ -93,6 +96,8 @@ struct ModelCreateComposer: View {
                 }
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .trackNarrow($narrow, below: 440)
         .cardSurface()
         .overlay {
             if dropTargeted {

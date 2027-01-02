@@ -27,7 +27,7 @@ struct ComposeDetail: View {
                 HStack {
                     DetailTitle(project.name, lines: 1)
                     Text("\(project.runningCount) of \(project.containers.count) running")
-                        .font(.callout.monospacedDigit()).foregroundStyle(project.countColor).lineLimit(1)
+                        .font(.callout.monospacedDigit()).foregroundStyle(project.countColor).fixedSize()
                     Spacer()
                     Group {
                         Button("Open Folder", systemImage: "folder") { open(project.directory) }

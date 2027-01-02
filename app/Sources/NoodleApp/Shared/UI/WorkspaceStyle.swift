@@ -97,7 +97,11 @@ extension View {
     func pageSummary<Control: View>(_ detail: String?, @ViewBuilder control: () -> Control) -> some View {
         VStack(spacing: 0) {
             HStack(spacing: Space.m) {
-                control().padding(.leading, Space.page)
+                // Beside an open detail in a small window the chips scroll instead of running under it.
+                ViewThatFits(in: .horizontal) {
+                    control().padding(.leading, Space.page)
+                    ScrollView(.horizontal) { control().padding(.horizontal, Space.page) }.scrollIndicators(.never)
+                }
                 Spacer(minLength: 0)
             }
             .padding(.top, Space.s).padding(.bottom, Space.xs)

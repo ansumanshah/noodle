@@ -53,27 +53,39 @@ struct RunnerReposPage: View {
     private func row(_ repo: RunnerRepo) -> some View {
         let last = list.state.lastJobs[repo.repo]
         return VStack(alignment: .leading, spacing: Space.xs) {
-            HStack(spacing: Space.s) {
-                JobGlyph(job: last, running: list.state.runningRepos?.contains(repo.repo) == true)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(repo.repo).foregroundStyle(repo.isEnabled ? .primary : .secondary)
-                    // The last job takes its own line before either part is cut.
-                    ViewThatFits(in: .horizontal) {
-                        HStack(spacing: Space.xs) {
-                            platforms(repo)
-                            if last != nil { Text("·") }
-                            lastJob(last)
-                        }
-                        VStack(alignment: .leading, spacing: 2) { platforms(repo); lastJob(last) }
-                    }
-                    .font(.callout).foregroundStyle(.secondary).lineLimit(1)
+            // The buttons move under the name before they squeeze it.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Space.s) {
+                    name(repo, last).frame(minWidth: 180, idealWidth: 180, maxWidth: .infinity, alignment: .leading)
+                    actions(repo).fixedSize()
                 }
-                Spacer(minLength: Space.s)
-                actions(repo).fixedSize()
+                VStack(alignment: .leading, spacing: Space.xs) {
+                    name(repo, last)
+                    actions(repo).fixedSize().padding(.leading, Space.xl + Space.xxs)
+                }
             }
             tags(repo).padding(.leading, Space.xl + Space.xxs)
             ForEach(checks[repo.repo] ?? [], id: \.self) {
                 Text($0).font(.callout.monospaced()).unhyphenated().foregroundStyle(.secondary).textSelection(.enabled)
+            }
+        }
+    }
+
+    private func name(_ repo: RunnerRepo, _ last: RunnerLastJob?) -> some View {
+        HStack(spacing: Space.s) {
+            JobGlyph(job: last, running: list.state.runningRepos?.contains(repo.repo) == true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(repo.repo).foregroundStyle(repo.isEnabled ? .primary : .secondary)
+                // The last job takes its own line before either part is cut.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: Space.xs) {
+                        platforms(repo)
+                        if let last, URL(string: last.url) != nil { Text("·") }
+                        lastJob(last)
+                    }
+                    VStack(alignment: .leading, spacing: 2) { platforms(repo); lastJob(last) }
+                }
+                .font(.callout).foregroundStyle(.secondary).lineLimit(1)
             }
         }
     }

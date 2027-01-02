@@ -39,22 +39,47 @@ struct ToolRulesView: View {
     }
 
     private func row(_ rule: ToolRule) -> some View {
-        HStack(spacing: Space.m) {
-            Text(rule.title(server)).font(rule.isCommand ? .callout.monospaced() : .callout).lineLimit(1).truncationMode(.middle).help(rule.title(server))
-            Spacer(minLength: 0)
-            FilterChips(items: [ToolRule.Answer.allow, .ask, .never],
-                        selection: Binding(get: { rule.answer }, set: { rules.set($0, rule.action, in: rule.folder) })) { answer in
-                switch answer {
-                case .allow: String(localized: "Allow")
-                case .ask: String(localized: "Ask")
-                case .never: String(localized: "Never")
+        let answer = Binding(get: { rule.answer }, set: { rules.set($0, rule.action, in: rule.folder) })
+        let answers = [ToolRule.Answer.allow, .ask, .never]
+        return ViewThatFits(in: .horizontal) {
+            HStack(spacing: Space.m) {
+                title(rule).frame(minWidth: Self.titleWidth, idealWidth: Self.titleWidth, maxWidth: .infinity, alignment: .leading)
+                FilterChips(items: answers, selection: answer, title: Self.word)
+                    .accessibilityElement(children: .contain).accessibilityLabel("Answer for \(rule.title(server))")
+                forget(rule)
+            }
+            // Beside the list in a small window: the name on its own line, and the three answers in a menu.
+            VStack(alignment: .leading, spacing: Space.xs) {
+                title(rule)
+                HStack(spacing: Space.m) {
+                    MenuPicker(title: rule.title(server), value: Self.word(rule.answer), selection: answer) {
+                        ForEach(answers, id: \.self) { Text(Self.word($0)).tag($0) }
+                    }
+                    Spacer(minLength: 0)
+                    forget(rule)
                 }
             }
-            .accessibilityElement(children: .contain).accessibilityLabel("Answer for \(rule.title(server))")
-            Button("Forget \(rule.title(server))", systemImage: "xmark.circle.fill") { rules.remove { $0.id == rule.id } }
-                .labelStyle(.iconOnly).buttonStyle(.plain).foregroundStyle(.secondary).help("Forget this answer")
         }
         .disabled(disabled)
+    }
+
+    private static var titleWidth: CGFloat { 120 }
+
+    private func title(_ rule: ToolRule) -> some View {
+        Text(rule.title(server)).font(rule.isCommand ? .callout.monospaced() : .callout).lineLimit(1).truncationMode(.middle).help(rule.title(server))
+    }
+
+    private func forget(_ rule: ToolRule) -> some View {
+        Button("Forget \(rule.title(server))", systemImage: "xmark.circle.fill") { rules.remove { $0.id == rule.id } }
+            .labelStyle(.iconOnly).buttonStyle(.plain).foregroundStyle(.secondary).help("Forget this answer")
+    }
+
+    private static func word(_ answer: ToolRule.Answer) -> String {
+        switch answer {
+        case .allow: String(localized: "Allow")
+        case .ask: String(localized: "Ask")
+        case .never: String(localized: "Never")
+        }
     }
 
     /// Refusing has to be possible before Agent ever tries.

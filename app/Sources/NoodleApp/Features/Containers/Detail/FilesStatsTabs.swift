@@ -102,7 +102,7 @@ struct FilesTab: View {
                 let parent = (model.path as NSString).deletingLastPathComponent
                 Task { await model.go(parent.isEmpty ? "/" : parent) }
             }
-            .labelStyle(.iconOnly).disabled(model.path == "/").help("Enclosing folder")
+            .labelStyle(.iconOnly).buttonStyle(.iconAction).disabled(model.path == "/").help("Enclosing folder")
         }
         .padding(.horizontal, Space.panel).padding(.vertical, Space.s)
         .disabled(!container.isRunning || !env.connection.isUp)

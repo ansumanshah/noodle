@@ -27,6 +27,8 @@ struct ContainerRow: View {
     private var size: String? {
         container.sizeRw.map { String(localized: "\(Fmt.bytes($0)) writable") } ?? imageSize.map { String(localized: "\(Fmt.bytes($0)) image") }
     }
+    /// Beside an open detail in a small window: the name alone. The detail has the address.
+    @State private var narrow = false
     private var image: String? { container.image.isEmpty ? nil : container.image }
     private var metadata: String { [image, size, age].compactMap { $0 }.joined(separator: " · ") }
 
@@ -50,7 +52,7 @@ struct ContainerRow: View {
                 Text(words).font(.caption).foregroundStyle(.secondary).lineLimit(1).fixedSize()
             }
             // Clear of the hover pill, at a fixed inset so nothing moves when the pill appears.
-            if env.containers.names.link(for: container) != nil || !container.openablePorts.isEmpty {
+            if !narrow, env.containers.names.link(for: container) != nil || !container.openablePorts.isEmpty {
                 HStack(spacing: Space.xs) {
                     port.fixedSize()
                     // A fixed slot, so every address ends at the same edge.
@@ -60,6 +62,9 @@ struct ContainerRow: View {
                 .padding(.trailing, ActionSlots.pill)
             }
         }
+        // At least 0, so the width measured is the list's and not what the address asks for.
+        .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+        .trackNarrow($narrow, below: 260)
         .overlay(alignment: .trailing) { actions }
         .onHover { hovering = $0 }
         .frame(minHeight: RowSize.height)

@@ -8,6 +8,9 @@ extension View {
 }
 
 private struct ToneSelection: ViewModifier {
+    /// New each time the page draws its rows. AppKit says nothing when rows above the selected one come, go or fold,
+    /// and the fill would stay behind on the wrong row.
+    private let pass = UUID()
     /// SwiftUI's table does not always post AppKit's selection notification; a new value here redraws the fills.
     let selection: AnyHashable
     @Environment(\.productTone) private var tone
@@ -15,13 +18,14 @@ private struct ToneSelection: ViewModifier {
     init(selection: some Hashable) { self.selection = AnyHashable(selection) }
 
     func body(content: Content) -> some View {
-        content.background(ToneSelectionReader(fill: NSColor(tone.soft), selection: selection).accessibilityHidden(true))
+        content.background(ToneSelectionReader(fill: NSColor(tone.soft), selection: selection, pass: pass).accessibilityHidden(true))
     }
 }
 
 private struct ToneSelectionReader: NSViewRepresentable {
     let fill: NSColor
     let selection: AnyHashable
+    let pass: UUID
     func makeNSView(context _: Context) -> ToneSelectionBridge { ToneSelectionBridge() }
     func updateNSView(_ view: ToneSelectionBridge, context _: Context) {
         view.fills.color = fill

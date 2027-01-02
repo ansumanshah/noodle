@@ -46,7 +46,7 @@ struct ContainerDetailView: View {
                 StateLabel(state: container.state, pending: env.containers.pending[container.id])
                 if let name = env.containers.names.link(for: container) {
                     Button { NSWorkspace.shared.open(name.url) } label: {
-                        Label(String(name.host), systemImage: "arrow.up.forward.square")
+                        Label(String(name.host), systemImage: "arrow.up.forward.square").lineLimit(1).truncationMode(.middle)
                     }
                     .buttonStyle(.textLink).help("Open \(name.url.absoluteString)")
                 } else if let port = container.openablePorts.first, let url = port.url {
@@ -57,7 +57,7 @@ struct ContainerDetailView: View {
                 }
                 Spacer(minLength: 0)
                 Button("Open Shell", systemImage: "terminal") { ContainerActions.openInTerminal(env: env, id: container.id) }
-                    .labelStyle(.iconOnly).disabled(!container.isRunning).help("Open shell")
+                    .labelStyle(.iconOnly).buttonStyle(.iconAction).disabled(!container.isRunning).help("Open shell")
             }
             ChipTabBar(tabs: ContainerTab.allCases, selection: $nav.tab, title: \.title, symbol: \.symbol, compact: true)
                 .accessibilityElement(children: .contain)

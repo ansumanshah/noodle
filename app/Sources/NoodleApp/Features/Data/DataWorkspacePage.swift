@@ -44,6 +44,10 @@ struct DataWorkspacePage: View {
                 .onChange(of: workspace.currentID) {
                     if compact { workspace.side = nil }
                 }
+                // Nothing to show for a row: closed for good, or the empty panel would come back in a wider window.
+                .onChange(of: width > 0 && compact && workspace.side == .row && !coversTable, initial: true) { _, empty in
+                    if empty { workspace.side = nil }
+                }
                 .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
                 .sheet(isPresented: $store.asksForKey) { DataKeySheet(store: store) }
                 .motion(Motion.standard, value: workspace.side)
