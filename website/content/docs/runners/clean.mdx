@@ -25,5 +25,5 @@ Each tier runs in this order. The report shows the space freed per tier.
 ## What it never touches
 
 - A repo with a job in progress, and anything a running job holds. These are listed as skipped.
-- Anything outside the Runners folder, and any path that resolves outside it through a symlink.
+- Anything outside the Runners folder and the one you chose with `noodle runners folder`, and any path that resolves outside it through a symlink.
 - Your own containers, images and volumes, and folders such as Xcode's DerivedData or Homebrew. A macOS job runs as you, so its build output may sit in those folders. Noodle reports their size and leaves them.

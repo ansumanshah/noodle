@@ -93,7 +93,7 @@ extension RunnerStore {
 
     /// The downloaded macOS runner installs (`macos-runner-<version>`).
     public var installDirectories: [URL] {
-        ((try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)) ?? [])
+        ((try? FileManager.default.contentsOfDirectory(at: macDirectory, includingPropertiesForKeys: nil)) ?? [])
             .filter { $0.lastPathComponent.hasPrefix("macos-runner-") }
     }
 }

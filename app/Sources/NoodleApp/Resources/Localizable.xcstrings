@@ -43691,6 +43691,40 @@
         }
       }
     },
+    "Inside Noodle's data folder" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "位于 Noodle 数据文件夹内"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dentro da pasta de dados do Noodle"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noodle のデータフォルダ内"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Im Datenordner von Noodle"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dentro de la carpeta de datos de Noodle"
+          }
+        }
+      }
+    },
     "Inspect any existing docker-compose plugin in Docker’s other CLI plugin directories. Repair or move a broken copy before reinstalling." : {
       "localizations" : {
         "zh-Hans" : {
@@ -45391,6 +45425,40 @@
         }
       }
     },
+    "Jobs wait while this folder's drive is not connected." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此文件夹所在磁盘未连接时，作业会等待。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Os jobs esperam enquanto o disco desta pasta não estiver conectado."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このフォルダのドライブが接続されていない間、ジョブは待機します。"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jobs warten, solange das Laufwerk dieses Ordners nicht verbunden ist."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los trabajos esperan mientras el disco de esta carpeta no esté conectado."
+          }
+        }
+      }
+    },
     "Keep" : {
       "localizations" : {
         "zh-Hans" : {
@@ -45489,6 +45557,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mantener un modelo cargado durante"
+          }
+        }
+      }
+    },
+    "Keep job files and caches in another folder, such as an external drive" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将作业文件和缓存保存在其他文件夹，例如外置磁盘"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guarde os arquivos e caches dos jobs em outra pasta, como um disco externo"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ジョブのファイルとキャッシュを外付けドライブなど別のフォルダに保存します"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Job-Dateien und Caches in einem anderen Ordner speichern, etwa auf einem externen Laufwerk"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guarda los archivos y cachés de los trabajos en otra carpeta, como un disco externo"
           }
         }
       }
@@ -71899,6 +72001,40 @@
         }
       }
     },
+    "Runner folder" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Runner 文件夹"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pasta dos runners"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ランナーのフォルダ"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Runner-Ordner"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carpeta de los runners"
+          }
+        }
+      }
+    },
     "Runners" : {
       "localizations" : {
         "zh-Hans" : {
@@ -89673,6 +89809,40 @@
         }
       }
     },
+    "The runner folder %@ is missing, so jobs wait. Connect its drive, or run `noodle runners folder --reset` to use this Mac again." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Runner 文件夹 %@ 缺失，因此作业正在等待。请连接其所在磁盘，或运行 `noodle runners folder --reset` 重新使用此 Mac。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A pasta dos runners %@ está ausente, por isso os jobs estão esperando. Conecte o disco dela ou execute `noodle runners folder --reset` para voltar a usar este Mac."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ランナーのフォルダ %@ が見つからないため、ジョブは待機中です。そのドライブを接続するか、`noodle runners folder --reset` を実行してこの Mac に戻してください。"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Runner-Ordner %@ fehlt, daher warten Jobs. Schließe sein Laufwerk an oder führe `noodle runners folder --reset` aus, um wieder diesen Mac zu verwenden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Falta la carpeta de los runners %@, así que los trabajos esperan. Conecta su disco o ejecuta `noodle runners folder --reset` para volver a usar este Mac."
+          }
+        }
+      }
+    },
     "The running model changed. Refresh Models and try again." : {
       "localizations" : {
         "zh-Hans" : {
@@ -95251,6 +95421,40 @@
         }
       }
     },
+    "Turn Runners off to change the folder" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "关闭 Runners 后才能更改文件夹"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desative os Runners para mudar a pasta"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "フォルダを変更するには Runners をオフにしてください"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schalte Runners aus, um den Ordner zu ändern"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desactiva Runners para cambiar la carpeta"
+          }
+        }
+      }
+    },
     "Turn this on before Sign in with browser, so the token page asks for repository access too, which GitHub Actions runners need." : {
       "localizations" : {
         "zh-Hans" : {
@@ -97287,6 +97491,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "¿Usar el contexto noodle?"
+          }
+        }
+      }
+    },
+    "Use This Mac" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用此 Mac"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar este Mac"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この Mac を使用"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diesen Mac verwenden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar este Mac"
           }
         }
       }

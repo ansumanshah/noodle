@@ -83,7 +83,7 @@ private func doctorAgent() -> RunnerAgentState {
 
 /// The runner archive is deleted after unpacking, so an install means it passed its checksum. Otherwise see if the host answers.
 private func doctorInstall() -> RunnerInstallState {
-    let install = runnerStore.directory.appendingPathComponent("macos-runner-\(RunnerPin.version)/run.sh")
+    let install = runnerStore.macDirectory.appendingPathComponent("macos-runner-\(RunnerPin.version)/run.sh")
     if FileManager.default.isExecutableFile(atPath: install.path) { return .installed }
     let r = runWithTimeout("/usr/bin/curl", ["--range", "0-0", "--silent", "--location", "--fail", "--connect-timeout", "10", "--max-time", "20",
                                      "--output", "/dev/null", RunnerPin.url],

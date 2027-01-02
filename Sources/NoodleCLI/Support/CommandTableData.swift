@@ -204,6 +204,8 @@ let commandList: [CLICommand] = [
     c("runners", "resume", "resume a repository", "<owner/repo>"),
     c("runners", "cache", "cache sizes", "", ["--json"], json: true),
     c("runners", "cache clear", "clear a repository cache", "<owner/repo>"),
+    c("runners", "cache path", "keep Linux job caches in a Mac folder", "[<folder>]", ["--reset"]),
+    c("runners", "folder", "keep job files and caches in another folder, such as an external drive", "[<folder>]", ["--reset"]),
     c("runners", "macos-vm", "run macOS jobs in throwaway VMs", "[<machine> | prepare <machine>]", ["--xcode", "--reset"]),
     c("runners", "repos", "repositories you can add", "", ["--json"], json: true),
     c("runners", "check", "check a repository's setup", "<owner/repo>", ["--json"], json: true),

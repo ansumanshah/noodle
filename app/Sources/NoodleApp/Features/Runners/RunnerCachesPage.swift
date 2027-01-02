@@ -26,6 +26,8 @@ struct RunnerCachesPage: View {
                         VStack(alignment: .leading, spacing: Space.s) {
                             Text("On this Mac").font(.headline)
                             VStack(spacing: Space.m) {
+                                folderRow(report)
+                                Divider()
                                 sizeRow(String(localized: "macOS runner install"), report.installBytes)
                                 Divider()
                                 sizeRow(String(localized: "Job logs"), report.logsBytes)
@@ -92,6 +94,25 @@ struct RunnerCachesPage: View {
         }
     }
 
+    /// Runners must be off: a job keeps its files in the folder for as long as it runs.
+    private func folderRow(_ report: RunnerCacheReport) -> some View {
+        HStack(spacing: Space.s) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Runner folder")
+                Text(report.folder ?? String(localized: "Inside Noodle's data folder"))
+                    .font(.callout).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle).help(report.folder ?? "")
+            }
+            Spacer(minLength: Space.s)
+            Group {
+                if report.folder != nil { Button("Use This Mac") { setFolder("--reset") } }
+                Button("Choose…") { chooseFolder() }
+            }
+            .disabled(env.demo || list.on || list.busy)
+            .help(list.on ? String(localized: "Turn Runners off to change the folder")
+                : String(localized: "Keep job files and caches in another folder, such as an external drive"))
+        }
+    }
+
     private func sizeRow(_ label: String, _ bytes: Int64) -> some View {
         HStack { Text(label); Spacer(); Text(RunnerRows.size(bytes)).monospacedDigit().foregroundStyle(.secondary) }
     }
@@ -105,6 +126,19 @@ struct RunnerCachesPage: View {
             loadError = nil
         } else if report == nil {
             loadError = result.output.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+    }
+
+    private func chooseFolder() {
+        guard let url = NSOpenPanel.folder(prompt: String(localized: "Use Folder"),
+                                           message: String(localized: "Jobs wait while this folder's drive is not connected."), creating: true) else { return }
+        setFolder(url.path)
+    }
+
+    private func setFolder(_ choice: String) {
+        Task {
+            note = await list.run(["runners", "folder", choice], env: env)
+            await load()
         }
     }
 

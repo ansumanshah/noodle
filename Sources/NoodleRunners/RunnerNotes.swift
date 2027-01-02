@@ -43,6 +43,9 @@ public enum RunnerNotes {
         if let m = line.wholeMatch(of: /The runner cache folder (.+) is missing, so Linux jobs wait\. Connect its drive, or run .+/) {
             return String(localized: "The runner cache folder \(String(m.1)) is missing, so Linux jobs wait. Connect its drive, or run `noodle runners cache path --reset` to keep caches inside Noodle again.")
         }
+        if let m = line.wholeMatch(of: /The runner folder (.+) is missing, so jobs wait\. Connect its drive, or run .+/) {
+            return String(localized: "The runner folder \(String(m.1)) is missing, so jobs wait. Connect its drive, or run `noodle runners folder --reset` to use this Mac again.")
+        }
         return nil
     }
 

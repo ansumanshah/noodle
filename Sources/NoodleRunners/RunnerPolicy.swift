@@ -53,8 +53,11 @@ public struct RunnerCacheReport: Codable, Equatable, Sendable {
     /// The Mac folder that holds the per-repo caches (`noodle runners cache path`); nil keeps them in Noodle's disk.
     /// Its folders are listed in `volumes` with the folder path as `volume`.
     public var path: String?
-    public init(engine: Bool, volumes: [Volume], installBytes: Int64, logsBytes: Int64, path: String? = nil) {
-        self.engine = engine; self.volumes = volumes; self.installBytes = installBytes; self.logsBytes = logsBytes; self.path = path
+    /// The runner folder (`noodle runners folder`); nil keeps job folders in Noodle's data folder.
+    public var folder: String?
+    public init(engine: Bool, volumes: [Volume], installBytes: Int64, logsBytes: Int64, path: String? = nil, folder: String? = nil) {
+        self.engine = engine; self.volumes = volumes; self.installBytes = installBytes; self.logsBytes = logsBytes
+        self.path = path; self.folder = folder
     }
 }
 

@@ -138,7 +138,7 @@ extension RunnersHelper {
     private func blockReason(for kind: RunnerKind, repo: RunnerRepo, _ tick: RunnersHelperTick) -> Bool {
         if kind == .linux, !ping() {
             tick.note(RunnerNotes.engineStopped)
-        } else if kind == .linux, let why = RunnerCache.missingRoot(runnerStore.cacheRoot()) {
+        } else if kind == .linux || vm == nil, let why = runnerStore.missingFolder(kind) {
             tick.note(why)
         } else if let why = crashes.paused(kind) {
             tick.note("\(repo.repo): \(why)")

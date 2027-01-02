@@ -64,10 +64,11 @@ func lastLogLine(_ child: RunnerChild) -> String? {
 /// GitHub's pinned osx-arm64 runner, downloaded once and checked against its SHA-256.
 func macRunnerInstall() throws -> URL {
     let fm = FileManager.default
-    let install = runnerStore.directory.appendingPathComponent("macos-runner-\(RunnerPin.version)", isDirectory: true)
+    if let why = runnerStore.missingFolder(.macos) { throw NSError(domain: "runners", code: 6, userInfo: [NSLocalizedDescriptionKey: why]) }
+    let install = runnerStore.macDirectory.appendingPathComponent("macos-runner-\(RunnerPin.version)", isDirectory: true)
     if fm.isExecutableFile(atPath: install.appendingPathComponent("run.sh").path) { return install }
     try? fm.removeItem(at: install)  // a partial install would make the move below fail forever
-    let work = runnerStore.directory.appendingPathComponent(".download-\(getpid())", isDirectory: true)
+    let work = runnerStore.macDirectory.appendingPathComponent(".download-\(getpid())", isDirectory: true)
     try fm.createDirectory(at: work, withIntermediateDirectories: true)
     defer { try? fm.removeItem(at: work) }
     let archive = work.appendingPathComponent(RunnerPin.file)
@@ -113,7 +114,7 @@ final class MacRunnerDownload: @unchecked Sendable {
     /// Returns when the runner is in place. Otherwise starts the download, if none runs, and throws `Pending`; the
     /// failure of the last download is thrown once, so the crash guard paces the next try.
     func ready() throws {
-        let installed = runnerStore.directory.appendingPathComponent("macos-runner-\(RunnerPin.version)/run.sh").path
+        let installed = runnerStore.macDirectory.appendingPathComponent("macos-runner-\(RunnerPin.version)/run.sh").path
         if FileManager.default.isExecutableFile(atPath: installed) { return }
         try lock.withLock {
             if running { throw Pending() }
@@ -146,7 +147,8 @@ func preflight(_ kind: RunnerKind, vm: RunnerVMSettings?) throws {
 func sweep() {
     let fm = FileManager.default
     if let vm = try? runnerStore.vmSettings() { RunnerVM.sweep(base: vm.baseURL) }
-    let work = (try? fm.contentsOfDirectory(at: runnerStore.workDirectory, includingPropertiesForKeys: nil)) ?? []
+    let ready = runnerStore.folderReady  // another Noodle's folder, or a missing one, is left alone
+    let work = !ready ? [] : (try? fm.contentsOfDirectory(at: runnerStore.workDirectory, includingPropertiesForKeys: nil)) ?? []
     let processes = work.isEmpty ? [] : processWorkingDirectories()
     for url in work {
         // Noodle never makes a link here: remove the link alone, never touch what it points to.
@@ -155,7 +157,7 @@ func sweep() {
         guard stopProcesses(inWorkFolder: url.lastPathComponent, processes: processes) else { continue }
         if !RunnerCleanRules.removeFolder(url) { err("runners: could not delete work folder \(url.lastPathComponent)") }
     }
-    for url in (try? fm.contentsOfDirectory(at: runnerStore.directory, includingPropertiesForKeys: nil)) ?? []
+    for url in !ready ? [] : (try? fm.contentsOfDirectory(at: runnerStore.macDirectory, includingPropertiesForKeys: nil)) ?? []
     where url.lastPathComponent.hasPrefix(".download-") { try? fm.removeItem(at: url) }
     guard ping(), let docker = which("docker") else { return }  // docker would start a stopped engine
     // The name filter is an unanchored regex, and with the engine down the output is an error message, not names.
@@ -183,7 +185,7 @@ func spawn(_ kind: RunnerKind, repo: String, name: String, jit: String, vm: Runn
         guard let docker = which("docker") else { throw NSError(domain: "runners", code: 4, userInfo: [NSLocalizedDescriptionKey: "docker CLI not found"]) }
         p.executableURL = URL(fileURLWithPath: docker)
         let root = runnerStore.cacheRoot()
-        if let why = RunnerCache.missingRoot(root) { throw NSError(domain: "runners", code: 6, userInfo: [NSLocalizedDescriptionKey: why]) }
+        if let why = runnerStore.missingFolder(.linux) ?? RunnerCache.missingRoot(root) { throw NSError(domain: "runners", code: 6, userInfo: [NSLocalizedDescriptionKey: why]) }
         if let root {
             // Only the repo's own folder is created, never its parents: a missing drive must not become an empty folder.
             let folder = RunnerPin.cacheFolder(repo: repo, root: root)

@@ -60,7 +60,7 @@ func runnersCleanInventory(engine: Bool) -> RunnerCleanInventory {
     func created(_ url: URL) -> Date? { (try? url.resourceValues(forKeys: [.creationDateKey]))?.creationDate }
     func modified(_ url: URL) -> Date? { (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate }
 
-    let workFolders = children(runnerStore.workDirectory)
+    let workFolders = runnerStore.folderReady ? children(runnerStore.workDirectory) : []
     let cwds = workFolders.isEmpty ? [] : processDirectories()
     if cwds == nil { err("Could not list running processes, so every leftover job folder is treated as busy and skipped.") }
     for url in workFolders {
@@ -69,7 +69,7 @@ func runnersCleanInventory(engine: Bool) -> RunnerCleanInventory {
                                                processDirectories: cwds)
         items.append(.init(tier: .leftovers, kind: .folder, ref: url.path, bytes: RunnerStore.diskBytes(url), busy: busy))
     }
-    for url in children(runnerStore.directory) {
+    for url in runnerStore.folderReady ? children(runnerStore.macDirectory) : [] {
         let name = url.lastPathComponent
         if name.hasPrefix(".download-") {
             let pid = Int32(name.dropFirst(".download-".count))
@@ -81,7 +81,7 @@ func runnersCleanInventory(engine: Bool) -> RunnerCleanInventory {
         items.append(.init(tier: .logs, kind: .folder, ref: url.path, bytes: RunnerStore.diskBytes(url), lastUsed: modified(url),
                            busy: running.contains((name as NSString).deletingPathExtension)))
     }
-    for url in runnerStore.installDirectories {
+    for url in runnerStore.folderReady ? runnerStore.installDirectories : [] {
         items.append(.init(tier: .runnerDownloads, kind: .folder, ref: url.path, bytes: RunnerStore.diskBytes(url),
                            version: String(url.lastPathComponent.dropFirst("macos-runner-".count))))
     }
@@ -106,7 +106,7 @@ func runnersCleanInventory(engine: Bool) -> RunnerCleanInventory {
         }
         items += RunnerCleanRules.runnerImageItems(images, repository: imageRepository, usedIDs: used)
     }
-    return RunnerCleanInventory(root: runnerStore.directory, items: items, busyRepos: runningRepos,
+    return RunnerCleanInventory(root: runnerStore.directory, folder: runnerStore.folderReady ? runnerStore.macDirectory : nil, items: items, busyRepos: runningRepos,
                                 allReposBusy: active && !state.running.isEmpty && state.runningRepos == nil)
 }
 
@@ -139,7 +139,7 @@ func runnersClean(dryRun: Bool, json: Bool, days: Int) {
     let engine = ping()
     let inventory = runnersCleanInventory(engine: engine)
     let plan = RunnerCleanPlanner.plan(inventory, .init(olderThanDays: days))
-    let (done, failed, busy) = RunnerCleanRules.execute(plan, root: inventory.root, dryRun: dryRun, stillFree: stillFree, external: removeExternal)
+    let (done, failed, busy) = RunnerCleanRules.execute(plan, root: inventory.root, folder: inventory.folder, dryRun: dryRun, stillFree: stillFree, external: removeExternal)
     let skipped = plan.skipped + busy
     // macOS jobs run as the user, so their build output lands in the user's own folders. Reported, never deleted.
     let derived = URL(fileURLWithPath: home).appendingPathComponent("Library/Developer/Xcode/DerivedData")

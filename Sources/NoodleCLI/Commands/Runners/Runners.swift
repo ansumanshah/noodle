@@ -7,7 +7,7 @@ import NoodleRunners
 
 let runnerStore = RunnerStore(paths: paths)
 let runnersUsage = "usage: noodle runners add [owner/repo] [--macos] [--allow-public] | remove <owner/repo> | list [--json] | pause <owner/repo> | resume " +
-    "<owner/repo> | cache [--json] | cache clear <owner/repo> | cache path [<folder> | --reset] | clean [--dry-run] [--older-than DAYS] [--json] | repos [--json] | " +
+    "<owner/repo> | cache [--json] | cache clear <owner/repo> | cache path [<folder> | --reset] | folder [<folder> | --reset] | clean [--dry-run] [--older-than DAYS] [--json] | repos [--json] | " +
     "macos-vm [<machine> [--xcode N] | prepare <machine> | --reset] | check <owner/repo> [--json] | doctor [--json] | toolchains [--json] | start | stop | status [--json]"
 
 /// No arguments, or only `--json`; anything else is a usage error.
@@ -79,6 +79,7 @@ func cmdRunners(_ args: [String]) {
     case "list": requireNoArguments(rest); runnersList(json: json)
     case "pause", "resume": runnersSetEnabled(singleRepo(rest), args[0] == "resume")
     case "cache": runnersCacheCommand(rest)
+    case "folder": runnersFolder(rest)
     case "clean":
         let o = runnersCleanArgs(rest)
         runnersClean(dryRun: o.dryRun, json: o.json, days: o.days)
@@ -182,6 +183,8 @@ private func runnersStart(signedIn: Bool = false) {
     guard signedIn || GitHubToken.fill() != nil else {
         die("no GitHub sign-in found. Sign in under Settings, turn on \"Also use for git clone and runners\" so the token has the repo scope, then run this again.")
     }
+    guard let changing = runnerStore.acquireFolderLock() else { die("the runner folder is being changed. Try again in a moment.") }
+    DataFolderCopy.unlock(changing)
     if runnerStore.helperActive() { out("Already on"); return }
     try? FileManager.default.removeItem(at: runnerStore.stopMarker)
     let program = Bundle.main.executableURL?.path ?? selfDirectory() + "/noodle"

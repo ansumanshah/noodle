@@ -197,3 +197,91 @@ private final class FakePower: PowerAssertions, @unchecked Sendable {
         #expect(store.cacheRoot() == nil)
     }
 }
+
+@Suite struct RunnerFolderTests {
+    @Test func jobFilesFollowTheChosenFolderAndNeverRecreateIt() throws {
+        let fm = FileManager.default
+        let root = testFolder.appendingPathComponent("runner-folder-\(UUID().uuidString)")
+        defer { try? fm.removeItem(at: root) }
+        let store = RunnerStore(paths: NoodlePaths(root: root.appendingPathComponent("home")))
+        #expect(store.folder() == nil && store.macDirectory == store.directory && store.missingFolder(.macos) == nil)
+        let install = store.directory.appendingPathComponent("macos-runner-1.2.3")
+        try fm.createDirectory(at: install, withIntermediateDirectories: true)
+
+        let drive = root.appendingPathComponent("drive").path
+        try fm.createDirectory(atPath: drive, withIntermediateDirectories: true)
+        let folder = RunnerStore.folder(in: drive)
+        #expect(folder == drive + "/noodle-runners" && RunnerStore.folder(in: folder) == folder)
+        try store.setFolder(folder)
+        #expect(store.workDirectory.path == folder + "/work" && store.cacheRoot() == folder + "/caches")
+        #expect(store.installDirectories.map(\.lastPathComponent) == ["macos-runner-1.2.3"] && !fm.fileExists(atPath: install.path))
+        #expect(store.missingFolder(.macos) == nil && store.missingFolder(.linux) == nil)
+        #expect(store.logDirectory.path.hasPrefix(store.directory.path))
+
+        // The drive goes away: both kinds of job wait, unless Linux caches have a place of their own.
+        try fm.moveItem(atPath: drive, toPath: drive + "-away")
+        let why = try #require(store.missingFolder(.macos))
+        #expect(why.contains("jobs wait") && store.missingFolder(.linux) == why && RunnerNotes.shown(why) == why)
+        try store.setCacheRoot(root.path)
+        #expect(store.cacheRoot() == root.path && store.missingFolder(.linux) == nil)
+        #expect(!fm.fileExists(atPath: drive))
+
+        try fm.moveItem(atPath: drive + "-away", toPath: drive)
+        try store.setFolder(nil)
+        #expect(store.folder() == nil && fm.fileExists(atPath: install.path))
+    }
+
+    @Test func aFolderThisNoodleDidNotMakeIsRefused() throws {
+        let fm = FileManager.default
+        let root = testFolder.appendingPathComponent("runner-owner-\(UUID().uuidString)")
+        defer { try? fm.removeItem(at: root) }
+        let one = RunnerStore(paths: NoodlePaths(root: root.appendingPathComponent("one"))), two = RunnerStore(paths: NoodlePaths(root: root.appendingPathComponent("two")))
+        func drive(_ name: String) throws -> String {
+            let url = root.appendingPathComponent(name); try fm.createDirectory(at: url, withIntermediateDirectories: true)
+            return RunnerStore.folder(in: url.path)
+        }
+        // Someone's own folder of that name, a link to one, and another Noodle's.
+        let mine = try drive("mine"); try fm.createDirectory(atPath: mine + "/work/x", withIntermediateDirectories: true)
+        #expect(throws: RunnerFolderError.notOurs(mine)) { try one.setFolder(mine) }
+        let link = try drive("link"); try fm.createSymbolicLink(atPath: link, withDestinationPath: mine)
+        #expect(throws: RunnerFolderError.notOurs(link)) { try one.setFolder(link) }
+        let shared = try drive("shared"); try one.setFolder(shared)
+        #expect(throws: RunnerFolderError.notOurs(shared)) { try two.setFolder(shared) }
+        #expect(two.folder() == nil && one.folderReady && fm.fileExists(atPath: mine + "/work/x"))
+        // Used before: fine to choose again.
+        try one.setFolder(nil); try one.setFolder(shared)
+        #expect(one.folderReady)
+        // Swapped for a folder with no mark: jobs wait and nothing in it is touched.
+        try fm.removeItem(atPath: shared); try fm.createDirectory(atPath: shared, withIntermediateDirectories: true)
+        #expect(!one.folderReady && one.missingFolder(.macos) != nil)
+        let inside = try drive("one/x")
+        #expect(throws: RunnerFolderError.insideData(inside)) { try one.setFolder(inside) }
+    }
+
+    @Test func aCutOffCopyAndADifferentSpellingNeverLoseTheRunner() throws {
+        let fm = FileManager.default
+        let root = testFolder.appendingPathComponent("runner-copy-\(UUID().uuidString)")
+        defer { try? fm.removeItem(at: root) }
+        let store = RunnerStore(paths: NoodlePaths(root: root.appendingPathComponent("home")))
+        let drive = root.appendingPathComponent("Drive").path
+        try fm.createDirectory(atPath: drive, withIntermediateDirectories: true)
+        try fm.createDirectory(at: store.directory.appendingPathComponent("macos-runner-1/bin"), withIntermediateDirectories: true)
+        let folder = RunnerStore.folder(in: drive)
+        try store.setFolder(folder)
+        try fm.createDirectory(atPath: folder + "/.download-1", withIntermediateDirectories: true)
+        #expect(store.installDirectories.map(\.lastPathComponent) == ["macos-runner-1"])
+        try store.setFolder(RunnerStore.folder(in: root.appendingPathComponent("drive").path))
+        #expect(fm.fileExists(atPath: folder + "/macos-runner-1/bin"))
+        // Linux caches deleted by hand come back; the runner folder itself never does.
+        try fm.removeItem(atPath: folder + "/caches")
+        #expect(store.missingFolder(.linux) == nil && fm.fileExists(atPath: folder + "/caches"))
+    }
+
+    @Test func cleanDeletesOnlyInsideNoodleOwnedFolders() {
+        let home = URL(fileURLWithPath: "/h/runners"), folder = URL(fileURLWithPath: "/d/noodle-runners")
+        func item(_ path: String) -> RunnerCleanItem { .init(tier: .leftovers, kind: .folder, ref: path) }
+        let plan = RunnerCleanPlanner.plan(.init(root: home, folder: folder, items: [item("/d/noodle-runners/work/a"), item("/h/runners/work/b"), item("/d/mine")]), .init())
+        #expect(plan.deletions.map(\.item.ref).sorted() == ["/d/noodle-runners/work/a", "/h/runners/work/b"])
+        #expect(plan.skipped.map(\.item.ref) == ["/d/mine"])
+    }
+}

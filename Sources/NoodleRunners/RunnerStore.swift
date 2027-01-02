@@ -76,15 +76,20 @@ public struct RunnerStore: Sendable {
     private var stateFile: URL { directory.appendingPathComponent("state.json") }
     public var stopMarker: URL { directory.appendingPathComponent("stop") }
     public var lockFile: URL { directory.appendingPathComponent("helper.lock") }
-    public var workDirectory: URL { directory.appendingPathComponent("work", isDirectory: true) }
+    public var workDirectory: URL { macDirectory.appendingPathComponent("work", isDirectory: true) }
     public var logDirectory: URL { directory.appendingPathComponent("logs", isDirectory: true) }
     private var cachePathFile: URL { directory.appendingPathComponent("cache-path") }
 
     /// The Mac folder for per-repo caches, or nil for the default: a volume in Noodle's disk.
-    public func cacheRoot() -> String? {
-        let text = (try? String(contentsOf: cachePathFile, encoding: .utf8))?.trimmingCharacters(in: .whitespacesAndNewlines)
+    /// `noodle runners cache path` wins over the `caches` folder in the runner folder.
+    public func cacheRoot() -> String? { savedPath(cachePathFile) ?? folder().map { $0 + "/caches" } }
+
+    func savedPath(_ file: URL) -> String? {
+        let text = (try? String(contentsOf: file, encoding: .utf8))?.trimmingCharacters(in: .whitespacesAndNewlines)
         return text?.hasPrefix("/") == true ? text : nil
     }
+
+    var hasOwnCachePath: Bool { savedPath(cachePathFile) != nil }
 
     public func setCacheRoot(_ path: String?) throws {
         guard let path else { try? FileManager.default.removeItem(at: cachePathFile); return }
@@ -173,9 +178,14 @@ public struct RunnerStore: Sendable {
     }
 
     /// Takes the lock for the life of the process. Nil when another helper holds it.
-    public func acquireLock() -> Int32? {
+    public func acquireLock() -> Int32? { lock(lockFile) }
+
+    /// Held while `noodle runners folder` changes the folder, so a start at that moment says so instead of "Already on".
+    public func acquireFolderLock() -> Int32? { lock(directory.appendingPathComponent("folder.lock")) }
+
+    private func lock(_ file: URL) -> Int32? {
         try? ensure()
-        let fd = open(lockFile.path, O_RDWR | O_CREAT | O_CLOEXEC, 0o600)
+        let fd = open(file.path, O_RDWR | O_CREAT | O_CLOEXEC, 0o600)
         guard fd >= 0 else { return nil }
         if flock(fd, LOCK_EX | LOCK_NB) == 0 { return fd }
         close(fd)

@@ -94,7 +94,7 @@ private func cacheReport() -> RunnerCacheReport {
     }
     return RunnerCacheReport(engine: found != nil, volumes: volumes,
                              installBytes: runnerStore.installDirectories.reduce(0) { $0 + RunnerStore.diskBytes($1) },
-                             logsBytes: RunnerStore.diskBytes(runnerStore.logDirectory), path: root)
+                             logsBytes: RunnerStore.diskBytes(runnerStore.logDirectory), path: root, folder: runnerStore.folder())
 }
 
 /// `noodle runners cache path [<folder> | --reset]`: where Linux jobs keep their per-repo caches.
@@ -104,7 +104,8 @@ func runnersCachePath(_ args: [String]) {
         out(runnerStore.cacheRoot() ?? "Inside Noodle's disk (the default)")
     case ["--reset"]:
         do { try runnerStore.setCacheRoot(nil) } catch { die("cannot save: " + error.localizedDescription) }
-        out("Runner caches stay inside Noodle's disk again. Folders already in the old location were left there.")
+        out(runnerStore.cacheRoot().map { "New Linux caches go to \($0), in the runner folder. Folders already in the old location were left there." }
+            ?? "Runner caches stay inside Noodle's disk again. Folders already in the old location were left there.")
     case let one where one.count == 1 && !one[0].hasPrefix("-"):
         let path: String
         do { path = try VMSettings.canonicalDirectory(one[0]) } catch { die("choose an existing absolute folder: \(one[0])", code: 2) }
@@ -118,6 +119,47 @@ func runnersCachePath(_ args: [String]) {
     default:
         die(runnersUsage, code: 2)
     }
+}
+
+/// `noodle runners folder [<folder> | --reset]`: where macOS job folders, GitHub's runner and the Linux caches are kept.
+func runnersFolder(_ args: [String]) {
+    guard let choice = args.first else { out(runnerStore.folder() ?? "\(runnerStore.directory.path) (the default)"); return }
+    guard args.count == 1, choice == "--reset" || !choice.hasPrefix("-") else { die(runnersUsage, code: 2) }
+    var target: String?
+    if choice != "--reset" {
+        let chosen: String
+        do { chosen = try VMSettings.canonicalDirectory(choice) } catch { die("choose an existing absolute folder: \(choice)", code: 2) }
+        // A drive's top folder stays behind empty when it unmounts, so Noodle never works there directly.
+        target = RunnerStore.folder(in: chosen)
+    }
+    // Both held until this command exits, so Runners cannot start a job while its folder moves. With its login item still
+    // there, launchd could start the helper now, find the lock taken and leave Runners off for good.
+    guard runnerStore.acquireFolderLock() != nil else { die("another command is changing the runner folder") }
+    guard !FileManager.default.fileExists(atPath: runnersAgentPlist.path), runnerStore.acquireLock() != nil else { die("turn Runners off first: run `noodle runners stop`, then try again") }
+    if let why = leftoverJobFolders() { die(why) }
+    do { try runnerStore.setFolder(target) } catch { die("cannot use that folder: " + error.localizedDescription) }
+    guard let target else {
+        out("Jobs keep their files on this Mac again. Caches in the old folder were left there.")
+        return
+    }
+    out("Jobs keep their files in \(target). While it is missing (its drive not mounted) jobs wait.")
+    out("Caches already inside Noodle's disk stay there; clear one with `noodle runners cache clear <owner/repo>`.")
+}
+
+/// Deletes job folders a finished or crashed job left behind. Nil when none is left, else why one must stay.
+private func leftoverJobFolders() -> String? {
+    let fm = FileManager.default
+    let left = (try? fm.contentsOfDirectory(at: runnerStore.workDirectory, includingPropertiesForKeys: nil)) ?? []
+    guard !left.isEmpty, runnerStore.folderReady else { return nil }
+    guard let processes = processWorkingDirectories() else { return "could not list running processes, so a job may still be running. Try again." }
+    for url in left {
+        let name = url.lastPathComponent
+        guard RunnerCleanRules.pids(inWorkFolder: name, workDirectory: runnerStore.workDirectory.path, processes: processes).isEmpty else {
+            return "a job is still running in \(name). Try again when it ends."
+        }
+        guard RunnerCleanRules.removeFolder(url) else { return "could not delete the old job folder \(url.path)" }
+    }
+    return nil
 }
 
 func runnersCache(json: Bool) {

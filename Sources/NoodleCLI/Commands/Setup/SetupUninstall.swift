@@ -9,7 +9,7 @@ func setupUninstall(_ args: [String]) {
     // Validate consent before changing any installation state.
     if deleteData && !hasYes(args) {
         guard isatty(STDIN_FILENO) != 0 else { usageDie("data deletion requires explicit confirmation: noodle uninstall --delete-data --yes") }
-        out("Type delete to permanently remove \(paths.root.path):")
+        out("Type delete to permanently remove \(paths.root.path)" + (runnerStore.folder().map { " and \($0)" } ?? "") + ":")
         guard readLine() == "delete" else { die("data deletion cancelled") }
     }
     do {
@@ -45,9 +45,12 @@ func setupUninstall(_ args: [String]) {
             if attrs[.type] as? FileAttributeType == .typeSocket { try setupFM.removeItem(atPath: socketPath) }
         }
         if deleteData {
-            RunnerCleanRules.removeFolder(runnerStore.workDirectory)  // job folders can hold read-only folders, which stop the delete below
+            let external = runnerStore.folder()
+            let removed = external == nil || (runnerStore.folderReady && RunnerCleanRules.removeFolder(runnerStore.macDirectory))
+            RunnerCleanRules.removeFolder(runnerStore.directory.appendingPathComponent("work"))  // job folders can hold read-only folders, which stop the delete below
             if setupFM.fileExists(atPath: paths.root.path) { try setupFM.removeItem(at: paths.root) }
             out("Deleted data in \(paths.root.path)")
+            if let external { removed ? out("Deleted \(external)") : err("Could not delete the runner folder \(external). Connect its drive and delete it yourself.") }
         } else {
             if setupFM.fileExists(atPath: setupReceiptURL.path) { try setupFM.removeItem(at: setupReceiptURL) }
             out("Kept data in \(paths.root.path). Delete only with `noodle uninstall --delete-data --yes`.")

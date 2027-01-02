@@ -20,6 +20,20 @@ Then use `runs-on: [self-hosted, noodle-macos]`. The default is to run on the Ma
 
 The runner adds an `xcode-<major>` label from the Xcode on this Mac.
 
+## Keep job files on another disk
+
+```sh
+noodle runners stop
+noodle runners folder /Volumes/Drive/ci
+noodle runners start
+```
+
+Noodle makes a `noodle-runners` folder there for macOS job folders, GitHub's runner and the Linux caches. The same setting is in the app under Runners, **Caches**. `noodle runners folder` alone prints the current place, and `--reset` goes back to this Mac.
+
+While the drive is not connected, jobs wait and say so. They never fill your Mac's own disk instead. Linux caches already inside Noodle stay there until you clear them with `noodle runners cache clear owner/repo`. macOS may ask once whether Noodle can use files on a removable volume.
+
+To move only the Linux caches, use `noodle runners cache path <folder>`.
+
 ## Toolchains
 
 ```sh

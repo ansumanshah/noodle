@@ -39,5 +39,11 @@ grep -qi "no GitHub sign-in" <<<"$started" && ok "start needs a sign-in" || fail
 grep -q '"engine" : false' <<<"$("$noodle" runners cache --json)" && "$noodle" runners cache | grep -q "Logs" && ok "cache report without the engine" || fail "cache"
 "$noodle" runners cache clear acme/app 2>/dev/null && fail "cache clear without the engine" || ok "cache clear needs the engine"
 "$noodle" runners remove acme/app >/dev/null && ! "$noodle" runners list | grep -q "acme/app" && ok "remove" || fail "remove"
+mkdir "$work/drive" && "$noodle" runners folder "$work/drive" | grep -q "drive/noodle-runners" && [ -d "$work/drive/noodle-runners/caches" ] && ok "runner folder on another disk" || fail "runner folder"
+grep -q '"folder" : ".*drive' <<<"$("$noodle" runners cache --json)" && ok "cache report names the folder" || fail "folder in the report"
+mkdir -p "$work/taken/noodle-runners/work/mine"; refused=$("$noodle" runners folder "$work/taken" 2>&1 || true)
+grep -q "did not make it" <<<"$refused" && [ -d "$work/taken/noodle-runners/work/mine" ] && ok "someone else's folder refused" || fail "taken folder: $refused"
+"$noodle" runners folder "$work/nope" 2>/dev/null && fail "missing folder accepted" || ok "missing folder refused"
+"$noodle" runners folder --reset >/dev/null && "$noodle" runners folder | grep -q "default" && ok "runner folder reset" || fail "folder reset"
 "$noodle" runners stop | grep -q "Already off" && ok "stop when off" || fail "stop"
 echo "runners.sh: $pass checks passed"

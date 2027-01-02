@@ -4,7 +4,12 @@ import NoodleRunners
 
 /// Reads the real Mac: one resource read and one sysctl, no timer.
 struct SystemRunnerHealth: RunnerHealthProbe {
-    func freeBytes() -> Int64? { RunnerHealth.freeBytes(near: runnerStore.directory.path) }
+    /// The fuller of the two disks jobs write to: Noodle's own and the runner folder's.
+    func freeBytes() -> Int64? {
+        var disks = [runnerStore.directory.path]
+        if runnerStore.folderReady { disks.append(runnerStore.macDirectory.path) }
+        return disks.compactMap(RunnerHealth.freeBytes(near:)).min()
+    }
     func pressure() -> RunnerPressure {
         var level: Int32 = 0
         var size = MemoryLayout<Int32>.size

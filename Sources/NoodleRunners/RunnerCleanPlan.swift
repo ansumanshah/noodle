@@ -47,13 +47,15 @@ public struct RunnerCleanItem: Codable, Equatable, Sendable {
 public struct RunnerCleanInventory: Sendable {
     /// Folders are only deleted inside this one (the `runners` folder).
     public var root: URL
+    /// The chosen runner folder, when it is not inside `root`.
+    public var folder: URL?
     public var items: [RunnerCleanItem]
     /// Lowercased `owner/repo` with a job in progress.
     public var busyRepos: Set<String>
     /// True when a job runs but the repo is unknown, so every repo counts as busy.
     public var allReposBusy: Bool
-    public init(root: URL, items: [RunnerCleanItem], busyRepos: Set<String> = [], allReposBusy: Bool = false) {
-        self.root = root; self.items = items; self.busyRepos = busyRepos; self.allReposBusy = allReposBusy
+    public init(root: URL, folder: URL? = nil, items: [RunnerCleanItem], busyRepos: Set<String> = [], allReposBusy: Bool = false) {
+        self.root = root; self.folder = folder; self.items = items; self.busyRepos = busyRepos; self.allReposBusy = allReposBusy
     }
 }
 
@@ -103,7 +105,7 @@ public enum RunnerCleanPlanner {
     private enum Verdict { case delete(String), keep(String) }
 
     private static func verdict(_ item: RunnerCleanItem, _ inv: RunnerCleanInventory, _ o: RunnerCleanOptions) -> Verdict {
-        if item.kind == .folder, !inside(root: inv.root, path: item.ref) { return .keep("outside the Runners folder") }
+        if item.kind == .folder, ![inv.root, inv.folder].contains(where: { $0.map { inside(root: $0, path: item.ref) } == true }) { return .keep("outside the Runners folder") }
         if item.busy { return .keep(item.kind == .image ? "used by a container" : "in use by a running job") }
         if let repo = item.repo, inv.allReposBusy || inv.busyRepos.contains(repo.lowercased()) { return .keep("\(repo) has a job in progress") }
         if item.version == o.currentVersion { return .keep("current runner version") }
@@ -214,7 +216,7 @@ public enum RunnerCleanRules {
     /// Runs the plan. Folders are removed here, only inside `root`; `external` removes containers, volumes and images.
     /// A dry run removes nothing and reports every step as done. `stillFree` is asked right before each removal, since a
     /// job may have started after planning; a step it refuses is kept and returned in `busy`.
-    public static func execute(_ plan: RunnerCleanPlan, root: URL, dryRun: Bool, stillFree: (RunnerCleanItem) -> Bool = { _ in true },
+    public static func execute(_ plan: RunnerCleanPlan, root: URL, folder: URL? = nil, dryRun: Bool, stillFree: (RunnerCleanItem) -> Bool = { _ in true },
                                external: (RunnerCleanItem) -> Bool)
         -> (done: [RunnerCleanStep], failed: [RunnerCleanStep], busy: [RunnerCleanStep]) {
         var done: [RunnerCleanStep] = [], failed: [RunnerCleanStep] = [], busy: [RunnerCleanStep] = []
@@ -224,7 +226,7 @@ public enum RunnerCleanRules {
             let ok: Bool
             if step.item.kind == .folder {
                 // Checked again at the moment of deletion, in case a symlink appeared after planning.
-                ok = RunnerCleanPlanner.inside(root: root, path: step.item.ref) && removeFolder(URL(fileURLWithPath: step.item.ref))
+                ok = [root, folder].contains { $0.map { RunnerCleanPlanner.inside(root: $0, path: step.item.ref) } == true } && removeFolder(URL(fileURLWithPath: step.item.ref))
             } else { ok = external(step.item) }
             if ok { done.append(step) } else { failed.append(step) }
         }
