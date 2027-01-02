@@ -73,8 +73,8 @@ import Testing
         env.nav.search = "zzzz-none"
         let others = env.machines.items.map(\.name).filter { $0 != env.nav.selectedMachine }
         #expect(env.machines.items.count > 1, "the demo needs several machines for this check to mean anything")
-        // The selected machine's detail pane stays; no other machine row is listed.
-        Self.page(MachinesPage(env: env), "machines-no-match", route: .machines, shows: [], hides: others)
+        // Nothing of the selected machine stays behind the message: Return would open a shell in it.
+        Self.page(MachinesPage(env: env), "machines-no-match", route: .machines, shows: ["No results for “zzzz-none”"], hides: others + ["Open Shell"])
     }
 
     @Test func builds() async {

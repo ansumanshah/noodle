@@ -125,14 +125,14 @@ extension RenderTests {
             #expect(r.inkRatio > 0.005, "footer rendered blank: \(r.png.path)")
         }
 
-        /// A search with no match still draws the page (and the selected machine's detail pane).
+        /// A search with no match draws the chips and a short message, so less ink than a full page. The words are checked in `PageContentTests`.
         @Test func machinesSearchWithNoMatchesIsNotBlank() async {
             let env = await Fixture.loaded()
             env.nav.route = .machines
             await env.sync.refreshNow()
             env.nav.search = "zzzz-none"
             let r = await RenderHarness.render(MachinesPage(env: env), name: "machines-no-match")
-            #expect(r.inkRatio > 0.02, "machines-no-match rendered blank: \(r.png.path)")
+            #expect(r.inkRatio > 0.01, "machines-no-match rendered blank: \(r.png.path)")
         }
 
         /// Start is green, stop is red, on real container rows.
