@@ -43,13 +43,7 @@ struct BuildRow: View {
     var body: some View {
         HStack(spacing: Space.s) {
             BuildGlyph(result: result)
-            RowText(title: title, detail: subtitle, cut: cut)
-            Spacer(minLength: Space.xs)
-            VStack(alignment: .trailing, spacing: 2) {
-                Text(started, format: .relative(presentation: .named, unitsStyle: .abbreviated))
-                Text(result == .waiting ? "" : RunnerRows.duration(seconds)).monospacedDigit()
-            }
-            .font(.callout).foregroundStyle(.secondary).fixedSize()
+            RowText(title: title, detail: subtitle, cut: cut, started: started, length: result == .waiting ? "" : RunnerRows.duration(seconds))
         }
     }
 }

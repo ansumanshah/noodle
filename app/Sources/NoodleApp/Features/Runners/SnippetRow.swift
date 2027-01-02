@@ -18,7 +18,7 @@ struct SnippetRow: View {
                     copyToPasteboard(text)
                     copied = true
                 }
-                .labelStyle(.iconOnly).buttonStyle(.borderless).hoverFill()
+                .labelStyle(.iconOnly).buttonStyle(.borderless).foregroundStyle(copied ? Status.runningInk : Color.secondary).hoverFill()
                 .contentTransition(.symbolEffect(.replace))
                 .accessibilityLabel(copied ? "Copied" : "Copy \(copyName)")
             }

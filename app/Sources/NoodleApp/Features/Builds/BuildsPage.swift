@@ -16,14 +16,15 @@ struct BuildsPage: View {
         @Bindable var model = store
         VStack(spacing: 0) {
             if let error = store.error { ErrorBanner(message: error) { store.error = nil } }
-            if store.busy && store.records.isEmpty {
-                ProgressView("Loading build history").frame(maxWidth: .infinity, maxHeight: .infinity)
+            if !store.loaded {
+                ProgressView("Loading build history").frame(maxWidth: .infinity, maxHeight: .infinity).transition(.swap)
             } else if store.records.isEmpty {
                 EmptyState(symbol: "hammer", title: String(localized: "No builds yet"),
                            message: String(localized: "Build an image and Noodle records its steps, cache use and logs here."),
                            command: "docker --context noodle build -t app .")
+                    .transition(.swap)
             } else if rows.isEmpty {
-                EmptyState.search(env.nav.search)
+                EmptyState.search(env.nav.search).transition(.swap)
             } else {
                 ListDetail(ids: rows.map(\.id), selection: $model.selectedID) {
                     ForEach(rows) { record in
@@ -33,7 +34,7 @@ struct BuildsPage: View {
                         }
                         .selectableRow(selected: model.selectedID == record.id) { model.selectedID = record.id }
                     }
-                } detail: { buildDetail }
+                } detail: { buildDetail }.transition(.swap)
             }
         }
         .pageSummary(store.records.isEmpty ? nil : Fmt.count(store.records.count, "build"))
@@ -48,7 +49,7 @@ struct BuildsPage: View {
             }
         }])
         .motion(Motion.standard, value: store.selectedID)
-        .motion(Motion.standard, value: store.busy)
+        .motion(Motion.standard, value: store.loaded)
     }
 
     @ViewBuilder private var buildDetail: some View {

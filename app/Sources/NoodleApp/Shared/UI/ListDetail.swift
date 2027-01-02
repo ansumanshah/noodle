@@ -17,6 +17,8 @@ struct ListDetail<ID: Hashable, Rows: View, Detail: View>: View {
                     .selectionKeys(ids, selection: $selection)
             }
             .frame(minWidth: ListPane.minWidth, idealWidth: ListPane.width, maxWidth: ListPane.width, maxHeight: .infinity)
+            // The split hands out its room by priority: without this a wide detail starts the list at its narrowest.
+            .layoutPriority(1)
             detail.frame(minWidth: ListPane.detailMinWidth, maxWidth: .infinity, maxHeight: .infinity)
         }
     }
@@ -27,13 +29,27 @@ struct RowText: View {
     let title: String
     let detail: String
     var cut = Text.TruncationMode.tail
+    /// When it started, at the end of the name's line, and how long it took, at the end of the line below.
+    /// Each line makes room for its own, so a long duration does not shorten the name.
+    var started: Date?
+    var length = ""
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(title).truncationMode(cut).help(title)
-            Text(detail).font(.callout).foregroundStyle(.secondary).monospacedDigit()
+            line(Text(title).truncationMode(cut).help(title), end: started.map { Text($0, format: .relative(presentation: .named, unitsStyle: .abbreviated)) })
+            line(Text(detail).font(.callout).foregroundStyle(.secondary).monospacedDigit(), end: length.isEmpty ? nil : Text(length).monospacedDigit())
         }
         .lineLimit(1)
+    }
+
+    private func line(_ text: some View, end: Text?) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 0) {
+            text
+            if let end {
+                Spacer(minLength: Space.s)
+                end.font(.callout).foregroundStyle(.secondary).fixedSize()
+            }
+        }
     }
 }
 

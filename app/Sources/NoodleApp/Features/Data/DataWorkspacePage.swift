@@ -16,6 +16,10 @@ struct DataWorkspacePage: View {
     @State private var showsDetails = false
     private var workspace: DataWorkspace { store.workspace }
     private var compact: Bool { width < DataPane.besideFrom }
+    /// Without room beside the table the side takes its place, but only with something to show: never for a row nobody chose.
+    private var coversTable: Bool {
+        compact && (workspace.side == .chat || workspace.side == .row && workspace.current?.browser?.selected != nil)
+    }
 
     var body: some View {
         Group {
@@ -26,7 +30,7 @@ struct DataWorkspacePage: View {
                         DataHeading(store: store, showsDetails: $showsDetails).frame(minHeight: Control.height)
                             .padding(.horizontal, Space.page).padding(.top, Space.s)
                         DataTabStrip(workspace: workspace)
-                        if workspace.side != nil, compact {
+                        if coversTable {
                             side.paneCard().padding(.horizontal, Space.page).padding(.bottom, Space.s)
                         } else {
                             tab.frame(maxWidth: .infinity, maxHeight: .infinity)

@@ -56,7 +56,11 @@ struct TaskDetail: View {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: Space.s) { statusLine; Spacer(minLength: 0); actions }
                 VStack(alignment: .leading, spacing: Space.s) {
-                    HStack(spacing: Space.s) { statusLine }
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: Space.s) { statusLine }
+                        // What it cost goes below the status before it breaks in the middle.
+                        VStack(alignment: .leading, spacing: Space.xxs) { statusLine }
+                    }
                     HStack(spacing: Space.s) { actions }
                 }
             }

@@ -113,7 +113,7 @@ struct ImageInspector: View {
                         Text(shownImage.shortID).font(.callout.monospaced()).unhyphenated().textSelection(.enabled)
                         Button("Copy ID", systemImage: "doc.on.doc") {
                             copyToPasteboard(shownImage.id)
-                        }.labelStyle(.iconOnly).buttonStyle(.borderless).hoverFill().help("Copy the full image ID")
+                        }.labelStyle(.iconOnly).buttonStyle(.borderless).foregroundStyle(.secondary).hoverFill().help("Copy the full image ID")
                     }
                 }
             }

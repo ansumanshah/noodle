@@ -50,7 +50,7 @@ enum BackgroundMainWindow {
         window.contentView = NSHostingView(rootView:
             RootView(env: env)
                 .background(MainWindowVisibilityReader().frame(width: 0, height: 0))
-                .preferredColorScheme(env.demo && ProcessInfo.processInfo.environment["NOODLE_DEMO_LIGHT"] == "1" ? .light : nil))
+                .demoAppearance(env))
         // Match the SwiftUI scene’s outer frame, including the title bar.
         window.setFrame(NSRect(origin: .zero, size: env.demo ? DemoFlags.windowSize : WorkspaceStyle.defaultWindowSize), display: false)
         window.center()

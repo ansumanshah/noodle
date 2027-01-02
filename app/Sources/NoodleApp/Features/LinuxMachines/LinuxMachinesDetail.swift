@@ -28,6 +28,8 @@ struct LinuxMachineDetail: View {
         return rows
     }
 
+    @State private var narrow = false
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             header
@@ -53,10 +55,12 @@ struct LinuxMachineDetail: View {
                         LinuxMachineSnapshotsCard(store: store, machine: machine, ask: ask).padding(.top, Space.m)
                     }
                 }
+                .padding(.bottom, Space.page)
             }
             .scrollBounceBehavior(.basedOnSize)
         }
-        .detailPadding()
+        // The list runs to the footer, as on every other page; its last card keeps the space below it.
+        .padding(.horizontal, Space.page).padding(.top, Space.m)
         .motion(Motion.snappy, value: machine.state)
         .motion(Motion.standard, value: info)
     }
@@ -88,6 +92,8 @@ struct LinuxMachineDetail: View {
         .monospacedDigit()
         .frame(maxWidth: .infinity, alignment: .leading)
         .box()
+        // The access rows put their names above the values at this width, so there is no shared edge to keep.
+        .onGeometryChange(for: Bool.self) { $0.size.width < CopyRow.stackedWidth } action: { narrow = $0 }
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Resources: \(machine.cpus) CPUs, \(machine.memoryText) memory, \(diskText)")
     }
@@ -95,7 +101,7 @@ struct LinuxMachineDetail: View {
     private func resource(_ label: LocalizedStringKey, _ value: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: Space.m) {
             // Same fixed 110 pt column as the Shell and IP rows, so both cards' values start at one edge.
-            Text(label).foregroundStyle(.secondary).lineLimit(1).frame(width: 110, alignment: .leading)
+            Text(label).foregroundStyle(.secondary).lineLimit(1).frame(width: narrow ? 64 : 110, alignment: .leading)
             Text(value).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading).layoutPriority(1)
         }
     }

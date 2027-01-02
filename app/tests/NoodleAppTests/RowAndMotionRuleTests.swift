@@ -35,6 +35,17 @@ import Testing
         #expect(offenders.isEmpty, "Motion rule: \(offenders)")
     }
 
+    /// A sheet built from an optional through `isPresent()` is made before the page sees the value: Workflows opened without its repo.
+    @Test func sheetsTakeTheirItem() throws {
+        var offenders: [String] = []
+        for file in AppSources.swiftFiles {
+            for (i, line) in try AppSources.lines(file).enumerated() where line.contains(".sheet(") && line.contains(".isPresent()") {
+                offenders.append("\(file.lastPathComponent):\(i + 1)")
+            }
+        }
+        #expect(offenders.isEmpty, "Use .sheet(item:): \(offenders)")
+    }
+
     @Test func motionTokensAreSprings() {
         // Reduce Motion swaps springs for a 0.12 s fade; everything else is a spring.
         #expect(String(describing: Motion.snappy).contains("spring") || String(describing: Motion.snappy).contains("Spring"))

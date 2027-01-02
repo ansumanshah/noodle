@@ -113,7 +113,7 @@ struct LinuxMachineRow: View {
                 Text(machine.subtitle).font(.callout).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
             }
             Spacer(minLength: 8)
-            LinuxMachineState(machine: machine, pending: pending)
+            LinuxMachineState(machine: machine, pending: pending).lineLimit(1).fixedSize()
         }
         .padding(.vertical, Space.xxs)
         .accessibilityElement(children: .combine)

@@ -8,7 +8,7 @@ struct RunnerReposPage: View {
     @State private var adding = false
     @State private var checks: [String: [String]] = [:]
     @State private var removing: String?
-    @State private var workflowsRepo: String?
+    @State private var workflowsRepo: WorkflowsRepo?
 
     private var list: RunnerRepoList { env.runnerRepos }
     private var rows: [RunnerRepo] { list.items.filter { ListFilter.matches(env.nav.search, $0.repo) } }
@@ -39,7 +39,7 @@ struct RunnerReposPage: View {
         .pageSummary(list.items.isEmpty ? nil : Fmt.count(list.items.count, "repo"))
         .sheet(isPresented: $adding) { AddRunnerRepoSheet(existing: Set(list.items.map(\.repo))) { list.reload(env: env) } }
         .pageActions([PageAction(id: "add-repo", title: "Add Repo", symbol: "plus", iconOnly: false, disabled: env.demo) { adding = true }])
-        .sheet(isPresented: $workflowsRepo.isPresent()) { WorkflowsSheet(env: env, repo: workflowsRepo ?? "") }
+        .sheet(item: $workflowsRepo) { WorkflowsSheet(env: env, repo: $0.id) }
         .alert("Remove \(removing ?? "")?", isPresented: $removing.isPresent()) {
             Button("Remove", role: .destructive) { if let repo = removing { run(["runners", "remove", repo]); checks[repo] = nil } }
             Button("Cancel", role: .cancel) {}
@@ -94,7 +94,7 @@ struct RunnerReposPage: View {
 
     private func actions(_ repo: RunnerRepo) -> some View {
         HStack(spacing: Space.xs) {
-            Button("Workflows…") { workflowsRepo = repo.repo }.buttonStyle(.neutralAction)
+            Button("Workflows…") { workflowsRepo = WorkflowsRepo(id: repo.repo) }.buttonStyle(.neutralAction)
             Group {
                 Button("Check Workflows", systemImage: "checklist") { check(repo.repo) }.disabled(env.demo).help("Check Workflows")
                 Button(repo.isEnabled ? "Pause" : "Resume", systemImage: repo.isEnabled ? "pause.fill" : "play.fill") {
@@ -118,3 +118,6 @@ struct RunnerReposPage: View {
         }
     }
 }
+
+/// The repo whose workflows are open, by its `owner/name`.
+private struct WorkflowsRepo: Identifiable { let id: String }

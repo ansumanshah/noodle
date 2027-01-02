@@ -89,13 +89,7 @@ struct RunnerJobList: View {
     private func row(_ job: RunnerJobRecord) -> some View {
         HStack(spacing: Space.s) {
             JobGlyph(job: RunnerLastJob(name: job.name, url: job.url, conclusion: job.conclusion, at: job.at), running: false)
-            RowText(title: job.name, detail: job.repo)
-            Spacer(minLength: Space.xs)
-            VStack(alignment: .trailing, spacing: 2) {
-                Text(job.at, format: .relative(presentation: .named, unitsStyle: .abbreviated))
-                Text(RunnerRows.duration(job.seconds)).monospacedDigit()
-            }
-            .font(.callout).foregroundStyle(.secondary).fixedSize()
+            RowText(title: job.name, detail: job.repo, started: job.at, length: RunnerRows.duration(job.seconds))
         }
     }
 }

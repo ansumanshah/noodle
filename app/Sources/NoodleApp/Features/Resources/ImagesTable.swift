@@ -17,7 +17,7 @@ struct ImagesTable: View {
     var body: some View {
         Table(rows, selection: $selection) {
             TableColumn("Name") { row in name(row) }.width(min: 90, ideal: 230)
-            TableColumn("Size") { r in Text(Fmt.bytes(r.size)).monospacedDigit() }.width(80).alignment(.trailing)
+            TableColumn("Size") { r in Text(Fmt.bytes(r.size)).monospacedDigit() }.width(compact ? 64 : 80).alignment(.trailing)
             if !compact {
                 TableColumn("Created") { r in Text(Fmt.ago(r.created)).foregroundStyle(.secondary) }.width(100)
                 TableColumn("In use") { r in

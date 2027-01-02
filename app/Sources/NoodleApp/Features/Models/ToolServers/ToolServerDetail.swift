@@ -112,7 +112,7 @@ struct ToolServerDetail: View {
                 Label("None of your folders", systemImage: "folder").font(.callout).foregroundStyle(.secondary)
             }
             if !server.variables.isEmpty {
-                Label("Values from the Keychain: \(server.variables.joined(separator: ", "))", systemImage: "key").font(.callout)
+                Label("Values from the Keychain: \(server.variables.joined(separator: ", "))", systemImage: "key").font(.callout).unhyphenated()
             }
         }
         .labelStyle(EvenIconLabelStyle())

@@ -23,6 +23,8 @@ final class BuildsStore {
     private(set) var detail: AppBuildRecord?
     private(set) var steps: [BuildProgressStep] = []
     private(set) var busy = false
+    /// Nobody knows that there are no builds before the first answer.
+    private(set) var loaded = false
     private(set) var loadingDetail = false
     var error: String?
 
@@ -30,7 +32,7 @@ final class BuildsStore {
         guard !busy else { return }
         busy = true
         error = nil
-        defer { busy = false }
+        defer { (busy, loaded) = (false, true) }
         do {
             let data = demo ? (DemoFlags.empty ? Data("[]".utf8) : SecurityBuildDemo.builds) : try await CLI.captured(["builds", "list", "--json"])
             records = try JSONDecoder().decode([AppBuildRecord].self, from: data)

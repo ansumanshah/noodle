@@ -9,7 +9,7 @@ struct NoodleApp: App {
         WindowGroup("Noodle", id: "main") {
             RootView(env: env)
                 .background(MainWindowVisibilityReader().frame(width: 0, height: 0))
-                .preferredColorScheme(env.demo && ProcessInfo.processInfo.environment["NOODLE_DEMO_LIGHT"] == "1" ? .light : nil)
+                .demoAppearance(env)
         }
         .defaultSize(WorkspaceStyle.defaultWindowSize)
         .windowResizability(.contentMinSize)
@@ -26,7 +26,7 @@ struct NoodleApp: App {
         }
         .menuBarExtraStyle(.window)
 
-        Settings { SettingsView(env: env) }.windowResizability(.contentMinSize)
+        Settings { SettingsView(env: env).demoAppearance(env) }.windowResizability(.contentMinSize)
     }
 }
 
@@ -35,7 +35,7 @@ struct MenuBarOnlyApp: App {
     private let env = AppEnvironment.shared
     var body: some Scene {
         MenuBarExtra { MenuBarContent(env: env) } label: { MenuBarLabel(env: env) }.menuBarExtraStyle(.window)
-        Settings { SettingsView(env: env) }.windowResizability(.contentMinSize)
+        Settings { SettingsView(env: env).demoAppearance(env) }.windowResizability(.contentMinSize)
     }
 }
 
