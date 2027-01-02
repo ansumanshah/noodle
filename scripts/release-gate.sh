@@ -27,7 +27,8 @@ want() {
 note() { if [[ $dry == 1 ]]; then echo "$*"; else echo "$*" >>"$summary"; fi; }
 # What a step depends on: the working tree less the folders it never reads, its own command, and the macOS build.
 inputs() { # name command...
-  local skip=(':!docs' ':!website' ':!*.md')
+  # The manifest only lists the hashes of other files; with it every step would depend on every file.
+  local skip=(':!docs' ':!website' ':!*.md' ':!SOURCE-MANIFEST.sha256')
   case $1 in
     vm-* | memory | wake | bench) skip+=(':!app' ':!tests/NoodleCoreTests' ':!tests/NoodleEngineTests') ;;
     app) skip+=(':!guest' ':!tests' ':!bench' ':!tools' ':!Sources/NoodleEngine' ':!Sources/NoodleAPI' ':!Sources/NoodleDaemon'

@@ -15,11 +15,17 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ### Changed
 
+- Every screen of the Mac app is redesigned: one left edge, one list width, main actions first, numbers lined up, and text that stays readable in a small window.
+- An open **Compose** project takes the whole page. **Start** and **Stop** show only when they apply.
+- A selected row uses the colour of its page: pink in Models, blue in Containers, indigo in Databases, green in Runners.
 - OpenFrogNano rewrites files you paste into the chat faster, because it reuses the parts that stay the same. In our test on a 16 GB M4, ten code edits took 68 seconds, down from 120.
 - Updated: llama.cpp 1.3.0 (build b13865), mlx-serve 27.1.1 and SwiftTerm 1.99.8. Noodle downloads the new engines the next time you start a model.
 
 ### Fixed
 
+- In **Runners**, **Workflows…** opens for the repo you chose. It opened without one, so suggestions and local runs did not work from there.
+- In a small window, choosing a table in **Databases** shows the table instead of an empty row panel.
+- **Networks** shows how many containers use each network in a small window too.
 - `noodle memory reclaim` keeps a model set to never unload, also when another model is loaded beside it.
 - `noodle memory reclaim` names what is in the way, such as running containers, instead of only saying there is nothing to free.
 - In **Tools**, the selected tool’s buttons and switch stay inside a small window.
