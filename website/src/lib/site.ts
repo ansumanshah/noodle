@@ -19,11 +19,11 @@ export const siteConfig = {
   repo: 'ansumanshah/noodle',
   /** The current release. The DMG is attached to the GitHub release of the same tag. */
   release: {
-    version: '27.1.1',
+    version: '27.1.2',
     /** Feed metadata only (releases.xml); never rendered. */
-    date: '2026-12-31',
-    url: 'https://github.com/ansumanshah/noodle/releases/download/v27.1.1/Noodle-27.1.1.dmg',
-    notes: 'https://github.com/ansumanshah/noodle/releases/tag/v27.1.1',
+    date: '2027-01-02',
+    url: 'https://github.com/ansumanshah/noodle/releases/download/v27.1.2/Noodle-27.1.2.dmg',
+    notes: 'https://github.com/ansumanshah/noodle/releases/tag/v27.1.2',
   },
 };
 

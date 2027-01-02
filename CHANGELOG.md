@@ -4,6 +4,8 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 ## [Unreleased]
 
+## [27.1.2]
+
 ### Added
 
 - Click **Mac memory** in the footer to see how much memory Noodle can free, which containers keep the Linux VM awake, and which apps use the most. One click frees it. `noodle memory reclaim --dry-run` shows the same figures.

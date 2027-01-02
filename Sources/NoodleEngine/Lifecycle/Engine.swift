@@ -21,7 +21,7 @@ public actor Engine {
     var restoringMounts: [String: Int] = [:]
     let log = Logger(subsystem: "app.noodle", category: "engine")
     let hub = EventHub()
-    nonisolated static let serverVersion = "27.1.1"
+    nonisolated static let serverVersion = "27.1.2"
     nonisolated static let apiVersion = "1.51"
     nonisolated static let minAPIVersion = "1.24"
 
