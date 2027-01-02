@@ -15,7 +15,11 @@ ENV NODE_ENV=production PATH=/opt/noodle-agent/node_modules/.bin:$PATH
 # `noodle agent build --codex` stops here.
 FROM base AS codex
 COPY codex/package.json codex/package-lock.json ./
-RUN --mount=type=cache,target=/root/.npm npm ci --omit=dev --no-audit --no-fund
+# npm calls the program itself optional and skips it without an error when its download fails, so each image starts its agent once.
+RUN --mount=type=cache,target=/root/.npm for try in 1 2 3; do \
+      npm ci --omit=dev --no-audit --no-fund && HOME=/tmp codex --version && exit 0; \
+      echo "Codex did not install completely (try $try of 3)" >&2; sleep 3; \
+    done; echo "Codex could not be installed. Check the internet connection, then build again." >&2; exit 1
 COPY proxy.mjs openai.mjs sandbox-note.md codex/codex.toml codex/run-codex.sh ./
 USER agent
 WORKDIR /work
@@ -24,7 +28,10 @@ ENTRYPOINT ["/opt/noodle-agent/run-codex.sh"]
 FROM base AS claude
 COPY package.json package-lock.json ./
 # The npm cache lives in a build cache mount, so a version bump in package.json re-downloads only what changed.
-RUN --mount=type=cache,target=/root/.npm npm ci --omit=dev --no-audit --no-fund
+RUN --mount=type=cache,target=/root/.npm for try in 1 2 3; do \
+      npm ci --omit=dev --no-audit --no-fund && HOME=/tmp claude --version && exit 0; \
+      echo "Claude Code did not install completely (try $try of 3)" >&2; sleep 3; \
+    done; echo "Claude Code could not be installed. Check the internet connection, then build again." >&2; exit 1
 COPY proxy.mjs openai.mjs sandbox-note.md run-claude.sh ./
 ENV CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 \
     DISABLE_TELEMETRY=1 \

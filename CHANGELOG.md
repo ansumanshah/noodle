@@ -8,6 +8,10 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 
 - Keep GitHub runner files on another disk: choose a **Runner folder** under Runners, **Caches**, or run `noodle runners folder <folder>`. It holds macOS job folders, GitHub's runner and new Linux caches. Jobs wait while its drive is not connected.
 
+### Fixed
+
+- `noodle agent build` checks that Codex or Claude Code really starts, and tries again when part of the download failed. Before, the sandbox looked ready and the first task crashed.
+
 ## [27.1.2]
 
 ### Added
