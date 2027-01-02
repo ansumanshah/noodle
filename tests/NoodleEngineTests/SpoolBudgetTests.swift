@@ -3,6 +3,7 @@ import NIOConcurrencyHelpers
 import NIOCore
 import Testing
 @testable import NoodleAPI
+@testable import NoodleEngine
 
 @Suite struct SpoolBudgetTests {
     /// Two parallel uploads share one free-disk allowance instead of each getting all of it.
@@ -26,5 +27,15 @@ import Testing
         try b.append(chunk(50))
         b.remove(); b.remove()
         #expect(ledger.withLockedValue { $0 } == 0)
+    }
+
+    /// A full disk says so; only a real size limit is called one.
+    @Test func aFullDiskIsNotCalledASizeLimit() {
+        let gib: Int64 = 1 << 30
+        let full = UploadLimits.diskFullMessage(free: 600_000_000, reserve: gib, limit: 32 * gib)
+        #expect(full?.contains("600 MB free") == true && full?.contains("1.1 GB") == true && full?.contains("size limit") == false)
+        #expect(UploadLimits.diskFullMessage(free: 5_000_000_000, reserve: gib, limit: 32 * gib)?.contains("5.0 GB free") == true)
+        #expect(UploadLimits.diskFullMessage(free: 100 * gib, reserve: gib, limit: 32 * gib) == nil)
+        #expect(UploadLimits.diskFullMessage(free: nil, reserve: gib, limit: gib) == nil)
     }
 }

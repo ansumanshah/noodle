@@ -68,7 +68,9 @@ extension Engine {
                 tail = Data(tail.suffix(n))
                 size += Int64(body.count)
                 guard size <= allowance else {
-                    throw EngineError.badRequest("the changes in container \(c.name) are larger than the commit limit of \(allowance) bytes. Move the data to a volume or raise NOODLE_MAX_COMMIT_BYTES")
+                    throw EngineError.badRequest(UploadLimits.refusal(
+                        in: tmp.deletingLastPathComponent(), limit: UploadLimits.commitMaximumBytes,
+                        limitMessage: "the changes in container \(c.name) are larger than the commit limit of \(allowance) bytes. Move the data to a volume or raise NOODLE_MAX_COMMIT_BYTES"))
                 }
                 try out.write(contentsOf: body); hasher.update(body)
             }

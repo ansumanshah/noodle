@@ -163,6 +163,25 @@ t_image_bad_uploads_are_refused_and_leave_no_temp_files() {
   eq "$left" 0
 }
 
+t_image_uploads_on_a_full_disk_say_the_disk_is_full() {
+  # A second daemon told to keep more space free than any disk has, which is what a full disk looks like to it.
+  [ -n "${NOODLED:-}" ] || NOODLED=$(ls "$ROOT/.build/release/noodled" "$ROOT/build/Noodle.app/Contents/MacOS/noodled" 2>/dev/null | head -n 1)
+  [ -x "$NOODLED" ] || skip "noodled binary not found"
+  local home c why load left; home=$(mktemp -d "${E2E_HOME_ROOT:-/tmp}/noodle-full.XXXXXX"); c=$(mkctx)
+  mkdir -p "$home/boot"; printf 'FROM scratch\nCOPY Dockerfile /\n' >"$c/Dockerfile"; tar -cf "$home/x.tar" -C "$c" Dockerfile
+  NOODLE_HOME=$home NOODLE_FREE_SPACE_RESERVE_BYTES=1000000000000000 "$NOODLED" >"$home/noodled.log" 2>&1 &
+  local pid=$! s=$home/run/docker.sock
+  wait_for 30 test -S "$s"
+  why=$(DOCKER_BUILDKIT=0 "$DOCKER" -H "unix://$s" build "$c" 2>&1 || true)
+  load=$("$DOCKER" -H "unix://$s" load -i "$home/x.tar" 2>&1 || true)
+  left=$(find "$home/tmp" -maxdepth 1 -name 'api-*' 2>/dev/null | wc -l | tr -d ' ')
+  kill "$pid" 2>/dev/null; wait "$pid" 2>/dev/null || true
+  rm -rf "$home"
+  has "$why" "not enough disk space"; has "$load" "not enough disk space"
+  lacks "$why$load" "size limit"
+  eq "$left" 0
+}
+
 t_image_commit_over_the_size_limit_is_refused_and_leaves_no_temp_file() {
   local home=$NOODLE_HOME before after why
   d run --name e2e-cm-small "$IMG" sh -c 'head -c 1000000 /dev/urandom >/small' >/dev/null

@@ -161,7 +161,7 @@ final class Spool {
             total += n
             return true
         }
-        guard fits else { throw APIError(status: 413, message: UploadLimits.exceededMessage) }
+        guard fits else { throw APIError(status: 413, message: UploadLimits.refusal(in: url.deletingLastPathComponent())) }
         do { try handle.write(contentsOf: Data(b.readableBytesView)) } catch {
             ledger.withLockedValue { $0 -= n }
             throw error
@@ -184,11 +184,11 @@ extension Handlers {
     func spoolBody(_ req: Request, limit: Int64 = .max, message: String = UploadLimits.exceededMessage) async throws -> Spool {
         let dir = engine.paths.tmpDir
         let allowance = min(UploadLimits.allowance(in: dir), limit)
+        let message = allowance == limit ? message : UploadLimits.refusal(in: dir)
         if let n = req.headers.first(name: "Content-Length").flatMap(Int64.init), n > allowance {
-            throw APIError(status: 413, message: allowance == limit ? message : UploadLimits.exceededMessage)
+            throw APIError(status: 413, message: message)
         }
-        let spool = try Spool(dir: dir, limit: allowance, message: allowance == limit ? message : UploadLimits.exceededMessage,
-                              free: { UploadLimits.allowance(in: dir) })
+        let spool = try Spool(dir: dir, limit: allowance, message: message, free: { UploadLimits.allowance(in: dir) })
         do {
             while let b = try await req.body.next() { try Task.checkCancellation(); try spool.append(b) }
             try spool.close()
