@@ -36,7 +36,11 @@ s3.create_bucket(Bucket="e2e")
 s3.put_object(Bucket="e2e", Key="k", Body=b"hi")
 assert s3.get_object(Bucket="e2e", Key="k")["Body"].read() == b"hi"
 
-assert any("ryuk" in c.attrs["Config"]["Image"] for c in docker.from_env().containers.list()), "Ryuk is not running"
+ryuk = next((c for c in docker.from_env().containers.list() if "ryuk" in c.attrs["Config"]["Image"]), None)
+assert ryuk, "Ryuk is not running"
+# Ryuk removes only what it was told about, over a published port. Without this line it would quit and leave everything.
+log = ryuk.logs().decode()
+assert "Adding" in log, f"Ryuk never got the session label:\n{log}"
 
 # testcontainers-python stops Ryuk itself at a clean exit (atexit), so Ryuk's own cleanup only runs when the process dies.
 # Leave the way a crashed or killed test run does: the socket closes and Ryuk removes everything after its timeout.

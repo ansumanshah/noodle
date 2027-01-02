@@ -80,19 +80,23 @@ t_pod_members_share_localhost_and_published_ports() {
   pod_cli rm -f e2e-pod-net >/dev/null
 }
 t_pod_restart_keeps_the_shared_network() {
-  local before after infra hp
+  local before after net infra hp
   hp=$(port 76)
   pod_cli create --name e2e-pod-restart -p "127.0.0.1:$hp:8080" >/dev/null
   pod_server e2e-pod-restart e2e-pod-restart-server
   pod_member e2e-pod-restart -d --name e2e-pod-restart-client "$IMG" sh -c 'trap "exit 0" TERM INT; sleep 600 & wait' >/dev/null
   infra=$(d ps -aq --filter label=dev.noodle.pod=e2e-pod-restart --filter label=dev.noodle.pod.role=infra)
   wait_until 20 0.2 pod_localhost e2e-pod-restart-client
-  before=$(d exec "$infra" readlink /proc/self/ns/net)
+  # The start time, not the namespace number: Linux hands a freed number out again, so a new namespace can have the old one's.
+  before=$(insp "$infra" '{{.State.StartedAt}}')
   pod_cli restart e2e-pod-restart --json >"$WORK/pod-restart.json"
-  after=$(d exec "$infra" readlink /proc/self/ns/net)
-  [ "$before" != "$after" ] || { echo 'infra network namespace did not change'; return 1; }
-  eq "$(d exec e2e-pod-restart-server readlink /proc/self/ns/net)" "$after"
-  eq "$(d exec e2e-pod-restart-client readlink /proc/self/ns/net)" "$after"
+  after=$(insp "$infra" '{{.State.StartedAt}}')
+  nonempty "$before" 'infra start time'
+  [ "$before" != "$after" ] || { echo 'infra was not restarted'; return 1; }
+  net=$(d exec "$infra" readlink /proc/self/ns/net)
+  nonempty "$net" 'infra network namespace'
+  eq "$(d exec e2e-pod-restart-server readlink /proc/self/ns/net)" "$net"
+  eq "$(d exec e2e-pod-restart-client readlink /proc/self/ns/net)" "$net"
   wait_until 20 0.2 pod_localhost e2e-pod-restart-client
   eq "$(pod_localhost e2e-pod-restart-client)" pod-localhost
   wait_until 20 0.2 http_get "http://127.0.0.1:$hp"

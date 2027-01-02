@@ -105,7 +105,13 @@ t_testcontainers_java_postgres_mongodb_localstack() {
 t_testcontainers_python_postgres_mongodb_localstack() {
   command -v uv >/dev/null || skip "uv missing"
   local dir rc=0; dir=$(mkctx)
+  # Ryuk removes itself, and its log with it: follow the log from the start, to show why if it leaves containers behind.
+  ( for _ in $(seq 600); do r=$(d ps -q --filter label=org.testcontainers.ryuk=true | head -1); [ -n "$r" ] && exec "$DOCKER" logs -f "$r"; sleep 0.2; done ) >"$dir/ryuk" 2>&1 &
+  local follower=$!
   uv run --no-project --script "$ROOT/tests/testcontainers/python/suite.py" >"$dir/log" 2>&1 || rc=$?
-  [ "$rc" = 0 ] || { tail -n 30 "$dir/log"; return 1; }
-  tc_suite_cleaned "$dir/log"
+  [ "$rc" = 0 ] || { tail -n 30 "$dir/log"; cat "$dir/ryuk"; kill "$follower" 2>/dev/null || true; return 1; }
+  tc_suite_cleaned "$dir/log" || { echo 'Ryuk said:'; cat "$dir/ryuk"; rc=1; }
+  # Usually gone already: the log ends when Ryuk does.
+  kill "$follower" 2>/dev/null || true; wait "$follower" 2>/dev/null || true
+  return "$rc"
 }
