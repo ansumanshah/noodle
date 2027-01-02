@@ -58,6 +58,7 @@ struct ContainerListView: View {
                 .listStyle(.inset)
                 .listSectionSeparator(.hidden)
                 .standardRows()
+                .toneSelection(nav.selectedContainers)
                 .compactScrollbars()
                 .scrollContentBackground(.hidden)
                 .background(WorkspaceStyle.content)

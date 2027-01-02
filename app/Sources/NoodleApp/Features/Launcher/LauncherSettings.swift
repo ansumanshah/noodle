@@ -16,12 +16,12 @@ struct LauncherSettingsSection: View {
                 next.enabled = $0
                 use(next)
             }))
-            LabeledContent(String(localized: "Shortcut")) {
-                HStack(spacing: Control.gap) {
-                    Text(monitor == nil ? shortcut.display : String(localized: "Press a shortcut, or Esc")).monospaced()
-                    Button(monitor == nil ? String(localized: "Change…") : String(localized: "Cancel")) { if monitor == nil { record() } else { stopRecording() } }
-                        .accessibilityLabel(String(localized: "Change launcher shortcut"))
-                }
+            HStack(spacing: Control.gap) {
+                Text(String(localized: "Shortcut"))
+                Spacer(minLength: Space.m)
+                Text(monitor == nil ? shortcut.display : String(localized: "Press a shortcut, or Esc")).monospaced().foregroundStyle(.secondary)
+                Button(monitor == nil ? String(localized: "Change…") : String(localized: "Cancel")) { if monitor == nil { record() } else { stopRecording() } }
+                    .accessibilityLabel(String(localized: "Change launcher shortcut"))
             }
             .disabled(!shortcut.enabled)
         } header: { Text(String(localized: "Launcher")) } footer: {

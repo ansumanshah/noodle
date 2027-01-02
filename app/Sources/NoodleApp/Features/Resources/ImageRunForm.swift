@@ -16,7 +16,7 @@ struct ImageRunForm: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Run Image").font(.headline)
-            if let ended { result(ended.container, ended.outcome).transition(.opacity) } else { form.transition(.opacity) }
+            if let ended { result(ended.container, ended.outcome).transition(.swap) } else { form.transition(.swap) }
         }
         .motion(Motion.snappy, value: ended?.container.id)
         .motion(Motion.snappy, value: running)
@@ -28,7 +28,7 @@ struct ImageRunForm: View {
         Text(outcome.text(container.name)).fixedSize(horizontal: false, vertical: true)
         HStack {
             Spacer()
-            Button("Done", action: close)
+            Button("Done", action: close).buttonStyle(.neutralAction)
             Button("Show Logs") {
                 env.nav.tab = .logs
                 env.nav.open(container: container.id)
@@ -46,7 +46,7 @@ struct ImageRunForm: View {
         if let error { Text(error).foregroundStyle(Status.errorInk).textSelection(.enabled).frame(maxHeight: 120) }
         HStack {
             Spacer()
-            Button("Cancel") { task?.cancel(); close() }
+            Button("Cancel") { task?.cancel(); close() }.buttonStyle(.neutralAction)
             Button("Run") { start() }.buttonStyle(.primaryAction).disabled(running)
         }
     }

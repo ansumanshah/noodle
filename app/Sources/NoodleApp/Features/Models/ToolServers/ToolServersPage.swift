@@ -25,15 +25,15 @@ struct ToolServersPage: View {
             if let problem = store.rules.problem { ErrorBanner(message: problem) { store.rules.problem = nil } }
             ListDetail(ids: store.servers.map(\.id) + [Self.approvals], selection: $selected) { list } detail: {
                 if showsApprovals {
-                    ToolRulesView(rules: store.rules, server: { store.server($0)?.name }, disabled: store.demo).transition(.opacity)
+                    ToolRulesView(rules: store.rules, server: { store.server($0)?.name }, disabled: store.demo).transition(.swap)
                 } else if let current {
                     ToolServerDetail(store: store, server: current, edit: { editing = current }, remove: { removing = current })
-                        .id(current.id).transition(.opacity)
+                        .id(current.id).transition(.swap)
                 } else {
                     EmptyState(symbol: Route.tools.symbol, title: String(localized: "No tools yet"),
                                message: String(localized: "Give your models tools such as GitHub, a database or a browser. Paste the setup from any MCP server’s README. Each one runs in its own container, without your files or the internet unless you allow them."),
                                action: (String(localized: "Add Tools…"), store.demo, { adding = true }))
-                        .transition(.opacity)
+                        .transition(.swap)
                 }
             }
         }

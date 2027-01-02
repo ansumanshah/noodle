@@ -72,7 +72,7 @@ struct ModelPhoneSheet: View {
             }))
             .toggleStyle(.switch).disabled(result == nil)
             .help("Chat from anywhere, with Tailscale on this Mac and your phone")
-            HStack { Spacer(); Button("Done") { dismiss() }.keyboardShortcut(.defaultAction) }
+            HStack { Spacer(); Button("Done") { dismiss() }.buttonStyle(.primaryAction).keyboardShortcut(.defaultAction) }
         }
         .padding(Space.xl)
         .frame(width: 380)

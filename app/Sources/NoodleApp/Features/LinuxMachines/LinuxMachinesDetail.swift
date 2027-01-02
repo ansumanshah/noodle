@@ -37,7 +37,7 @@ struct LinuxMachineDetail: View {
                     if !accessRows.isEmpty {
                         VStack(spacing: 0) {
                             ForEach(Array(accessRows.enumerated()), id: \.offset) { index, row in
-                                if index > 0 { Divider().padding(.leading, Space.panel) }
+                                if index > 0 { Divider().padding(.horizontal, Space.panel) }
                                 row
                             }
                         }

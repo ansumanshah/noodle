@@ -78,7 +78,7 @@ struct ModelCompareSheet: View {
                     Button("Stop") { task.cancel() }
                         .buttonStyle(ControlButtonStyle(tint: Status.stopped)).keyboardShortcut(.cancelAction)
                 } else {
-                    Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
+                    Button("Done") { dismiss() }.buttonStyle(.neutralAction).keyboardShortcut(.cancelAction)
                     Button("Run Both", action: run)
                         .buttonStyle(ControlButtonStyle(tint: Status.running))
                         .keyboardShortcut(.defaultAction)

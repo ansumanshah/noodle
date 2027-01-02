@@ -19,7 +19,7 @@ struct WorkflowsSheet: View {
             HStack {
                 Text("Workflows for \(model.repo)").font(.title3.weight(.semibold))
                 Spacer()
-                Button("Done") { model.stop(); dismiss() }.keyboardShortcut(.defaultAction)
+                Button("Done") { model.stop(); dismiss() }.buttonStyle(.primaryAction).keyboardShortcut(.defaultAction)
             }
             if let note = model.note { ErrorBanner(message: note) { model.note = nil } }
             folderRow

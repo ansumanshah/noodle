@@ -54,7 +54,7 @@ struct LinuxMachineNameSheet: View {
             .font(.callout).foregroundStyle(.secondary)
             HStack {
                 Spacer()
-                Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
+                Button("Cancel", role: .cancel) { dismiss() }.buttonStyle(.neutralAction).keyboardShortcut(.cancelAction)
                 Button(isSnapshot ? "Take Snapshot" : "Duplicate", action: go).buttonStyle(.primaryAction)
                     .keyboardShortcut(.defaultAction).disabled(problem != nil || store.busy)
             }

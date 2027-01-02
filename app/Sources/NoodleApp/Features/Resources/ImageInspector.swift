@@ -48,6 +48,7 @@ struct ImageInspector: View {
                     DetailTitle(image.repoTags.contains(reference) ? reference : image.displayName)
                     Spacer()
                     Button("Close Details", systemImage: "xmark", action: close).labelStyle(.iconOnly).buttonStyle(.borderless).hoverFill()
+                        .tint(.primary).help("Close details")
                 }
                 ChipTabBar(tabs: ImageTab.allCases, selection: Binding(get: { shown }, set: { tab = $0 }),
                            title: \.title, compact: true)
@@ -56,7 +57,7 @@ struct ImageInspector: View {
                 if let version { versionPicker(version) }
             }.padding(Space.panel)
             Divider()
-            Group {
+            ZStack(alignment: .topLeading) {
                 switch shown {
                 case .info: ScrollView { info.padding(Space.panel).frame(maxWidth: .infinity, alignment: .leading) }
                 case .layers:
@@ -65,7 +66,8 @@ struct ImageInspector: View {
                 case .security: ImageSecurityTab(env: env, image: shownImage).id(shownImage.id)
                 }
             }
-            .transition(.opacity)
+            .transition(.swap)
+            .id(shown)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
         .motion(Motion.snappy, value: shown)

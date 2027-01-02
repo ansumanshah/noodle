@@ -36,6 +36,7 @@ struct FilesTab: View {
                                     .contextMenu { entryMenu(e) }
                             }
                         }
+                        .toneSelection(model.selection)
                         .contextMenu(forSelectionType: String.self) { _ in } primaryAction: { ids in
                             if let id = ids.first, let e = model.entries.first(where: { $0.id == id }) {
                                 if e.isDirectory {

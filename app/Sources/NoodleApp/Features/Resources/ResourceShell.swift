@@ -28,15 +28,15 @@ struct ResourceShell<Content: View>: View {
             if let message = error.wrappedValue { ErrorBanner(message: message) { error.wrappedValue = nil } }
             ZStack {
                 if case .down(let m) = env.connection.phase, !loaded {
-                    DaemonDownView(env: env, message: m).transition(.opacity)
+                    DaemonDownView(env: env, message: m).transition(.swap)
                 } else if !loaded {
-                    LoadingState(label: String(localized: "Loading…")).transition(.opacity)
+                    LoadingState(label: String(localized: "Loading…")).transition(.swap)
                 } else if isEmpty {
                     EmptyState(symbol: empty.symbol, title: empty.title, message: empty.message, command: empty.command, action: empty.action)
-                        .transition(.opacity)
+                        .transition(.swap)
                 } else if noMatches {
-                    EmptyState.search(search).transition(.opacity)
-                } else { content.transition(.opacity) }
+                    EmptyState.search(search).transition(.swap)
+                } else { content.transition(.swap) }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }

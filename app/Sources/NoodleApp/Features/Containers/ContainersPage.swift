@@ -13,12 +13,12 @@ struct ContainersPage: View {
         ZStack {
             if case .down(let msg) = c.phase, !env.containers.loaded {
                 DaemonDownView(env: env, message: msg)
-                    .transition(.opacity)
+                    .transition(.swap)
             } else if env.containers.loaded, env.containers.items.isEmpty, c.needsSetup {
                 EmptyState(symbol: "shippingbox", title: String(localized: "No containers"), message: "",
                            action: (String(localized: "Set Up Noodle…"), !env.nav.canChangeInstallation, { env.nav.requestSetup() }))
             } else if !env.containers.loaded {
-                LoadingState(label: String(localized: "Connecting to Noodle…")).transition(.opacity)
+                LoadingState(label: String(localized: "Connecting to Noodle…")).transition(.swap)
             } else {
                 HStack(spacing: 0) {
                     list.frame(minWidth: Self.listMinWidth, maxWidth: .infinity, maxHeight: .infinity)

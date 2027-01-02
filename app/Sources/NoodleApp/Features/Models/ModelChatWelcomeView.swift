@@ -155,7 +155,7 @@ struct ModelChatGenerationStatus: View {
                 }
             }
             .font(.caption.weight(.medium)).foregroundStyle(.secondary)
-            .transition(.opacity)
+            .transition(.swap)
             Spacer(minLength: 0)
             if store.activity != .prompt, let line = store.generationMetrics?.speedLine {
                 Text(line).font(.caption).foregroundStyle(.secondary).monospacedDigit()

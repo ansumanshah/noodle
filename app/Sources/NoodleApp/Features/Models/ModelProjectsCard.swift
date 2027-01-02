@@ -20,7 +20,10 @@ final class ModelProjectsStore {
         do {
             let found = try await service.modelProjects()
             guard changing == nil else { return }
-            (projects, unavailable) = (found, nil)
+            // The first list opens at its full size; growing the card would cut its rows on the way.
+            var first = Transaction()
+            first.disablesAnimations = projects == nil
+            withTransaction(first) { (projects, unavailable) = (found, nil) }
         } catch let error as HTTPFailure {
             unavailable = error.localizedDescription
         } catch {
@@ -65,7 +68,7 @@ struct ModelProjectsCard: View {
                     }
                 }
             } else if store.unavailable == nil {
-                Text("The projects appear here once Noodle’s engine is running.").font(.callout).foregroundStyle(.secondary)
+                Text("The projects appear here once Noodle’s engine is running.").font(.callout).foregroundStyle(.secondary).transition(.swap)
             }
             if let problem = store.problem ?? store.unavailable {
                 Label(problem, systemImage: "exclamationmark.triangle.fill").font(.caption).foregroundStyle(Status.errorInk)

@@ -21,25 +21,25 @@ struct TasksPage: View {
     var body: some View {
         VStack(spacing: 0) {
             if let problem = store.problem { ErrorBanner(message: problem) { store.problem = nil } }
-            if store.work == .running, store.current == nil { TaskStarting(store: store).transition(.opacity) }
+            if store.work == .running, store.current == nil { TaskStarting(store: store).transition(.swap) }
             if store.work == .settingUp {
-                TaskSetupProgress(store: store).transition(.opacity)
+                TaskSetupProgress(store: store).transition(.swap)
             } else if store.hasSandbox == false, store.tasks.isEmpty {
                 EmptyState(symbol: Route.tasks.symbol, title: String(localized: "Set up Tasks"),
                            message: String(localized: "Give Claude Code a task and it works on a copy of your folder, in a container. You see every change before it reaches your files. Setting up downloads Claude Code, about 400 MB, once."),
                            action: (String(localized: "Set Up"), store.demo, { store.setUp() }),
                            secondary: (String(localized: "Use Codex Instead"), { store.setUp(.codex) }))
-                    .transition(.opacity)
+                    .transition(.swap)
             } else if let shown {
                 ListDetail(ids: store.tasks.map(\.id), selection: $selected) { list(shown) } detail: {
-                    TaskDetail(store: store, task: shown, again: { draft = TaskDraft(again: shown) }, remove: { removing = shown }).id(shown.id).transition(.opacity)
+                    TaskDetail(store: store, task: shown, again: { draft = TaskDraft(again: shown) }, remove: { removing = shown }).id(shown.id).transition(.swap)
                 }
-                .transition(.opacity)
+                .transition(.swap)
             } else {
                 EmptyState(symbol: Route.tasks.symbol, title: String(localized: "No tasks yet"),
                            message: String(localized: "Claude Code or Codex works on a copy of your folder in a container, with Claude, OpenAI or a model on this Mac. Your files change only when you press Apply."),
                            action: (String(localized: "New Task…"), store.demo || store.work != nil, { draft = store.nextDraft }))
-                    .transition(.opacity)
+                    .transition(.swap)
             }
         }
         .motion(Motion.standard, value: shown?.id)

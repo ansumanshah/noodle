@@ -64,8 +64,9 @@ struct PublicLinkRow: View {
                         }
                 }
                 Spacer()
-                Button("Cancel") { editing = false }
+                Button("Cancel") { editing = false }.buttonStyle(.neutralAction)
                 Button(locked ? "Change" : "Turn on", action: save)
+                    .buttonStyle(.primaryAction)
                     .keyboardShortcut(.defaultAction)
                     .disabled(!(8...256).contains(password.utf8.count))
             }

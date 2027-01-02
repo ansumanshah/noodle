@@ -41,7 +41,8 @@ enum Fmt {
     }
 
     static func bytes(_ n: Int) -> String {
-        ByteCountFormatter.string(fromByteCount: Int64(n), countStyle: .binary)
+        // The formatter writes "Zero KB", which reads as an error beside other numbers.
+        n == 0 ? "0 KB" : ByteCountFormatter.string(fromByteCount: Int64(n), countStyle: .binary)
     }
     nonisolated(unsafe) private static let rel: RelativeDateTimeFormatter = {
         let f = RelativeDateTimeFormatter(); f.unitsStyle = .short; return f

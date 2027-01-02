@@ -23,23 +23,23 @@ struct DataPage: View {
         VStack(spacing: 0) {
             if let problem = store.problem, recovery == nil { ErrorBanner(message: problem) { store.problem = nil } }
             if !store.isSaved {
-                DataWelcome(store: store) { connecting = true }.transition(.opacity)
+                DataWelcome(store: store) { connecting = true }.transition(.swap)
             } else if let schema = store.visibleSchema {
-                content(schema).transition(.opacity)
+                content(schema).transition(.swap)
             } else {
                 if store.work == .connecting {
-                    LoadingState(label: String(localized: "Reading the tables…")).transition(.opacity)
+                    LoadingState(label: String(localized: "Reading the tables…")).transition(.swap)
                 } else if let recovery {
                     EmptyState(symbol: "shippingbox", title: store.title, message: recovery.localizedDescription,
                                action: (recovery == .inactive ? String(localized: "Show Container") : String(localized: "Connect Another Database"), false, store.recoverContainer),
                                secondary: (String(localized: "Try Again"), { Task { await store.open() } }))
                         .pageActions([PageAction(id: "disconnect-database-\(store.id)", title: "Disconnect", symbol: "eject", iconOnly: false) { store.disconnect() }])
-                        .transition(.opacity)
+                        .transition(.swap)
                 } else {
                     EmptyState(symbol: "exclamationmark.triangle", title: String(localized: "Not connected"),
                                message: String(localized: "Noodle could not open \(store.address?.description ?? store.title)."),
                                action: (String(localized: "Try Again"), false, { Task { await store.open() } }),
-                               secondary: (String(localized: "Disconnect"), { store.disconnect() })).transition(.opacity)
+                               secondary: (String(localized: "Disconnect"), { store.disconnect() })).transition(.swap)
                 }
             }
         }

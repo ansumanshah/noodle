@@ -37,7 +37,7 @@ struct ToolServerSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Space.m) {
             Text(isEdit ? "Edit Tools" : "Add Tools").font(.title3.weight(.semibold))
-            if let draft { form(draft).transition(.opacity) } else { paste.transition(.opacity) }
+            if let draft { form(draft).transition(.swap) } else { paste.transition(.swap) }
             if let problem {
                 Text(problem).font(.callout).foregroundStyle(Status.errorInk).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
             }
@@ -138,7 +138,7 @@ struct ToolServerSheet: View {
     private var buttons: some View {
         HStack(spacing: Control.gap) {
             Spacer(minLength: 0)
-            Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
+            Button("Cancel", role: .cancel) { dismiss() }.buttonStyle(.neutralAction).keyboardShortcut(.cancelAction)
             if draft == nil {
                 Button("Continue") { read() }.buttonStyle(.primaryAction).keyboardShortcut(.defaultAction)
                     .disabled(text.allSatisfy(\.isWhitespace))

@@ -69,7 +69,7 @@ struct DockerfileFixReview: View {
             .box(padding: Space.m)
             HStack {
                 Spacer()
-                Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
+                Button("Cancel", role: .cancel) { dismiss() }.buttonStyle(.neutralAction).keyboardShortcut(.cancelAction)
                 Button("Apply Change") {
                     applying = true
                     Task { await store.apply(finding); dismiss() }

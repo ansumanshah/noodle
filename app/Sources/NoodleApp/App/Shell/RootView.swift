@@ -131,6 +131,8 @@ struct RootView: View {
                                       width: detailWidth) {
                             setSidebar(collapsed: !sidebarCollapsed)
                         }
+                        // AppKit draws a split page's divider up to the window's top edge, through the mode names.
+                        .background(WorkspaceStyle.content)
                         .frame(maxHeight: .infinity, alignment: .top)
                     }
                     .ignoresSafeArea(.container, edges: .top)

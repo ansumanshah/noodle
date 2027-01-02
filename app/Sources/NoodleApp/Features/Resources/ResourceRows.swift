@@ -10,6 +10,7 @@ extension View {
                                   confirm: @escaping ([String]) -> Void,
                                   @ViewBuilder menu: @escaping (Set<String>) -> Menu) -> some View {
         standardRows()
+            .toneSelection(selection.wrappedValue)
             .padding(.horizontal, Space.tableMargin)
             .trackNarrow(narrow)
             .contextMenu(forSelectionType: String.self) { ids in

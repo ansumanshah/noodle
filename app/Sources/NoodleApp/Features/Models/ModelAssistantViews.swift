@@ -107,7 +107,7 @@ struct ModelChatSettingsView: View {
                     }
                     Slider(value: Binding(get: { settings.temperature ?? 0.7 }, set: { value in set { $0.temperature = value } }),
                            in: 0...2, step: 0.1)
-                        .accessibilityLabel("Temperature")
+                        .accessibilityLabel("Creativity")
                     field("Longest reply (tokens)", \.maxTokens, limit: ModelChatSettings.maxTokensLimit)
                     field("History kept (tokens)", \.contextLength, limit: ModelChatSettings.contextLengthLimit)
                     Text("Leave a field empty to use what the model suggests. History kept only trims what the app sends.").font(.caption).foregroundStyle(.secondary)
@@ -213,6 +213,6 @@ struct ModelAssistantsSheet: View {
 private struct CompactTitleStyle: LabelStyle {
     let compact: Bool
     func makeBody(configuration: Configuration) -> some View {
-        if compact { configuration.icon } else { Label(configuration) }
+        if compact { Label(configuration).labelStyle(.iconOnly) } else { Label(configuration) }
     }
 }

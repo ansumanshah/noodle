@@ -19,9 +19,9 @@ struct ComposePage: View {
         VStack(spacing: 0) {
             ZStack {
                 if case .down(let message) = env.connection.phase, !env.containers.loaded {
-                    DaemonDownView(env: env, message: message).transition(.opacity)
+                    DaemonDownView(env: env, message: message).transition(.swap)
                 } else if !env.containers.loaded {
-                    LoadingState(label: String(localized: "Loading…")).transition(.opacity)
+                    LoadingState(label: String(localized: "Loading…")).transition(.swap)
                 } else if all.isEmpty {
                     EmptyState(symbol: "square.stack.3d.down.right", title: String(localized: "No Compose projects"),
                                message: String(localized: "Run docker compose up in a project folder. It appears here as soon as it starts."),

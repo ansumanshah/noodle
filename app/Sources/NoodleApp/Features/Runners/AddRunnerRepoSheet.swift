@@ -53,7 +53,7 @@ struct AddRunnerRepoSheet: View {
             if let error { Text(error).font(.callout).foregroundStyle(Status.errorInk).textSelection(.enabled) }
             HStack {
                 Spacer()
-                Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
+                Button("Cancel", role: .cancel) { dismiss() }.buttonStyle(.neutralAction).keyboardShortcut(.cancelAction)
                 Button("Add") { add() }.buttonStyle(.primaryAction).keyboardShortcut(.defaultAction)
                     .disabled(busy || !RunnerStore.validRepo(repo) || (isPublic && !allowPublic))
             }

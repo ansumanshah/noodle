@@ -7,6 +7,8 @@ struct MacMachinePage: View {
     let store: MacMachineStore
     let demo: Bool
     var showsUsageInHeader = false
+    /// The Mac on disk is known only after the first look; until then the install form would be a guess.
+    @State private var looked = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -16,7 +18,7 @@ struct MacMachinePage: View {
                 MacMachineControls(store: store, showsUsage: showsUsageInHeader)
                 MacMachineDisplay(machine: machine)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else {
+            } else if looked {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 16) {
                         if let profile = store.profile, let files = store.files {
@@ -57,7 +59,10 @@ struct MacMachinePage: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .task { if demo { store.showDemo() } else { store.reload() } }
+        .onAppear {
+            if demo { store.showDemo() } else { store.reload() }
+            looked = true
+        }
         .motion(value: store.snapshots)
     }
 

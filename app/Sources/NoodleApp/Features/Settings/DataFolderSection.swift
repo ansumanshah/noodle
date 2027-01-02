@@ -12,12 +12,13 @@ struct DataFolderSection: View {
 
     var body: some View {
         Section {
-            LabeledContent("Location") {
-                HStack(spacing: Space.s) {
-                    Text(env.paths.root.path).lineLimit(1).truncationMode(.middle).textSelection(.enabled)
-                    if moving { ProgressView().controlSize(.small) }
-                    Button("Move…") { choose() }.disabled(env.demo || moving || env.connection.transition != nil)
-                }
+            // Not LabeledContent: it lines the name up with the button's text, above the path.
+            HStack(spacing: Space.s) {
+                Text("Location")
+                Spacer(minLength: Space.m)
+                Text(env.paths.root.path).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle).textSelection(.enabled)
+                if moving { ProgressView().controlSize(.small) }
+                Button("Move…") { choose() }.disabled(env.demo || moving || env.connection.transition != nil)
             }
             if let note { Text(note).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
         } header: {

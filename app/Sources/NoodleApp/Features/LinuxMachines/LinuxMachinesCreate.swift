@@ -49,7 +49,7 @@ struct LinuxMachinesCreateSheet: View {
             if store.busy { ProgressView("Creating machine. The first download can take minutes.") }
             HStack {
                 Spacer()
-                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction).disabled(store.busy)
+                Button("Cancel") { dismiss() }.buttonStyle(.neutralAction).keyboardShortcut(.cancelAction).disabled(store.busy)
                 Button("Create") {
                     Task {
                         if await store.create(name: name, distro: distro, image: customImage,
