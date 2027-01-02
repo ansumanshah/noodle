@@ -22,9 +22,9 @@ struct ComposePage: View {
         VStack(spacing: 0) {
             ZStack {
                 if case .down(let message) = env.connection.phase, !env.containers.loaded {
-                    DaemonDownView(env: env, message: message).transition(.swap)
+                    DaemonDownView(env: env, message: message).swapsIn()
                 } else if !env.containers.loaded {
-                    LoadingState(label: String(localized: "Loading…")).transition(.swap)
+                    LoadingState(label: String(localized: "Loading…")).swapsIn()
                 } else if all.isEmpty {
                     EmptyState(symbol: "square.stack.3d.down.right", title: String(localized: "No Compose projects"),
                                message: String(localized: "Run docker compose up in a project folder. It appears here as soon as it starts."),
@@ -33,11 +33,11 @@ struct ComposePage: View {
                     // The sidebar lists the projects, so an open one takes the whole page. A search brings the list back.
                     ComposeDetail(env: env, project: selected, checkout: checkout(selected)) { nav.selectedProject = nil }
                         .id(selected.id)
-                        .transition(.swap)
+                        .swapsIn()
                 } else if shown.isEmpty {
                     EmptyState.search(query)
                 } else {
-                    list(shown).transition(.swap)
+                    list(shown).swapsIn()
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)

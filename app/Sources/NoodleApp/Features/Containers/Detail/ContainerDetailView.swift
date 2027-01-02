@@ -19,7 +19,7 @@ struct ContainerDetailView: View {
                 case .stats: StatsTab(env: env, container: container)
                 }
             }
-            .transition(.swap)
+            .swapsIn()
             .id(nav.tab)
             .background(CompactScrollbars().id(nav.tab).frame(width: 0, height: 0))
             .motion(Motion.standard, value: nav.tab)

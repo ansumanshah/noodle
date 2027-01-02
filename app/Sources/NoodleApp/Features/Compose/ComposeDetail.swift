@@ -58,10 +58,10 @@ struct ComposeDetail: View {
             Divider()
             ZStack {
                 switch tab {
-                case .graph: ComposeGraphView(env: env, project: project).transition(.swap)
+                case .graph: ComposeGraphView(env: env, project: project).swapsIn()
                 case .logs:
                     LogsTab(env: env, project: project, sideBySide: DemoFlags.value("--demo-compose=") == "columns")
-                        .transition(.swap)
+                        .swapsIn()
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)

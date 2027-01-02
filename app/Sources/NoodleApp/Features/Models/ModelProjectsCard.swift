@@ -68,7 +68,7 @@ struct ModelProjectsCard: View {
                     }
                 }
             } else if store.unavailable == nil {
-                Text("The projects appear here once Noodle’s engine is running.").font(.callout).foregroundStyle(.secondary).transition(.swap)
+                Text("The projects appear here once Noodle’s engine is running.").font(.callout).foregroundStyle(.secondary).swapsIn()
             }
             if let problem = store.problem ?? store.unavailable {
                 Label(problem, systemImage: "exclamationmark.triangle.fill").font(.caption).foregroundStyle(Status.errorInk)
@@ -76,7 +76,7 @@ struct ModelProjectsCard: View {
             }
         }
         .cardSurface()
-        .motion(Motion.standard, value: store.projects)
+        .motion(Motion.standard, loaded: store.projects)
         .task(id: visible) {
             // A project that is turned away while the page is open shows up by itself.
             while visible, !Task.isCancelled {

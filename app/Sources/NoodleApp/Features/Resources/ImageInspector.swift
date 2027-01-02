@@ -66,7 +66,7 @@ struct ImageInspector: View {
                 case .security: ImageSecurityTab(env: env, image: shownImage).id(shownImage.id)
                 }
             }
-            .transition(.swap)
+            .swapsIn()
             .id(shown)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }

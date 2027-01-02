@@ -44,7 +44,7 @@ struct GitHubRunsPage: View {
         .onChange(of: rows.first?.id, initial: true) { if selected == nil { selectedID = $1 } }
         .onChange(of: selectedID) { jobID = nil }
         .motion(Motion.standard, value: selectedID)
-        .motion(Motion.standard, value: store.runs)
+        .motion(Motion.standard, loaded: store.runs)
         .motion(Motion.standard, value: store.problem)
     }
 

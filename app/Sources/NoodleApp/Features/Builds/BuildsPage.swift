@@ -17,14 +17,14 @@ struct BuildsPage: View {
         VStack(spacing: 0) {
             if let error = store.error { ErrorBanner(message: error) { store.error = nil } }
             if !store.loaded {
-                ProgressView("Loading build history").frame(maxWidth: .infinity, maxHeight: .infinity).transition(.swap)
+                ProgressView("Loading build history").frame(maxWidth: .infinity, maxHeight: .infinity).swapsIn()
             } else if store.records.isEmpty {
                 EmptyState(symbol: "hammer", title: String(localized: "No builds yet"),
                            message: String(localized: "Build an image and Noodle records its steps, cache use and logs here."),
                            command: "docker --context noodle build -t app .")
-                    .transition(.swap)
+                    .swapsIn()
             } else if rows.isEmpty {
-                EmptyState.search(env.nav.search).transition(.swap)
+                EmptyState.search(env.nav.search).swapsIn()
             } else {
                 ListDetail(ids: rows.map(\.id), selection: $model.selectedID) {
                     ForEach(rows) { record in
@@ -34,7 +34,7 @@ struct BuildsPage: View {
                         }
                         .selectableRow(selected: model.selectedID == record.id) { model.selectedID = record.id }
                     }
-                } detail: { buildDetail }.transition(.swap)
+                } detail: { buildDetail }.swapsIn()
             }
         }
         .pageSummary(store.records.isEmpty ? nil : Fmt.count(store.records.count, "build"))

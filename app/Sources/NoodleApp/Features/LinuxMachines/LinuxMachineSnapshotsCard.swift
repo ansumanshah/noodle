@@ -43,7 +43,7 @@ struct LinuxMachineSnapshotsCard: View {
             }
         }
         .box()
-        .motion(Motion.standard, value: snapshots)
+        .motion(Motion.standard, loaded: snapshots)
         .motion(Motion.standard, value: problem)
         .confirmationDialog("Restore \(machine.name) to “\(restoring?.snapshot.title ?? "")”?", isPresented: $restoring.isPresent(),
                             titleVisibility: .visible) {

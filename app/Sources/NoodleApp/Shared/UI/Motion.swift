@@ -12,10 +12,11 @@ enum Motion {
 
 private struct MotionModifier<V: Equatable>: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduce
+    @Environment(\.isArriving) private var arriving
     let token: Animation
     let value: V
     func body(content: Content) -> some View {
-        content.animation(reduce ? Motion.reduced : token, value: value)
+        content.animation(arriving ? nil : reduce ? Motion.reduced : token, value: value)
     }
 }
 
@@ -50,6 +51,39 @@ extension AnyTransition {
         case .trailing: CGSize(width: d, height: 0)
         }
         return .offset(offset).combined(with: .opacity)
+    }
+}
+
+// MARK: - Arriving content
+
+private extension EnvironmentValues {
+    @Entry var isArriving = false
+}
+
+/// Content that takes another's place fades in where it belongs. Its parts get their final places over the first moments,
+/// so nothing inside it may animate then: the text would travel there from the top left corner.
+private struct SwapsIn: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var reduce
+    @State private var arriving = true
+    func body(content: Content) -> some View {
+        content
+            .environment(\.isArriving, arriving)
+            .transaction { if arriving { $0.animation = nil } }
+            .task {
+                try? await Task.sleep(for: .milliseconds(500))
+                arriving = false
+            }
+            .transition(.asymmetric(insertion: .opacity.animation(reduce ? Motion.reduced : Motion.snappy), removal: .swap))
+    }
+}
+
+extension View {
+    /// For a page, a list or a message that replaces another.
+    func swapsIn() -> some View { modifier(SwapsIn()) }
+
+    /// For data that is nil until it loads. Its first arrival places everything at once; later changes animate.
+    func motion<V: Equatable>(_ token: Animation = Motion.snappy, loaded value: V?) -> some View {
+        transaction(value: value == nil) { $0.animation = nil }.motion(token, value: value)
     }
 }
 

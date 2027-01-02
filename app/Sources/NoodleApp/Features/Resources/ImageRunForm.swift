@@ -16,7 +16,7 @@ struct ImageRunForm: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Run Image").font(.headline)
-            if let ended { result(ended.container, ended.outcome).transition(.swap) } else { form.transition(.swap) }
+            if let ended { result(ended.container, ended.outcome).swapsIn() } else { form.swapsIn() }
         }
         .motion(Motion.snappy, value: ended?.container.id)
         .motion(Motion.snappy, value: running)

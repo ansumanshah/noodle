@@ -42,6 +42,7 @@ struct RunnersPage: View {
                     .padding(Space.page)
                     .frame(maxWidth: .infinity, alignment: .topLeading)
                 }
+                .swapsIn()
             }
         }
         .pageSummary(list.items.isEmpty ? nil : Fmt.count(list.items.count, "repo"))

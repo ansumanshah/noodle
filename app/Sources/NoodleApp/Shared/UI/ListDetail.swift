@@ -20,7 +20,10 @@ struct ListDetail<ID: Hashable, Rows: View, Detail: View>: View {
             // The split hands out its room by priority: without this a wide detail starts the list at its narrowest.
             .layoutPriority(1)
             detail.frame(minWidth: ListPane.detailMinWidth, maxWidth: .infinity, maxHeight: .infinity)
+                // Another row's details replace these at once: morphing one text into the other slides it across the page.
+                .transaction(value: selection) { $0.animation = nil }
         }
+        .swapsIn()
     }
 }
 

@@ -70,8 +70,8 @@ struct KubernetesPage: View {
             if windowVisible { await store.watch() }
         }
         .onDisappear { windowVisible = false }
-        .motion(Motion.snappy, value: store.snapshot?.state)
-        .motion(Motion.standard, value: store.snapshot?.argo)
+        .motion(Motion.snappy, loaded: store.snapshot?.state)
+        .motion(Motion.standard, loaded: store.snapshot?.argo)
         .motion(Motion.standard, value: selectedApp)
         .alert(confirmationTitle, isPresented: $confirmation.isPresent()) {
             if let action = confirmation {

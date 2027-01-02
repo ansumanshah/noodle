@@ -41,7 +41,7 @@ struct DetailRouter: View {
             }
         }
         // Before the id: a transition set outside it is ignored, and both pages fade over each other.
-        .transition(.swap)
+        .swapsIn()
         .id(env.nav.route)
         .environment(\.productTone, env.nav.route.tone)
         // Links, progress and switches take the mode's ink; buttons keep their own styles.

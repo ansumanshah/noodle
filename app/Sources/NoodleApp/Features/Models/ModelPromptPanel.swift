@@ -62,11 +62,11 @@ struct ModelPromptPanel: View {
                 ModelChatWelcomeView(ready: store.status.phase == .ready, step: nextStep, openLibrary: openLibrary,
                                      act: act, cancel: store.cancelDownload)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .transition(.swap)
+                    .swapsIn()
             } else {
                 transcript
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .transition(.swap)
+                    .swapsIn()
             }
             if store.memoryRefused {
                 ModelMemoryNote(busy: store.busy, reason: store.memoryRefusalReason,

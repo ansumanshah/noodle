@@ -13,9 +13,9 @@ struct MachinesPage: View {
                 .padding(.horizontal, Space.page).padding(.vertical, Space.s)
             Divider()
             switch nav.machinePlatform {
-            case .linux: LinuxMachinesPage(env: env).transition(.swap)
+            case .linux: LinuxMachinesPage(env: env).swapsIn()
             case .macOS: MacMachinePage(store: env.macMachine, demo: env.demo, showsUsageInHeader: showsUsageInHeader)
-                .transition(.swap)
+                .swapsIn()
             }
         }
     }

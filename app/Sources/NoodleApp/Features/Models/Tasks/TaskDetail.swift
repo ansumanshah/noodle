@@ -38,7 +38,7 @@ struct TaskDetail: View {
             .detailPadding()
         }
         .task(id: task.endedAt) { if !isRunning, !store.demo { changes = await store.changes(task.id) } }
-        .motion(Motion.standard, value: changes)
+        .motion(Motion.standard, loaded: changes)
         .alert("Apply changes that can run code?", isPresented: $confirming) {
             Button("Apply") { apply() }
             Button("Cancel", role: .cancel) {}

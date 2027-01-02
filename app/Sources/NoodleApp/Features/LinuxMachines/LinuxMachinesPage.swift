@@ -99,7 +99,7 @@ struct LinuxMachinesPage: View {
         if let machine = selected {
             LinuxMachineDetail(store: store, machine: machine, demo: env.demo, ask: { request = $0 }) { deleting = machine }
                 .id(machine.id)
-                .transition(.swap)
+                .swapsIn()
         }
     }
 }

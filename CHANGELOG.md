@@ -11,6 +11,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 ### Fixed
 
 - `noodle agent build` checks that Codex or Claude Code really starts, and tries again when part of the download failed. Before, the sandbox looked ready and the first task crashed.
+- Pages, lists and empty screens fade in where they belong. Before, text could slide in from the top left corner, and details that loaded late moved across other text.
 
 ## [27.1.2]
 

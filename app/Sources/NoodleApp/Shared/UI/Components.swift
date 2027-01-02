@@ -111,6 +111,7 @@ struct EmptyState: View {
             Spacer(minLength: 0)   // two below, one above: the block sits at about a third of the height
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .swapsIn()
     }
 
     private var content: some View {
@@ -182,6 +183,7 @@ struct LoadingState: View {
             Text(label).font(.callout).foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .swapsIn()
     }
 }
 

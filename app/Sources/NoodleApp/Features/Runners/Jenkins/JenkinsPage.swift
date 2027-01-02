@@ -52,7 +52,7 @@ struct JenkinsPage: View {
         .task(id: Followed(id: selected?.id, isRunning: selected?.result == .running, isVisible: windowVisible)) { await followLog() }
         .onChange(of: rows.first?.id, initial: true) { if selected == nil { selectedID = $1 } }
         .motion(Motion.standard, value: selectedID)
-        .motion(Motion.standard, value: store.builds)
+        .motion(Motion.standard, loaded: store.builds)
         .motion(Motion.standard, value: store.problem)
         .motion(Motion.standard, value: store.nearby)
     }

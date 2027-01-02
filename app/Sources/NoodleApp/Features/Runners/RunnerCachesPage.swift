@@ -40,6 +40,7 @@ struct RunnerCachesPage: View {
                     .padding(Space.page)
                     .frame(maxWidth: .infinity, alignment: .topLeading)
                 }
+                .swapsIn()
             } else if let loadError {
                 EmptyState(symbol: "internaldrive", title: String(localized: "Cache sizes are unavailable"), message: loadError,
                            command: "noodle runners cache")
@@ -55,7 +56,7 @@ struct RunnerCachesPage: View {
             Text("The next job starts cold and downloads its dependencies again.")
         }
         .task { await poll(every: .seconds(15)) { await load() } }
-        .motion(Motion.standard, value: report)
+        .motion(Motion.standard, loaded: report)
     }
 
     @ViewBuilder private func repoCaches(_ report: RunnerCacheReport) -> some View {

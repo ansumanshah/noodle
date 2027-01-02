@@ -23,23 +23,23 @@ struct DataPage: View {
         VStack(spacing: 0) {
             if let problem = store.problem, recovery == nil { ErrorBanner(message: problem) { store.problem = nil } }
             if !store.isSaved {
-                DataWelcome(store: store) { connecting = true }.transition(.swap)
+                DataWelcome(store: store) { connecting = true }.swapsIn()
             } else if let schema = store.visibleSchema {
-                content(schema).transition(.swap)
+                content(schema).swapsIn()
             } else {
                 if store.work == .connecting {
-                    LoadingState(label: String(localized: "Reading the tables…")).transition(.swap)
+                    LoadingState(label: String(localized: "Reading the tables…")).swapsIn()
                 } else if let recovery {
                     EmptyState(symbol: "shippingbox", title: store.title, message: recovery.localizedDescription,
                                action: (recovery == .inactive ? String(localized: "Show Container") : String(localized: "Connect Another Database"), false, store.recoverContainer),
                                secondary: (String(localized: "Try Again"), { Task { await store.open() } }))
                         .pageActions([PageAction(id: "disconnect-database-\(store.id)", title: "Disconnect", symbol: "eject", iconOnly: false) { store.disconnect() }])
-                        .transition(.swap)
+                        .swapsIn()
                 } else {
                     EmptyState(symbol: "exclamationmark.triangle", title: String(localized: "Not connected"),
                                message: String(localized: "Noodle could not open \(store.address?.description ?? store.title)."),
                                action: (String(localized: "Try Again"), false, { Task { await store.open() } }),
-                               secondary: (String(localized: "Disconnect"), { store.disconnect() })).transition(.swap)
+                               secondary: (String(localized: "Disconnect"), { store.disconnect() })).swapsIn()
                 }
             }
         }

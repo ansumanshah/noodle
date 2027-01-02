@@ -51,7 +51,7 @@ struct ArgoPage: View {
         .task(id: Watched(server: store.server, isVisible: windowVisible)) { if !store.demo, windowVisible { await poll(every: .seconds(15)) { await store.refresh() } } }
         .onChange(of: rows.first?.id, initial: true) { if selected == nil { selectedID = $1 } }
         .motion(Motion.standard, value: selectedID)
-        .motion(Motion.standard, value: store.apps)
+        .motion(Motion.standard, loaded: store.apps)
         .motion(Motion.standard, value: store.problem)
     }
 

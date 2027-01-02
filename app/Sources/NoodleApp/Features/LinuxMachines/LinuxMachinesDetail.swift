@@ -62,7 +62,7 @@ struct LinuxMachineDetail: View {
         // The list runs to the footer, as on every other page; its last card keeps the space below it.
         .padding(.horizontal, Space.page).padding(.top, Space.m)
         .motion(Motion.snappy, value: machine.state)
-        .motion(Motion.standard, value: info)
+        .motion(Motion.standard, loaded: info)
     }
 
     private var header: some View {

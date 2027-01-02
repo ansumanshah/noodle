@@ -37,7 +37,7 @@ struct ToolServerSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Space.m) {
             Text(isEdit ? "Edit Tools" : "Add Tools").font(.title3.weight(.semibold))
-            if let draft { form(draft).transition(.swap) } else { paste.transition(.swap) }
+            if let draft { form(draft).swapsIn() } else { paste.swapsIn() }
             if let problem {
                 Text(problem).font(.callout).foregroundStyle(Status.errorInk).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
             }
