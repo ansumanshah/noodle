@@ -173,7 +173,6 @@ struct ModelLibrarySelection: View {
     let model: LocalModel
     let status: LocalModelStatus
     let busy: Bool
-    let remove: () -> Void
     let importModel: () -> Void
     let chat: () -> Void
     var record: ModelSpeeds.Record?
@@ -184,7 +183,15 @@ struct ModelLibrarySelection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(model.name).font(.title3.weight(.semibold)).accessibilityAddTraits(.isHeader)
+            HStack(spacing: Space.m) {
+                Text(model.name).font(.title3.weight(.semibold)).accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 0)
+                if model.installed {
+                    Button("Use in Chat", systemImage: "bubble.left.and.bubble.right", action: chat).buttonStyle(.primaryAction).disabled(busy)
+                } else if !model.downloadable, model.source == nil {
+                    Button("Import Model", systemImage: "square.and.arrow.down", action: importModel).buttonStyle(.neutralAction).disabled(busy)
+                }
+            }
             if model.backend == .mlx, !inUse {
                 Label {
                     Text("The first start sets up what this model needs. Allow a few GB of free disk space.")
@@ -198,26 +205,6 @@ struct ModelLibrarySelection: View {
                 Text(model.installed ? "Imported from your own model files."
                      : "Import the original model file or folder to use this model.")
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            }
-            if model.installed || (!model.downloadable && model.source == nil) {
-            HStack(spacing: 10) {
-                if model.installed {
-                    Button("Use in Chat", systemImage: "bubble.left.and.bubble.right", action: chat)
-                        .buttonStyle(.primaryAction)
-                        .disabled(busy)
-                    Spacer()
-                    if model.source == nil {
-                        Button("Remove", systemImage: "trash", action: remove)
-                            .buttonStyle(.neutralAction)
-                            .disabled(busy || inUse)
-                            .help(inUse ? "Stop the model before removing its files"
-                                  : "Remove the Noodle copy of this model")
-                    }
-                } else if !model.downloadable {
-                    Button("Import Model", systemImage: "square.and.arrow.down", action: importModel)
-                        .buttonStyle(.neutralAction).disabled(busy)
-                }
-            }
             }
             if model.installed {
                 Toggle("Never unload", isOn: Binding(

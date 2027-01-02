@@ -70,10 +70,9 @@ struct ModelConnections: View {
 
     private func serverDetails(baseURL: URL) -> some View {
         VStack(alignment: .leading, spacing: 16) {
-            HStack {
-                Label("Ready to use", systemImage: "network").font(.headline)
-                Spacer()
-                StateLabel(state: "running", label: String(localized: "Ready"))
+            HStack(spacing: Space.s) {
+                StatusDot(color: Status.running)
+                Text("Ready to use").font(.headline)
             }
             ModelEndpointAddress(title: String(localized: "This Mac"), url: baseURL)
             if let workload = store.status.workloadBaseURL {
@@ -85,7 +84,7 @@ struct ModelConnections: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
             Divider()
-            Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 20, verticalSpacing: 12) {
+            Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: Space.m, verticalSpacing: Space.m) {
                 GridRow {
                     label("API key")
                     HStack(spacing: 12) {
@@ -126,7 +125,7 @@ struct ModelConnections: View {
     }
 
     private func label(_ text: LocalizedStringKey) -> some View {
-        Text(text).font(.caption.weight(.medium)).foregroundStyle(.secondary)
+        Text(text).font(.callout).foregroundStyle(.secondary).frame(width: ModelEndpointAddress.labelWidth, alignment: .leading)
     }
 
     private func requestExample(baseURL: URL) -> some View {
@@ -138,32 +137,21 @@ struct ModelConnections: View {
                 Spacer(minLength: 16)
                 FilterChips(items: ModelRequestExample.allCases, selection: $example, title: \.rawValue)
                     .accessibilityElement(children: .contain).accessibilityLabel("Request language")
+                Button(copiedExample ? "Request Copied" : "Copy Request", systemImage: copiedExample ? "checkmark" : "doc.on.doc") {
+                    copyToPasteboard(code)
+                    copiedExample = true
+                }
+                .labelStyle(.iconOnly).buttonStyle(.iconAction).help(copiedExample ? "Request Copied" : "Copy Request")
+                .contentTransition(.symbolEffect(.replace))
             }
             Text("Set NOODLE_API_KEY to your API key.")
                 .font(.caption).foregroundStyle(.secondary)
-            VStack(spacing: 0) {
-                HStack {
-                    Text(example.rawValue).font(.caption.weight(.medium)).foregroundStyle(.secondary)
-                    Spacer()
-                    Button(copiedExample ? "Request Copied" : "Copy Request", systemImage: copiedExample ? "checkmark" : "doc.on.doc") {
-                        copyToPasteboard(code)
-                        copiedExample = true
-                    }
-                    .buttonStyle(.borderless).hoverFill().font(.caption.weight(.medium)).foregroundStyle(.secondary)
-                    .contentTransition(.symbolEffect(.replace))
-                }
-                .padding(.horizontal, Space.panel).padding(.vertical, Space.s)
-                .background(Color.secondary.opacity(0.08))
-                Divider()
-                ScrollView(.horizontal) {
-                    Text(code)
-                        .font(.system(size: 12, design: .monospaced)).unhyphenated().textSelection(.enabled)
-                        .padding(Space.panel).frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .background(Color.secondary.opacity(0.07))
+            ScrollView(.horizontal) {
+                Text(code)
+                    .font(.system(size: 12, design: .monospaced)).unhyphenated().textSelection(.enabled)
+                    .padding(Space.panel).frame(maxWidth: .infinity, alignment: .leading)
             }
-            .clipShape(.rect(cornerRadius: Radius.panel, style: .continuous))
-            .overlay { RoundedRectangle(cornerRadius: Radius.panel, style: .continuous).strokeBorder(.primary.opacity(0.08)) }
+            .background(Color.secondary.opacity(0.08), in: .rect(cornerRadius: Radius.control, style: .continuous))
         }
         .cardSurface()
         .onChange(of: example) { copiedExample = false }

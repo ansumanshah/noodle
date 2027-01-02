@@ -108,7 +108,9 @@ struct RegistrySettings: View {
                 Text("Credential helper sign-ins may not be shown.").foregroundStyle(.secondary)
             }
             if let notice { Text(notice).foregroundStyle(.secondary) }
-            Button("Refresh Registries") { Task { await reload(listHelpers: true) } }.disabled(busy)
+            ButtonRow {
+                Button("Refresh Registries") { Task { await reload(listHelpers: true) } }.disabled(busy)
+            }
         } header: {
             Text("Signed-in registries")
         } footer: {

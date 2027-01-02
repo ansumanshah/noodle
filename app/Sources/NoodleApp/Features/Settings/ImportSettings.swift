@@ -42,15 +42,14 @@ struct ImportSettings: View {
                 } else if !scanning {
                     Text("No other running engine has images, volumes, or stopped containers to copy.").foregroundStyle(.secondary)
                 }
-                HStack {
+                ButtonRow {
+                    if scanning || task != nil { ProgressView().controlSize(.small) }
                     Button("Refresh Sources") { Task { await refresh() } }.disabled(scanning || task != nil)
-                    Spacer()
                     if let task {
                         Button("Cancel Copy") { task.cancel() }
                     } else {
                         Button("Copy to Noodle") { copyItems() }.disabled(env.demo || scanning || selectedKinds.isEmpty)
                     }
-                    if scanning || task != nil { ProgressView().controlSize(.small) }
                 }
             } header: {
                 Text("Import from another engine")

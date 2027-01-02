@@ -57,6 +57,7 @@ struct KubernetesPods: View {
                     }
                 }
                 .selectionKeys(pods.map(\.id), selection: $selection)
+                .padding(.horizontal, -Space.s)
                 if let pod = pods.first(where: { $0.id == selection }) {
                     Text("\(pod.namespace)/\(pod.name) · \(pod.phase) · \(pod.ready) ready · \(pod.restarts) restarts")
                         .font(.callout).textSelection(.enabled)
@@ -78,7 +79,7 @@ private struct PodColumns: View {
             Text(namespace).frame(width: 120, alignment: .leading)
             Text(status).frame(width: 80, alignment: .leading)
             Text(ready).frame(width: 50, alignment: .leading)
-            Text(restarts).frame(width: 64, alignment: .leading)
+            Text(restarts).monospacedDigit().frame(width: 64, alignment: .trailing)
         }
         .lineLimit(1)
         .accessibilityElement(children: .combine)

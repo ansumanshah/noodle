@@ -21,7 +21,7 @@ struct NetworksPage: View {
                 TableColumn("Driver") { n in Text(n.driver).foregroundStyle(.secondary) }.width(80)
                 if !narrow { TableColumn("Scope") { n in Text(n.scope).foregroundStyle(.secondary) }.width(70) }
                 TableColumn("Subnet") { n in Text(n.subnet ?? "").font(.body.monospaced()).unhyphenated().foregroundStyle(.secondary) }.width(min: 100, ideal: 140)
-                TableColumn("Containers") { n in if n.attached > 0 { Text("\(n.attached)").monospacedDigit() } }.width(80)
+                TableColumn("Containers") { n in if n.attached > 0 { Text("\(n.attached)").monospacedDigit() } }.width(80).alignment(.trailing)
             }
             .resourceRows(selection: $selection, narrow: $narrow,
                           deletable: { ids in Array(ids.filter { id in !(model.items.first { $0.id == id }?.isBuiltIn ?? true) }) },

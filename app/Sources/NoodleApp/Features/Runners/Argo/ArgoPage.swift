@@ -72,10 +72,8 @@ struct ArgoPage: View {
         if let app = selected {
             ScrollView {
                 VStack(alignment: .leading, spacing: Space.panel) {
-                    HStack(spacing: Space.s) {
-                        DetailTitle(app.name)
-                        Spacer()
-                        if let url = store.server?.page(app) { Link("Open in Argo CD", destination: url).fixedSize() }
+                    DetailHeader(title: app.name) {
+                        if let url = store.server?.page(app) { Link("Open in Argo CD", destination: url) }
                     }
                     if !app.problem.isEmpty {
                         Label(app.problem, systemImage: "exclamationmark.triangle.fill").foregroundStyle(Status.warningInk).textSelection(.enabled)

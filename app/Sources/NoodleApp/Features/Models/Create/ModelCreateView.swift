@@ -62,10 +62,10 @@ struct ModelCreateComposer: View {
                 Spacer(minLength: Space.s)
                 let choices = create.installed(create.kind)
                 if choices.count > 1 {
-                    Picker("Model", selection: Binding(get: { create.model?.id ?? "" }, set: { create.modelID = $0 })) {
+                    MenuPicker(title: String(localized: "Model"), value: create.model?.name ?? "",
+                               selection: Binding(get: { create.model?.id ?? "" }, set: { create.modelID = $0 })) {
                         ForEach(choices) { Text($0.name).tag($0.id) }
                     }
-                    .labelsHidden().fixedSize()
                 } else if let model = create.model {
                     Text(model.name).font(.callout).foregroundStyle(.secondary)
                 }
@@ -75,9 +75,11 @@ struct ModelCreateComposer: View {
                 .onSubmit(create.create)
                 .accessibilityLabel(Text("Prompt"))
             if create.kind == .image, create.editImage != nil {
-                Label("Editing the dropped picture", systemImage: "photo")
-                    .font(.callout).foregroundStyle(.secondary)
-                Button("Start from Nothing") { create.editImage = nil }.buttonStyle(.neutralAction)
+                HStack(spacing: Space.s) {
+                    Label("Editing the dropped picture", systemImage: "photo")
+                        .font(.callout).foregroundStyle(.secondary)
+                    Button("Start from Nothing") { create.editImage = nil }.buttonStyle(.neutralAction)
+                }
             }
             HStack(spacing: Space.s) {
                 ModelCreateControls(create: create)
@@ -117,31 +119,34 @@ struct ModelCreateControls: View {
         switch create.kind {
         case .image:
             if create.editImage == nil {
-                Picker("Size", selection: $create.options.size) {
-                    ForEach(ModelCreateOptions.sizes, id: \.self) { Text($0.replacingOccurrences(of: "x", with: " × ")).tag($0) }
+                MenuPicker(title: String(localized: "Image size"), value: Self.sizeName(create.options.size), selection: $create.options.size) {
+                    ForEach(ModelCreateOptions.sizes, id: \.self) { Text(Self.sizeName($0)).tag($0) }
                 }
-                .accessibilityLabel("Image size")
-                .fixedSize()
             }
             Stepper("Steps \(create.options.steps)", value: $create.options.steps, in: 1...50).fixedSize()
+                .font(.callout).padding(.leading, Space.m).padding(.trailing, Space.xs).controlSurface()
                 .accessibilityLabel("Steps")
                 .accessibilityValue("\(create.options.steps)")
             TextField("Seed", value: $create.options.seed, format: .number.grouping(.never), prompt: Text("Random seed"))
+                .textFieldStyle(.plain).labelsHidden().font(.callout)
+                .padding(.horizontal, Space.m).controlSurface()
                 .frame(maxWidth: Control.height * 4)
                 .accessibilityLabel("Seed")
         case .speech:
-            Picker("Voice", selection: $create.options.voice) {
-                ForEach(ModelCreateOptions.voices, id: \.self) { Text(ModelCreateControls.voiceName($0)).tag($0) }
+            MenuPicker(title: String(localized: "Voice"), value: Self.voiceName(create.options.voice), selection: $create.options.voice) {
+                ForEach(ModelCreateOptions.voices, id: \.self) { Text(Self.voiceName($0)).tag($0) }
             }
-            .fixedSize()
         case .video:
-            Picker("Length", selection: $create.options.frames) {
+            MenuPicker(title: String(localized: "Length"),
+                       value: create.options.frames == 97 ? String(localized: "4 seconds") : String(localized: "2 seconds"),
+                       selection: $create.options.frames) {
                 Text("2 seconds").tag(49)
                 Text("4 seconds").tag(97)
             }
-            .fixedSize()
         }
     }
+
+    static func sizeName(_ size: String) -> String { size.replacingOccurrences(of: "x", with: " × ") }
 
     /// "af_heart" reads as "Heart (US)".
     static func voiceName(_ id: String) -> String {

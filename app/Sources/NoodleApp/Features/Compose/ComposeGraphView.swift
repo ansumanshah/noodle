@@ -18,7 +18,7 @@ struct ComposeGraphView: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(Space.m)
+            .padding(.horizontal, Space.page).padding(.vertical, Space.panel)
         }
         .compactScrollbars()
         .motion(Motion.standard, value: graph)
@@ -85,7 +85,7 @@ private struct ServiceNode: View {
         let pending = ids.compactMap { env.containers.pending[$0] }.first
         VStack(alignment: .leading, spacing: Space.xs) {
             HStack(spacing: Space.s) {
-                Circle().fill(dot).frame(width: Tile.dot, height: Tile.dot).accessibilityHidden(true)
+                StatusDot(color: dot)
                 Text(service.name).font(.body.weight(.semibold)).lineLimit(1)
                 Spacer(minLength: 0)
                 actions(ids).disabled(pending != nil)
@@ -104,7 +104,7 @@ private struct ServiceNode: View {
                             Text("\(String(asked)) taken →").font(.caption).foregroundStyle(.secondary).fixedSize()
                         }
                         if let url = port.url, service.runningCount > 0 {
-                            Link(destination: url) { Text(verbatim: ":\(port.publicPort ?? 0)") }.help("Open \(url.absoluteString)")
+                            Link(destination: url) { Text(verbatim: ":\(port.publicPort ?? 0)") }.buttonStyle(.textLink).help("Open \(url.absoluteString)")
                         } else {
                             Text(verbatim: ":\(port.publicPort ?? 0)").foregroundStyle(.secondary)
                         }
@@ -132,6 +132,7 @@ private struct ServiceNode: View {
         .contentShape(Rectangle())
         .onTapGesture(perform: open)
         .accessibilityElement(children: .contain)
+        .accessibilityAction(.default, open)
         .accessibilityAction(named: "Show Container", open)
         .contextMenu { ContainerMenu(env: env, ids: ids) }
     }
@@ -155,7 +156,7 @@ private struct ServiceNode: View {
     }
 
     private var dot: Color {
-        service.failed ? Status.error : service.runningCount > 0 ? Status.running : .secondary.opacity(0.5)
+        service.failed ? Status.error : service.runningCount > 0 ? Status.running : Status.idle
     }
 
     private func state(_ pending: String?) -> String {

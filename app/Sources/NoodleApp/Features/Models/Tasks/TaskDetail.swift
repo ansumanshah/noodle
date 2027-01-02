@@ -51,7 +51,7 @@ struct TaskDetail: View {
         VStack(alignment: .leading, spacing: Space.s) {
             DetailTitle(task.task, lines: 6).fixedSize(horizontal: false, vertical: true)
             Text("\((task.folder as NSString).abbreviatingWithTildeInPath) · \(task.startedAt.formatted(date: .abbreviated, time: .shortened))")
-                .font(.callout).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                .font(.callout).foregroundStyle(.secondary).lineLimit(3).fixedSize(horizontal: false, vertical: true)
             // The status and the buttons take two rows when a narrow window cannot hold both on one.
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: Space.s) { statusLine; Spacer(minLength: 0); actions }
@@ -101,17 +101,23 @@ struct TaskDetail: View {
             section("Sites it could not reach") {
                 VStack(alignment: .leading, spacing: Space.s) {
                     ForEach(sites, id: \.self) { site in
-                        HStack {
-                            Text(site).font(.callout.monospaced()).lineLimit(1).truncationMode(.middle)
-                            Spacer(minLength: Space.s)
-                            Button("Allow for This Folder") { store.allow(site, for: task) }.buttonStyle(.neutralAction).disabled(store.demo)
-                                .accessibilityLabel("Allow \(site) for this folder")
+                        ViewThatFits(in: .horizontal) {
+                            HStack(spacing: Space.s) { Text(site).font(.callout.monospaced()).fixedSize(); Spacer(minLength: 0); allow(site) }
+                            VStack(alignment: .leading, spacing: Space.xs) {
+                                Text(site).font(.callout.monospaced()).unhyphenated().fixedSize(horizontal: false, vertical: true)
+                                allow(site)
+                            }
                         }
                     }
                     Text("The next task on this folder can then reach the site, also to send data to it.").font(.caption).foregroundStyle(.secondary)
                 }
             }
         }
+    }
+
+    private func allow(_ site: String) -> some View {
+        Button("Allow for This Folder") { store.allow(site, for: task) }.buttonStyle(.neutralAction).disabled(store.demo)
+            .accessibilityLabel("Allow \(site) for this folder")
     }
 
     private func review(_ changes: TaskChanges) -> some View {

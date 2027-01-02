@@ -32,16 +32,22 @@ struct BrowserSignInSection: View {
                     Toggle("Also use for git clone and runners", isOn: $useForGit).disabled(busy || demo)
                     .help("Turn this on before Sign in with browser, so the token page asks for repository access too, which GitHub Actions runners need.")
                 }
-                Button("Sign in with browser") {
-                    NSWorkspace.shared.open(provider == .github ? BrowserSignIn.Provider.githubTokenPage(git: useForGit) : page)
-                }.disabled(demo)
+                ButtonRow {
+                    Button("Sign in with browser") {
+                        NSWorkspace.shared.open(provider == .github ? BrowserSignIn.Provider.githubTokenPage(git: useForGit) : page)
+                    }.disabled(demo)
+                }
                 SecureField("Paste the token here", text: $token).disabled(busy || demo)
-                Button("Check and Save") { Task { await save() } }.disabled(busy || demo || token.isEmpty)
+                ButtonRow {
+                    Button("Check and Save") { Task { await save() } }.disabled(busy || demo || token.isEmpty)
+                }
             } else {
                 Text(BrowserSignIn.Provider.ecrCommand).textSelection(.enabled).font(.system(.caption, design: .monospaced)).unhyphenated()
-                Button("Copy Command") {
-                    NSPasteboard.general.clearContents()
-                    NSPasteboard.general.setString(BrowserSignIn.Provider.ecrCommand, forType: .string)
+                ButtonRow {
+                    Button("Copy Command") {
+                        NSPasteboard.general.clearContents()
+                        NSPasteboard.general.setString(BrowserSignIn.Provider.ecrCommand, forType: .string)
+                    }
                 }
             }
             if let notice { Text(notice).foregroundStyle(.secondary) }

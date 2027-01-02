@@ -33,7 +33,7 @@ struct ModelSettings: View {
                     Label("This folder is not available. Connect its drive or choose another folder.", systemImage: "exclamationmark.triangle")
                         .foregroundStyle(.secondary)
                 }
-                HStack {
+                ButtonRow {
                     Button("Change…") { choose() }
                     Button("Use Default") { Task { await apply(["--reset"]) } }.disabled(!custom)
                 }
@@ -66,7 +66,9 @@ struct ModelSettings: View {
                 }
                 Text("How many requests a model answers together. Applies to llama.cpp and MLX models, the next time a model starts.")
                     .font(.caption).foregroundStyle(.secondary)
-                Button("Unload Now") { Task { await run(["model", "stop"]) } }
+                ButtonRow {
+                    Button("Unload Now") { Task { await run(["model", "stop"]) } }
+                }
             } header: {
                 Text("Memory")
             }
@@ -74,7 +76,9 @@ struct ModelSettings: View {
             SplashSettingsLive(demo: env.demo)
             Section {
                 LabeledContent("On disk") { Text(savedPrompts == 0 ? String(localized: "None") : Fmt.bytes(Int(clamping: savedPrompts))).monospacedDigit() }
-                Button("Clear Saved Prompts…") { confirmingClear = true }.disabled(savedPrompts == 0)
+                ButtonRow {
+                    Button("Clear Saved Prompts…") { confirmingClear = true }.disabled(savedPrompts == 0)
+                }
             } header: {
                 Text("Saved prompts")
             } footer: {
@@ -93,8 +97,10 @@ struct ModelSettings: View {
                     copyRow("Address", network.url?.absoluteString ?? String(localized: "Not on a network"))
                     if let ip = network.ipURL { copyRow("Or by IP address", ip.absoluteString) }
                     copyRow("Key", network.key, secret: true)
-                    Button("Chat on Your Phone…") { showPhone = true }
-                    Button("New Key") { Task { await network.newKey() } }
+                    ButtonRow {
+                        Button("Chat on Your Phone…") { showPhone = true }
+                        Button("New Key") { Task { await network.newKey() } }
+                    }
                 }
                 if let problem = network.problem { Text(problem).foregroundStyle(.secondary) }
             } header: {

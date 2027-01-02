@@ -77,7 +77,7 @@ struct GitHubJobDetail: View {
             }
             if log == nil { Spacer() }
         }
-        .padding(Space.page)
+        .detailPadding()
         .task(id: Request(ready: visible && job.result.isOver, retry: retry)) {
             guard visible, job.result.isOver, log == nil else { return }
             problem = nil

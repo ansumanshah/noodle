@@ -71,7 +71,10 @@ private struct ModelChatStepCard: View {
                         .font(.caption).foregroundStyle(.secondary)
                 }
             case .start(let model):
-                row(model, detail: Text("Ready to chat once it starts.")) { button("Start", "play.fill") }
+                row(model, detail: Text("Ready to chat once it starts.")) {
+                    Button("Start", systemImage: "play.fill", action: act)
+                        .buttonStyle(ControlButtonStyle(tint: Status.running)).keyboardShortcut(.defaultAction)
+                }
             case .starting(let model, let load):
                 let stage = load?.line(bytes: model.bytes) ?? String(localized: "Starting…")
                 row(model, detail: Text(verbatim: stage)) {

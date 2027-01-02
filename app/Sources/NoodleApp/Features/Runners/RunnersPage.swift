@@ -30,8 +30,12 @@ struct RunnersPage: View {
             } else {
                 ScrollView {
                     VStack(alignment: .leading, spacing: Space.l) {
-                        status.cardSurface(tinted: false)
-                        if !state.running.isEmpty { live }
+                        // What runs now belongs to the status, so it is one card.
+                        VStack(alignment: .leading, spacing: Space.m) {
+                            status
+                            if !state.running.isEmpty { Divider(); live }
+                        }
+                        .cardSurface(tinted: false)
                         if on, let queue = state.queue, !queue.isEmpty { waiting(queue) }
                         snippets
                     }
@@ -111,23 +115,20 @@ struct RunnersPage: View {
     }
 
     private var live: some View {
-        VStack(alignment: .leading, spacing: Space.s) {
-            Text("Running now").font(.headline)
-            VStack(alignment: .leading, spacing: Space.m) {
-                ForEach(state.running, id: \.self) { job in
-                    HStack(spacing: Space.s) {
-                        JobGlyph(job: nil, running: true)
-                        Text(job)
-                    }
-                    .selectableRow(selected: false) {
-                        list.requestedLog = job + ".log"
-                        env.nav.open(.route(.runnerJobs))
-                    }
-                    .help("Show Logs")
+        VStack(alignment: .leading, spacing: Space.xxs) {
+            ForEach(state.running, id: \.self) { job in
+                HStack(spacing: Space.s) {
+                    JobGlyph(job: nil, running: true)
+                    Text(job)
                 }
+                .selectableRow(selected: false) {
+                    list.requestedLog = job + ".log"
+                    env.nav.open(.route(.runnerJobs))
+                }
+                .help("Show Logs")
             }
-            .cardSurface(tinted: false)
         }
+        .padding(.horizontal, -Space.s)
     }
 
     private var snippets: some View {

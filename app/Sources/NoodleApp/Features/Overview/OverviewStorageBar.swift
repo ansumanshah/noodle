@@ -45,11 +45,11 @@ struct StorageBar: View {
         }
     }
 
-    /// Unused data takes the warning colour, since Clean Up frees it; other files stay quiet gray.
+    /// Orange is kept for warnings: unused data is a stronger gray than other files.
     static func color(_ kind: StorageUsage.Kind) -> Color {
         switch kind {
-        case .unused: Status.warning
-        case .other: Color.secondary.opacity(0.35)
+        case .unused: Color.secondary.opacity(0.7)
+        case .other: Color.secondary.opacity(0.3)
         default: ServicePalette.colors[(StorageUsage.Kind.allCases.firstIndex(of: kind) ?? 0) % ServicePalette.colors.count]
         }
     }

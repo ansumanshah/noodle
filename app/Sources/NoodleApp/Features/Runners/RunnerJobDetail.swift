@@ -17,12 +17,8 @@ struct RunnerJobDetail: View {
     private var local: some View {
         VStack(alignment: .leading, spacing: Space.panel) {
             VStack(alignment: .leading, spacing: Space.s) {
-                HStack(spacing: Space.s) {
-                    DetailTitle(job.name)
-                    Spacer(minLength: Space.xs)
-                    if let url = GitHubRepo(job.repo)?.jobURL(job.url) {
-                        Link("Open on GitHub", destination: url).fixedSize()
-                    }
+                DetailHeader(title: job.name) {
+                    if let url = GitHubRepo(job.repo)?.jobURL(job.url) { Link("Open on GitHub", destination: url) }
                 }
                 Text("\(job.repo) · \(job.kind == .macos ? "macOS" : "Linux") · \(job.conclusion ?? String(localized: "no result")) · \(RunnerRows.duration(job.seconds))")
                     .font(.callout).foregroundStyle(.secondary).textSelection(.enabled)

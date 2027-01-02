@@ -64,16 +64,14 @@ struct GitHubRunsPage: View {
         } else if let run = selected {
             ScrollView {
                 VStack(alignment: .leading, spacing: Space.panel) {
-                    HStack(spacing: Space.s) {
-                        DetailTitle(run.title.isEmpty ? run.workflow : run.title)
-                        Spacer()
-                        if let url = run.url { Link("Open on GitHub", destination: url).fixedSize() }
+                    DetailHeader(title: run.title.isEmpty ? run.workflow : run.title) {
+                        if let url = run.url { Link("Open on GitHub", destination: url) }
                     }
                     Text(verbatim: "\(run.repo.id) · \(run.workflow) #\(run.number) · \(run.branch) · \(run.result.word)").font(.callout).foregroundStyle(.secondary).textSelection(.enabled)
                     Text("Jobs").font(.headline)
                     if let known = store.jobs, known.id == run.id {
                         if let problem = known.problem { Text(problem).foregroundStyle(Status.warningInk).textSelection(.enabled) }
-                        VStack(alignment: .leading, spacing: Space.s) { ForEach(known.jobs, content: job) }
+                        VStack(alignment: .leading, spacing: Space.xxs) { ForEach(known.jobs, content: job) }.padding(.horizontal, -Space.s)
                     } else { Text("Loading…").foregroundStyle(.secondary) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -88,14 +86,28 @@ struct GitHubRunsPage: View {
         HStack(alignment: .firstTextBaseline, spacing: Space.s) {
             BuildGlyph(result: job.result)
             VStack(alignment: .leading, spacing: 2) {
-                Text(job.name).lineLimit(1).truncationMode(.middle)
-                if let step = job.failedStep { Text("Failed at: \(step)").font(.callout).foregroundStyle(Status.errorInk).textSelection(.enabled) }
+                // The name is never cut for the time beside it: the time goes under it first.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: Space.s) { Text(job.name).fixedSize(); Spacer(minLength: Space.xs); jobFacts(job) }
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(job.name).lineLimit(2).truncationMode(.middle)
+                        jobFacts(job)
+                    }
+                }
+                if let step = job.failedStep {
+                    Text("Failed at: \(step)").font(.callout).foregroundStyle(Status.errorInk).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                }
             }
-            Spacer(minLength: Space.xs)
-            if let seconds = job.seconds { Text(RunnerRows.duration(seconds)).font(.callout).foregroundStyle(.secondary).monospacedDigit().fixedSize() }
-            Text("Logs").font(.callout).foregroundStyle(.secondary).fixedSize()
         }
         .selectableRow(selected: false) { jobID = job.id }
+    }
+
+    private func jobFacts(_ job: GitHubRunJob) -> some View {
+        HStack(spacing: Space.s) {
+            if let seconds = job.seconds { Text(RunnerRows.duration(seconds)).monospacedDigit() }
+            Text("Logs")
+        }
+        .font(.callout).foregroundStyle(.secondary).fixedSize()
     }
 
     private func followJobs() async {

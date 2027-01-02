@@ -150,7 +150,7 @@ struct ModelOptimizeSheet: View {
             HStack {
                 Spacer()
                 if applying { ProgressView().controlSize(.small).accessibilityLabel("Starting model") }
-                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction).disabled(applying)
+                Button("Cancel") { dismiss() }.buttonStyle(.neutralAction).keyboardShortcut(.cancelAction).disabled(applying)
                 Button("Start New Chat") {
                     applying = true
                     Task {

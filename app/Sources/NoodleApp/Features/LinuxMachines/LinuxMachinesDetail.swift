@@ -30,13 +30,14 @@ struct LinuxMachineDetail: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            header.padding(.bottom, Space.l)
+            header
+            actions.padding(.top, Space.m).padding(.bottom, Space.panel)
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     if !accessRows.isEmpty {
                         VStack(spacing: 0) {
                             ForEach(Array(accessRows.enumerated()), id: \.offset) { index, row in
-                                if index > 0 { Divider().padding(.leading, 138) }
+                                if index > 0 { Divider().padding(.leading, Space.panel) }
                                 row
                             }
                         }
@@ -54,8 +55,6 @@ struct LinuxMachineDetail: View {
                 }
             }
             .scrollBounceBehavior(.basedOnSize)
-            Divider().padding(.top, Space.m)
-            actions.padding(.top, Space.m)
         }
         .detailPadding()
         .motion(Motion.snappy, value: machine.state)
@@ -116,8 +115,7 @@ struct LinuxMachineDetail: View {
     }
 
     private func actionRow(labels: Bool) -> some View {
-        HStack(spacing: 8) {
-            Spacer(minLength: 0)
+        HStack(spacing: Control.gap) {
             if machine.isRunning {
                 action("Stop", "stop.fill", Status.stopped, labels) { run("stop") }
                 action("Restart", "arrow.trianglehead.2.clockwise", .primary, labels) { run("restart") }

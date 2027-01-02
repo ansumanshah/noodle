@@ -87,10 +87,8 @@ struct JenkinsPage: View {
         if let build = selected {
             ScrollView {
                 VStack(alignment: .leading, spacing: Space.panel) {
-                    HStack(spacing: Space.s) {
-                        DetailTitle(build.name)
-                        Spacer()
-                        if let url = store.server.flatMap({ JenkinsClient($0).page(build) }) { Link("Open in Jenkins", destination: url).fixedSize() }
+                    DetailHeader(title: build.name) {
+                        if let url = store.server.flatMap({ JenkinsClient($0).page(build) }) { Link("Open in Jenkins", destination: url) }
                     }
                     Text(verbatim: "#\(build.number) · \(build.result.word) · \(RunnerRows.duration(build.seconds))").font(.callout).foregroundStyle(.secondary)
                     Text("Log").font(.headline)

@@ -18,27 +18,21 @@ struct OverviewCard<Content: View>: View {
     }
 }
 
-/// Status dot: green running, orange warning, red failed, gray everything else.
-struct OverviewDot: View {
-    let color: Color
-    var size: CGFloat = 9
-    var body: some View {
-        Circle().fill(color).frame(width: size, height: size).motion(Motion.snappy, value: color).accessibilityHidden(true)
-    }
-
+/// The colour of a container's light: green running, orange warning, red failed, gray everything else. The same on every page.
+enum ContainerLight {
     static func color(_ c: ContainerSummary, finished: [String: Date] = [:]) -> Color {
         switch c.state {
         case "running": c.status.contains("(unhealthy)") ? Status.warning : Status.running
         case "restarting", "paused": Status.warning
         case "dead": Status.error
-        default: OverviewProblems.failing([c], finished: finished).isEmpty ? .gray : Status.error
+        default: OverviewProblems.failing([c], finished: finished).isEmpty ? Status.idle : Status.error
         }
     }
 }
 
-/// A hairline between rows, inset to the text.
+/// A hairline between rows.
 struct OverviewDivider: View {
-    var body: some View { Rectangle().fill(Color(nsColor: .separatorColor)).frame(height: 0.5).padding(.leading, 21).accessibilityHidden(true) }
+    var body: some View { Rectangle().fill(Color(nsColor: .separatorColor)).frame(height: 0.5).accessibilityHidden(true) }
 }
 
 extension EnvironmentValues {

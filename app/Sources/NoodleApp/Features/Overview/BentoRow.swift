@@ -1,7 +1,8 @@
 import SwiftUI
 import AppKit
 
-/// Tiles in one row, widths by weight, all as tall as the tallest. Missing tiles let the rest fill the row.
+/// Tiles in one row, all as tall as the tallest. A weight is how many columns a tile spans, gaps included, so the edges of
+/// two rows line up. Missing tiles let the rest fill the row.
 struct BentoRow: Layout {
     var weights: [CGFloat]
     /// The spec's 20 pt between groups.
@@ -10,8 +11,9 @@ struct BentoRow: Layout {
     private func widths(_ total: CGFloat, count: Int) -> [CGFloat] {
         guard count > 0 else { return [] }
         let w = weights.count == count ? weights : Array(repeating: 1, count: count)
-        let free = total - spacing * CGFloat(count - 1)
-        return w.map { free * $0 / w.reduce(0, +) }
+        let columns = w.reduce(0, +)
+        let column = (total - spacing * (columns - 1)) / columns
+        return w.map { column * $0 + spacing * ($0 - 1) }
     }
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {

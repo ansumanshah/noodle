@@ -49,6 +49,27 @@ struct DetailTitle: View {
     }
 }
 
+/// The name of what is selected and what can be done with it. The actions go under the name when there is no room beside it.
+struct DetailHeader<Actions: View>: View {
+    let title: String
+    @ViewBuilder var actions: Actions
+    /// A long name wraps before it pushes the actions down.
+    private static var nameWidth: CGFloat { 200 }
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline, spacing: Space.m) {
+                DetailTitle(title).frame(minWidth: Self.nameWidth, idealWidth: Self.nameWidth, maxWidth: .infinity, alignment: .leading)
+                actions.fixedSize()
+            }
+            VStack(alignment: .leading, spacing: Space.s) {
+                DetailTitle(title)
+                actions.fixedSize()
+            }
+        }
+    }
+}
+
 extension View {
     /// The margins of a detail. Its first line sits level with the first row of the list beside it.
     func detailPadding() -> some View { padding([.horizontal, .bottom], Space.page).padding(.top, Space.m) }

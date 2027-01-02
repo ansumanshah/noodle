@@ -68,7 +68,7 @@ struct MachinesCard: View {
                 let show = { env.nav.open(.machine(m.name)) }
                 OverviewRow(accessibilityLabel: m.name, value: m.state, action: show) {
                     HStack(spacing: 12) {
-                        OverviewDot(color: m.isRunning ? Status.running : m.state == "incomplete" ? Status.warning : .gray)
+                        StateDot(state: m.state)
                         Text(m.name).font(.headline).lineLimit(1)
                         Spacer(minLength: 8)
                         Text(LinuxMachineState.word(m.state)).font(.callout).foregroundStyle(m.isRunning ? Status.runningInk : .secondary)

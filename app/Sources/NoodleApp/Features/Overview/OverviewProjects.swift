@@ -83,13 +83,13 @@ private struct OverviewProjectRow: View {
             : String(localized: "\(running) of \(total) running, \(failed.count) failed")
         OverviewRow(accessibilityLabel: title, value: summary + ". " + members, action: open) {
             HStack(alignment: .top, spacing: 12) {
-                OverviewDot(color: failed.isEmpty ? (running > 0 ? Status.running : .gray) : Status.error).padding(.top, Space.xs)
+                StatusDot(color: failed.isEmpty ? (running > 0 ? Status.running : Status.idle) : Status.error).padding(.top, Space.xs)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).font(.headline).lineLimit(1)
                     ProjectCount(running: running, total: group.containers.count, members: members)
                     ForEach(failed) { c in
                         HStack(spacing: 8) {
-                            OverviewDot(color: Status.error, size: 7)
+                            StatusDot(color: Status.error, size: Space.xs)
                             Text(c.service ?? c.name).font(.callout)
                             Text(OverviewProblems.word(c)).font(.callout).foregroundStyle(.secondary)
                         }
@@ -164,7 +164,7 @@ private struct OverviewContainerRow: View {
         let show = { env.nav.open(container: c.id) }
         OverviewRow(accessibilityLabel: c.name, value: c.status, action: show) {
             HStack(spacing: 12) {
-                OverviewDot(color: OverviewDot.color(c, finished: finished))
+                StatusDot(color: ContainerLight.color(c, finished: finished))
                 Text(c.name).font(.headline).lineLimit(1)
                 Spacer(minLength: 8)
                 HiddenWhileRevealed { Text(OverviewProblems.stateLabel(c)).font(.callout).foregroundStyle(.secondary).lineLimit(1) }

@@ -52,9 +52,11 @@ struct DiagnosticsSettings: View {
                 Button("Save Report…") { exportReport() }.disabled(exporting || env.demo)
             }
             if let exportNote { Text(exportNote).font(.callout).textSelection(.enabled) }
-            Button("Uninstall Noodle…", role: .destructive) { showUninstall = true }
-                .buttonStyle(ControlButtonStyle(tint: Status.stopped))
-                .disabled(env.demo || env.macMachine.isActive || !env.nav.canChangeInstallation || env.nav.showSetup)
+            ButtonRow {
+                Button("Uninstall Noodle…", role: .destructive) { showUninstall = true }
+                    .buttonStyle(ControlButtonStyle(tint: Status.stopped))
+                    .disabled(env.demo || env.macMachine.isActive || !env.nav.canChangeInstallation || env.nav.showSetup)
+            }
         }
         .padding(Space.xl)
         .sheet(isPresented: $showUninstall) { UninstallNoodleSheet(env: env) }

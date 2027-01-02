@@ -12,25 +12,38 @@ struct ModelEndpointAddress: View {
     private var holdsKey: Bool { Self.shown(url) != url.absoluteString }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(title).font(.caption.weight(.medium)).foregroundStyle(.secondary)
-            HStack(spacing: 8) {
-                Text(Self.shown(url)).font(.callout.monospaced()).unhyphenated().textSelection(.enabled)
-                    .lineLimit(2).truncationMode(.middle).frame(maxWidth: .infinity, alignment: .leading)
-                Button(copied ? "Copied" : "Copy URL", systemImage: copied ? "checkmark" : "doc.on.doc") {
-                    copyToPasteboard(url.absoluteString, concealed: holdsKey)
-                    copied = true
-                }
-                .labelStyle(.iconOnly).buttonStyle(.iconAction)
-                .contentTransition(.symbolEffect(.replace))
-                .accessibilityLabel(copied ? "\(title) URL copied" : "Copy \(title) URL")
-                .help(copied ? "Copied" : "Copy URL")
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: Space.m) {
+                Text(title).font(.callout).foregroundStyle(.secondary).frame(width: Self.labelWidth, alignment: .leading)
+                address.frame(minWidth: Self.addressWidth)
             }
-            .padding(Space.m)
-            .background(Color.secondary.opacity(0.08), in: .rect(cornerRadius: Radius.control, style: .continuous))
+            VStack(alignment: .leading, spacing: 0) {
+                Text(title).font(.callout).foregroundStyle(.secondary)
+                address
+            }
         }
         .onChange(of: url) { copied = false }
         .autoReset($copied, to: false)
+    }
+
+    /// The label column of the Connections cards.
+    static var labelWidth: CGFloat { 120 }
+    /// Below this the address goes under its label.
+    private static var addressWidth: CGFloat { 280 }
+
+    private var address: some View {
+        HStack(spacing: Space.s) {
+            Text(Self.shown(url)).font(.callout.monospaced()).unhyphenated().textSelection(.enabled)
+                .lineLimit(2).truncationMode(.middle).frame(maxWidth: .infinity, alignment: .leading)
+            Button(copied ? "Copied" : "Copy URL", systemImage: copied ? "checkmark" : "doc.on.doc") {
+                copyToPasteboard(url.absoluteString, concealed: holdsKey)
+                copied = true
+            }
+            .labelStyle(.iconOnly).buttonStyle(.iconAction)
+            .contentTransition(.symbolEffect(.replace))
+            .accessibilityLabel(copied ? "\(title) URL copied" : "Copy \(title) URL")
+            .help(copied ? "Copied" : "Copy URL")
+        }
     }
 }
 

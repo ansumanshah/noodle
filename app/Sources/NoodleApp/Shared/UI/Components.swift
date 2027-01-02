@@ -219,3 +219,9 @@ struct Card<Content: View>: View {
         .cardSurface(tinted: false)
     }
 }
+
+/// The buttons of a settings group, at its right edge like the values and switches above them.
+struct ButtonRow<Buttons: View>: View {
+    @ViewBuilder var buttons: Buttons
+    var body: some View { HStack(spacing: Space.s) { Spacer(minLength: 0); buttons } }
+}

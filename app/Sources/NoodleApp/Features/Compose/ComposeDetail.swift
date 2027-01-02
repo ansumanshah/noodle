@@ -32,6 +32,13 @@ struct ComposeDetail: View {
                             .font(.callout.monospacedDigit()).foregroundStyle(project.countColor).lineLimit(1)
                     }
                     Spacer()
+                    Group {
+                        Button("Open Folder", systemImage: "folder") { open(project.directory) }
+                            .disabled(project.directory == nil).help("Open Folder")
+                        Button("Open Compose File", systemImage: "doc.text") { open(project.configFiles.first) }
+                            .disabled(project.configFiles.isEmpty).help("Open Compose File")
+                    }
+                    .labelStyle(.iconOnly).buttonStyle(.iconAction)
                     Button("Close", systemImage: "xmark", action: close).labelStyle(.iconOnly).buttonStyle(.borderless).hoverFill()
                         .foregroundStyle(.secondary)
                 }
@@ -48,15 +55,7 @@ struct ComposeDetail: View {
                     Text("Noodle can't find this project's compose file, so Up and Pull are off.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
-                HStack(spacing: Space.s) {
-                    FilterChips(items: Tab.allCases, selection: $tab, title: \.title).fixedSize()
-                    Spacer(minLength: 0)
-                    Button("Open Folder", systemImage: "folder") { open(project.directory) }
-                        .disabled(project.directory == nil)
-                    Button("Open Compose File", systemImage: "doc.text") { open(project.configFiles.first) }
-                        .disabled(project.configFiles.isEmpty)
-                }
-                .labelStyle(.iconOnly).buttonStyle(.iconAction)
+                FilterChips(items: Tab.allCases, selection: $tab, title: \.title).fixedSize()
             }
             .padding(.horizontal, Space.page).padding(.vertical, Space.m)
             Divider()
@@ -78,17 +77,32 @@ struct ComposeDetail: View {
     /// Start and Stop keep the containers; Up and Down go through `docker compose` and the project's files.
     private func actions(busy: Bool) -> some View {
         let pending = project.containers.contains { env.containers.pending[$0.id] != nil }
-        return WrapRow(spacing: Space.s) {
-            Button("Start", systemImage: "play.fill") { perform(.start) }
-                .buttonStyle(ControlButtonStyle(tint: Status.running)).disabled(project.runningCount == project.containers.count)
-            Button("Stop", systemImage: "stop.fill") { perform(.stop) }
-                .buttonStyle(ControlButtonStyle(tint: Status.stopped)).disabled(project.runningCount == 0)
-            Button("Restart", systemImage: "arrow.trianglehead.2.clockwise") { perform(.restart) }
-            Button("Up", systemImage: "arrow.up.circle") { run(.up) }.disabled(!project.canRunFromFiles)
-            Button("Pull", systemImage: "arrow.down.circle") { run(.pull) }.disabled(!project.canRunFromFiles)
-            Button("Down", systemImage: "trash") { removeVolumes = false; confirmDown = true }
+        // Two groups: what runs now on the left, what goes through the project's files on the right.
+        return ViewThatFits(in: .horizontal) {
+            HStack(spacing: Space.s) { stateActions; Spacer(minLength: Space.xl); fileActions }
+            VStack(alignment: .leading, spacing: Space.s) {
+                WrapRow(spacing: Space.s, lineSpacing: Space.s) { stateActions }
+                WrapRow(spacing: Space.s, lineSpacing: Space.s) { fileActions }
+            }
         }
         .buttonStyle(.neutralAction).controlSize(.regular).disabled(busy || pending)
+    }
+
+    /// Start only while something is stopped, Stop only while something runs.
+    @ViewBuilder private var stateActions: some View {
+        if project.runningCount < project.containers.count {
+            Button("Start", systemImage: "play.fill") { perform(.start) }.buttonStyle(ControlButtonStyle(tint: Status.running))
+        }
+        if project.runningCount > 0 {
+            Button("Stop", systemImage: "stop.fill") { perform(.stop) }.buttonStyle(ControlButtonStyle(tint: Status.stopped))
+        }
+        Button("Restart", systemImage: "arrow.trianglehead.2.clockwise") { perform(.restart) }
+    }
+
+    @ViewBuilder private var fileActions: some View {
+        Button("Up", systemImage: "arrow.up.circle") { run(.up) }.disabled(!project.canRunFromFiles)
+        Button("Pull", systemImage: "arrow.down.circle") { run(.pull) }.disabled(!project.canRunFromFiles)
+        Button("Down", systemImage: "trash") { removeVolumes = false; confirmDown = true }
     }
 
     private func perform(_ action: ContainersModel.Action) {
@@ -103,7 +117,7 @@ struct ComposeDetail: View {
             Toggle("Remove volumes (deletes the project's data)", isOn: $removeVolumes)
             HStack {
                 Spacer()
-                Button("Cancel", role: .cancel) { confirmDown = false }.keyboardShortcut(.cancelAction)
+                Button("Cancel", role: .cancel) { confirmDown = false }.buttonStyle(.neutralAction).keyboardShortcut(.cancelAction)
                 Button("Down") { confirmDown = false; run(.down(removeVolumes: removeVolumes)) }
                     .buttonStyle(ControlButtonStyle(tint: Status.stopped)).keyboardShortcut(.defaultAction)
             }

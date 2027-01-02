@@ -31,16 +31,21 @@ struct KubernetesPage: View {
                         if !snapshot.exists && !snapshot.hasData {
                             kubernetesEmptyCard(snapshot)
                         } else {
-                            cluster(snapshot).box()
-                            KubernetesPorts(snapshot: snapshot).box()
-                            kubeconfig(snapshot).box()
+                            cluster(snapshot)
+                            // How to reach it: one card, and the lists below stand on the page.
+                            VStack(alignment: .leading, spacing: Space.panel) {
+                                KubernetesPorts(snapshot: snapshot)
+                                Divider()
+                                kubeconfig(snapshot)
+                            }
+                            .box()
                             if let apps = snapshot.argo {
                                 KubernetesArgoApps(apps: apps.filter { ListFilter.matches(search, $0.name, $0.namespace, $0.sync, $0.health) }, error: snapshot.argoError,
-                                                   filtered: !apps.isEmpty, syncing: store.syncing, selection: $selectedApp) { app in Task { await store.sync(app) } }.box()
+                                                   filtered: !apps.isEmpty, syncing: store.syncing, selection: $selectedApp) { app in Task { await store.sync(app) } }
                                     .transition(.opacity)
                             }
                             KubernetesPods(pods: visiblePods(snapshot.pods), error: snapshot.podsError,
-                                           running: snapshot.running, filtered: !snapshot.pods.isEmpty, selection: $selectedPod).box()
+                                           running: snapshot.running, filtered: !snapshot.pods.isEmpty, selection: $selectedPod)
                         }
                     } else if store.statusError == nil {
                         ProgressView("Loading Kubernetes status…")
@@ -122,27 +127,10 @@ struct KubernetesPage: View {
 
     private func cluster(_ snapshot: KubernetesSnapshot) -> some View {
         VStack(alignment: .leading, spacing: 14) {
-            HStack {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("Local cluster").font(.title3.weight(.semibold))
-                    HStack(spacing: 8) {
-                        StateLabel(state: snapshot.pillState, pending: store.action?.progress, label: snapshot.state)
-                    }
-                }
-                Spacer()
-                if snapshot.running {
-                    Button("Stop", systemImage: "stop.fill") { run(.stop) }.buttonStyle(ControlButtonStyle(tint: Status.stopped))
-                        .disabled(disabled || !snapshot.daemonRunning)
-                } else {
-                    Button(snapshot.exists || snapshot.hasData ? "Start" : "Enable", systemImage: "play.fill") { run(.start) }
-                        .buttonStyle(ControlButtonStyle(tint: Status.running)).disabled(disabled || !snapshot.daemonRunning)
-                }
-                Button("Reset", systemImage: "arrow.counterclockwise") { confirmation = .reset }
-                    .buttonStyle(ControlButtonStyle(tint: .primary)).disabled(disabled || !snapshot.hasData || !snapshot.daemonRunning)
-                Button("Remove", systemImage: "trash") { confirmation = .remove }
-                    .buttonStyle(ControlButtonStyle(tint: .primary)).disabled(disabled || !snapshot.hasData || !snapshot.daemonRunning)
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .top) { clusterName(snapshot); Spacer(); clusterActions(snapshot) }
+                VStack(alignment: .leading, spacing: Space.m) { clusterName(snapshot); clusterActions(snapshot) }
             }
-            Text(snapshot.version).font(.callout).foregroundStyle(.secondary)
             if !snapshot.daemonRunning {
                 Text("Start Noodle Containers to manage Kubernetes.").foregroundStyle(.secondary)
             } else if !snapshot.exists {
@@ -151,6 +139,33 @@ struct KubernetesPage: View {
             } else if !snapshot.running {
                 Text("Start the cluster to resume containers.").foregroundStyle(.secondary)
             }
+        }
+    }
+
+    private func clusterName(_ snapshot: KubernetesSnapshot) -> some View {
+        VStack(alignment: .leading, spacing: Space.xxs) {
+            DetailTitle(String(localized: "Local cluster"))
+            HStack(spacing: Space.s) {
+                StateLabel(state: snapshot.pillState, pending: store.action?.progress, label: snapshot.state)
+                Text(snapshot.version).font(.callout).foregroundStyle(.secondary)
+            }
+        }
+        .fixedSize()
+    }
+
+    private func clusterActions(_ snapshot: KubernetesSnapshot) -> some View {
+        HStack(spacing: Control.gap) {
+            if snapshot.running {
+                Button("Stop", systemImage: "stop.fill") { run(.stop) }.buttonStyle(ControlButtonStyle(tint: Status.stopped))
+                    .disabled(disabled || !snapshot.daemonRunning)
+            } else {
+                Button(snapshot.exists || snapshot.hasData ? "Start" : "Enable", systemImage: "play.fill") { run(.start) }
+                    .buttonStyle(ControlButtonStyle(tint: Status.running)).disabled(disabled || !snapshot.daemonRunning)
+            }
+            Button("Reset", systemImage: "arrow.counterclockwise") { confirmation = .reset }
+                .buttonStyle(ControlButtonStyle(tint: .primary)).disabled(disabled || !snapshot.hasData || !snapshot.daemonRunning)
+            Button("Remove", systemImage: "trash") { confirmation = .remove }
+                .buttonStyle(ControlButtonStyle(tint: .primary)).disabled(disabled || !snapshot.hasData || !snapshot.daemonRunning)
         }
     }
 

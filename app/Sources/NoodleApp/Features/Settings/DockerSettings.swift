@@ -22,8 +22,10 @@ struct DockerSettings: View {
                     ForEach(contexts, id: \.self) { Text($0).tag($0) }
                 }
                 .accessibilityLabel("Docker context")
-                Button("Switch Context") { Task { await switchContext() } }
-                    .disabled(busy || tool == nil || context == chosenContext)
+                ButtonRow {
+                    Button("Switch Context") { Task { await switchContext() } }
+                        .disabled(busy || tool == nil || context == chosenContext)
+                }
             } header: {
                 Text("Docker CLI")
             } footer: {
@@ -38,8 +40,10 @@ struct DockerSettings: View {
                         ForEach(builders, id: \.self) { Text($0).tag($0) }
                     }
                     .accessibilityLabel("Buildx builder")
-                    Button("Use Builder") { Task { await switchBuilder() } }
-                        .disabled(busy || chosenBuilder.isEmpty || chosenBuilder == builder)
+                    ButtonRow {
+                        Button("Use Builder") { Task { await switchBuilder() } }
+                            .disabled(busy || chosenBuilder.isEmpty || chosenBuilder == builder)
+                    }
                 }
             } header: {
                 Text("Builder")
@@ -50,12 +54,16 @@ struct DockerSettings: View {
             BrowserSignInSection(providers: BrowserSignIn.Provider.allCases, docker: tool, demo: env.demo)
             DockerfileDefaultSection()
             Section("Build cache") {
-                Button("Check Cache Usage") { Task { await cache(prune: false) } }.disabled(busy || tool == nil)
-                Button("Clear Unused Cache…") { confirmingPrune = true }.disabled(busy || tool == nil)
+                ButtonRow {
+                    Button("Check Cache Usage") { Task { await cache(prune: false) } }.disabled(busy || tool == nil)
+                    Button("Clear Unused Cache…") { confirmingPrune = true }.disabled(busy || tool == nil)
+                }
             }
             if busy { ProgressView().controlSize(.small) }
             if let notice { Text(notice).font(.callout).textSelection(.enabled) }
-            Button("Refresh") { Task { await reload() } }.disabled(busy)
+            ButtonRow {
+                Button("Refresh") { Task { await reload() } }.disabled(busy)
+            }
         }
         .formStyle(.grouped)
         .task { await reload() }

@@ -12,9 +12,9 @@ struct SettingsNetworkSections: View {
             finder
             proxy
             Section {
-                HStack {
-                    Button("Refresh") { Task { await store.refresh(env: env) } }
+                ButtonRow {
                     if store.busy { ProgressView().controlSize(.small) }
+                    Button("Refresh") { Task { await store.refresh(env: env) } }
                 }
                 if env.demo { Text("Preview only. Network settings are unchanged.").foregroundStyle(.secondary) }
             }
@@ -67,10 +67,10 @@ struct SettingsNetworkSections: View {
             if let path = store.finder.mountpoint {
                 Text(path).font(.caption).textSelection(.enabled)
             }
-            HStack {
+            ButtonRow {
+                if store.mountingFinder { ProgressView().controlSize(.small) }
                 Button("Open in Finder") { Task { await openFinder() } }
                     .disabled(env.demo || store.busy || store.mountingFinder)
-                if store.mountingFinder { ProgressView().controlSize(.small) }
             }
             if let note = store.finderNote { Text(note).foregroundStyle(.secondary) }
         } header: {
@@ -100,7 +100,7 @@ struct SettingsNetworkSections: View {
             Toggle("Pass proxy to new containers", isOn: $store.proxy.injectIntoContainers)
                 .accessibilityLabel("Pass proxy to new containers")
                 .disabled(store.proxy.mode == "off")
-            HStack {
+            ButtonRow {
                 Button("Revert") { store.proxy = store.savedProxy }
                     .disabled(store.proxy == store.savedProxy)
                 Button("Save") { Task { await store.saveProxy(env: env) } }

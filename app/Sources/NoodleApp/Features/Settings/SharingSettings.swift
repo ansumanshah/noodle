@@ -21,7 +21,9 @@ struct SharingSettings: View {
                         Button("Remove") { remove(directory) }.disabled(env.demo)
                     }
                 }
-                Button("Add Folder…") { add() }.disabled(env.demo)
+                ButtonRow {
+                    Button("Add Folder…") { add() }.disabled(env.demo)
+                }
             } header: {
                 Text("Approved folders")
             } footer: {

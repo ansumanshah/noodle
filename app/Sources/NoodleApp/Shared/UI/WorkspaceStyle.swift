@@ -93,15 +93,14 @@ extension View {
     /// that belongs on it, such as filter chips, which sits flush with the list below.
     func pageSummary(_ detail: String?) -> some View { self }
 
-    /// The same top with a control on the trailing edge, such as filter chips.
-    func pageSummary<Trailing: View>(_ detail: String?, @ViewBuilder trailing: () -> Trailing) -> some View {
+    /// The same top with a control at the page's left edge, such as filter chips.
+    func pageSummary<Control: View>(_ detail: String?, @ViewBuilder control: () -> Control) -> some View {
         VStack(spacing: 0) {
             HStack(spacing: Space.m) {
+                control().padding(.leading, Space.page)
                 Spacer(minLength: 0)
-                trailing().padding(.trailing, Space.page)
             }
-            // Same top inset as every page's first control.
-            .padding(.top, Space.page)
+            .padding(.top, Space.s).padding(.bottom, Space.xs)
             self
         }
     }

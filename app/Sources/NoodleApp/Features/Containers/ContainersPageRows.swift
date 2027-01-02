@@ -32,7 +32,7 @@ struct ContainerRow: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            if pending != nil { ProgressView().controlSize(.mini) } else { StateDot(state: container.state) }
+            if pending != nil { ProgressView().controlSize(.mini) } else { StatusDot(color: ContainerLight.color(container)) }
             Text(container.service ?? container.name).font(.body.weight(.medium))
                 .lineLimit(1).truncationMode(.middle).help(container.name)
                 .layoutPriority(1)
@@ -53,7 +53,9 @@ struct ContainerRow: View {
             if env.containers.names.link(for: container) != nil || !container.openablePorts.isEmpty {
                 HStack(spacing: Space.xs) {
                     port.fixedSize()
-                    PortsChip(env: env, container: container)
+                    // A fixed slot, so every address ends at the same edge.
+                    Color.clear.frame(width: ActionSlots.more, height: 1)
+                        .overlay(alignment: .leading) { PortsChip(env: env, container: container) }
                 }
                 .padding(.trailing, ActionSlots.pill)
             }
@@ -138,6 +140,8 @@ struct ContainerRow: View {
 enum ActionSlots {
     static let icon: CGFloat = 17
     static let gap: CGFloat = 8
+    /// The "+2" after an address, for the other ports.
+    static let more: CGFloat = 24
     /// The row's hover pill: three slots, two gaps, its padding and its trailing inset.
     static let pill: CGFloat = 3 * icon + 2 * gap + 2 * Space.s + Space.xxs
 }

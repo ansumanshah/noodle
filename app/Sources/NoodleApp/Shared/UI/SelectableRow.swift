@@ -25,7 +25,7 @@ private struct SelectableRow: ViewModifier {
             .onKeyPress(keys: [.return, .space]) { _ in action(); return .handled }
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
-            .accessibilityAction(named: Text("Select"), action)
+            .accessibilityAction(.default, action)
     }
 }
 

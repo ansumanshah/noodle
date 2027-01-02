@@ -28,6 +28,7 @@ struct KubernetesArgoApps: View {
                     }
                 }
                 .selectionKeys(apps.map(\.id), selection: $selection)
+                .padding(.horizontal, -Space.s)
                 if let app = apps.first(where: { $0.id == selection }) { detail(app).transition(.opacity) }
             }
         }
@@ -47,7 +48,6 @@ struct KubernetesArgoApps: View {
                 .disabled(isSyncing(app) || syncing != nil)
                 .help("Deploy what Git says now. Things removed from Git stay.")
         }
-        .padding(.horizontal, Space.s)
     }
 }
 

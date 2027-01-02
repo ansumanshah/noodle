@@ -57,26 +57,32 @@ struct RunnerReposPage: View {
                 JobGlyph(job: last, running: list.state.runningRepos?.contains(repo.repo) == true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(repo.repo).foregroundStyle(repo.isEnabled ? .primary : .secondary)
-                    HStack(spacing: Space.xs) {
-                        Text(repo.macos ? "Linux + macOS" : "Linux")
-                        if let last, let url = URL(string: last.url) {
-                            Text("·")
-                            Link("\(last.name) \(last.at, format: .relative(presentation: .named))", destination: url).buttonStyle(.textLink)
+                    // The last job takes its own line before either part is cut.
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: Space.xs) {
+                            platforms(repo)
+                            if last != nil { Text("·") }
+                            lastJob(last)
                         }
+                        VStack(alignment: .leading, spacing: 2) { platforms(repo); lastJob(last) }
                     }
                     .font(.callout).foregroundStyle(.secondary).lineLimit(1)
                 }
-                Spacer(minLength: 0)
+                Spacer(minLength: Space.s)
+                actions(repo).fixedSize()
             }
-            // Wide: tags and actions share a line. Narrow: actions drop below, so the repo name keeps its width.
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: Space.xs) { tags(repo); Spacer(minLength: Space.s); actions(repo) }
-                VStack(alignment: .leading, spacing: Space.xs) { tags(repo); HStack(spacing: Space.xs) { actions(repo) } }
-            }
-            .padding(.leading, Space.xl + Space.xxs)
+            tags(repo).padding(.leading, Space.xl + Space.xxs)
             ForEach(checks[repo.repo] ?? [], id: \.self) {
                 Text($0).font(.callout.monospaced()).unhyphenated().foregroundStyle(.secondary).textSelection(.enabled)
             }
+        }
+    }
+
+    private func platforms(_ repo: RunnerRepo) -> some View { Text(repo.macos ? "Linux + macOS" : "Linux") }
+
+    @ViewBuilder private func lastJob(_ last: RunnerLastJob?) -> some View {
+        if let last, let url = URL(string: last.url) {
+            Link("\(last.name) \(last.at, format: .relative(presentation: .named))", destination: url).buttonStyle(.textLink)
         }
     }
 
@@ -86,12 +92,19 @@ struct RunnerReposPage: View {
         }
     }
 
-    @ViewBuilder private func actions(_ repo: RunnerRepo) -> some View {
-        Button(repo.isEnabled ? "Pause" : "Resume") { run(["runners", repo.isEnabled ? "pause" : "resume", repo.repo]) }
-            .disabled(env.demo || list.busy)
-        Button("Check Workflows") { check(repo.repo) }.disabled(env.demo)
-        Button("Workflows…") { workflowsRepo = repo.repo }
-        Button("Remove") { removing = repo.repo }.disabled(env.demo || list.busy)
+    private func actions(_ repo: RunnerRepo) -> some View {
+        HStack(spacing: Space.xs) {
+            Button("Workflows…") { workflowsRepo = repo.repo }.buttonStyle(.neutralAction)
+            Group {
+                Button("Check Workflows", systemImage: "checklist") { check(repo.repo) }.disabled(env.demo).help("Check Workflows")
+                Button(repo.isEnabled ? "Pause" : "Resume", systemImage: repo.isEnabled ? "pause.fill" : "play.fill") {
+                    run(["runners", repo.isEnabled ? "pause" : "resume", repo.repo])
+                }
+                .disabled(env.demo || list.busy).help(repo.isEnabled ? "Pause" : "Resume")
+                Button("Remove", systemImage: "trash") { removing = repo.repo }.disabled(env.demo || list.busy).help("Remove")
+            }
+            .labelStyle(.iconOnly).buttonStyle(.iconAction)
+        }
     }
 
     private func run(_ args: [String]) {

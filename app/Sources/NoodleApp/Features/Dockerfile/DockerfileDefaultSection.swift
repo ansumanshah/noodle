@@ -8,15 +8,19 @@ struct DockerfileDefaultSection: View {
         Section {
             LabeledContent("Opens .dockerfile files", value: model.current?.deletingPathExtension().lastPathComponent ?? String(localized: "None"))
             if model.isNoodle {
-                Button("Restore Previous App") { Task { await model.restorePrevious() } }
-                    .disabled(model.busy || model.previous.isEmpty)
+                ButtonRow {
+                    Button("Restore Previous App") { Task { await model.restorePrevious() } }
+                        .disabled(model.busy || model.previous.isEmpty)
+                }
                 if model.previous.isEmpty {
                     Text("No other app opened these files before. To pick one, use Get Info in Finder.")
                         .font(.callout).foregroundStyle(.secondary)
                 }
             } else {
-                Button("Open Dockerfiles with Noodle") { Task { await model.makeNoodleDefault() } }
-                    .disabled(model.busy || !model.canChange)
+                ButtonRow {
+                    Button("Open Dockerfiles with Noodle") { Task { await model.makeNoodleDefault() } }
+                        .disabled(model.busy || !model.canChange)
+                }
             }
             if let error = model.error { Text(error).font(.callout).foregroundStyle(Status.errorInk) }
         } header: {

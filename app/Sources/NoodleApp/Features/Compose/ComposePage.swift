@@ -71,30 +71,28 @@ struct ComposePage: View {
         // A repository with worktree stacks gets its own heading; everything else stays one flat list.
         let trees = Set(shown.compactMap { checkout($0)?.worktree == nil ? nil : checkout($0)?.commonDirectory })
         let grouped = Dictionary(grouping: shown) { checkout($0).flatMap { trees.contains($0.commonDirectory) ? $0.commonDirectory : nil } ?? "" }
-        return List(selection: selection) {
-            ForEach(grouped.keys.sorted(), id: \.self) { key in
-                if let name = grouped[key]?.first.flatMap({ checkout($0)?.repository }), !key.isEmpty {
-                    Section(name) { rows(grouped[key] ?? []) }
-                } else {
-                    rows(grouped[key] ?? [])
+        return ScrollView {
+            LazyVStack(alignment: .leading, spacing: Space.xxs) {
+                ForEach(grouped.keys.sorted(), id: \.self) { key in
+                    if let name = grouped[key]?.first.flatMap({ checkout($0)?.repository }), !key.isEmpty {
+                        Text(name).font(.callout.weight(.medium)).foregroundStyle(.secondary).accessibilityAddTraits(.isHeader)
+                            .padding(.horizontal, Space.s).padding(.top, Space.s)
+                    }
+                    rows(grouped[key] ?? [], selection: selection)
                 }
             }
+            .padding(.horizontal, Space.rowMargin).padding(.vertical, Space.s)
+            .selectionKeys(grouped.keys.sorted().flatMap { (grouped[$0] ?? []).map(\.id) }, selection: selection)
         }
-        .listStyle(.inset)
-        .standardRows()
         .compactScrollbars()
-        .scrollContentBackground(.hidden)
-        .background(WorkspaceStyle.content)
         .motion(Motion.snappy, value: shown)
     }
 
-    private func rows(_ projects: [ComposeProjectInfo]) -> some View {
+    private func rows(_ projects: [ComposeProjectInfo], selection: Binding<String?>) -> some View {
         ForEach(projects) { project in
             ComposeRow(project: project, branch: checkout(project)?.branch, progress: env.compose.progress[project.name],
-                       compact: env.nav.selectedProject != nil)
-                .tag(project.id)
-                .listRowSeparator(.hidden)
-                .listRowInsets(EdgeInsets(top: 0, leading: Space.listMargin, bottom: 0, trailing: Space.listMargin))
+                       compact: selection.wrappedValue != nil)
+                .selectableRow(selected: selection.wrappedValue == project.id) { selection.wrappedValue = project.id }
         }
     }
 }
@@ -107,26 +105,38 @@ private struct ComposeRow: View {
     let compact: Bool
 
     var body: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "square.stack").foregroundStyle(.secondary).frame(width: 18).accessibilityHidden(true)
-            Text(project.name).lineLimit(1).layoutPriority(1)
-            if !compact {
-                if let branch {
-                    Label(branch, systemImage: "arrow.triangle.branch").font(.callout).lineLimit(1).truncationMode(.middle)
+        VStack(alignment: .leading, spacing: Space.xs) {
+            HStack(spacing: Space.s) {
+                if compact {
+                    Text(project.name).lineLimit(1)
+                } else {
+                    RowText(title: project.name, detail: [folder, branch].compactMap(\.self).joined(separator: " · "), cut: .middle)
                 }
-                Text(folder).font(.callout).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                Spacer(minLength: Space.s)
+                if let progress {
+                    ProgressView().controlSize(.small)
+                    if !compact { Text(progress).font(.callout).foregroundStyle(.secondary).lineLimit(1) }
+                }
+                Text(compact ? "\(project.runningCount)/\(project.containers.count)" : "\(project.runningCount) of \(project.containers.count) running")
+                    .font(.callout.monospacedDigit())
+                    .foregroundStyle(project.countColor)
+                    .fixedSize()
             }
-            Spacer(minLength: 8)
-            if let progress {
-                ProgressView().controlSize(.small)
-                if !compact { Text(progress).font(.callout).foregroundStyle(.secondary).lineLimit(1) }
+            if !compact {
+                WrapRow(spacing: Space.m) {
+                    ForEach(project.containers.sorted { ($0.service ?? $0.name) < ($1.service ?? $1.name) }) { container in
+                        HStack(spacing: Space.xs) {
+                            StatusDot(color: ContainerLight.color(container))
+                            Text(container.service ?? container.name).font(.callout).lineLimit(1)
+                        }
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("\(container.service ?? container.name), \(Fmt.state(container.state))")
+                    }
+                }
             }
-            Text(compact ? "\(project.runningCount)/\(project.containers.count)" : "\(project.runningCount) of \(project.containers.count) running")
-                .font(.callout.monospacedDigit())
-                .foregroundStyle(project.countColor)
-                .fixedSize()
         }
-        .frame(minHeight: RowSize.height)
+        .frame(minHeight: RowSize.height - 2 * Space.xxs)
+        .padding(.vertical, compact ? 0 : Space.xxs)
     }
 
     private var folder: String {

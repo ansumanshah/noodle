@@ -308,7 +308,8 @@ extension ButtonStyle where Self == ControlButtonStyle {
 private struct SquareAwareLabelStyle: LabelStyle {
     let iconOnly: Bool
     func makeBody(configuration: Configuration) -> some View {
-        if iconOnly { configuration.icon } else { Label(configuration).labelStyle(.titleAndIcon) }
+        // The title stays as the spoken name; the icon alone left VoiceOver with a nameless button.
+        if iconOnly { Label(configuration).labelStyle(.iconOnly) } else { Label(configuration).labelStyle(.titleAndIcon) }
     }
 }
 

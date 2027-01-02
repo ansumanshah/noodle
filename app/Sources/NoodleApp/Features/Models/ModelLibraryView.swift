@@ -118,16 +118,21 @@ struct ModelLibraryView: View {
         VStack(alignment: .leading, spacing: Space.l) {
             ForEach(groups.tiers, id: \.tier) { group in
                 section(Text(group.tier.title), group.models, selected: selected, compact: compact)
+                details(selected, in: group.models)
             }
             if !others.isEmpty {
                 section(Text("On this Mac from other apps"), others, selected: selected, compact: compact)
+                details(selected, in: others)
             }
         }
         .motion(Motion.snappy, value: shown.map(\.id))
+    }
+
+    /// The selected model's card, right under the group its row is in.
+    @ViewBuilder private func details(_ selected: LocalModel?, in group: [LocalModel]) -> some View {
         // A downloadable model not yet on this Mac already has its Download button in the row; the card would hold only "More options".
-        if let selected, selected.installed || !selected.downloadable {
+        if let selected, group.contains(where: { $0.id == selected.id }), selected.installed || !selected.downloadable {
             ModelLibrarySelection(model: selected, status: store.status, busy: store.busy,
-                                  remove: { removeModel(selected) },
                                   importModel: importModel, chat: { selectModel(selected) },
                                   record: store.speeds[selected.id])
             .id(selected.id)
