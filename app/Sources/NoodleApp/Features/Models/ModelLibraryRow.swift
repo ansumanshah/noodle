@@ -236,7 +236,7 @@ struct ModelLibrarySelection: View {
             }
             // A plain toggle, not a disclosure arrow: engine detail stays out of the way until asked for.
             Button(moreOptions ? "Hide options" : "More options") { moreOptions.toggle() }
-                .buttonStyle(.link).font(.callout)
+                .buttonStyle(.textLink).font(.callout)
             if moreOptions {
                 VStack(alignment: .leading, spacing: 6) {
                     LabeledContent("Runtime", value: model.backend.displayName)
@@ -246,7 +246,7 @@ struct ModelLibrarySelection: View {
                     }
                     if let license = model.license {
                         LabeledContent("License") {
-                            if let url = license.url { Link(license.name, destination: url) } else { Text(verbatim: license.name) }
+                            if let url = license.url { Link(license.name, destination: url).buttonStyle(.textLink) } else { Text(verbatim: license.name) }
                         }
                     }
                 }

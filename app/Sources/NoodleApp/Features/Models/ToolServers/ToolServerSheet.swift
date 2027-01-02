@@ -96,12 +96,16 @@ struct ToolServerSheet: View {
 
     private var network: some View {
         VStack(alignment: .leading, spacing: Space.s) {
-            Picker("Network", selection: $reach) {
-                Text("Off").tag(Reach.off)
-                Text("Some sites").tag(Reach.sites)
-                Text("Internet").tag(Reach.internet)
+            LabeledContent("Network") {
+                FilterChips(items: [Reach.off, .sites, .internet], selection: $reach) { reach in
+                    switch reach {
+                    case .off: String(localized: "Off")
+                    case .sites: String(localized: "Some sites")
+                    case .internet: String(localized: "Internet")
+                    }
+                }
+                .accessibilityElement(children: .contain).accessibilityLabel("Network")
             }
-            .pickerStyle(.segmented)
             if reach == .sites {
                 TextField("api.github.com, example.com", text: $sites).textFieldStyle(.roundedBorder).transition(.opacity)
             }

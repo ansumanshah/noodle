@@ -43,7 +43,7 @@ struct PortsCard: View {
             OverviewRows(items: Array(entries.prefix(cap))) { OverviewPortRow(env: env, entry: $0) }
             if entries.count > cap {
                 Button("Show All \(entries.count)") { env.nav.selectedProject = nil; env.nav.route = .containers }
-                    .buttonStyle(.link)
+                    .buttonStyle(.textLink)
             }
         }
         .motion(Motion.standard, value: entries.map(\.id))

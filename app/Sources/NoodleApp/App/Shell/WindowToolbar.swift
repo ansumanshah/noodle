@@ -18,17 +18,25 @@ struct WindowToolbar: View {
     static let height: CGFloat = 52
     /// The close, minimise and zoom buttons, which the header clears once the sidebar no longer sits under them.
     private static let windowButtons: CGFloat = 90
-    /// Reserved width keeps the mode switcher steady across pages. The last row needs only its own controls.
-    @State private var trailingReserve: CGFloat = 0
+    /// The narrowest column with room for this Mac's name beside every mode's name and a full search field.
+    private static let hostFrom: CGFloat = 1000
+    /// Room kept for the trailing controls whatever page is open, so the header does not change with the pages opened before.
+    /// Search, two page actions and Terminal; a page with more takes what it needs.
+    private var trailingReserve: CGFloat {
+        let search = width < ToolbarTrailing.foldBelow ? Control.height : ToolbarTrailing.searchWidth
+        return search + 3 * (Control.height + Space.s)
+    }
     /// Search state lives here, not in the row: `ViewThatFits` keeps one copy of each row, so state inside a row is
     /// lost whenever the header changes rows, and opening the search is itself what widens the header.
     @FocusState private var searchFocused: Bool
     @State private var searchOpen = false
 
     var body: some View {
-        // The fullest header that fits: all names, then only the selected mode and page named, then icons only.
+        // The fullest header that fits: this Mac and all names, all names, then only the selected mode and page named, then icons only.
         // Measured, not a width threshold: what fits depends on the page's actions and on whether the sidebar is hidden.
         ViewThatFits(in: .horizontal) {
+            // By width alone, so this Mac's name does not come and go between pages and modes.
+            if width >= Self.hostFrom { row(compact: false, host: true) }
             row(compact: false)
             row(compact: true)
             // Keep the buttons at both ends while the search field gives up space.
@@ -37,11 +45,11 @@ struct WindowToolbar: View {
         .frame(width: width, height: Self.height, alignment: .leading)
     }
 
-    private func row(compact: Bool, tight: Bool = false) -> some View {
+    private func row(compact: Bool, host: Bool = false, tight: Bool = false) -> some View {
         HStack(spacing: Space.m) {
             // With the sidebar shown its toggle sits at the right end of the sidebar; hidden, it comes here.
             if sidebarHidden { SidebarToggle(hidden: true, action: toggleSidebar) }
-            if !compact {
+            if host {
                 HostChip(env: env)
                     .fixedSize()
                     .help(env.sidebarStatusText)
@@ -55,9 +63,6 @@ struct WindowToolbar: View {
             Spacer(minLength: Space.m)
             ToolbarTrailing(env: env, terminal: terminal, pageActions: pageActions, windowWidth: width, compact: compact, tight: tight,
                             searchFocused: $searchFocused, searchOpen: $searchOpen)
-                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { measured in
-                    if measured > trailingReserve { trailingReserve = measured }
-                }
                 .frame(minWidth: tight ? nil : trailingReserve, alignment: .trailing)
         }
         .padding(.leading, sidebarHidden ? Self.windowButtons : Space.toolbarInset)
@@ -93,9 +98,9 @@ private struct ToolbarTrailing: View {
     var searchFocused: FocusState<Bool>.Binding
     /// The folded search was opened; it folds again once it loses focus while empty.
     @Binding var searchOpen: Bool
-    private static let searchWidth: CGFloat = 220
+    static let searchWidth: CGFloat = 220
     /// Below this column width the header has no room for the full field.
-    private static let foldBelow: CGFloat = 900
+    static let foldBelow: CGFloat = 900
 
     private var searchFolded: Bool { windowWidth < Self.foldBelow && env.nav.search.isEmpty && !searchOpen }
 

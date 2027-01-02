@@ -25,25 +25,3 @@ enum ModelLibraryColumns {
     static let size: CGFloat = 88
     static func status(compact: Bool) -> CGFloat { compact ? 94 : 106 }
 }
-
-/// Small status light. Pulses while something is in flight; Reduce Motion keeps it still.
-struct ModelStatusDot: View {
-    let color: Color
-    var pulsing = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var dim = false
-
-    var body: some View {
-        Circle().fill(color)
-            .frame(width: 7, height: 7)
-            .opacity(pulsing && dim ? 0.35 : 1)
-            .onAppear { animate(pulsing) }
-            .onChange(of: pulsing) { _, now in animate(now) }
-            .accessibilityHidden(true)
-    }
-
-    private func animate(_ on: Bool) {
-        guard on, !reduceMotion else { dim = false; return }
-        Motion.animate(Motion.heavy.repeatForever(autoreverses: true)) { dim = true }
-    }
-}

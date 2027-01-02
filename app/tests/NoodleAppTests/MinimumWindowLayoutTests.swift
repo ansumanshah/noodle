@@ -6,8 +6,9 @@ import Testing
     /// 680 pt window minus the 240 pt sidebar at its widest.
     private let contentAtMinimumWindow: CGFloat = WorkspaceStyle.minWindowSize.width - 240
 
-    @Test func buildsSplitFitsBesideTheSidebarAtTheMinimumWindow() {
-        #expect(BuildsPage.listMinWidth + BuildsPage.detailMinWidth <= contentAtMinimumWindow)
+    /// Builds, Jobs, GitHub runs, Jenkins, Argo CD, Tools, Tasks, Linux machines and Compose.
+    @Test func everyListAndDetailFitsBesideTheSidebarAtTheMinimumWindow() {
+        #expect(ListPane.minWidth + 1 + ListPane.detailMinWidth <= contentAtMinimumWindow)
     }
 
     /// The image list, a 1 pt divider and the pull panel or inspector.

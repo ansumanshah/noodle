@@ -24,7 +24,7 @@ struct SetupChangesLine: View {
         HStack(spacing: Space.xs) {
             Text(Self.summary).font(.subheadline).foregroundStyle(.secondary)
             Button("See Details") { open.toggle() }
-                .buttonStyle(.link).tint(Color(nsColor: .linkColor)).font(.subheadline)
+                .buttonStyle(.textLink).font(.subheadline)
                 .popover(isPresented: $open) {
                     VStack(alignment: .leading, spacing: Space.s) {
                         ForEach(Self.details, id: \.self) { line in

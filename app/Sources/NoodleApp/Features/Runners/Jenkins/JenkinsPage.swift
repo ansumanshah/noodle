@@ -78,17 +78,9 @@ struct JenkinsPage: View {
     // MARK: Builds
 
     private var list: some View {
-        HSplitView {
-            ScrollView {
-                LazyVStack(spacing: 2) {
-                    ForEach(rows) { build in BuildRow(result: build.result, title: build.name, subtitle: "#\(build.number)", started: build.started, seconds: build.seconds).selectableRow(selected: selectedID == build.id) { selectedID = build.id } }
-                }
-                .padding(Space.s)
-                .selectionKeys(rows.map(\.id), selection: $selectedID)
-            }
-            .frame(minWidth: BuildsPage.listMinWidth, idealWidth: BuildsPage.listMinWidth + 60)
-            detail.frame(minWidth: BuildsPage.detailMinWidth, maxWidth: .infinity, maxHeight: .infinity)
-        }
+        ListDetail(ids: rows.map(\.id), selection: $selectedID) {
+            ForEach(rows) { build in BuildRow(result: build.result, title: build.name, subtitle: "#\(build.number)", started: build.started, seconds: build.seconds).selectableRow(selected: selectedID == build.id) { selectedID = build.id } }
+        } detail: { detail }
     }
 
     @ViewBuilder private var detail: some View {
@@ -96,9 +88,9 @@ struct JenkinsPage: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: Space.panel) {
                     HStack(spacing: Space.s) {
-                        Text(build.name).font(.title2.weight(.semibold)).lineLimit(2).accessibilityAddTraits(.isHeader)
+                        DetailTitle(build.name)
                         Spacer()
-                        if let url = store.server.flatMap({ JenkinsClient($0).page(build) }) { Link("Open in Jenkins", destination: url).font(.callout) }
+                        if let url = store.server.flatMap({ JenkinsClient($0).page(build) }) { Link("Open in Jenkins", destination: url).fixedSize() }
                     }
                     Text(verbatim: "#\(build.number) · \(build.result.word) · \(RunnerRows.duration(build.seconds))").font(.callout).foregroundStyle(.secondary)
                     Text("Log").font(.headline)
@@ -107,7 +99,7 @@ struct JenkinsPage: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .box(padding: Space.m)
                 }
-                .padding(Space.page)
+                .detailPadding()
             }
         } else {
             EmptyState(symbol: Route.jenkins.symbol, title: String(localized: "Select a build"), message: "", compact: true)

@@ -116,7 +116,7 @@ struct PortRow: View {
                     Label(name?.host ?? "localhost:\(port.publicPort ?? 0)", systemImage: "arrow.up.forward.square")
                         .labelStyle(.titleAndIcon)
                 }
-                .buttonStyle(.link)
+                .buttonStyle(.textLink)
                 .help("Open \(url.absoluteString)")
             } else {
                 Text(port.publicPort == nil ? "not published" : "localhost:\(String(port.publicPort ?? 0))").foregroundStyle(.tertiary)

@@ -57,7 +57,7 @@ struct ProjectsCard: View {
                 }
                 if all.count > cap {
                     Button("Show All \(all.count)") { env.nav.selectedProject = nil; env.nav.route = .containers }
-                        .buttonStyle(.link)
+                        .buttonStyle(.textLink)
                 }
             }
         }

@@ -26,10 +26,10 @@ struct LinuxMachinesCreateSheet: View {
         VStack(alignment: .leading, spacing: 20) {
             Text("New Machine").font(.title2.weight(.semibold))
             Form {
-                Picker("Distribution", selection: $distro) {
-                    Text("Ubuntu 24.04").tag("ubuntu")
-                    Text("Alpine 3.22").tag("alpine")
-                }.pickerStyle(.segmented)
+                LabeledContent("Distribution") {
+                    FilterChips(items: ["ubuntu", "alpine"], selection: $distro) { $0 == "ubuntu" ? "Ubuntu 24.04" : "Alpine 3.22" }
+                        .accessibilityElement(children: .contain).accessibilityLabel("Distribution")
+                }
                 TextField("Name", text: $name, prompt: Text("dev"))
                 if nameTaken {
                     Text("A machine named \(name) already exists.").font(.subheadline).foregroundStyle(Status.warningInk)

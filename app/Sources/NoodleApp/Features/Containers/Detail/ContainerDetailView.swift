@@ -32,7 +32,7 @@ struct ContainerDetailView: View {
         return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(container.name).font(.title3.weight(.semibold)).lineLimit(2)
+                    DetailTitle(container.name)
                     if !container.image.isEmpty {
                         Text(container.image).font(.callout).foregroundStyle(.secondary).lineLimit(1)
                     }
@@ -43,17 +43,17 @@ struct ContainerDetailView: View {
                     .labelStyle(.iconOnly).buttonStyle(.borderless).hoverFill().tint(.primary).help("Close details")
             }
             HStack(spacing: 8) {
-                StatePill(state: container.state, pending: env.containers.pending[container.id])
+                StateLabel(state: container.state, pending: env.containers.pending[container.id])
                 if let name = env.containers.names.link(for: container) {
                     Button { NSWorkspace.shared.open(name.url) } label: {
                         Label(String(name.host), systemImage: "arrow.up.forward.square")
                     }
-                    .buttonStyle(.link).help("Open \(name.url.absoluteString)")
+                    .buttonStyle(.textLink).help("Open \(name.url.absoluteString)")
                 } else if let port = container.openablePorts.first, let url = port.url {
                     Button { NSWorkspace.shared.open(url) } label: {
                         Label(String(":\(port.publicPort ?? 0)"), systemImage: "arrow.up.forward.square")
                     }
-                    .buttonStyle(.link).help("Open \(url.absoluteString)")
+                    .buttonStyle(.textLink).help("Open \(url.absoluteString)")
                 }
                 Spacer(minLength: 0)
                 Button("Open Shell", systemImage: "terminal") { ContainerActions.openInTerminal(env: env, id: container.id) }

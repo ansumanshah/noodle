@@ -33,7 +33,7 @@ struct ToolRulesView: View {
                 }
                 add
             }
-            .padding(Space.page)
+            .detailPadding()
         }
         .motion(Motion.standard, value: rules.rules)
     }
@@ -42,12 +42,15 @@ struct ToolRulesView: View {
         HStack(spacing: Space.m) {
             Text(rule.title(server)).font(rule.isCommand ? .callout.monospaced() : .callout).lineLimit(1).truncationMode(.middle).help(rule.title(server))
             Spacer(minLength: 0)
-            Picker("Answer for \(rule.title(server))", selection: Binding(get: { rule.answer }, set: { rules.set($0, rule.action, in: rule.folder) })) {
-                Text("Allow").tag(ToolRule.Answer.allow)
-                Text("Ask").tag(ToolRule.Answer.ask)
-                Text("Never").tag(ToolRule.Answer.never)
+            FilterChips(items: [ToolRule.Answer.allow, .ask, .never],
+                        selection: Binding(get: { rule.answer }, set: { rules.set($0, rule.action, in: rule.folder) })) { answer in
+                switch answer {
+                case .allow: String(localized: "Allow")
+                case .ask: String(localized: "Ask")
+                case .never: String(localized: "Never")
+                }
             }
-            .pickerStyle(.segmented).labelsHidden().fixedSize()
+            .accessibilityElement(children: .contain).accessibilityLabel("Answer for \(rule.title(server))")
             Button("Forget \(rule.title(server))", systemImage: "xmark.circle.fill") { rules.remove { $0.id == rule.id } }
                 .labelStyle(.iconOnly).buttonStyle(.plain).foregroundStyle(.secondary).help("Forget this answer")
         }

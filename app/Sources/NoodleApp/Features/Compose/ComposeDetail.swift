@@ -26,7 +26,7 @@ struct ComposeDetail: View {
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: Space.s) {
                 HStack {
-                    Text(project.name).font(.title3.weight(.semibold)).lineLimit(1)
+                    DetailTitle(project.name, lines: 1)
                     if showCount {
                         Text("\(project.runningCount) of \(project.containers.count) running")
                             .font(.callout.monospacedDigit()).foregroundStyle(project.countColor).lineLimit(1)
@@ -58,7 +58,7 @@ struct ComposeDetail: View {
                 }
                 .labelStyle(.iconOnly).buttonStyle(.iconAction)
             }
-            .padding(Space.m)
+            .padding(.horizontal, Space.page).padding(.vertical, Space.m)
             Divider()
             ZStack {
                 switch tab {

@@ -5,8 +5,7 @@ struct ContainerListView: View {
     @Binding var statusFilter: ContainerStatusFilter
     let open: (String) -> Void
     @State private var collapsed: Set<String> = []
-    /// Row inset inside the inset list, so row text lines up with card content on other pages (page + panel).
-    private static let inset: CGFloat = 21
+    private static let inset = Space.listMargin
 
     var body: some View {
         @Bindable var nav = env.nav
@@ -42,7 +41,7 @@ struct ContainerListView: View {
                                 }
                             }
                             .listRowSeparator(.hidden)
-                            .listRowInsets(EdgeInsets(top: 0, leading: Self.inset, bottom: 0, trailing: Self.inset - Space.s))
+                            .listRowInsets(EdgeInsets(top: 0, leading: Self.inset, bottom: 0, trailing: Self.inset))
                             if !collapsed.contains(group.id) {
                                 ForEach(group.containers) { c in
                                     ContainerRow(env: env, container: c, pending: env.containers.pending[c.id],

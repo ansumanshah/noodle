@@ -56,11 +56,11 @@ struct ArgoRow: View {
     let app: ArgoApp
     var isSyncing = false
 
-    private var look: (symbol: String, tint: Color) {
-        if isSyncing || app.health == "Progressing" { return ("circle.dotted", .secondary) }
-        if app.health == "Degraded" || app.health == "Missing" { return ("xmark.circle.fill", Status.errorInk) }
-        if app.sync == "OutOfSync" { return ("exclamationmark.circle.fill", Status.warningInk) }
-        return app.health == "Healthy" ? ("checkmark.circle.fill", Status.runningInk) : ("minus.circle.fill", .secondary)
+    private var result: ResultGlyph.Result {
+        if isSyncing || app.health == "Progressing" { return .running }
+        if app.health == "Degraded" || app.health == "Missing" { return .failed }
+        if app.sync == "OutOfSync" { return .warning }
+        return app.health == "Healthy" ? .passed : .stopped
     }
     private var words: String {
         isSyncing ? String(localized: "Syncing…") : "\(app.syncWord) · \(app.health)"
@@ -68,12 +68,10 @@ struct ArgoRow: View {
 
     var body: some View {
         HStack(spacing: Space.s) {
-            Image(systemName: look.symbol).foregroundStyle(look.tint).imageScale(.large)
-                .symbolEffect(.rotate, isActive: isSyncing).accessibilityHidden(true)
-            Text(app.name).truncationMode(.middle)
+            ResultGlyph(result: result).accessibilityHidden(true)
+            RowText(title: app.name, detail: words, cut: .middle).contentTransition(.opacity)
             Spacer(minLength: Space.xs)
-            Text(words).foregroundStyle(.secondary).contentTransition(.opacity)
-            Text(app.revision).font(.callout.monospaced()).unhyphenated().foregroundStyle(.secondary).frame(width: 72, alignment: .trailing)
+            Text(app.revision).font(.callout.monospaced()).unhyphenated().foregroundStyle(.secondary).fixedSize()
         }
         .lineLimit(1)
         .accessibilityElement(children: .combine)

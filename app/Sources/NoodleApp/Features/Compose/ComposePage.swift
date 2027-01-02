@@ -32,14 +32,14 @@ struct ComposePage: View {
                     HStack(spacing: 0) {
                         if selected == nil || all.count > 1 {
                             list(shown, selection: $nav.selectedProject)
-                                .frame(minWidth: ComposeMetrics.listMinWidth, maxWidth: selected == nil ? .infinity : ComposeMetrics.listBesideWidth,
+                                .frame(minWidth: ListPane.minWidth, maxWidth: selected == nil ? .infinity : ListPane.width,
                                        maxHeight: .infinity)
                             if selected != nil { Divider() }
                         }
                         if let selected {
                             ComposeDetail(env: env, project: selected, checkout: checkout(selected), showCount: all.count == 1) { nav.selectedProject = nil }
                                 .id(selected.id)
-                                .frame(minWidth: ComposeMetrics.detailMinWidth, maxWidth: .infinity, maxHeight: .infinity)
+                                .frame(minWidth: ListPane.detailMinWidth, maxWidth: .infinity, maxHeight: .infinity)
                                 .background(WorkspaceStyle.content)
                                 .transition(.slide(from: .trailing))
                         }
@@ -94,7 +94,7 @@ struct ComposePage: View {
                        compact: env.nav.selectedProject != nil)
                 .tag(project.id)
                 .listRowSeparator(.hidden)
-                .listRowInsets(EdgeInsets(top: 0, leading: Space.m, bottom: 0, trailing: Space.m))
+                .listRowInsets(EdgeInsets(top: 0, leading: Space.listMargin, bottom: 0, trailing: Space.listMargin))
         }
     }
 }

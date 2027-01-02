@@ -35,7 +35,7 @@ struct TaskDetail: View {
                 refused
                 if let changes { review(changes) }
             }
-            .padding(Space.page)
+            .detailPadding()
         }
         .task(id: task.endedAt) { if !isRunning, !store.demo { changes = await store.changes(task.id) } }
         .motion(Motion.standard, value: changes)
@@ -49,7 +49,7 @@ struct TaskDetail: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: Space.s) {
-            Text(task.task).font(.title3.weight(.semibold)).lineLimit(6).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+            DetailTitle(task.task, lines: 6).fixedSize(horizontal: false, vertical: true)
             Text("\((task.folder as NSString).abbreviatingWithTildeInPath) · \(task.startedAt.formatted(date: .abbreviated, time: .shortened))")
                 .font(.callout).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
             // The status and the buttons take two rows when a narrow window cannot hold both on one.
@@ -65,7 +65,7 @@ struct TaskDetail: View {
     }
 
     @ViewBuilder private var statusLine: some View {
-        Label(store.status(task), systemImage: "circle.fill").labelStyle(TaskStatusLabelStyle(color: store.color(task)))
+        Label(store.status(task), systemImage: "circle.fill").labelStyle(TaskStatusLabelStyle(color: store.color(task))).fixedSize()
         if isRunning { Text(task.startedAt, style: .timer).monospacedDigit().foregroundStyle(.secondary).accessibilityLabel("Running for") }
         Text(cost).foregroundStyle(.secondary)
     }
@@ -162,6 +162,6 @@ struct TaskDetail: View {
 private struct TaskStatusLabelStyle: LabelStyle {
     let color: Color
     func makeBody(configuration: Configuration) -> some View {
-        HStack(spacing: Space.xs) { ModelStatusDot(color: color); configuration.title }
+        HStack(spacing: Space.xs) { StatusDot(color: color); configuration.title }
     }
 }

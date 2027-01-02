@@ -38,11 +38,8 @@ struct LinuxMachinesPage: View {
                            command: "noodle machine create dev --distro ubuntu",
                            action: (String(localized: "New Machine"), store.busy, { showingCreate = true }))
             } else {
-                HStack(spacing: 0) {
-                    list.frame(minWidth: 190, idealWidth: 260, maxWidth: 300)
-                    Divider()
-                    detail.frame(minWidth: 220, maxWidth: .infinity, maxHeight: .infinity).background(WorkspaceStyle.content)
-                }
+                ListDetail(ids: rows.map(\.id), selection: Binding(get: { selection }, set: { selection = $0 })) { list } detail: { detail }
+                    .overlay { if rows.isEmpty { EmptyState.search(env.nav.search).background(WorkspaceStyle.content) } }
             }
         }
         .pageActions([PageAction(id: "new-machine", title: "New Machine", symbol: "plus", disabled: store.busy) { showingCreate = true }])
@@ -88,20 +85,12 @@ struct LinuxMachinesPage: View {
     private var infoKey: String { "\(selection ?? "")|\(selected?.state ?? "")|\(store.loaded)" }
 
     private var list: some View {
-        ScrollView {
-            LazyVStack(spacing: 2) {
-                ForEach(rows) { machine in
-                    LinuxMachineRow(machine: machine, pending: store.pending[machine.name])
-                        .selectableRow(selected: selection == machine.id) { selection = machine.id }
-                        .contextMenu { LinuxMachineMenu(store: store, machine: machine, env: env, ask: { request = $0 }) { deleting = machine } }
-                        .transition(.row)
-                }
-            }
-            .padding(Space.s)
-            .selectionKeys(rows.map(\.id), selection: Binding(get: { selection }, set: { selection = $0 }))
+        ForEach(rows) { machine in
+            LinuxMachineRow(machine: machine, pending: store.pending[machine.name])
+                .selectableRow(selected: selection == machine.id) { selection = machine.id }
+                .contextMenu { LinuxMachineMenu(store: store, machine: machine, env: env, ask: { request = $0 }) { deleting = machine } }
+                .transition(.row)
         }
-        .background(WorkspaceStyle.content)
-        .overlay { if rows.isEmpty { EmptyState.search(env.nav.search) } }
     }
 
     @ViewBuilder private var detail: some View {
@@ -138,23 +127,7 @@ struct LinuxMachineState: View {
     let pending: String?
 
     static func word(_ state: String) -> String { state == "incomplete" ? String(localized: "Unfinished") : Fmt.state(state) }
-    private var color: Color {
-        switch machine.state {
-        case "running": Status.running
-        case "incomplete": Status.warning
-        default: Color(nsColor: .tertiaryLabelColor)
-        }
-    }
-
     var body: some View {
-        HStack(spacing: 5) {
-            if pending != nil { ProgressView().controlSize(.mini) } else { Circle().fill(color).frame(width: Tile.dot, height: Tile.dot) }
-            Text(pending.map { $0 + "…" } ?? Self.word(machine.state))
-                .foregroundStyle(machine.isRunning && pending == nil ? Status.runningInk : Color.secondary)
-                .contentTransition(.interpolate)
-        }
-        .font(.callout)
-        .motion(Motion.snappy, value: machine.state)
-        .motion(Motion.snappy, value: pending)
+        StateLabel(state: machine.state, pending: pending.map { $0 + "…" }, label: Self.word(machine.state))
     }
 }

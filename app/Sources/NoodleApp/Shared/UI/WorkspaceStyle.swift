@@ -11,6 +11,8 @@ enum WorkspaceStyle {
     static let accent = adaptive(dark: 0.42, light: 0.25)
     static let sidebar = adaptive(dark: 0.066, light: 0.951, warmth: 0.012)
     static let content = adaptive(dark: 0.105, light: 0.991, warmth: 0.006)
+    /// A card on the page: a step away from it in both appearances, opaque, so ink contrast is the same on every card.
+    static let card = adaptive(dark: 0.145, light: 0.968, warmth: 0.008)
 
     /// The four mode tones, defined once for light and dark (each pair is light / dark). `base` for icons and fills,
     /// `soft` for washes behind content, `ink` for text and selection on `soft` or on a `base` tint. Pastels: contrast of
@@ -75,14 +77,6 @@ extension Route {
 extension EnvironmentValues {
     /// The product colour of the page being shown. `DetailRouter` sets it per route.
     @Entry var productTone: WorkspaceStyle.Tone = WorkspaceStyle.brand
-}
-
-extension View {
-    /// A soft product wash fading from the top-leading corner, behind a card or header.
-    func toneWash(_ tone: WorkspaceStyle.Tone, radius: CGFloat = Radius.card) -> some View {
-        background(LinearGradient(colors: [tone.soft, tone.soft.opacity(0)], startPoint: .topLeading, endPoint: .bottomTrailing),
-                   in: .rect(cornerRadius: radius, style: .continuous))
-    }
 }
 
 extension View {

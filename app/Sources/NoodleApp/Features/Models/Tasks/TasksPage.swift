@@ -31,9 +31,7 @@ struct TasksPage: View {
                            secondary: (String(localized: "Use Codex Instead"), { store.setUp(.codex) }))
                     .transition(.opacity)
             } else if let shown {
-                HStack(alignment: .top, spacing: 0) {
-                    list(shown).frame(width: ToolServerMetrics.listWidth)
-                    Divider()
+                ListDetail(ids: store.tasks.map(\.id), selection: $selected) { list(shown) } detail: {
                     TaskDetail(store: store, task: shown, again: { draft = TaskDraft(again: shown) }, remove: { removing = shown }).id(shown.id).transition(.opacity)
                 }
                 .transition(.opacity)
@@ -84,23 +82,14 @@ struct TasksPage: View {
     }
 
     private func list(_ shown: AgentRunMeta) -> some View {
-        ScrollView {
-            VStack(spacing: Space.xxs) {
-                ForEach(store.tasks, id: \.id) { task in
-                    HStack(spacing: Space.s) {
-                        ModelStatusDot(color: store.color(task))
-                        VStack(alignment: .leading, spacing: 0) {
-                            Text(task.task).font(.callout.weight(.medium)).lineLimit(1)
-                            Text("\((task.folder as NSString).lastPathComponent) · \(store.status(task))").font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                        }
-                        Spacer(minLength: 0)
-                    }
-                    .selectableRow(selected: task.id == shown.id) { selected = task.id }
-                }
+        ForEach(store.tasks, id: \.id) { task in
+            HStack(spacing: Space.s) {
+                StatusDot(color: store.color(task))
+                RowText(title: task.task, detail: "\((task.folder as NSString).lastPathComponent) · \(store.status(task))")
+                Spacer(minLength: 0)
             }
-            .padding(Space.s)
+            .selectableRow(selected: task.id == shown.id) { selected = task.id }
         }
-        .selectionKeys(store.tasks.map(\.id), selection: $selected)
     }
 }
 

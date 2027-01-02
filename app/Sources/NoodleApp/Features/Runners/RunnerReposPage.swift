@@ -61,7 +61,7 @@ struct RunnerReposPage: View {
                         Text(repo.macos ? "Linux + macOS" : "Linux")
                         if let last, let url = URL(string: last.url) {
                             Text("·")
-                            Link("\(last.name) \(last.at, format: .relative(presentation: .named))", destination: url).buttonStyle(.link)
+                            Link("\(last.name) \(last.at, format: .relative(presentation: .named))", destination: url).buttonStyle(.textLink)
                         }
                     }
                     .font(.callout).foregroundStyle(.secondary).lineLimit(1)

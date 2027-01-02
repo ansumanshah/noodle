@@ -49,20 +49,12 @@ struct GitHubRunsPage: View {
     }
 
     private var list: some View {
-        HSplitView {
-            ScrollView {
-                LazyVStack(spacing: 2) {
-                    ForEach(rows) { run in
-                        BuildRow(result: run.result, title: run.title.isEmpty ? run.workflow : run.title, subtitle: "\(run.repo.name) · \(run.workflow)", started: run.started, seconds: run.seconds, cut: .tail)
-                            .selectableRow(selected: selectedID == run.id) { selectedID = run.id }
-                    }
-                }
-                .padding(Space.s)
-                .selectionKeys(rows.map(\.id), selection: $selectedID)
+        ListDetail(ids: rows.map(\.id), selection: $selectedID) {
+            ForEach(rows) { run in
+                BuildRow(result: run.result, title: run.title.isEmpty ? run.workflow : run.title, subtitle: "\(run.repo.name) · \(run.workflow)", started: run.started, seconds: run.seconds, cut: .tail)
+                    .selectableRow(selected: selectedID == run.id) { selectedID = run.id }
             }
-            .frame(minWidth: BuildsPage.listMinWidth, idealWidth: RunnerJobMetrics.listWidth, maxWidth: RunnerJobMetrics.listMaxWidth)
-            detail.frame(minWidth: BuildsPage.detailMinWidth, maxWidth: .infinity, maxHeight: .infinity)
-        }
+        } detail: { detail }
     }
 
     @ViewBuilder private var detail: some View {
@@ -73,9 +65,9 @@ struct GitHubRunsPage: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: Space.panel) {
                     HStack(spacing: Space.s) {
-                        Text(run.title.isEmpty ? run.workflow : run.title).font(.title2.weight(.semibold)).lineLimit(2).accessibilityAddTraits(.isHeader)
+                        DetailTitle(run.title.isEmpty ? run.workflow : run.title)
                         Spacer()
-                        if let url = run.url { Link("Open on GitHub", destination: url).font(.callout) }
+                        if let url = run.url { Link("Open on GitHub", destination: url).fixedSize() }
                     }
                     Text(verbatim: "\(run.repo.id) · \(run.workflow) #\(run.number) · \(run.branch) · \(run.result.word)").font(.callout).foregroundStyle(.secondary).textSelection(.enabled)
                     Text("Jobs").font(.headline)
@@ -85,7 +77,7 @@ struct GitHubRunsPage: View {
                     } else { Text("Loading…").foregroundStyle(.secondary) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(Space.page)
+                .detailPadding()
             }
         } else {
             EmptyState(symbol: Route.githubRuns.symbol, title: String(localized: "Select a run"), message: "", compact: true)

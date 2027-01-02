@@ -84,7 +84,7 @@ struct MachinesCard: View {
                     .accessibilityLabel("Open shell in \(first.name)")
             }
             if store.items.count > cap {
-                Button("Show All \(store.items.count)") { env.nav.open(.route(.machines)) }.buttonStyle(.link)
+                Button("Show All \(store.items.count)") { env.nav.open(.route(.machines)) }.buttonStyle(.textLink)
             }
         }
         .motion(Motion.standard, value: store.items.map(\.state))

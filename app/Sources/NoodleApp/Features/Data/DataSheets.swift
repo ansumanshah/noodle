@@ -35,7 +35,7 @@ struct DataConnectSheet: View {
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 TextField("User name", text: $user).textFieldStyle(.roundedBorder).disabled(job != nil)
                 SecureField("Password", text: $password).textFieldStyle(.roundedBorder).disabled(job != nil)
-                Button("Enter an Address") { review = .init(); resetLogin() }.buttonStyle(.link).disabled(job != nil)
+                Button("Enter an Address") { review = .init(); resetLogin() }.buttonStyle(.textLink).disabled(job != nil)
             } else {
                 VStack(alignment: .leading, spacing: Space.xs) {
                     SecureField("Database address", text: $address, prompt: Text("postgres://name:password@host:5432/database")).textFieldStyle(.roundedBorder)
@@ -47,7 +47,7 @@ struct DataConnectSheet: View {
                     HStack(spacing: Space.m) {
                         Button("Choose a SQLite File…") { importing = false; choosing = true }
                         Button("Import from DataGrip or DBeaver…") { importing = true; choosing = true }
-                    }.buttonStyle(.link).font(.callout).disabled(job != nil)
+                    }.buttonStyle(.textLink).font(.callout).disabled(job != nil)
                 }
             }
             let notice: LocalizedStringKey = servers.isEmpty
@@ -182,7 +182,7 @@ struct DataKeyField: View {
                 HStack(spacing: Control.gap) {
                     Label("Uses the Anthropic API key in your Keychain", systemImage: "key").font(.callout)
                     Spacer(minLength: 0)
-                    Button("Replace…") { replacing = true }.buttonStyle(.link)
+                    Button("Replace…") { replacing = true }.buttonStyle(.textLink)
                 }
             } else {
                 let title: LocalizedStringKey = optional && !replacing ? "Anthropic API key (optional)" : "Anthropic API key"

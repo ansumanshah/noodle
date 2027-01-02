@@ -1,55 +1,86 @@
 import SwiftUI
 
-struct StateDot: View {
-    let state: String
-    var size: CGFloat = 8
+/// The one light for something that runs or does not. What finished with a result has a `ResultGlyph` instead.
+/// `pulsing` is for work in flight; Reduce Motion keeps it still.
+struct StatusDot: View {
+    let color: Color
+    var size = Tile.dot
+    var pulsing = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var dim = false
+
     var body: some View {
-        Circle()
-            .fill(color)
+        Circle().fill(color)
             .frame(width: size, height: size)
-            .motion(Motion.snappy, value: state)
+            .opacity(pulsing && dim ? 0.35 : 1)
+            .motion(Motion.snappy, value: color)
+            .onAppear { animate(pulsing) }
+            .onChange(of: pulsing) { _, now in animate(now) }
             .accessibilityHidden(true)
     }
-    private var color: Color {
+
+    private func animate(_ on: Bool) {
+        guard on, !reduceMotion else { dim = false; return }
+        Motion.animate(Motion.heavy.repeatForever(autoreverses: true)) { dim = true }
+    }
+}
+
+/// The same light from an engine's own state word.
+struct StateDot: View {
+    let state: String
+    var size = Tile.dot
+    var body: some View { StatusDot(color: Self.color(state), size: size) }
+
+    static func color(_ state: String) -> Color {
         switch state {
         case "running": Status.running
         case "dead", "failed": Status.error
-        default: .gray
+        case "incomplete": Status.warning
+        default: Status.idle
         }
     }
 }
 
-struct StatePill: View {
+/// How a job, build or step ended: a shape and a colour, so it reads without either one.
+struct ResultGlyph: View {
+    enum Result { case none, waiting, running, passed, warning, failed, stopped }
+    let result: Result
+
+    private var look: (symbol: String, tint: Color) {
+        switch result {
+        case .none: ("circle", .secondary)
+        case .waiting: ("clock", .secondary)
+        case .running: ("circle.dotted", .secondary)
+        case .passed: ("checkmark.circle.fill", Status.runningInk)
+        case .warning: ("exclamationmark.circle.fill", Status.warningInk)
+        case .failed: ("xmark.circle.fill", Status.errorInk)
+        case .stopped: ("minus.circle.fill", .secondary)
+        }
+    }
+
+    var body: some View {
+        Image(systemName: look.symbol).foregroundStyle(look.tint).imageScale(.large)
+            .symbolEffect(.rotate, isActive: result == .running)
+    }
+}
+
+/// The dot and its word, wherever a state is spelled out.
+struct StateLabel: View {
     let state: String
     var pending: String?
     /// Words to show when `state` is not one `Fmt.state` knows; the colour still follows `state`.
     var label: String?
     var body: some View {
-        HStack(spacing: 5) {
-            if pending != nil { ProgressView().controlSize(.mini) } else { StateDot(state: state, size: 6) }
+        HStack(spacing: Space.xs) {
+            if pending != nil { ProgressView().controlSize(.mini) } else { StateDot(state: state) }
             Text(pending ?? label ?? Fmt.state(state)).contentTransition(.interpolate)
                 .foregroundStyle(pending == nil && state == "running" ? AnyShapeStyle(Status.runningInk)
                                  : pending == nil && (state == "dead" || state == "failed") ? AnyShapeStyle(Status.errorInk)
                                  : AnyShapeStyle(.secondary))
         }
-        .font(.caption.weight(.medium))
-        .padding(.horizontal, Space.s).padding(.vertical, Space.xxs)
-        .background(tint.opacity(0.12), in: Capsule())
+        .font(.callout)
         .motion(Motion.snappy, value: pending)
         .motion(Motion.snappy, value: state)
-    }
-}
-
-/// A page or pane with nothing to show. Centred a little above the middle, with a tinted symbol tile, one line of
-/// guidance, an optional copyable command and up to two buttons. `compact` is for detail panes and search misses.
-extension StatePill {
-    fileprivate var tint: Color {
-        guard pending == nil else { return .secondary }
-        switch state {
-        case "running": return Status.running
-        case "dead", "failed": return Status.error
-        default: return .secondary
-        }
     }
 }
 
@@ -58,6 +89,8 @@ extension EnvironmentValues {
     @Entry var docsURL: URL?
 }
 
+/// A page or pane with nothing to show. Centred a little above the middle, with a tinted symbol tile, one line of
+/// guidance, an optional copyable command and up to two buttons. `compact` is for detail panes and search misses.
 struct EmptyState: View {
     let symbol: String
     let title: String
@@ -131,8 +164,7 @@ struct EmptyState: View {
             .font(.system(size: compact ? 17 : 24, weight: .medium))
             .foregroundStyle(tint)
             .frame(width: side, height: side)
-            .glassSurface(radius: compact ? 10 : 14)
-            .background(fill, in: .rect(cornerRadius: compact ? 10 : 14, style: .continuous))
+            .background(fill, in: .rect(cornerRadius: compact ? Radius.panel : Radius.card, style: .continuous))
             .accessibilityHidden(true)
     }
 
@@ -165,8 +197,8 @@ struct ErrorBanner: View {
                 .foregroundStyle(.secondary)
         }
         .padding(.horizontal, Space.panel).padding(.vertical, Space.s)
-        .glassSurface(radius: Radius.card)
         .errorSurface()
+        .background(WorkspaceStyle.content, in: .rect(cornerRadius: Radius.card, style: .continuous))
         .shadow(color: .black.opacity(0.12), radius: 10, y: 3)
         .padding(Space.s)
         .transition(.slide(from: .top))

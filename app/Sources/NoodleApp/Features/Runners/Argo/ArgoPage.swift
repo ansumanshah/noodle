@@ -63,17 +63,9 @@ struct ArgoPage: View {
     }
 
     private var list: some View {
-        HSplitView {
-            ScrollView {
-                LazyVStack(spacing: 2) {
-                    ForEach(rows) { app in ArgoRow(app: app).frame(minHeight: RowSize.height - 2 * Space.xxs).selectableRow(selected: selectedID == app.id) { selectedID = app.id } }
-                }
-                .padding(Space.s)
-                .selectionKeys(rows.map(\.id), selection: $selectedID)
-            }
-            .frame(minWidth: BuildsPage.listMinWidth, idealWidth: BuildsPage.listMinWidth + 60)
-            detail.frame(minWidth: BuildsPage.detailMinWidth, maxWidth: .infinity, maxHeight: .infinity)
-        }
+        ListDetail(ids: rows.map(\.id), selection: $selectedID) {
+            ForEach(rows) { app in ArgoRow(app: app).frame(minHeight: RowSize.height - 2 * Space.xxs).selectableRow(selected: selectedID == app.id) { selectedID = app.id } }
+        } detail: { detail }
     }
 
     @ViewBuilder private var detail: some View {
@@ -81,9 +73,9 @@ struct ArgoPage: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: Space.panel) {
                     HStack(spacing: Space.s) {
-                        Text(app.name).font(.title2.weight(.semibold)).lineLimit(2).accessibilityAddTraits(.isHeader)
+                        DetailTitle(app.name)
                         Spacer()
-                        if let url = store.server?.page(app) { Link("Open in Argo CD", destination: url).font(.callout) }
+                        if let url = store.server?.page(app) { Link("Open in Argo CD", destination: url).fixedSize() }
                     }
                     if !app.problem.isEmpty {
                         Label(app.problem, systemImage: "exclamationmark.triangle.fill").foregroundStyle(Status.warningInk).textSelection(.enabled)
@@ -97,7 +89,7 @@ struct ArgoPage: View {
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(Space.page)
+                .detailPadding()
             }
         } else {
             EmptyState(symbol: Route.argo.symbol, title: String(localized: "Select an application"), message: "", compact: true)

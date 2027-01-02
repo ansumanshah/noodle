@@ -57,7 +57,7 @@ struct LinuxMachineDetail: View {
             Divider().padding(.top, Space.m)
             actions.padding(.top, Space.m)
         }
-        .padding(Space.page)
+        .detailPadding()
         .motion(Motion.snappy, value: machine.state)
         .motion(Motion.standard, value: info)
     }
@@ -65,7 +65,7 @@ struct LinuxMachineDetail: View {
     private var header: some View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(machine.name).font(.title2.weight(.semibold)).lineLimit(1)
+                DetailTitle(machine.name, lines: 1)
                 Text(machine.subtitle).font(.callout).foregroundStyle(.secondary)
                 LinuxMachineState(machine: machine, pending: pending).padding(.top, 2)
             }

@@ -1,0 +1,55 @@
+import SwiftUI
+
+/// A list beside what is selected in it. Every such page has the same list width, the same edges and the same first line.
+struct ListDetail<ID: Hashable, Rows: View, Detail: View>: View {
+    /// The rows' ids in order, for Up and Down.
+    let ids: [ID]
+    @Binding var selection: ID?
+    /// `selectableRow`s.
+    @ViewBuilder var rows: Rows
+    @ViewBuilder var detail: Detail
+
+    var body: some View {
+        HSplitView {
+            ScrollView {
+                LazyVStack(spacing: Space.xxs) { rows }
+                    .padding(.horizontal, Space.rowMargin).padding(.vertical, Space.s)
+                    .selectionKeys(ids, selection: $selection)
+            }
+            .frame(minWidth: ListPane.minWidth, idealWidth: ListPane.width, maxWidth: ListPane.width, maxHeight: .infinity)
+            detail.frame(minWidth: ListPane.detailMinWidth, maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+}
+
+/// Two lines in a `ListDetail` row: what it is, and one thing about it.
+struct RowText: View {
+    let title: String
+    let detail: String
+    var cut = Text.TruncationMode.tail
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title).truncationMode(cut).help(title)
+            Text(detail).font(.callout).foregroundStyle(.secondary).monospacedDigit()
+        }
+        .lineLimit(1)
+    }
+}
+
+/// The name of what is selected, the same size on every page.
+struct DetailTitle: View {
+    let text: String
+    var lines = 2
+
+    init(_ text: String, lines: Int = 2) { (self.text, self.lines) = (text, lines) }
+
+    var body: some View {
+        Text(text).font(.title2.weight(.semibold)).lineLimit(lines).textSelection(.enabled).accessibilityAddTraits(.isHeader)
+    }
+}
+
+extension View {
+    /// The margins of a detail. Its first line sits level with the first row of the list beside it.
+    func detailPadding() -> some View { padding([.horizontal, .bottom], Space.page).padding(.top, Space.m) }
+}

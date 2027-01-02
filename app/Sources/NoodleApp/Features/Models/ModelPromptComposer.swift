@@ -405,7 +405,7 @@ extension ModelPromptComposer {
             Image(systemName: "cpu").font(.callout.weight(.medium)).foregroundStyle(.secondary).accessibilityHidden(true)
             Text(modelName).font(.callout.weight(.medium)).lineLimit(1).truncationMode(.middle)
                 .frame(maxWidth: 170, alignment: .leading).fixedSize(horizontal: true, vertical: false)
-            ModelStatusDot(color: modelReady ? Status.running : Color.secondary.opacity(0.5))
+            StatusDot(color: modelReady ? Status.running : Color.secondary.opacity(0.5))
             // The same cue as the toolbar picker, so the chip reads as a menu.
             if menu { Image(systemName: "chevron.up.chevron.down").font(.caption2).foregroundStyle(.secondary).accessibilityHidden(true) }
         }

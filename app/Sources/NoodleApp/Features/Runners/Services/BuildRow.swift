@@ -18,20 +18,17 @@ extension BuildResult {
 struct BuildGlyph: View {
     let result: BuildResult
 
-    private var look: (symbol: String, tint: Color) {
+    private var shown: ResultGlyph.Result {
         switch result {
-        case .waiting: ("clock", .secondary)
-        case .running: ("circle.dotted", .secondary)
-        case .passed: ("checkmark.circle.fill", Status.runningInk)
-        case .unstable: ("exclamationmark.circle.fill", Status.warningInk)
-        case .failed: ("xmark.circle.fill", Status.errorInk)
-        case .stopped, .unknown: ("minus.circle.fill", .secondary)
+        case .waiting: .waiting
+        case .running: .running
+        case .passed: .passed
+        case .unstable: .warning
+        case .failed: .failed
+        case .stopped, .unknown: .stopped
         }
     }
-    var body: some View {
-        Image(systemName: look.symbol).foregroundStyle(look.tint).imageScale(.large)
-            .symbolEffect(.rotate, isActive: result == .running).accessibilityLabel(result.word)
-    }
+    var body: some View { ResultGlyph(result: shown).accessibilityLabel(result.word) }
 }
 
 /// One build or run in a list, wherever it ran.
@@ -46,17 +43,13 @@ struct BuildRow: View {
     var body: some View {
         HStack(spacing: Space.s) {
             BuildGlyph(result: result)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).truncationMode(cut)
-                Text(subtitle).font(.callout).foregroundStyle(.secondary).monospacedDigit()
-            }
-            .lineLimit(1)
+            RowText(title: title, detail: subtitle, cut: cut)
             Spacer(minLength: Space.xs)
             VStack(alignment: .trailing, spacing: 2) {
                 Text(started, format: .relative(presentation: .named, unitsStyle: .abbreviated))
                 Text(result == .waiting ? "" : RunnerRows.duration(seconds)).monospacedDigit()
             }
-            .font(.callout).foregroundStyle(.secondary).lineLimit(1)
+            .font(.callout).foregroundStyle(.secondary).fixedSize()
         }
     }
 }

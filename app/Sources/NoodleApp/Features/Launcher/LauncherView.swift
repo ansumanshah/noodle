@@ -52,7 +52,7 @@ struct LauncherView: View {
         }
         .padding(Space.panel)
         .frame(width: LauncherMetrics.width)
-        .glassSurface(radius: Radius.card, tint: WorkspaceStyle.models.base)
+        .background(WorkspaceStyle.content, in: .rect(cornerRadius: Radius.card, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
             .strokeBorder(WorkspaceStyle.models.border, lineWidth: Control.hairline))
         .shadow(color: .black.opacity(0.14), radius: Space.panel, y: Space.xxs)

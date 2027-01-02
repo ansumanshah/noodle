@@ -48,13 +48,12 @@ struct OverviewPage: View {
             .frame(maxWidth: .infinity, alignment: .topLeading)
             .motion(Motion.standard, value: layoutKey)
         }
-        .background { wash }
         .background(WorkspaceStyle.content)
         // The same stopped state every Containers section shows, centred over the page.
         .overlay {
             if case .down(let message) = env.connection.phase {
                 DaemonDownView(env: env, message: message)
-                    .background { wash }.background(WorkspaceStyle.content)
+                    .background(WorkspaceStyle.content)
                     .transition(.opacity)
             }
         }
@@ -86,24 +85,6 @@ struct OverviewPage: View {
     }
 
     // MARK: layout
-
-    /// Containers-teal washes, fixed behind the scroll.
-    private var wash: some View {
-        GeometryReader { proxy in
-            let side = max(proxy.size.width, proxy.size.height)
-            ZStack {
-                glow(WorkspaceStyle.containers, at: UnitPoint(x: 0.12, y: 0.08), radius: side * 0.5)
-                glow(WorkspaceStyle.containers, at: UnitPoint(x: 0.9, y: 0.04), radius: side * 0.4)
-                glow(WorkspaceStyle.containers, at: UnitPoint(x: 0.3, y: 0.85), radius: side * 0.5)
-            }
-        }
-        .ignoresSafeArea()
-        .accessibilityHidden(true)
-    }
-
-    private func glow(_ tone: WorkspaceStyle.Tone, at center: UnitPoint, radius: CGFloat) -> some View {
-        RadialGradient(colors: [tone.soft.opacity(0.8), tone.soft.opacity(0)], center: center, startRadius: 0, endRadius: radius)
-    }
 
     private var wide: some View {
         VStack(spacing: 20) {

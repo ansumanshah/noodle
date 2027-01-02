@@ -21,13 +21,9 @@ struct RunnerJobsPage: View {
             } else if ids.isEmpty {
                 EmptyState.search(env.nav.search)
             } else {
-                HSplitView {
-                    ScrollView {
-                        RunnerJobList(live: live, done: rows, selectedID: $selectedID)
-                    }
-                    .frame(minWidth: BuildsPage.listMinWidth, idealWidth: RunnerJobMetrics.listWidth, maxWidth: RunnerJobMetrics.listMaxWidth)
-                    detail.frame(minWidth: BuildsPage.detailMinWidth, maxWidth: .infinity, maxHeight: .infinity)
-                }
+                ListDetail(ids: ids, selection: $selectedID) {
+                    RunnerJobList(live: live, done: rows, selectedID: $selectedID)
+                } detail: { detail }
             }
         }
         .pageSummary(ids.isEmpty ? nil : Fmt.count(ids.count, "job"))
@@ -72,44 +68,34 @@ struct RunnerJobList: View {
     private var rows: [Row] { live.map(Row.live) + done.map(Row.done) }
 
     var body: some View {
-        LazyVStack(spacing: Space.xxs) {
-            ForEach(rows) { item in
-                Group {
-                    switch item {
-                    case .live(let runner): liveRow(runner)
-                    case .done(let job): row(job)
-                    }
+        ForEach(rows) { item in
+            Group {
+                switch item {
+                case .live(let runner): liveRow(runner)
+                case .done(let job): row(job)
                 }
-                .selectableRow(selected: selectedID == item.id) { selectedID = item.id }
             }
+            .selectableRow(selected: selectedID == item.id) { selectedID = item.id }
         }
-        .padding(Space.s)
-        .selectionKeys(rows.map(\.id), selection: $selectedID)
     }
 
     private func liveRow(_ runner: RunnerRows.Live) -> some View {
         HStack(spacing: Space.s) {
             JobGlyph(job: nil, running: true)
-            VStack(alignment: .leading, spacing: Space.xxs) {
-                Text(runner.repo.isEmpty ? runner.name : runner.repo).lineLimit(1)
-                Text("Live log").font(.callout).foregroundStyle(.secondary)
-            }
+            RowText(title: runner.repo.isEmpty ? runner.name : runner.repo, detail: String(localized: "Live log"))
         }
     }
 
     private func row(_ job: RunnerJobRecord) -> some View {
         HStack(spacing: Space.s) {
             JobGlyph(job: RunnerLastJob(name: job.name, url: job.url, conclusion: job.conclusion, at: job.at), running: false)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(job.name).lineLimit(1)
-                Text(job.repo).font(.callout).foregroundStyle(.secondary).lineLimit(1)
-            }
+            RowText(title: job.name, detail: job.repo)
             Spacer(minLength: Space.xs)
             VStack(alignment: .trailing, spacing: 2) {
                 Text(job.at, format: .relative(presentation: .named, unitsStyle: .abbreviated))
                 Text(RunnerRows.duration(job.seconds)).monospacedDigit()
             }
-            .font(.callout).foregroundStyle(.secondary).lineLimit(1)
+            .font(.callout).foregroundStyle(.secondary).fixedSize()
         }
     }
 }

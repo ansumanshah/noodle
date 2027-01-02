@@ -73,13 +73,7 @@ struct ModelConnections: View {
             HStack {
                 Label("Ready to use", systemImage: "network").font(.headline)
                 Spacer()
-                HStack(spacing: 5) {
-                    ModelStatusDot(color: Status.running)
-                    Text("Ready").font(.caption.weight(.medium))
-                }
-                .foregroundStyle(Status.runningInk)
-                .padding(.horizontal, Space.s).padding(.vertical, Space.xxs)
-                .background(Status.running.opacity(0.12), in: Capsule())
+                StateLabel(state: "running", label: String(localized: "Ready"))
             }
             ModelEndpointAddress(title: String(localized: "This Mac"), url: baseURL)
             if let workload = store.status.workloadBaseURL {
@@ -142,10 +136,8 @@ struct ModelConnections: View {
             HStack {
                 Text("Make a request").font(.headline)
                 Spacer(minLength: 16)
-                Picker("Request language", selection: $example) {
-                    ForEach(ModelRequestExample.allCases) { Text($0.rawValue).tag($0) }
-                }
-                .pickerStyle(.segmented).labelsHidden().frame(width: 160)
+                FilterChips(items: ModelRequestExample.allCases, selection: $example, title: \.rawValue)
+                    .accessibilityElement(children: .contain).accessibilityLabel("Request language")
             }
             Text("Set NOODLE_API_KEY to your API key.")
                 .font(.caption).foregroundStyle(.secondary)

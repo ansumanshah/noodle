@@ -1,10 +1,6 @@
 import SwiftUI
 
 struct BuildsPage: View {
-    /// The window's 680 pt minimum leaves 440 pt beside the sidebar. Together these must fit in it, or the
-    /// whole page overflows and pushes the sidebar off the left edge.
-    static let listMinWidth: CGFloat = 170
-    static let detailMinWidth: CGFloat = 240
     let env: AppEnvironment
     @State private var store = BuildsStore()
     @State private var expandedSteps: Set<Int> = []
@@ -29,21 +25,15 @@ struct BuildsPage: View {
             } else if rows.isEmpty {
                 EmptyState.search(env.nav.search)
             } else {
-                HSplitView {
-                    ScrollView { LazyVStack(spacing: 2) { ForEach(rows) { record in
+                ListDetail(ids: rows.map(\.id), selection: $model.selectedID) {
+                    ForEach(rows) { record in
                         HStack(spacing: Space.s) {
                             BuildStatusGlyph(status: record.status)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(record.title).lineLimit(1)
-                                Text(buildStatusText(record.status))
-                                    .font(.callout).foregroundStyle(.secondary)
-                            }
+                            RowText(title: record.title, detail: buildStatusText(record.status))
                         }
                         .selectableRow(selected: model.selectedID == record.id) { model.selectedID = record.id }
-                    } }.padding(Space.s).selectionKeys(rows.map(\.id), selection: $model.selectedID) }
-                    .frame(minWidth: Self.listMinWidth, idealWidth: Self.listMinWidth + 30)
-                    buildDetail.frame(minWidth: Self.detailMinWidth, maxWidth: .infinity, maxHeight: .infinity)
-                }
+                    }
+                } detail: { buildDetail }
             }
         }
         .pageSummary(store.records.isEmpty ? nil : Fmt.count(store.records.count, "build"))
@@ -69,8 +59,7 @@ struct BuildsPage: View {
                 VStack(alignment: .leading, spacing: Space.panel) {
                     HStack(spacing: Space.s) {
                         BuildStatusGlyph(status: record.status)
-                        Text(record.title).font(.title2.weight(.semibold)).lineLimit(2)
-                            .accessibilityAddTraits(.isHeader)
+                        DetailTitle(record.title)
                     }
                     Grid(alignment: .leading, horizontalSpacing: Space.m, verticalSpacing: Space.s) {
                         GridRow { Text("Status").foregroundStyle(.secondary); Text(buildStatusText(record.status)) }
@@ -110,7 +99,7 @@ struct BuildsPage: View {
                         .box(padding: Space.m)
                 }
                 .textSelection(.enabled)
-                .padding(Space.page)
+                .detailPadding()
             }
         } else {
             EmptyState(symbol: "hammer", title: String(localized: "Select a build"), message: "", compact: true)
@@ -129,14 +118,11 @@ private func buildStatusText(_ status: String) -> String {
     }
 }
 
-/// Success is green, failure red, anything still running neutral.
 private struct BuildStatusGlyph: View {
     let status: String
-    var body: some View {
-        let lower = status.lowercased()
-        let (symbol, tint): (String, Color) = lower.contains("fail") || lower.contains("error")
-            ? ("xmark.circle.fill", Status.errorInk)
-            : lower.contains("success") || lower.contains("complete") ? ("checkmark.circle.fill", Status.runningInk) : ("circle.dotted", .secondary)
-        Image(systemName: symbol).foregroundStyle(tint).imageScale(.medium).accessibilityHidden(true)
+    private var result: ResultGlyph.Result {
+        let word = status.lowercased()
+        return if word.contains("fail") || word.contains("error") { .failed } else if word.contains("success") || word.contains("complete") { .passed } else if word.contains("cancel") { .stopped } else { .running }
     }
+    var body: some View { ResultGlyph(result: result).accessibilityHidden(true) }
 }

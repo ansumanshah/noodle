@@ -46,11 +46,11 @@ struct GitHubJobDetail: View {
             HStack {
                 Button(action: close) { Label("Jobs", systemImage: "chevron.left") }.buttonStyle(.plain)
                 Spacer()
-                if let url = job.url { Link("Open on GitHub", destination: url).font(.callout) }
+                if let url = job.url { Link("Open on GitHub", destination: url).fixedSize() }
             }
             HStack {
                 BuildGlyph(result: job.result)
-                Text(job.name).font(.headline).lineLimit(2)
+                DetailTitle(job.name)
                 Spacer()
                 if let seconds = job.seconds { Text(RunnerRows.duration(seconds)).font(.callout).foregroundStyle(.secondary) }
             }

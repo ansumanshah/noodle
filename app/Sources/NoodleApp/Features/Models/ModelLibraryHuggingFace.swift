@@ -46,13 +46,13 @@ struct ModelLibraryHuggingFaceRow: View {
                 Text("Download \(name) from Hugging Face").font(.callout.weight(.medium)).lineLimit(2)
                 HStack(spacing: Space.xs) {
                     Text("Only GGUF repositories are supported.")
-                    if let page { Link("Check the license", destination: page) }
+                    if let page { Link("Check the license", destination: page).buttonStyle(.textLink) }
                 }
                 .font(.caption).foregroundStyle(.secondary)
                 if gated {
                     HStack(spacing: 4) {
                         Text("This repository needs access. Add your Hugging Face token in")
-                        Button("Settings") { openSettings() }.buttonStyle(.link)
+                        Button("Settings") { openSettings() }.buttonStyle(.textLink)
                     }
                     .font(.caption).foregroundStyle(.secondary)
                 }

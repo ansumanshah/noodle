@@ -14,6 +14,11 @@ enum Space {
     static let xl: CGFloat = 24
     /// Window toolbar outer inset, left and right: the page margin, so header controls line up with the content below.
     static let toolbarInset = page
+    /// What a list row's own inset leaves of the page margin, so its text starts where the header does.
+    static let rowMargin = page - s
+    /// A native table and an inset list start their text at 17 and 16 pt; these bring it to the page margin.
+    static let tableMargin = page - 17
+    static let listMargin = page - 16
 }
 
 /// Corner radii, smallest to largest: fields and code, controls and grouped panels, cards and window-level surfaces.
@@ -81,19 +86,18 @@ enum ServicePalette {
     }
 }
 
-/// Keep the job list resizable while reserving most of the pane for log lines.
-enum RunnerJobMetrics {
-    static let listWidth: CGFloat = 230
-    static let listMaxWidth: CGFloat = 280
+/// A list beside what is selected in it, the same on every page. The two smallest widths fit beside the widest sidebar
+/// in the smallest window (MinimumWindowLayoutTests).
+enum ListPane {
+    static let minWidth: CGFloat = 180
+    /// Where it starts and the widest it goes; the split can be dragged narrower.
+    static let width: CGFloat = 280
+    static let detailMinWidth: CGFloat = 240
 }
 
 /// The Compose project view: a service card in the graph, and a log column when logs sit side by side.
 enum ComposeMetrics {
     static let nodeWidth: CGFloat = 220
-    /// The project list: its narrowest, and its width beside an open project; then the open project's narrowest.
-    static let listMinWidth: CGFloat = 170
-    static let listBesideWidth: CGFloat = 230
-    static let detailMinWidth: CGFloat = 260
     /// Room between dependency columns for the connecting lines.
     static let edgeRun: CGFloat = 48
 }
@@ -108,6 +112,8 @@ enum Status {
     static let stopped = Color(nsColor: .systemRed)
     static let error = stopped
     static let warning = Color(nsColor: .systemOrange)
+    /// Not running, and nothing wrong.
+    static let idle = Color(nsColor: .systemGray)
 
     /// The same colours for words and symbols. The system ones reach only about 2:1 on white, so light mode gets
     /// darker shades that pass 4.5:1 on a card, also on their own 15% fill. Dark mode keeps the system colours, with a slightly lighter red for the same reason.
@@ -126,7 +132,7 @@ extension View {
     /// Rows at the shared height. Lists and tables only grow past it when a row needs two lines.
     func standardRows() -> some View { environment(\.defaultMinListRowHeight, RowSize.height) }
 
-    /// A grouped surface on the content layer: neutral fill, no border, optional wash of the page's product colour.
+    /// A grouped surface on the content layer: one flat fill and a hairline. `tinted` fills it with the page's tone instead.
     func cardSurface(padding: CGFloat = Space.panel, tinted: Bool = false) -> some View { modifier(CardSurface(padding: padding, tinted: tinted)) }
 
     /// The one control surface: `Control.height`, `Control.radius`, neutral fill, no border. Tinted controls (Start, Stop) keep their hue.
@@ -156,7 +162,7 @@ extension View {
 /// Line and fill strength per appearance: white content needs firmer values than dark content to show at all.
 extension ColorScheme {
     var controlLine: Double { self == .dark ? 0.1 : 0.2 }
-    var cardFill: Double { self == .dark ? 0.07 : 0.045 }
+    var cardLine: Double { self == .dark ? 0.1 : 0.12 }
 }
 
 private struct PromptSurface: ViewModifier {
@@ -165,7 +171,7 @@ private struct PromptSurface: ViewModifier {
     @Environment(\.colorScheme) private var scheme
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
-        content.background(shape.fill(Color.primary.opacity(scheme.cardFill / 2)))
+        content.background(shape.fill(WorkspaceStyle.card))
             .overlay(shape.strokeBorder(focused ? tone.base : Color.primary.opacity(scheme.controlLine), lineWidth: focused ? 1.5 : 1))
             .motion(Motion.snappy, value: focused)
     }
@@ -221,9 +227,8 @@ private struct CardSurface: ViewModifier {
         let shape = RoundedRectangle(cornerRadius: Radius.card, style: .continuous)
         content.padding(padding)
             .frame(maxWidth: .infinity, alignment: .topLeading)
-            .glassSurface(radius: Radius.card)
-            .background(tinted ? Color.secondary.opacity(scheme.cardFill) : Color.clear, in: shape)
-            .background { if tinted { Color.clear.toneWash(tone) } }
+            .background(tinted ? tone.soft : WorkspaceStyle.card, in: shape)
+            .overlay(shape.strokeBorder(Color.primary.opacity(scheme.cardLine), lineWidth: Control.hairline))
     }
 }
 
@@ -305,6 +310,28 @@ private struct SquareAwareLabelStyle: LabelStyle {
     func makeBody(configuration: Configuration) -> some View {
         if iconOnly { configuration.icon } else { Label(configuration).labelStyle(.titleAndIcon) }
     }
+}
+
+/// Words that act or open a page, inside a sentence or under a list: the page's own ink, underlined under the pointer.
+struct TextLinkStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View { Words(configuration: configuration) }
+
+    private struct Words: View {
+        let configuration: Configuration
+        @Environment(\.isEnabled) private var isEnabled
+        @Environment(\.productTone) private var tone
+        @State private var hovered = false
+
+        var body: some View {
+            configuration.label.foregroundStyle(tone.ink).underline(hovered && isEnabled)
+                .opacity(!isEnabled ? 0.45 : configuration.isPressed ? 0.7 : 1)
+                .contentShape(Rectangle()).onHover { hovered = $0 }
+        }
+    }
+}
+
+extension ButtonStyle where Self == TextLinkStyle {
+    static var textLink: TextLinkStyle { TextLinkStyle() }
 }
 
 /// The one search field: magnifier, plain text field, clear button, on the control surface.

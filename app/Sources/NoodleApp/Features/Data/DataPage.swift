@@ -134,13 +134,13 @@ struct DataPage: View {
             Image(systemName: store.canWrite == false ? "lock" : "lock.open").imageScale(.small).accessibilityHidden(true)
             if store.isSample {
                 Text("Made-up data, in the container \(DataSample.name)")
-                Button("Connect Your Own…") { store.addAnother() }.buttonStyle(.link)
+                Button("Connect Your Own…") { store.addAnother() }.buttonStyle(.textLink)
             } else { switch store.canWrite {
                 case true?: Text("Noodle only reads, but this login could also change data.")
                 case false?: EmptyView()
                 case nil: Text("Noodle only reads. It cannot tell whether this login could change data.")
                 } }
-            if store.canWrite != false { Button("Make It Safer…") { showsDetails = true }.buttonStyle(.link) }
+            if store.canWrite != false { Button("Make It Safer…") { showsDetails = true }.buttonStyle(.textLink) }
             Spacer(minLength: 0)
         }
         .font(.callout).foregroundStyle(.secondary)
@@ -242,7 +242,7 @@ private struct DataWelcome: View {
                         if store.opening == DataSample.name {
                             ProgressView().controlSize(.small)
                             Text(store.progress ?? String(localized: "Starting…")).font(.callout).foregroundStyle(.secondary).contentTransition(.opacity)
-                            Button("Cancel") { store.stopOpening() }.buttonStyle(.link)
+                            Button("Cancel") { store.stopOpening() }.buttonStyle(.textLink)
                         }
                     }
                     .disabled(store.demo).padding(.top, Space.xs)

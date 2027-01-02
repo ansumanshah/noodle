@@ -45,7 +45,7 @@ struct ImageInspector: View {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
                     ImageGlyph(reference: reference)
-                    Text(image.repoTags.contains(reference) ? reference : image.displayName).font(.headline).lineLimit(2).textSelection(.enabled)
+                    DetailTitle(image.repoTags.contains(reference) ? reference : image.displayName)
                     Spacer()
                     Button("Close Details", systemImage: "xmark", action: close).labelStyle(.iconOnly).buttonStyle(.borderless).hoverFill()
                 }
@@ -123,8 +123,8 @@ struct ImageInspector: View {
                 if users.isEmpty { Text("No container uses this image.").foregroundStyle(.secondary) }
                 ForEach(users) { container in
                     HStack(spacing: Space.s) {
-                        StateDot(state: container.state, size: 6)
-                        Button(container.name) { env.nav.open(container: container.id) }.buttonStyle(.link)
+                        StateDot(state: container.state)
+                        Button(container.name) { env.nav.open(container: container.id) }.buttonStyle(.textLink)
                             .help(container.status).accessibilityValue(container.status)
                         if version != nil, let used = image.platforms.first(where: { $0.id == container.imageID }) {
                             Text(used.label).font(.callout).foregroundStyle(.secondary)

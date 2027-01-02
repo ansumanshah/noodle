@@ -71,11 +71,9 @@ struct ModelForYouView: View {
     }
 
     private var goals: some View {
-        Picker("Optimize for", selection: $goal) {
-            ForEach(ModelGoal.allCases) { goal in Text(goal.title).tag(goal) }
-        }
-        .pickerStyle(.segmented).labelsHidden()
-        .accessibilityIdentifier("models-goal")
+        FilterChips(items: ModelGoal.allCases, selection: $goal) { String(localized: $0.title) }
+            .accessibilityElement(children: .contain).accessibilityLabel("Optimize for")
+            .accessibilityIdentifier("models-goal")
     }
 
     private var compare: some View {

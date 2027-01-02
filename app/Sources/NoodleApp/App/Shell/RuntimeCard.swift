@@ -14,7 +14,7 @@ struct RuntimeCard<Rows: View>: View {
                     Text(title).fontWeight(.semibold).lineLimit(1).fixedSize()
                     Spacer(minLength: 4)
                     HStack(spacing: 4) {
-                        StateDot(state: running ? "running" : "exited", size: 6)
+                        StateDot(state: running ? "running" : "exited")
                         Text(status).fontWeight(.medium)
                             .foregroundStyle(running ? AnyShapeStyle(Status.runningInk) : AnyShapeStyle(.secondary))
                             .lineLimit(1).fixedSize(horizontal: false, vertical: true)

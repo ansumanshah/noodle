@@ -23,7 +23,7 @@ struct ToolServerDetail: View {
                 tools
                 if let lines = store.logs[server.id], !lines.isEmpty { log(lines) }
             }
-            .padding(Space.page)
+            .detailPadding()
         }
         .motion(Motion.standard, value: phase)
         .autoReset($copied, to: false)
@@ -62,7 +62,7 @@ struct ToolServerDetail: View {
     }
 
     @ViewBuilder private var nameAndStatus: some View {
-        Text(server.name).font(.title3.weight(.semibold)).lineLimit(1).truncationMode(.middle)
+        DetailTitle(server.name, lines: 1).truncationMode(.middle)
         if phase.isBusy { ProgressView().controlSize(.small) }
         Text(progress).font(.callout).foregroundStyle(.secondary).lineLimit(1).contentTransition(.opacity)
     }

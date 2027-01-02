@@ -126,7 +126,7 @@ struct KubernetesPage: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Local cluster").font(.title3.weight(.semibold))
                     HStack(spacing: 8) {
-                        StatePill(state: snapshot.pillState, pending: store.action?.progress, label: snapshot.state)
+                        StateLabel(state: snapshot.pillState, pending: store.action?.progress, label: snapshot.state)
                     }
                 }
                 Spacer()

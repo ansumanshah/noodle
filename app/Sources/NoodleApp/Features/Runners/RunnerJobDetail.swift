@@ -18,10 +18,10 @@ struct RunnerJobDetail: View {
         VStack(alignment: .leading, spacing: Space.panel) {
             VStack(alignment: .leading, spacing: Space.s) {
                 HStack(spacing: Space.s) {
-                    Text(job.name).font(.title2.weight(.semibold)).lineLimit(2).accessibilityAddTraits(.isHeader)
+                    DetailTitle(job.name)
                     Spacer(minLength: Space.xs)
                     if let url = GitHubRepo(job.repo)?.jobURL(job.url) {
-                        Link("Open on GitHub", destination: url).font(.callout).fixedSize()
+                        Link("Open on GitHub", destination: url).fixedSize()
                     }
                 }
                 Text("\(job.repo) · \(job.kind == .macos ? "macOS" : "Linux") · \(job.conclusion ?? String(localized: "no result")) · \(RunnerRows.duration(job.seconds))")
@@ -30,7 +30,7 @@ struct RunnerJobDetail: View {
                     Text("Failed at: \(step)").foregroundStyle(Status.errorInk).textSelection(.enabled).lineLimit(3)
                 }
                 if !env.demo, GitHubRepo(job.repo)?.jobURL(job.url) != nil {
-                    Button("Show GitHub steps and logs") { showWorkflow = true }.buttonStyle(.link)
+                    Button("Show GitHub steps and logs") { showWorkflow = true }.buttonStyle(.textLink)
                 }
             }
             VStack(alignment: .leading, spacing: Space.s) {
@@ -43,7 +43,7 @@ struct RunnerJobDetail: View {
                 Text("Showing up to the last 400 lines (32 KB).").font(.caption).foregroundStyle(.secondary)
             }
         }
-        .padding(Space.page)
+        .detailPadding()
         .task { await loadLog() }
     }
 
@@ -70,7 +70,7 @@ struct LiveRunnerLog: View {
             Text(runner.name).lineLimit(1).truncationMode(.middle).foregroundStyle(.secondary)
             RunnerLogView(text: text.isEmpty ? String(localized: "Waiting for output…") : text, live: true)
         }
-        .padding(Space.page)
+        .detailPadding()
         .task(id: env.sync.windowVisible) {
             if env.demo { text = "Starting lint\nChecking source files…"; return }
             guard env.sync.windowVisible else { return }

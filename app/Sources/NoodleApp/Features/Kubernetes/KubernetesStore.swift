@@ -26,7 +26,7 @@ struct KubernetesSnapshot: Decodable, Equatable, Sendable {
         return ready ? String(localized: "Running") : String(localized: "Starting")
     }
 
-    /// The state for `StatePill`, which picks its colour by this English word, so it is never translated.
+    /// The state for `StateLabel`, which picks its colour by this English word, so it is never translated.
     var pillState: String {
         if !daemonRunning { return "engine stopped" }
         if !exists { return "not enabled" }
