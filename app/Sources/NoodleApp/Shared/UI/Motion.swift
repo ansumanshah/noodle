@@ -27,6 +27,17 @@ extension View {
 
 extension AnyTransition {
     static var row: AnyTransition { .opacity.combined(with: .scale(scale: 0.96, anchor: .leading)) }
+    /// One page or tab in place of another. The old one goes at once and the new one fades in: two fading over each other
+    /// show both texts on top of each other.
+    /// `.identity` is no good for the old one: it stays fully visible until the page's own animations end.
+    static var swap: AnyTransition { .asymmetric(insertion: .opacity, removal: .opacity.animation(.linear(duration: 0))) }
+    /// A card whose data has just arrived: it fades in while its neighbours take their new places at once. Sliding them would
+    /// draw one card across another.
+    static func arrival(reduceMotion: Bool) -> AnyTransition {
+        .asymmetric(insertion: reduceMotion ? .opacity.animation(Motion.reduced)
+                        : .opacity.combined(with: .scale(scale: 0.98)).animation(Motion.standard),
+                    removal: .swap)
+    }
     /// Fades in over a short rise from an edge; with Reduce Motion it only fades. A panel never travels its own
     /// width or height: a full-length slide reads as the page jumping.
     @MainActor static func slide(from edge: Edge) -> AnyTransition {

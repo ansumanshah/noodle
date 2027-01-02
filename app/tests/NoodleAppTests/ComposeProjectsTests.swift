@@ -3,13 +3,16 @@ import Testing
 @testable import NoodleApp
 
 @Suite struct ComposeProjectsTests {
-    @MainActor @Test func singleProjectUsesTheWholePane() async {
+    @MainActor @Test func anOpenProjectUsesTheWholePage() async {
         let env = await Fixture.loaded()
         env.nav.route = .compose
         env.nav.selectedProject = "shop"
-        ViewText(ComposePage(env: env), "Other projects remain selectable").expect(shows: ["blog", "4/5"])
+        ViewText(ComposePage(env: env), "Open project").expect(shows: ["shop", "4 of 5 running", "Services"], hides: ["blog"])
+        env.nav.search = "blog"
+        ViewText(ComposePage(env: env), "A search brings the list back").expect(shows: ["blog", "0 of 2 running"], hides: ["Services"])
+        env.nav.search = ""
         env.containers.apply(env.containers.items.filter { $0.project == "shop" })
-        ViewText(ComposePage(env: env), "Single project").expect(shows: ["shop", "4 of 5 running", "Services"], hides: ["4/5"])
+        ViewText(ComposePage(env: env), "Single project").expect(shows: ["shop", "4 of 5 running", "Services"], hides: ["blog"])
         env.nav.selectedProject = nil
         ViewText(ComposePage(env: env), "Back to projects").expect(shows: ["shop", "4 of 5 running"], hides: ["Services"])
     }

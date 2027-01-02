@@ -1,7 +1,7 @@
 import NoodleCore
 import SwiftUI
 
-/// Compose projects in their own section: the list, and the selected project's detail beside it.
+/// Compose projects in their own section: the list, or the open project.
 struct ComposePage: View {
     let env: AppEnvironment
 
@@ -26,24 +26,15 @@ struct ComposePage: View {
                     EmptyState(symbol: "square.stack.3d.down.right", title: String(localized: "No Compose projects"),
                                message: String(localized: "Run docker compose up in a project folder. It appears here as soon as it starts."),
                                command: "docker compose up -d")
+                } else if let selected, query.isEmpty {
+                    // The sidebar lists the projects, so an open one takes the whole page. A search brings the list back.
+                    ComposeDetail(env: env, project: selected, checkout: checkout(selected)) { nav.selectedProject = nil }
+                        .id(selected.id)
+                        .transition(.swap)
                 } else if shown.isEmpty {
                     EmptyState.search(query)
                 } else {
-                    HStack(spacing: 0) {
-                        if selected == nil || all.count > 1 {
-                            list(shown, selection: $nav.selectedProject)
-                                .frame(minWidth: ListPane.minWidth, maxWidth: selected == nil ? .infinity : ListPane.width,
-                                       maxHeight: .infinity)
-                            if selected != nil { Divider() }
-                        }
-                        if let selected {
-                            ComposeDetail(env: env, project: selected, checkout: checkout(selected), showCount: all.count == 1) { nav.selectedProject = nil }
-                                .id(selected.id)
-                                .frame(minWidth: ListPane.detailMinWidth, maxWidth: .infinity, maxHeight: .infinity)
-                                .background(WorkspaceStyle.content)
-                                .transition(.slide(from: .trailing))
-                        }
-                    }
+                    list(shown, selection: $nav.selectedProject).transition(.swap)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -90,9 +81,11 @@ struct ComposePage: View {
 
     private func rows(_ projects: [ComposeProjectInfo], selection: Binding<String?>) -> some View {
         ForEach(projects) { project in
-            ComposeRow(project: project, branch: checkout(project)?.branch, progress: env.compose.progress[project.name],
-                       compact: selection.wrappedValue != nil)
-                .selectableRow(selected: selection.wrappedValue == project.id) { selection.wrappedValue = project.id }
+            ComposeRow(project: project, branch: checkout(project)?.branch, progress: env.compose.progress[project.name])
+                .selectableRow(selected: selection.wrappedValue == project.id) {
+                    env.nav.search = ""
+                    selection.wrappedValue = project.id
+                }
         }
     }
 }
@@ -101,42 +94,33 @@ private struct ComposeRow: View {
     let project: ComposeProjectInfo
     let branch: String?
     let progress: String?
-    /// Beside an open project the list is narrow: name and count only.
-    let compact: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.xs) {
             HStack(spacing: Space.s) {
-                if compact {
-                    Text(project.name).lineLimit(1)
-                } else {
-                    RowText(title: project.name, detail: [folder, branch].compactMap(\.self).joined(separator: " · "), cut: .middle)
-                }
+                RowText(title: project.name, detail: [folder, branch].compactMap(\.self).joined(separator: " · "), cut: .middle)
                 Spacer(minLength: Space.s)
                 if let progress {
                     ProgressView().controlSize(.small)
-                    if !compact { Text(progress).font(.callout).foregroundStyle(.secondary).lineLimit(1) }
+                    Text(progress).font(.callout).foregroundStyle(.secondary).lineLimit(1)
                 }
-                Text(compact ? "\(project.runningCount)/\(project.containers.count)" : "\(project.runningCount) of \(project.containers.count) running")
+                Text("\(project.runningCount) of \(project.containers.count) running")
                     .font(.callout.monospacedDigit())
                     .foregroundStyle(project.countColor)
                     .fixedSize()
             }
-            if !compact {
-                WrapRow(spacing: Space.m) {
-                    ForEach(project.containers.sorted { ($0.service ?? $0.name) < ($1.service ?? $1.name) }) { container in
-                        HStack(spacing: Space.xs) {
-                            StatusDot(color: ContainerLight.color(container))
-                            Text(container.service ?? container.name).font(.callout).lineLimit(1)
-                        }
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel("\(container.service ?? container.name), \(Fmt.state(container.state))")
+            WrapRow(spacing: Space.m) {
+                ForEach(project.containers.sorted { ($0.service ?? $0.name) < ($1.service ?? $1.name) }) { container in
+                    HStack(spacing: Space.xs) {
+                        StatusDot(color: ContainerLight.color(container))
+                        Text(container.service ?? container.name).font(.callout).lineLimit(1)
                     }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("\(container.service ?? container.name), \(Fmt.state(container.state))")
                 }
             }
         }
-        .frame(minHeight: RowSize.height - 2 * Space.xxs)
-        .padding(.vertical, compact ? 0 : Space.xxs)
+        .padding(.vertical, Space.xxs)
     }
 
     private var folder: String {

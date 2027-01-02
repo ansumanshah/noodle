@@ -32,7 +32,6 @@ struct OverviewPage: View {
     private var showMemory: Bool { model.hasMemory }
     /// A removable thing keeps the card, even when the daemon counts no bytes for it, because Clean Up lives there.
     private var disk: OverviewDisk? { model.disk.flatMap { $0.used > 0 || $0.reclaimable > 0 || $0.canClean ? $0 : nil } }
-    private var layoutKey: [Bool] { [showProjects, showPorts, showMemory, disk != nil, !machines.items.isEmpty] }
 
     var body: some View {
         let problems = OverviewProblems.items(env, finished: model.finished)
@@ -46,7 +45,6 @@ struct OverviewPage: View {
             }
             .padding(.horizontal, Space.page).padding(.top, Space.s).padding(.bottom, Space.page)
             .frame(maxWidth: .infinity, alignment: .topLeading)
-            .motion(Motion.standard, value: layoutKey)
         }
         .background(WorkspaceStyle.content)
         // The same stopped state every Containers section shows, centred over the page.
@@ -110,7 +108,7 @@ struct OverviewPage: View {
         }
     }
 
-    private var tile: AnyTransition { reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.98)) }
+    private var tile: AnyTransition { .arrival(reduceMotion: reduceMotion) }
 
     // MARK: data
 

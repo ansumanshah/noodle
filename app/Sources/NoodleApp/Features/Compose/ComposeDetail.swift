@@ -12,7 +12,6 @@ struct ComposeDetail: View {
     let env: AppEnvironment
     let project: ComposeProjectInfo
     let checkout: GitCheckout?
-    let showCount: Bool
     let close: () -> Void
     @State private var confirmDown = DemoFlags.has("--demo-compose-down")
     @State private var removeVolumes = false
@@ -27,10 +26,8 @@ struct ComposeDetail: View {
             VStack(alignment: .leading, spacing: Space.s) {
                 HStack {
                     DetailTitle(project.name, lines: 1)
-                    if showCount {
-                        Text("\(project.runningCount) of \(project.containers.count) running")
-                            .font(.callout.monospacedDigit()).foregroundStyle(project.countColor).lineLimit(1)
-                    }
+                    Text("\(project.runningCount) of \(project.containers.count) running")
+                        .font(.callout.monospacedDigit()).foregroundStyle(project.countColor).lineLimit(1)
                     Spacer()
                     Group {
                         Button("Open Folder", systemImage: "folder") { open(project.directory) }
@@ -61,10 +58,10 @@ struct ComposeDetail: View {
             Divider()
             ZStack {
                 switch tab {
-                case .graph: ComposeGraphView(env: env, project: project).transition(.opacity)
+                case .graph: ComposeGraphView(env: env, project: project).transition(.swap)
                 case .logs:
                     LogsTab(env: env, project: project, sideBySide: DemoFlags.value("--demo-compose=") == "columns")
-                        .transition(.opacity)
+                        .transition(.swap)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)

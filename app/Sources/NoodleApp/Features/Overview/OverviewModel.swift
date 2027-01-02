@@ -111,7 +111,8 @@ final class OverviewModel {
 
     // MARK: disk
 
-    func setDisk(_ value: OverviewDisk?) { Motion.animate { disk = value } }
+    /// Not animated here: the card animates its own numbers, and a first reading must not slide the cards beside it.
+    func setDisk(_ value: OverviewDisk?) { disk = value }
 
     func stop() {
         for task in tasks.values { task.cancel() }

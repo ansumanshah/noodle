@@ -156,8 +156,8 @@ struct SidebarView: View {
                 }
             }
         }
+        .transition(.asymmetric(insertion: reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.97, anchor: .top)), removal: .swap))
         .id(env.nav.mode)
-        .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.97, anchor: .top)))
         .listStyle(.sidebar)
         .scrollContentBackground(.hidden)
         // Short rows: a permanent scroller beside them is noise. Scrolling still works.
